@@ -36,8 +36,10 @@ module bus.spring {
     requires java.sql;
 
     requires bus.core;
+    requires bus.cortex;
     requires bus.errors;
     requires bus.extra;
+    requires bus.fabric;
     requires bus.logger;
 
     requires static jakarta.servlet;
@@ -81,5 +83,7 @@ module bus.spring {
     opens org.miaixz.bus.spring.boot.environment to spring.boot, spring.core;
     opens org.miaixz.bus.spring.boot.listener to spring.boot, spring.core;
     opens org.miaixz.bus.spring.boot.startup to spring.boot;
+
+    uses org.miaixz.bus.spring.boot.environment.EnvironmentContributor;
 
 }

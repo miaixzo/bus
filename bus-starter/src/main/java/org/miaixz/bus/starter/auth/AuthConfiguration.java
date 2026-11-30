@@ -19,13 +19,17 @@
 */
 package org.miaixz.bus.starter.auth;
 
+import java.net.URI;
+import java.time.Duration;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.UnaryOperator;
 
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.context.properties.bind.Bindable;
@@ -39,6 +43,7 @@ import org.springframework.core.type.AnnotatedTypeMetadata;
 import org.miaixz.bus.auth.FabricX;
 import org.miaixz.bus.auth.guard.GuardConfig;
 import org.miaixz.bus.auth.guard.GuardEvaluator;
+import org.miaixz.bus.auth.guard.GuardEvaluator.Mode;
 import org.miaixz.bus.auth.guard.token.Hs256TokenProvider;
 import org.miaixz.bus.auth.guard.token.ServiceKeyProvider;
 import org.miaixz.bus.auth.guard.token.ServiceTokenProvider;
@@ -48,12 +53,21 @@ import org.miaixz.bus.auth.source.SourceSuite;
 import org.miaixz.bus.cache.CacheX;
 import org.miaixz.bus.cache.Factory;
 import org.miaixz.bus.cache.nimble.MemoryCache;
+import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.ValidateException;
+import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.xyz.StringKit;
+import org.miaixz.bus.fabric.Address;
+import org.miaixz.bus.fabric.Fabric;
+import org.miaixz.bus.fabric.Headers;
+import org.miaixz.bus.fabric.Timeout;
+import org.miaixz.bus.fabric.protocol.http.HttpRequest;
+import org.miaixz.bus.fabric.protocol.http.HttpResponse;
+import org.miaixz.bus.fabric.protocol.http.retry.HttpRetryPolicy;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.spring.boot.condition.ConditionalOnEnabled;
 import org.miaixz.bus.starter.GeniusBuilder;
@@ -237,6 +251,94 @@ public class AuthConfiguration {
     @ConditionalOnMissingBean(GuardEvaluator.class)
     public GuardEvaluator authGuardEvaluator(ServiceKeyProvider keys, ServiceTokenProvider tokens) {
         return properties.getGuard().identity(keys, tokens);
+    }
+
+    /**
+     * Builds a Fabric exchange that signs requests for the configured Cortex gateway.
+     * <p>
+     * Each request must match the configured gateway origin before a token is issued. The exchange replaces caller
+     * service identity headers, disables redirects and retries, and closes unsuccessful responses.
+     *
+     * @param identity    shared service identity evaluator
+     * @param auth        Auth settings for the gateway audience
+     * @param environment deployment configuration containing the gateway endpoint and timeout
+     * @return signed HTTP exchange whose successful responses must be closed by the caller
+     * @throws IllegalArgumentException if the configured gateway endpoint is invalid
+     */
+    @Bean
+    @ConditionalOnProperty(prefix = GeniusBuilder.AUTH_GUARD, name = "enabled", havingValue = "true")
+    @ConditionalOnProperty(prefix = GeniusBuilder.AUTH_GUARD, name = "outbound.gateway-endpoint")
+    FunctionX<HttpRequest, HttpResponse> client(GuardEvaluator identity, AuthProperties auth, Environment environment) {
+        String prefix = GeniusBuilder.AUTH_GUARD + ".outbound.";
+        URI gateway = URI.create(environment.getRequiredProperty(prefix + "gateway-endpoint"));
+        if (!("http".equalsIgnoreCase(gateway.getScheme()) || "https".equalsIgnoreCase(gateway.getScheme()))
+                || gateway.getHost() == null || gateway.getRawUserInfo() != null || gateway.getRawQuery() != null
+                || gateway.getRawFragment() != null) {
+            throw new IllegalArgumentException("A valid Cortex gateway endpoint is required");
+        }
+        Address origin = Address.from(gateway);
+        Duration duration = Duration.ofSeconds(environment.getProperty(prefix + "gateway-timeout", Long.class, 30L));
+        if (!duration.isPositive()) {
+            throw new IllegalArgumentException("The Cortex gateway timeout must be positive");
+        }
+        Timeout timeout = Timeout.builder().connect(duration).read(duration).build();
+        HttpRetryPolicy retry = HttpRetryPolicy.builder().maxAttempts(0).maxStaleRetries(0).maxRedirects(0)
+                .retryOnConnectionFailure(false).build();
+        String audience = auth.getGuard().getOutbound().gateway();
+        return request -> {
+            URI target = request.url().uri();
+            Address destination = request.url().address();
+            if (!origin.scheme().equals(destination.scheme()) || !origin.host().equals(destination.host())
+                    || origin.port() != destination.port() || target.getRawUserInfo() != null) {
+                throw new IllegalArgumentException("The Cortex request must target the configured gateway");
+            }
+            String token = identity.outbound(null, audience, target.getPath(), Mode.REQUIRED, null, false);
+            Headers headers = serviceHeaders(identity, request.headers(), token).without(Http.Header.HOST);
+            HttpResponse response = Fabric.http().to(target.toASCIIString()).method(request.method()).headers(headers)
+                    .body(request.body()).retryPolicy(retry).timeout(timeout).execute();
+            if (!response.successful()) {
+                int status = response.code();
+                response.close();
+                throw new IllegalStateException("Cortex gateway returned HTTP " + status);
+            }
+            return response;
+        };
+    }
+
+    /**
+     * Provides the outbound service identity interceptor for Fabric HTTP requests.
+     * <p>
+     * The interceptor removes reserved identity headers before a request is sent. When a gateway audience is
+     * configured, it evaluates the outbound policy against the destination path and adds any issued token.
+     *
+     * @param identity shared service identity evaluator
+     * @param auth     Auth settings for the gateway audience
+     * @return outbound service identity interceptor
+     */
+    @Bean
+    @ConditionalOnProperty(prefix = GeniusBuilder.AUTH_GUARD, name = { "enabled",
+            "outbound.enabled" }, havingValue = "true")
+    UnaryOperator<HttpRequest> serviceAnchorInterceptor(GuardEvaluator identity, AuthProperties auth) {
+        String audience = auth.getGuard().getOutbound().gateway();
+        return request -> {
+            String token = audience.isBlank() ? null
+                    : identity.outbound(null, audience, request.url().uri().getPath(), null, null, false);
+            return request.toBuilder().headers(serviceHeaders(identity, request.headers(), token)).build();
+        };
+    }
+
+    /**
+     * Replaces reserved service identity headers on a copy of the supplied Fabric headers.
+     *
+     * @param identity shared service identity evaluator
+     * @param source   original request headers
+     * @param token    issued token or {@code null} to clear the reserved headers
+     * @return request headers with the effective service identity
+     */
+    private static Headers serviceHeaders(GuardEvaluator identity, Headers source, String token) {
+        var headers = source.newBuilder();
+        identity.forwardHeaders(null, token, source.asMap().keySet(), headers::remove, headers::set);
+        return headers.build();
     }
 
     /**

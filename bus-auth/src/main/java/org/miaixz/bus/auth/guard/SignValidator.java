@@ -19,18 +19,6 @@
 */
 package org.miaixz.bus.auth.guard;
 
-import org.miaixz.bus.core.codec.binary.Base64;
-import org.miaixz.bus.core.lang.*;
-import org.miaixz.bus.core.lang.exception.InternalException;
-import org.miaixz.bus.core.net.Http;
-import org.miaixz.bus.core.net.url.UrlEncoder;
-import org.miaixz.bus.core.xyz.*;
-import org.miaixz.bus.crypto.Builder;
-import org.miaixz.bus.crypto.center.SM2;
-import org.miaixz.bus.extra.json.JsonKit;
-
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.util.Arrays;
@@ -41,6 +29,19 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+
+import org.miaixz.bus.core.codec.binary.Base64;
+import org.miaixz.bus.core.lang.*;
+import org.miaixz.bus.core.lang.exception.InternalException;
+import org.miaixz.bus.core.net.Http;
+import org.miaixz.bus.core.net.url.UrlEncoder;
+import org.miaixz.bus.core.xyz.*;
+import org.miaixz.bus.crypto.Builder;
+import org.miaixz.bus.crypto.center.SM2;
+import org.miaixz.bus.extra.json.JsonKit;
 
 /**
  * Computes request signatures and verifies signatures over request or canonical data supplied by callers. The caller
@@ -392,7 +393,7 @@ public final class SignValidator {
         byte[] bytes = value.getBytes(Charset.UTF_8);
         try {
             digest.update(bytes);
-            digest.update((byte) '\n');
+            digest.update((byte) Symbol.C_LF);
         } finally {
             Arrays.fill(bytes, (byte) 0);
         }
@@ -405,7 +406,8 @@ public final class SignValidator {
         for (int index = start; index < end; index++) {
             char character = value.charAt(index);
             if (!(character >= 'A' && character <= 'Z') && !(character >= 'a' && character <= 'z')
-                    && !(character >= '0' && character <= '9') && character != '-' && character != '_')
+                    && !(character >= '0' && character <= '9') && character != Symbol.C_MINUS
+                    && character != Symbol.C_UNDERLINE)
                 return false;
         }
         return true;

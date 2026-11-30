@@ -17,6 +17,9 @@
  ~                                                                           ~
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
+
+import org.miaixz.bus.starter.cortex.CortexContributor;
+
 /**
  * Module: {@code bus.starter}
  *
@@ -165,5 +168,7 @@ module bus.starter {
     opens org.miaixz.bus.starter.wrapper.converter to spring.beans, spring.boot, spring.context, spring.core;
     opens org.miaixz.bus.starter.wrapper.routing to spring.beans, spring.boot, spring.context, spring.core;
     opens org.miaixz.bus.starter.zookeeper to spring.beans, spring.boot, spring.context, spring.core;
+
+    provides org.miaixz.bus.spring.boot.environment.EnvironmentContributor with CortexContributor;
 
 }

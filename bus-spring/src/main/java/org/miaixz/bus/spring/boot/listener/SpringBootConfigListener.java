@@ -19,7 +19,11 @@
 */
 package org.miaixz.bus.spring.boot.listener;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Properties;
+import java.util.ServiceLoader;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.springframework.boot.context.event.ApplicationEnvironmentPreparedEvent;
@@ -31,11 +35,14 @@ import org.springframework.core.env.PropertiesPropertySource;
 
 import org.miaixz.bus.core.Version;
 import org.miaixz.bus.core.lang.Keys;
-import org.miaixz.bus.spring.boot.environment.EnvironmentKeys;
+import org.miaixz.bus.spring.boot.environment.BootEnvironmentPropertyRegistry;
+import org.miaixz.bus.spring.boot.environment.DefaultsEnvironmentPostProcessor;
+import org.miaixz.bus.spring.boot.environment.EnvironmentContributor;
+import org.miaixz.bus.spring.boot.environment.LoggingEnvironmentPostProcessor;
 
 /**
- * An {@link ApplicationListener} for the {@link ApplicationEnvironmentPreparedEvent}. It registers a custom property
- * source during the environment preparation phase.
+ * An {@link ApplicationListener} for the {@link ApplicationEnvironmentPreparedEvent}. It coordinates Bus configuration
+ * contributions and derived properties during environment preparation.
  *
  * @author Kimi Liu
  */
@@ -59,16 +66,28 @@ public class SpringBootConfigListener implements ApplicationListener<Application
     }
 
     /**
-     * Handles the {@link ApplicationEnvironmentPreparedEvent} and triggers configuration registration once.
+     * Applies ordered configuration contributions and registers Bus version properties before final validation.
      *
      * @param event The environment prepared event, containing the application and environment.
      */
     @Override
     public void onApplicationEvent(ApplicationEnvironmentPreparedEvent event) {
-        if (event.getEnvironment().getProperty(EnvironmentKeys.CONFIG_ENABLED, Boolean.class, false)
+        var application = event.getSpringApplication();
+        var environment = event.getEnvironment();
+        List<EnvironmentContributor> contributors = new ArrayList<>(
+                List.of(new LoggingEnvironmentPostProcessor(), new DefaultsEnvironmentPostProcessor()));
+        ServiceLoader.load(EnvironmentContributor.class, application.getClassLoader()).forEach(contributors::add);
+        contributors.sort(
+                Comparator.comparingInt(EnvironmentContributor::getOrder)
+                        .thenComparing(contributor -> contributor.getClass().getName()));
+
+        contributors.forEach(contributor -> contributor.postProcessEnvironment(environment, application));
+
+        if (environment.getProperty(BootEnvironmentPropertyRegistry.CONFIG_ENABLED, Boolean.class, false)
                 && registered.compareAndSet(false, true)) {
-            registerConfigs(event.getEnvironment());
+            registerConfigs(environment);
         }
+        contributors.forEach(contributor -> contributor.afterContributions(application, environment));
     }
 
     /**

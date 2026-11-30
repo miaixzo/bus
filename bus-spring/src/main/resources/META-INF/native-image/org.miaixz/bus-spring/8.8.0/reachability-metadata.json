@@ -30,7 +30,7 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.spring.boot.environment.SpringEnvironmentPostProcessor",
+      "type": "org.miaixz.bus.spring.boot.environment.DefaultsEnvironmentPostProcessor",
       "methods": [
         {
           "name": "<init>",
@@ -205,6 +205,11 @@
           ]
         }
       ]
+    }
+  ],
+  "resources": [
+    {
+      "glob": "META-INF/spring.factories"
     }
   ]
 }

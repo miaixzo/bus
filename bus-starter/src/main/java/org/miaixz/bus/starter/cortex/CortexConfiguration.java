@@ -19,9 +19,6 @@
 */
 package org.miaixz.bus.starter.cortex;
 
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.time.Duration;
 import java.util.*;
 
 import org.springframework.beans.factory.ObjectProvider;
@@ -33,13 +30,7 @@ import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
-import org.springframework.http.client.ClientHttpRequestInterceptor;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.util.DefaultUriBuilderFactory;
 
-import org.miaixz.bus.auth.guard.GuardEvaluator;
-import org.miaixz.bus.auth.guard.GuardEvaluator.Mode;
 import org.miaixz.bus.cache.CacheX;
 import org.miaixz.bus.cache.Factory;
 import org.miaixz.bus.cache.Hybrid;
@@ -94,7 +85,6 @@ import org.miaixz.bus.cortex.setting.watch.WatchStore;
 import org.miaixz.bus.spring.boot.condition.ConditionalOnEnabled;
 import org.miaixz.bus.starter.GeniusBuilder;
 import org.miaixz.bus.starter.annotation.EnableCortex;
-import org.miaixz.bus.starter.auth.AuthProperties;
 
 /**
  * Configures Bus Cortex clients, registries, watches, and optional embedded server integration.
@@ -1079,83 +1069,6 @@ public class CortexConfiguration {
                     + type.getName() + " was required");
         }
 
-    }
-
-    /**
-     * Builds a dedicated Servlet client that signs requests for the configured Cortex gateway.
-     * <p>
-     * Each request must match the configured scheme and authority. The interceptor requires a token for the gateway
-     * audience and replaces any reserved service identity header. The client disables redirects and treats responses
-     * outside the 2xx range as errors.
-     *
-     * @param identity    shared service identity evaluator
-     * @param auth        Auth settings for the gateway audience
-     * @param environment deployment configuration containing the gateway endpoint and timeout
-     * @return signed gateway client
-     * @throws IllegalArgumentException if the configured gateway endpoint is invalid
-     */
-    @Bean
-    @ConditionalOnProperty(prefix = GeniusBuilder.AUTH_GUARD, name = "enabled", havingValue = "true")
-    @ConditionalOnProperty(prefix = GeniusBuilder.AUTH_GUARD, name = "outbound.gateway-endpoint")
-    RestClient cortexGatewayClient(GuardEvaluator identity, AuthProperties auth, Environment environment) {
-        String prefix = GeniusBuilder.AUTH_GUARD + ".outbound.";
-        URI gateway = URI.create(environment.getRequiredProperty(prefix + "gateway-endpoint"));
-        if (!("http".equalsIgnoreCase(gateway.getScheme()) || "https".equalsIgnoreCase(gateway.getScheme()))
-                || gateway.getHost() == null || gateway.getRawUserInfo() != null || gateway.getRawQuery() != null
-                || gateway.getRawFragment() != null) {
-            throw new IllegalArgumentException("A valid Cortex gateway endpoint is required");
-        }
-        Duration timeout = Duration.ofSeconds(environment.getProperty(prefix + "gateway-timeout", Long.class, 30L));
-        var transport = new JdkClientHttpRequestFactory(
-                HttpClient.newBuilder().connectTimeout(timeout).followRedirects(HttpClient.Redirect.NEVER).build());
-        transport.setReadTimeout(timeout);
-        var uris = new DefaultUriBuilderFactory(gateway.getScheme() + "://" + gateway.getRawAuthority());
-        uris.setEncodingMode(DefaultUriBuilderFactory.EncodingMode.NONE);
-        return RestClient.builder().uriBuilderFactory(uris).requestFactory(transport)
-                .requestInterceptor((request, body, execution) -> {
-                    URI target = request.getURI();
-                    var headers = request.getHeaders();
-                    if (!gateway.getScheme().equalsIgnoreCase(target.getScheme())
-                            || !gateway.getRawAuthority().equalsIgnoreCase(target.getRawAuthority())) {
-                        throw new IllegalArgumentException("The Cortex request must target the configured gateway");
-                    }
-                    String token = identity.outbound(
-                            null,
-                            auth.getGuard().getOutbound().gateway(),
-                            target.getPath(),
-                            Mode.REQUIRED,
-                            null,
-                            false);
-                    identity.forwardHeaders(null, token, headers.headerNames(), headers::remove, headers::set);
-                    return execution.execute(request, body);
-                }).defaultStatusHandler(status -> !status.is2xxSuccessful(), (request, response) -> {
-                    throw new IllegalStateException("Cortex gateway returned HTTP " + response.getStatusCode().value());
-                }).build();
-    }
-
-    /**
-     * Provides the outbound service identity interceptor for Servlet clients.
-     * <p>
-     * The interceptor removes reserved identity headers before a request is sent. When a gateway audience is
-     * configured, it evaluates the outbound policy against the destination path and adds any issued token.
-     *
-     * @param identity shared service identity evaluator
-     * @param auth     Auth settings for the gateway audience
-     * @return outbound service identity interceptor
-     */
-    @Bean
-    @ConditionalOnProperty(prefix = GeniusBuilder.AUTH_GUARD, name = { "enabled",
-            "outbound.enabled" }, havingValue = "true")
-    ClientHttpRequestInterceptor serviceAnchorInterceptor(GuardEvaluator identity, AuthProperties auth) {
-        String audience = auth.getGuard().getOutbound().gateway();
-        return (request, body, execution) -> {
-            URI target = request.getURI();
-            var headers = request.getHeaders();
-            String token = audience.isBlank() ? null
-                    : identity.outbound(null, audience, target.getPath(), null, null, false);
-            identity.forwardHeaders(null, token, headers.headerNames(), headers::remove, headers::set);
-            return execution.execute(request, body);
-        };
     }
 
 }

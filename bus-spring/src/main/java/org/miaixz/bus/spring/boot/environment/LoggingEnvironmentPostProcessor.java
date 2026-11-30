@@ -22,12 +22,9 @@ package org.miaixz.bus.spring.boot.environment;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import org.springframework.boot.EnvironmentPostProcessor;
 import org.springframework.boot.SpringApplication;
-import org.springframework.boot.context.config.ConfigDataEnvironmentPostProcessor;
 import org.springframework.boot.context.properties.source.*;
 import org.springframework.boot.context.properties.source.ConfigurationPropertyName.Form;
-import org.springframework.core.Ordered;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.MutablePropertySources;
@@ -42,7 +39,7 @@ import org.miaixz.bus.core.lang.Symbol;
  *
  * @author Kimi Liu
  */
-public class LoggingEnvironmentPostProcessor implements EnvironmentPostProcessor, Ordered {
+public class LoggingEnvironmentPostProcessor implements EnvironmentContributor {
 
     /**
      * Name of the generated logging bridge property source.
@@ -58,7 +55,7 @@ public class LoggingEnvironmentPostProcessor implements EnvironmentPostProcessor
      * Property that controls whether Bus logging pattern defaults are contributed.
      */
     private static final ConfigurationPropertyName PATTERN_DEFAULTS = ConfigurationPropertyName
-            .of(EnvironmentKeys.BUS_LOGGING_PATTERN_DEFAULTS);
+            .of(BootEnvironmentPropertyRegistry.BUS_LOGGING_PATTERN_DEFAULTS);
 
     /**
      * Default console logging pattern.
@@ -76,7 +73,7 @@ public class LoggingEnvironmentPostProcessor implements EnvironmentPostProcessor
      * Source namespace for Bus logging properties.
      */
     private static final ConfigurationPropertyName SOURCE_NAMESPACE = ConfigurationPropertyName
-            .of(EnvironmentKeys.BUS_LOGGING_PREFIX);
+            .of(BootEnvironmentPropertyRegistry.BUS_LOGGING_PREFIX);
 
     /**
      * Source namespace element count.
@@ -145,8 +142,8 @@ public class LoggingEnvironmentPostProcessor implements EnvironmentPostProcessor
         }
 
         Map<String, Object> defaults = new LinkedHashMap<>();
-        defaults.put(EnvironmentKeys.LOGGING_PATTERN_CONSOLE, CONSOLE_PATTERN);
-        defaults.put(EnvironmentKeys.LOGGING_PATTERN_FILE, FILE_PATTERN);
+        defaults.put(BootEnvironmentPropertyRegistry.LOGGING_PATTERN_CONSOLE, CONSOLE_PATTERN);
+        defaults.put(BootEnvironmentPropertyRegistry.LOGGING_PATTERN_FILE, FILE_PATTERN);
         propertySources.addLast(new MapPropertySource(DEFAULTS_PROPERTY_SOURCE, defaults));
     }
 
@@ -178,7 +175,7 @@ public class LoggingEnvironmentPostProcessor implements EnvironmentPostProcessor
      * @return target Spring Boot logging property name
      */
     private String getTargetName(ConfigurationPropertyName name) {
-        StringBuilder targetName = new StringBuilder(EnvironmentKeys.LOGGING_PREFIX);
+        StringBuilder targetName = new StringBuilder(BootEnvironmentPropertyRegistry.LOGGING_PREFIX);
         for (int i = SOURCE_NAMESPACE_ELEMENTS; i < name.getNumberOfElements(); i++) {
             if (i > SOURCE_NAMESPACE_ELEMENTS) {
                 targetName.append(Symbol.C_DOT);
@@ -189,13 +186,13 @@ public class LoggingEnvironmentPostProcessor implements EnvironmentPostProcessor
     }
 
     /**
-     * Applies the namespace bridge immediately after Spring Boot has processed configuration data.
+     * Applies the namespace bridge after application configuration selection.
      *
      * @return environment post-processor order
      */
     @Override
     public int getOrder() {
-        return ConfigDataEnvironmentPostProcessor.ORDER + 1;
+        return LOGGING_ORDER;
     }
 
 }
