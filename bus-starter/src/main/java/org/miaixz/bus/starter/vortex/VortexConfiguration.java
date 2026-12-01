@@ -108,6 +108,7 @@ import org.miaixz.bus.vortex.routing.llm.LlmFactory;
 import org.miaixz.bus.vortex.routing.mcp.McpExecutor;
 import org.miaixz.bus.vortex.routing.mq.MqExecutor;
 import org.miaixz.bus.vortex.routing.rest.RestExecutor;
+import org.miaixz.bus.vortex.routing.sdc.SdcExecutor;
 import org.miaixz.bus.vortex.routing.slug.SlugExecutor;
 import org.miaixz.bus.vortex.routing.slug.SlugRouteMatcher;
 import org.miaixz.bus.vortex.routing.ws.WsExecutor;
@@ -444,7 +445,7 @@ public class VortexConfiguration {
      */
     @Bean(name = "sdc")
     @ConditionalOnMissingBean(name = "sdc")
-    public Router<ServerRequest, ServerResponse> sdc(RestExecutor executor) {
+    public Router<ServerRequest, ServerResponse> sdc(SdcExecutor executor) {
         return new SdcRouter(executor);
     }
 
@@ -517,6 +518,17 @@ public class VortexConfiguration {
     @ConditionalOnMissingBean(RestExecutor.class)
     public RestExecutor restExecutor() {
         return new RestExecutor();
+    }
+
+    /**
+     * Provides the HTTP relay for the service discovery and configuration route.
+     *
+     * @return SDC executor
+     */
+    @Bean
+    @ConditionalOnMissingBean(SdcExecutor.class)
+    public SdcExecutor sdcExecutor() {
+        return new SdcExecutor();
     }
 
     /**

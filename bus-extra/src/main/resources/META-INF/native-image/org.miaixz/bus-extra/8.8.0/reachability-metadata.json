@@ -4158,6 +4158,15 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.extra.json.provider.FastJsonProvider$DiscardingReader",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.extra.json.provider.GsonProvider",
       "methods": [
         {

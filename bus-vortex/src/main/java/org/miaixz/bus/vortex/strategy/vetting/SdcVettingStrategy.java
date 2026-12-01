@@ -19,27 +19,12 @@
 */
 package org.miaixz.bus.vortex.strategy.vetting;
 
-import java.util.List;
-import java.util.Set;
-
-import org.springframework.http.HttpMethod;
-import org.springframework.web.server.MethodNotAllowedException;
-import org.springframework.web.server.ServerWebExchange;
-import org.springframework.web.server.UnsupportedMediaTypeStatusException;
-
 import org.miaixz.bus.core.Order;
-import org.miaixz.bus.core.lang.Normal;
-import org.miaixz.bus.core.net.Http;
-import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.vortex.Args;
-import org.miaixz.bus.vortex.Context;
 import org.miaixz.bus.vortex.strategy.VettingStrategy;
-import org.miaixz.bus.vortex.strategy.request.SdcRequestStrategy.Input;
-
-import reactor.core.publisher.Mono;
 
 /**
- * Validates public SDC requests before credential qualification.
+ * Applies common gateway request validation to SDC routes.
  *
  * @author Kimi Liu
  */
@@ -54,42 +39,6 @@ public class SdcVettingStrategy extends VettingStrategy {
     @Override
     public Integer protocol() {
         return Args.ROUTE_SDC;
-    }
-
-    /**
-     * Validates the SDC request method and content type before applying shared validation.
-     * <p>
-     * POST requests accept JSON and form data. GET requests retain valueless selectors for route and configuration
-     * queries.
-     *
-     * @param exchange prepared SDC exchange
-     * @param context  shared gateway request context
-     * @return completion of SDC and shared request validation
-     */
-    @Override
-    protected Mono<Void> validateAndEnrich(ServerWebExchange exchange, Context context) {
-        return Mono.deferContextual(view -> {
-            Input input = view.get(Input.class);
-            Http.Method method = context.getHttpMethod();
-            if (method != Http.Method.GET && method != Http.Method.POST) {
-                return Mono.error(
-                        new MethodNotAllowedException(HttpMethod.valueOf(method.value()),
-                                Set.of(HttpMethod.GET, HttpMethod.POST)));
-            }
-            boolean form = input.contentType() != null
-                    && input.contentType().startsWith(MediaType.APPLICATION_FORM_URLENCODED);
-            if (method == Http.Method.POST && !MediaType.isJson(input.contentType()) && !form) {
-                return Mono.error(new UnsupportedMediaTypeStatusException("SDC POST requires JSON or form data"));
-            }
-            if (method == Http.Method.GET) {
-                for (String selector : List.of("routes", "configs")) {
-                    if (input.queryNames().contains(selector)) {
-                        context.getParameters().putIfAbsent(selector, Normal.EMPTY);
-                    }
-                }
-            }
-            return super.validateAndEnrich(exchange, context);
-        });
     }
 
 }

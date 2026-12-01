@@ -10365,6 +10365,11 @@
     },
     {
       "type": "org.miaixz.bus.core.lang.Optional",
+      "fields": [
+        {
+          "name": "value"
+        }
+      ],
       "methods": [
         {
           "name": "<init>",

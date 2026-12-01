@@ -19,8 +19,12 @@
 */
 package org.miaixz.bus.extra.json;
 
+import java.lang.reflect.Array;
 import java.lang.reflect.Type;
+import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -146,21 +150,122 @@ public class JsonKit {
     /**
      * Converts one provider-supported Java value into the implementation-neutral JSON value model.
      * <p>
-     * Conversion deliberately crosses the existing provider serialization boundary so maps, records, collections,
-     * arrays, enums, temporal values, numbers, booleans, strings, and JSON null retain the same semantics as every
-     * other {@code JsonKit} operation. No provider-specific tree type escapes this method.
+     * JSON values, string-keyed maps, collections, arrays and scalars are converted directly. Java objects with no
+     * direct JSON representation, such as beans and temporal values, use the selected provider's object mapping.
      * </p>
      *
      * @param value provider-supported Java value, including {@code null}
      * @return immutable implementation-neutral JSON value
-     * @throws ValidateException if the selected provider returns no JSON document
+     * @throws ValidateException if a JSON container has a cycle, a number is invalid, or the provider returns no
+     *                           document
      */
     public static JsonValue toValue(final Object value) {
-        final String json = toJsonString(value);
+        return toValue(value, new IdentityHashMap<>());
+    }
+
+    /**
+     * Converts a value while tracking only its current container ancestry, allowing shared children in a JSON tree.
+     *
+     * @param value   source value
+     * @param parents containers currently being converted
+     * @return provider-neutral JSON value
+     */
+    private static JsonValue toValue(final Object value, final IdentityHashMap<Object, Boolean> parents) {
+        return switch (value) {
+            case null -> JsonValue.NullValue.instance();
+            case JsonValue json -> json;
+            case String string -> new JsonValue.StringValue(string);
+            case Character character -> new JsonValue.StringValue(character.toString());
+            case Boolean flag -> new JsonValue.BooleanValue(flag);
+            case BigDecimal number -> new JsonValue.NumberValue(number);
+            case Number number -> numberValue(number);
+            case Map<?, ?> map -> {
+                if (!map.keySet().stream().allMatch(String.class::isInstance)) {
+                    yield mappedValue(map);
+                }
+                enterContainer(map, parents);
+                try {
+                    final Map<String, JsonValue> members = new LinkedHashMap<>();
+                    map.forEach((name, member) -> members.put((String) name, toValue(member, parents)));
+                    yield new JsonValue.ObjectValue(members);
+                } finally {
+                    parents.remove(map);
+                }
+            }
+            case Collection<?> collection -> {
+                enterContainer(collection, parents);
+                try {
+                    final List<JsonValue> elements = new ArrayList<>(collection.size());
+                    collection.forEach(element -> elements.add(toValue(element, parents)));
+                    yield new JsonValue.ArrayValue(elements);
+                } finally {
+                    parents.remove(collection);
+                }
+            }
+            default -> value.getClass().isArray() ? arrayValue(value, parents) : mappedValue(value);
+        };
+    }
+
+    /**
+     * Converts a Java number from its decimal representation without first narrowing it to binary floating point.
+     *
+     * @param number source number
+     * @return JSON number with the value represented by the Java number
+     */
+    private static JsonValue.NumberValue numberValue(final Number number) {
+        try {
+            return new JsonValue.NumberValue(new BigDecimal(number.toString()));
+        } catch (NumberFormatException invalid) {
+            throw new ValidateException("Java number has no finite JSON decimal representation");
+        }
+    }
+
+    /**
+     * Converts primitive or reference array elements in their declared order.
+     *
+     * @param array   source Java array
+     * @param parents containers currently being converted
+     * @return immutable JSON array
+     */
+    private static JsonValue.ArrayValue arrayValue(final Object array, final IdentityHashMap<Object, Boolean> parents) {
+        enterContainer(array, parents);
+        try {
+            final int length = Array.getLength(array);
+            final List<JsonValue> elements = new ArrayList<>(length);
+            for (int index = 0; index < length; index++) {
+                elements.add(toValue(Array.get(array, index), parents));
+            }
+            return new JsonValue.ArrayValue(elements);
+        } finally {
+            parents.remove(array);
+        }
+    }
+
+    /**
+     * Rejects a repeat of the same container in its own ancestry.
+     *
+     * @param container source container to enter
+     * @param parents   containers currently being converted
+     */
+    private static void enterContainer(final Object container, final IdentityHashMap<Object, Boolean> parents) {
+        if (parents.putIfAbsent(container, Boolean.TRUE) != null) {
+            throw new ValidateException("Java container contains a cycle");
+        }
+    }
+
+    /**
+     * Converts a provider-mapped object using its existing serialization rules.
+     *
+     * @param value source object
+     * @return immutable JSON value
+     */
+    private static JsonValue mappedValue(final Object value) {
+        final JsonProvider provider = getProvider();
+        final String json = provider.toJsonString(value);
         if (json == null) {
             throw new ValidateException("JSON provider returned no serialized value");
         }
-        return readValue(json.getBytes(Charset.UTF_8));
+        return provider.readValue(json.getBytes(Charset.UTF_8));
     }
 
     /**
@@ -199,18 +304,14 @@ public class JsonKit {
      * @param values Java map whose keys become exact JSON member names
      * @return immutable implementation-neutral JSON object
      * @throws IllegalArgumentException if the map, a key, or a converted member is invalid
-     * @throws ValidateException        if the provider does not produce a JSON object
+     * @throws ValidateException        if a member cannot be converted to JSON
      */
     public static JsonValue.ObjectValue toObject(final Map<String, ?> values) {
         Assert.notNull(values, "JSON object source map must not be null");
-        for (String name : values.keySet()) {
-            Assert.notNull(name, "JSON object member name must not be null");
+        for (Object name : values.keySet()) {
+            Assert.isTrue(name instanceof String, "JSON object member name must be a string");
         }
-        final JsonValue converted = toValue(values);
-        if (!(converted instanceof JsonValue.ObjectValue object)) {
-            throw new ValidateException("JSON source map must produce an object value");
-        }
-        return object;
+        return (JsonValue.ObjectValue) toValue(values);
     }
 
     /**

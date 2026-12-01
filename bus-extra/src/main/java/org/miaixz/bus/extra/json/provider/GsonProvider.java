@@ -21,10 +21,12 @@ package org.miaixz.bus.extra.json.provider;
 
 import java.io.IOException;
 import java.io.StringReader;
+import java.lang.reflect.Modifier;
 import java.lang.reflect.Type;
 import java.util.*;
 
 import com.google.gson.*;
+import com.google.gson.annotations.SerializedName;
 import com.google.gson.reflect.TypeToken;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
@@ -33,6 +35,9 @@ import com.google.gson.stream.JsonWriter;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.core.xyz.BeanKit;
+import org.miaixz.bus.core.xyz.FieldKit;
+import org.miaixz.bus.extra.json.JsonAnnotationFilter;
+import org.miaixz.bus.extra.json.JsonFieldPolicy;
 import org.miaixz.bus.extra.json.JsonPropertyFilter;
 import org.miaixz.bus.extra.json.JsonValue;
 import org.miaixz.bus.extra.json.JsonWriteOptions;
@@ -60,27 +65,56 @@ public class GsonProvider extends AbstractJsonProvider {
     private final Gson valueGson;
 
     /**
-     * Creates a provider with Bus-compatible map and mixed-array adapters.
+     * Reflective property visibility for each record class under this provider's configured Gson rules.
+     */
+    private final ClassValue<RecordMembers> recordMembers = new ClassValue<>() {
+
+        /**
+         * Captures fields left visible by the configured policies without inspecting their values or binding their
+         * types.
+         *
+         * @param type public record class
+         * @return input and output component names
+         */
+        @Override
+        protected RecordMembers computeValue(Class<?> type) {
+            Set<String> input = new HashSet<>();
+            Set<String> output = new HashSet<>();
+            gson.newBuilder().addSerializationExclusionStrategy(new RecordFieldCollector(type, output))
+                    .addDeserializationExclusionStrategy(new RecordFieldCollector(type, input)).create()
+                    .getAdapter(type);
+            return new RecordMembers(Set.copyOf(input), Set.copyOf(output));
+        }
+
+    };
+
+    /**
+     * Creates a provider with the default Bus Gson configuration.
      */
     public GsonProvider() {
         this(createDefaultGson());
     }
 
     /**
-     * Creates a provider backed by an application-configured Gson instance.
+     * Creates a provider that derives a Gson engine with Bus field exclusions and exact decimal binding for untyped
+     * numbers. Other supplied adapters and settings remain available to the derived engine.
      *
      * @param gson non-null Gson engine whose registered adapters remain available to legacy object mapping
      * @throws NullPointerException if the Gson engine is {@code null}
      */
     public GsonProvider(Gson gson) {
-        this.gson = Objects.requireNonNull(gson, "gson");
-        this.valueGson = gson.newBuilder().serializeNulls().create();
+        var exclusions = new FieldExclusions();
+        this.gson = Objects.requireNonNull(gson, "gson").newBuilder()
+                .setObjectToNumberStrategy(ToNumberPolicy.BIG_DECIMAL)
+                .setNumberToNumberStrategy(ToNumberPolicy.BIG_DECIMAL).addSerializationExclusionStrategy(exclusions)
+                .addDeserializationExclusionStrategy(exclusions).create();
+        this.valueGson = this.gson.newBuilder().serializeNulls().create();
     }
 
     /**
      * Creates the standalone default Gson engine used when the application does not provide a configured Gson bean.
      *
-     * @return Gson engine with Bus-compatible map and list adapters
+     * @return Gson engine with the legacy Bus map adapter
      */
     private static Gson createDefaultGson() {
         return new GsonBuilder()
@@ -104,53 +138,129 @@ public class GsonProvider extends AbstractJsonProvider {
                             }
                             return map;
                         })
-                // Custom deserializer for List to handle mixed-type arrays.
-                .registerTypeAdapter(new TypeToken<List<Object>>() {
-                }.getType(),
-                        // Custom JSON deserializer for List objects. This deserializer handles mixed-type arrays by
-                        // processing JSON objects and primitives appropriately, extracting all entries from nested JSON
-                        // objects.
-                        (JsonDeserializer<List<Object>>) (jsonElement, type, jsonDeserializationContext) -> {
-                            List<Object> list = new LinkedList<>();
-                            JsonArray jsonArray = jsonElement.getAsJsonArray();
-                            for (int i = 0; i < jsonArray.size(); i++) {
-                                if (jsonArray.get(i).isJsonObject()) {
-                                    JsonObject jsonObject = jsonArray.get(i).getAsJsonObject();
-                                    Set<Map.Entry<String, JsonElement>> entrySet = jsonObject.entrySet();
-                                    list.addAll(entrySet);
-                                } else if (jsonArray.get(i).isJsonPrimitive()) {
-                                    list.add(jsonArray.get(i));
-                                }
-                            }
-                            return list;
-                        })
                 .create();
+    }
+
+    /**
+     * Resolves Java component names accepted by Gson's deserialization policy.
+     *
+     * @param type record class
+     * @return record components accepted on input
+     */
+    @Override
+    public Set<String> recordInputMembers(Class<? extends Record> type) {
+        return recordMembers.get(type).input();
+    }
+
+    /**
+     * Resolves Java component names visible to Gson's serialization policy.
+     *
+     * @param type record class
+     * @return record components visible on output
+     */
+    @Override
+    public Set<String> recordOutputMembers(Class<? extends Record> type) {
+        return recordMembers.get(type).output();
+    }
+
+    /**
+     * Captures the configured member visibility separately for each direction.
+     *
+     * @param input  component names accepted on input
+     * @param output component names visible on output
+     */
+    private record RecordMembers(Set<String> input, Set<String> output) {
+    }
+
+    /**
+     * Runs after Gson's configured exclusions in the inspection adapter and records remaining fields.
+     *
+     * @param owner record class being inspected
+     * @param names destination for visible component names
+     */
+    private record RecordFieldCollector(Class<?> owner, Set<String> names) implements ExclusionStrategy {
+
+        /**
+         * Records a visible field and prevents the inspection adapter from resolving its value type.
+         *
+         * @param field a field remaining after the configured strategy
+         * @return always true to stop inspection at property metadata
+         */
+        @Override
+        public boolean shouldSkipField(FieldAttributes field) {
+            if (field.getDeclaringClass() == owner) {
+                names.add(field.getName());
+            }
+            return true;
+        }
+
+        /**
+         * Leaves class-level exclusions to the configured strategies.
+         *
+         * @param type inspected class
+         * @return false
+         */
+        @Override
+        public boolean shouldSkipClass(Class<?> type) {
+            return false;
+        }
+
     }
 
     /**
      * Filters the direct properties of a Gson JSON object using values read from the original source object. Nested
      * objects are handled by their own wrapped adapters.
      *
-     * @param source  original source value
-     * @param tree    serialized JSON tree
-     * @param options serialization options
+     * @param source        original source value
+     * @param tree          serialized JSON tree
+     * @param options       serialization options
+     * @param propertyNames Java names indexed by their serialized member names
      */
-    private static void filterObject(Object source, JsonElement tree, JsonWriteOptions options) {
+    private static void filterObject(
+            Object source,
+            JsonElement tree,
+            JsonWriteOptions options,
+            Map<String, String> propertyNames) {
         if (source == null || !tree.isJsonObject()) {
             return;
         }
         Iterator<Map.Entry<String, JsonElement>> entries = tree.getAsJsonObject().entrySet().iterator();
         while (entries.hasNext()) {
             Map.Entry<String, JsonElement> entry = entries.next();
-            if (!options.writeNulls() && entry.getValue().isJsonNull()) {
+            if (!options.writesNullProperty(source) && entry.getValue().isJsonNull()) {
                 entries.remove();
                 continue;
             }
-            Object propertyValue = options.hasPropertyFilter() ? BeanKit.getFieldValue(source, entry.getKey()) : null;
-            if (!options.propertyFilter().accept(source, entry.getKey(), propertyValue)) {
+            String wireName = entry.getKey();
+            String property = propertyNames.getOrDefault(wireName, wireName);
+            Object propertyValue = options.hasPropertyFilter() ? BeanKit.getFieldValue(source, property) : null;
+            if (!JsonAnnotationFilter.of(options.propertyFilter()).accept(source, property, wireName, propertyValue)) {
                 entries.remove();
             }
         }
+    }
+
+    /**
+     * Resolves ordinary Gson field names, including explicit names and the configured naming strategy.
+     *
+     * @param gson configured engine
+     * @param type adapted class
+     * @return Java property names indexed by wire name
+     */
+    private static Map<String, String> propertyNames(Gson gson, Class<?> type) {
+        if (type.isPrimitive() || type.isArray() || type.getPackageName().startsWith("java.")) {
+            return Map.of();
+        }
+        Map<String, String> names = new HashMap<>();
+        for (var field : FieldKit.getFields(type)) {
+            if (Modifier.isStatic(field.getModifiers()) || field.isSynthetic() || JsonFieldPolicy.excludes(field)) {
+                continue;
+            }
+            SerializedName annotation = field.getAnnotation(SerializedName.class);
+            String wireName = annotation == null ? gson.fieldNamingStrategy().translateName(field) : annotation.value();
+            names.putIfAbsent(wireName, field.getName());
+        }
+        return names;
     }
 
     /**
@@ -179,8 +289,8 @@ public class GsonProvider extends AbstractJsonProvider {
                 throw new JsonSyntaxException("JSON document contains trailing data");
             }
             return fromGsonElement(element);
-        } catch (IOException | JsonParseException | IllegalStateException | NumberFormatException cause) {
-            throw new InternalException("Gson cannot parse the RFC 8259 document", cause);
+        } catch (IOException | JsonParseException | IllegalStateException | NumberFormatException failure) {
+            throw new InternalException("Gson cannot parse the RFC 8259 document");
         }
     }
 
@@ -315,7 +425,7 @@ public class GsonProvider extends AbstractJsonProvider {
     public byte[] write(Object object, JsonWriteOptions options) {
         JsonWriteOptions resolved = options == null ? JsonWriteOptions.defaults() : options;
         GsonBuilder builder = gson.newBuilder().registerTypeAdapterFactory(new FilteringTypeAdapterFactory(resolved));
-        if (resolved.writeNulls()) {
+        if (resolved.writeMapNulls()) {
             builder.serializeNulls();
         }
         if (resolved.dateFormat() != null) {
@@ -473,6 +583,37 @@ public class GsonProvider extends AbstractJsonProvider {
     }
 
     /**
+     * Applies Bus field exclusions while Gson discovers read and write adapters.
+     *
+     * @author Kimi Liu
+     */
+    private static final class FieldExclusions implements ExclusionStrategy {
+
+        /**
+         * Excludes a transient field before Gson constructs its read or write adapter.
+         *
+         * @param field field metadata supplied by Gson
+         * @return whether the field is excluded from object mapping
+         */
+        @Override
+        public boolean shouldSkipField(FieldAttributes field) {
+            return JsonFieldPolicy.excludes(field.getDeclaringClass(), field.getName());
+        }
+
+        /**
+         * Leaves type selection to Gson and any independently configured class strategies.
+         *
+         * @param type class being considered by Gson
+         * @return {@code false} because this strategy deals with fields
+         */
+        @Override
+        public boolean shouldSkipClass(Class<?> type) {
+            return false;
+        }
+
+    }
+
+    /**
      * Wraps Gson serialization adapters so shared null and property-filtering options are applied without replacing
      * application-configured adapters.
      */
@@ -503,6 +644,7 @@ public class GsonProvider extends AbstractJsonProvider {
         @Override
         public <T> TypeAdapter<T> create(Gson gson, TypeToken<T> type) {
             TypeAdapter<T> delegate = gson.getDelegateAdapter(this, type);
+            Map<String, String> propertyNames = propertyNames(gson, type.getRawType());
             return new TypeAdapter<>() {
 
                 /**
@@ -514,7 +656,7 @@ public class GsonProvider extends AbstractJsonProvider {
                 @Override
                 public void write(JsonWriter output, T value) {
                     JsonElement tree = delegate.toJsonTree(value);
-                    filterObject(value, tree, options);
+                    filterObject(value, tree, options, propertyNames);
                     gson.toJson(tree, output);
                 }
 

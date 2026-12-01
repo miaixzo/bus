@@ -44,4 +44,11 @@ public @interface EnableCortex {
      */
     boolean registry() default true;
 
+    /**
+     * Indicates that the application hosts the registry and skips the client startup configuration fetch.
+     *
+     * @return whether the application hosts the registry
+     */
+    boolean server() default false;
+
 }

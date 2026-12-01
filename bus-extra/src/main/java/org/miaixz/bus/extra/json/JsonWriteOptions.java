@@ -19,17 +19,20 @@
 */
 package org.miaixz.bus.extra.json;
 
+import java.util.Map;
 import java.util.Objects;
 
 /**
  * Immutable, framework-independent options for JSON serialization.
  *
  * @param dateFormat     optional legacy date format; blank means provider default
- * @param writeNulls     whether null-valued properties should be written
+ * @param writeNulls     whether all null-valued properties should be written
  * @param propertyFilter annotation-aware callback controlling property inclusion
+ * @param writeMapNulls  whether explicit null entries in maps should be written
  * @author Kimi Liu
  */
-public record JsonWriteOptions(String dateFormat, boolean writeNulls, JsonPropertyFilter propertyFilter) {
+public record JsonWriteOptions(String dateFormat, boolean writeNulls, JsonPropertyFilter propertyFilter,
+        boolean writeMapNulls) {
 
     /**
      * Creates validated write options.
@@ -37,10 +40,33 @@ public record JsonWriteOptions(String dateFormat, boolean writeNulls, JsonProper
      * @param dateFormat     optional legacy date format
      * @param writeNulls     whether null-valued properties should be written
      * @param propertyFilter caller-supplied callback; automatically decorated with mandatory Bus annotation rules
+     * @param writeMapNulls  whether explicit null entries in maps should be written
      */
     public JsonWriteOptions {
         dateFormat = dateFormat == null || dateFormat.isBlank() ? null : dateFormat;
         propertyFilter = JsonAnnotationFilter.of(Objects.requireNonNull(propertyFilter, "propertyFilter"));
+        writeMapNulls |= writeNulls;
+    }
+
+    /**
+     * Creates options with the same null policy for Java properties and map entries.
+     *
+     * @param dateFormat     optional legacy date format
+     * @param writeNulls     whether null values should be written
+     * @param propertyFilter caller-supplied property callback
+     */
+    public JsonWriteOptions(String dateFormat, boolean writeNulls, JsonPropertyFilter propertyFilter) {
+        this(dateFormat, writeNulls, propertyFilter, writeNulls);
+    }
+
+    /**
+     * Tests the null policy for a property on the supplied owner.
+     *
+     * @param owner object or map containing the property
+     * @return whether to write the null value
+     */
+    public boolean writesNullProperty(Object owner) {
+        return writeNulls || writeMapNulls && owner instanceof Map<?, ?>;
     }
 
     /**

@@ -22,8 +22,12 @@ package org.miaixz.bus.vortex;
 import java.io.Serial;
 import java.net.URI;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 
+import lombok.AccessLevel;
 import lombok.Getter;
 
 import org.springframework.http.codec.multipart.Part;
@@ -34,6 +38,8 @@ import org.miaixz.bus.core.basic.entity.Tracer;
 import org.miaixz.bus.core.center.function.BiFunctionX;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.cortex.Assets;
+import org.miaixz.bus.extra.json.JsonKit;
+import org.miaixz.bus.extra.json.JsonValue;
 import org.miaixz.bus.vortex.filter.PrimaryFilter;
 import org.miaixz.bus.vortex.handler.ErrorsHandler;
 import org.miaixz.bus.vortex.magic.Parameter;
@@ -85,6 +91,25 @@ public class Context extends Tracer {
      * Controlled business-parameter storage. External callers only see read-only views and sanitized snapshots.
      */
     private Parameter parameters = new Parameter();
+
+    /**
+     * Original business JSON, including members omitted by the normalized routing parameter view.
+     */
+    @Getter(AccessLevel.NONE)
+    private transient JsonValue.ObjectValue jsonRequestBody;
+
+    /**
+     * Normalized parameter values at JSON request parsing time, used to detect later gateway edits.
+     */
+    @Getter(AccessLevel.NONE)
+    private transient JsonValue.ObjectValue initialJsonParameters;
+
+    /**
+     * Pairs the original normalized map instances with their immutable snapshots so that an in-place edit can be
+     * distinguished from replacing an entire object.
+     */
+    @Getter(AccessLevel.NONE)
+    private transient Map<Map<?, ?>, JsonValue.ObjectValue> initialJsonObjects;
 
     /**
      * Controlled query-parameter storage. External callers only see read-only sanitized views.
@@ -261,6 +286,97 @@ public class Context extends Tracer {
      */
     public Map<String, Object> getParameters() {
         return this.parameters;
+    }
+
+    /**
+     * Captures exact business JSON and derives the separately normalized request parameters.
+     *
+     * @param body parsed JSON object
+     */
+    public void captureJsonRequestBody(JsonValue.ObjectValue body) {
+        this.jsonRequestBody = Objects.requireNonNull(body, "body");
+        body.values().forEach((name, value) -> parameters.put(name, JsonKit.toJavaValue(value)));
+        this.initialJsonParameters = JsonKit.toObject(parameters);
+        this.initialJsonObjects = new IdentityHashMap<>();
+        indexJsonObjects(parameters, initialJsonParameters);
+    }
+
+    /**
+     * Applies the gateway's parameter removals and updates to the original JSON object. Unchanged business values
+     * retain their structure, including explicit nulls and values that normalization intentionally omitted from the
+     * routing parameter view.
+     *
+     * @return downstream JSON object, or null when the body used a different request format
+     */
+    public JsonValue.ObjectValue forwardJsonRequestBody() {
+        if (jsonRequestBody == null) {
+            return null;
+        }
+        Map<String, JsonValue> forwarded = mergeJsonObject(
+                jsonRequestBody,
+                initialJsonParameters,
+                parameters,
+                JsonKit.toObject(parameters));
+        forwarded.keySet().removeIf(Args::isForwardingControlParameter);
+        return new JsonValue.ObjectValue(forwarded);
+    }
+
+    /**
+     * Records normalized maps at their initial object locations without retaining mutable values as snapshots.
+     *
+     * @param map      normalized Java map
+     * @param snapshot immutable projection of the map
+     */
+    private void indexJsonObjects(Map<?, ?> map, JsonValue.ObjectValue snapshot) {
+        initialJsonObjects.put(map, snapshot);
+        snapshot.values().forEach((name, value) -> {
+            if (value instanceof JsonValue.ObjectValue object && map.get(name) instanceof Map<?, ?> child) {
+                indexJsonObjects(child, object);
+            }
+        });
+    }
+
+    /**
+     * Merges edits to one normalized object into its exact request value. A different map instance replaces the whole
+     * member, while edits to the existing map preserve untouched JSON siblings.
+     *
+     * @param source  original business object
+     * @param initial initial normalized object
+     * @param live    current Java map
+     * @param updated current normalized object
+     * @return ordered merged members
+     */
+    private Map<String, JsonValue> mergeJsonObject(
+            JsonValue.ObjectValue source,
+            JsonValue.ObjectValue initial,
+            Map<?, ?> live,
+            JsonValue.ObjectValue updated) {
+        Map<String, JsonValue> forwarded = new LinkedHashMap<>(source.values());
+        Map<String, JsonValue> original = initial.values();
+        Map<String, JsonValue> current = updated.values();
+        original.keySet().forEach(name -> {
+            if (!current.containsKey(name)) {
+                forwarded.remove(name);
+            }
+        });
+        current.forEach((name, value) -> {
+            JsonValue submitted = forwarded.get(name);
+            JsonValue prior = original.get(name);
+            if (value instanceof JsonValue.ObjectValue object && submitted instanceof JsonValue.ObjectValue sourceObject
+                    && prior instanceof JsonValue.ObjectValue initialObject
+                    && live.get(name) instanceof Map<?, ?> map) {
+                if (initialJsonObjects.get(map) != initialObject) {
+                    forwarded.put(name, object);
+                } else if (!object.equals(initialObject)) {
+                    forwarded.put(
+                            name,
+                            new JsonValue.ObjectValue(mergeJsonObject(sourceObject, initialObject, map, object)));
+                }
+            } else if (submitted == null || !Objects.equals(value, prior)) {
+                forwarded.put(name, value);
+            }
+        });
+        return forwarded;
     }
 
     /**

@@ -63,9 +63,9 @@ public class JsonMessageValueConverter extends AbstractGenericHttpMessageConvert
     private final JsonReadOptions readOptions;
 
     /**
-     * Response serialization options with application property filtering.
+     * Omits null bean properties while retaining explicitly present null-valued map entries.
      */
-    private final JsonWriteOptions writeOptions = new JsonWriteOptions(null, false, JsonPropertyFilter.always());
+    private final JsonWriteOptions writeOptions = new JsonWriteOptions(null, false, JsonPropertyFilter.always(), true);
 
     /**
      * Creates a JSON converter with the framework's default target type policy.

@@ -28,8 +28,6 @@ import java.security.GeneralSecurityException;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.time.Duration;
-import java.util.Arrays;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
@@ -38,11 +36,10 @@ import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLException;
 import javax.net.ssl.TrustManager;
 
-import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.TimeoutException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
-import org.miaixz.bus.cortex.setting.secret.SealingSecretCodec;
+import org.miaixz.bus.cortex.registry.RegistryManifest;
 import org.miaixz.bus.extra.json.JsonKit;
 import org.miaixz.bus.fabric.Context;
 import org.miaixz.bus.fabric.Fabric;
@@ -90,13 +87,30 @@ public class CortexFetcher {
      */
     private final String credential;
     /**
-     * Deployment secret used to derive the application delivery key.
-     */
-    private final String secret;
-    /**
      * Optional PEM trust file for the gateway connection.
      */
     private final Path caFile;
+
+    /**
+     * Declared wire fields used for this application's startup configuration protocol.
+     */
+    private final Wire wire;
+
+    /**
+     * Supplies the query and response field names for a deployment's configuration endpoint.
+     *
+     * @param application    application identity field shared by request and response
+     * @param selector       optional configuration query selector
+     * @param selection      value for the optional selector
+     * @param configurations response field containing configuration nodes
+     * @param status         response status field
+     * @param success        expected successful status
+     * @param data           response payload field
+     * @param nodes          configuration node field declarations
+     */
+    record Wire(String application, String selector, String selection, String configurations, String status,
+            String success, String data, RegistryManifest.NodeFields nodes) {
+    }
 
     /**
      * Creates a fetcher for one registered application.
@@ -104,40 +118,39 @@ public class CortexFetcher {
      * @param endpoint   validated HTTPS registration URL
      * @param app        application code
      * @param credential application reader credential
-     * @param secret     deployment secret used for configuration delivery
      * @param caFile     PEM trust file, or {@code null} to use the default trust roots
+     * @param wire       deployment wire fields
      */
-    CortexFetcher(URI endpoint, String app, String credential, String secret, Path caFile) {
+    CortexFetcher(URI endpoint, String app, String credential, Path caFile, Wire wire) {
         this.endpoint = endpoint;
         this.app = app;
         this.credential = credential;
-        this.secret = secret;
         this.caFile = caFile;
+        this.wire = wire;
     }
 
     /**
-     * Represents one validated release or a status that permits file fallback.
+     * Represents the validated published configuration or the reason it could not be obtained.
      *
-     * @param revision    release identifier, or {@code null} when unavailable
      * @param configs     decoded JSON objects by configuration code, empty when unavailable
-     * @param unavailable fallback reason, or {@code null} when a release was read
+     * @param unavailable unavailability reason, or {@code null} when the published configuration was read
      */
-    record Snapshot(String revision, Map<String, Object> configs, String unavailable) {
+    record Snapshot(Map<String, Map<String, Object>> configs, String unavailable) {
 
         /**
-         * Creates a result that permits the caller to read its fallback file.
+         * Creates a result with no available publication.
          *
          * @param reason stable reason code for startup diagnostics
          * @return unavailable snapshot result
          */
         static Snapshot unavailable(String reason) {
-            return new Snapshot(null, Map.of(), reason);
+            return new Snapshot(Map.of(), reason);
         }
 
     }
 
     /**
-     * Fetches and decodes a stable release within the retry budget.
+     * Fetches the published configuration and retries eligible transport failures within the retry budget.
      *
      * @return the published snapshot or the reason it is temporarily unavailable
      * @throws IOException           if the gateway trust configuration cannot be loaded
@@ -175,11 +188,11 @@ public class CortexFetcher {
     }
 
     /**
-     * Requests configuration using the remaining budget and a nonce unique to this attempt.
+     * Requests the latest published configuration within the remaining time budget.
      *
      * @param context  Fabric context for the fetch
      * @param deadline monotonic deadline in nanoseconds
-     * @return decoded result, or {@code null} when there is no time left or the gateway reports a transient failure
+     * @return the configuration or an unavailable result, or {@code null} when the request budget is exhausted
      * @throws IllegalStateException if the gateway rejects the request or returns an invalid response
      */
     private Snapshot request(Context context, long deadline) {
@@ -190,78 +203,27 @@ public class CortexFetcher {
         Duration call = Duration.ofNanos(Math.min(remaining, Duration.ofSeconds(4).toNanos()));
         Timeout timeout = Timeout.builder().call(call).connect(shorter(call, Duration.ofSeconds(1)))
                 .read(shorter(call, Duration.ofSeconds(3))).build();
-        String nonce = SealingSecretCodec.nonce();
-        try (var response = Fabric.http(context).get(endpoint.toASCIIString()).query("app_id", app)
-                .query("configs", "all").header(Http.Header.ACCEPT, MediaType.APPLICATION_VND_MIAIXZ_JSON)
-                .header("Authorization", "Bearer " + credential).header(SealingSecretCodec.NONCE, nonce)
-                .retryPolicy(RETRY).timeout(timeout).execute()) {
-            int status = response.code();
-            if (status == 502 || status == 503 || status == 504) {
-                return null;
-            }
-            if (status != 200 && status != 404) {
-                throw new IllegalStateException(
-                        "SDC refused the startup request (HTTP " + status + Symbol.PARENTHESE_RIGHT);
-            }
-            String media = response.headers().get(Http.Header.CONTENT_TYPE);
-            if (media == null || !MediaType.APPLICATION_VND_MIAIXZ_JSON
-                    .equalsIgnoreCase(media.split(Symbol.SEMICOLON, 2)[0].strip())) {
-                throw new IllegalStateException("Invalid SDC startup response media type");
-            }
-            Map<?, ?> envelope = object(response.bytes(SealingSecretCodec.MAX_BYTES));
-            Map<?, ?> payload = envelope.get("data") instanceof Map<?, ?> map ? map : Map.of();
-            String code = String.valueOf(envelope.get("code"));
-            if (!app.equals(payload.get("app_id"))) {
-                throw new IllegalStateException("SDC startup response has a different application");
-            }
-            if (SealingSecretCodec.NOT_PUBLISHED.equals(code) && (status == 200 || status == 404)) {
-                return Snapshot.unavailable(code);
-            }
-            if (status != 200 || !"0".equals(code)
-                    || !String.valueOf(SealingSecretCodec.SCHEMA).equals(String.valueOf(payload.get("config_schema")))
-                    || !(payload.get("config_revision") instanceof String revision)
-                    || !SealingSecretCodec.validCoordinate(revision)
-                    || !(payload.get("configs") instanceof Map<?, ?> configs) || configs.isEmpty()) {
-                throw new IllegalStateException("Invalid SDC startup response");
-            }
-            return new Snapshot(revision, decode(configs, revision, nonce), null);
+        var request = Fabric.http(context).get(endpoint.toASCIIString()).query(wire.application(), app)
+                .header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON).header("Authorization", "Bearer " + credential);
+        if (!wire.selector().isBlank()) {
+            request.query(wire.selector(), wire.selection());
         }
-    }
-
-    /**
-     * Authenticates and opens each sealed JSON item against the application, release, and nonce.
-     *
-     * @param configs  response items indexed by configuration code
-     * @param revision published release identifier
-     * @param nonce    request nonce bound to encrypted response items
-     * @return immutable map of decoded configuration items
-     * @throws IllegalStateException if an item cannot be authenticated or decoded
-     */
-    private Map<String, Object> decode(Map<?, ?> configs, String revision, String nonce) {
-        var values = new LinkedHashMap<String, Object>();
-        byte[] key = null;
-        try {
-            key = SealingSecretCodec.deliveryKey(secret, app);
-            for (var entry : configs.entrySet()) {
-                if (!(entry.getKey() instanceof String code) || !SealingSecretCodec.validCoordinate(code)
-                        || !(entry.getValue() instanceof String value) || !SealingSecretCodec.sealed(value)) {
-                    throw new IllegalStateException("Invalid SDC configuration item");
-                }
-                byte[] clear = new SealingSecretCodec(SealingSecretCodec.DELIVERY_KEY_ID, key, app, revision, code,
-                        nonce).open(value);
-                try {
-                    values.put(code, object(clear));
-                } finally {
-                    Arrays.fill(clear, (byte) 0);
-                }
+        try (var response = request.retryPolicy(RETRY).timeout(timeout).execute()) {
+            int status = response.code();
+            if (status == 502 || status == 503 || status == 504 || status == 404) {
+                return Snapshot.unavailable("HTTP_" + status);
             }
-            return Map.copyOf(values);
-        } catch (GeneralSecurityException | IllegalArgumentException failure) {
-            throw new IllegalStateException("SDC configuration could not be authenticated or decoded");
-        } finally {
-            if (key != null) {
-                Arrays.fill(key, (byte) 0);
+            if (status != 200) {
+                throw new IllegalStateException("Registry configuration request failed with HTTP " + status);
             }
+            Map<?, ?> envelope = object(response.bytes(RegistryManifest.MAXIMUM_BYTES));
+            if (!wire.success().equals(String.valueOf(envelope.get(wire.status())))
+                    || !(envelope.get(wire.data()) instanceof Map<?, ?> data)) {
+                throw new IllegalStateException("Invalid registry configuration response");
+            }
+            var nodes = RegistryManifest
+                    .configuration(data, app, wire.application(), wire.configurations(), wire.nodes());
+            return nodes.isEmpty() ? Snapshot.unavailable("EMPTY_CONFIGURATION") : new Snapshot(nodes, null);
         }
     }
 
@@ -277,7 +239,7 @@ public class CortexFetcher {
         if (caFile == null) {
             return TlsPolicy.of(TlsContext.defaults(), settings.build());
         }
-        if (!Files.isRegularFile(caFile) || Files.size(caFile) > SealingSecretCodec.MAX_BYTES) {
+        if (!Files.isRegularFile(caFile) || Files.size(caFile) > RegistryManifest.MAXIMUM_BYTES) {
             throw new IOException("Invalid SDC trust file");
         }
         try (var input = Files.newInputStream(caFile)) {

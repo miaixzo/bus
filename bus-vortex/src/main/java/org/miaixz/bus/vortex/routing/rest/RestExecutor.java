@@ -43,7 +43,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import org.miaixz.bus.auth.guard.SignValidator;
 import org.miaixz.bus.core.lang.Charset;
-import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.annotation.NonNull;
 import org.miaixz.bus.core.net.Http;
@@ -55,6 +54,7 @@ import org.miaixz.bus.errors.ComponentFailure;
 import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.errors.transport.reactive.ReactiveErrorHandler;
 import org.miaixz.bus.extra.json.JsonKit;
+import org.miaixz.bus.extra.json.JsonValue;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.*;
 import org.miaixz.bus.vortex.routing.Coordinator;
@@ -193,7 +193,7 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
                     || Boolean.TRUE.equals(request.exchange().getAttribute(Context.RAW_BODY_PASSTHROUGH_ATTRIBUTE))) {
                 return Mono.error(new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE));
             }
-            byte[] body = fixJsonEncoding(JsonKit.toJsonString(context.getParameters())).getBytes(Charset.UTF_8);
+            byte[] body = encodeJsonRequest(context, context.forwardJsonRequestBody());
             if (body.length > SignValidator.FORWARD_BODY_LIMIT)
                 return Mono.error(new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE));
             bodySpec.headers(headers -> {
@@ -315,21 +315,16 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
             return;
         }
 
-        Map<String, Object> params = context.getParameters();
-        if (!params.isEmpty()) {
-            String json = JsonKit.toJsonString(params);
-            String fixed = fixJsonEncoding(json);
-            byte[] body = fixed.getBytes(Charset.UTF_8);
-            int backslashCount = fixed.length() - fixed.replace(Symbol.BACKSLASH, Normal.EMPTY).length();
+        JsonValue.ObjectValue exactBody = context.forwardJsonRequestBody();
+        if (exactBody != null || !context.getParameters().isEmpty()) {
+            byte[] body = encodeJsonRequest(context, exactBody);
             Logger.debug(
                     true,
                     "Vortex",
-                    "JSON prepared: protocol=http, clientIp={}, method={}, path={}, event=HTTP_BEFORE_SEND, backslashes={}, chars={}, bytes={}",
+                    "JSON prepared: protocol=http, clientIp={}, method={}, path={}, event=HTTP_BEFORE_SEND, bytes={}",
                     ip,
                     method,
                     path,
-                    backslashCount,
-                    fixed.length(),
                     body.length);
 
             bodySpec.contentType(MediaType.APPLICATION_JSON).contentLength(body.length).bodyValue(body);
@@ -341,7 +336,7 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
                     ip,
                     method,
                     path,
-                    params.size());
+                    exactBody == null ? context.getParameters().size() : exactBody.values().size());
         } else {
             Logger.info(
                     true,
@@ -351,6 +346,19 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
                     method,
                     path);
         }
+    }
+
+    /**
+     * Serializes the outgoing JSON once, using the same representation for signing and forwarding.
+     *
+     * @param context   request context with the legacy parameter fallback
+     * @param exactBody merged JSON request object, when parsed from a JSON body
+     * @return downstream HTTP body bytes
+     */
+    private byte[] encodeJsonRequest(Context context, JsonValue.ObjectValue exactBody) {
+        return exactBody == null
+                ? fixJsonEncoding(JsonKit.toJsonString(context.getParameters())).getBytes(Charset.UTF_8)
+                : JsonKit.writeValue(exactBody);
     }
 
     /**

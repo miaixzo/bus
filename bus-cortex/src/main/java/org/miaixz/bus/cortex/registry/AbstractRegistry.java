@@ -39,7 +39,7 @@ import org.miaixz.bus.logger.Logger;
  * @param <T> registered asset type
  * @author Kimi Liu
  */
-public abstract class AbstractRegistry<T extends Assets> implements Registry<T> {
+public abstract class AbstractRegistry<T extends Assets> implements org.miaixz.bus.cortex.Registry<T> {
 
     /**
      * Shared CacheX backend for reading and writing entries.

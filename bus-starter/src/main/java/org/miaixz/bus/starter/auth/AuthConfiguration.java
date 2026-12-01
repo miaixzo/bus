@@ -25,7 +25,9 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -363,6 +365,13 @@ public class AuthConfiguration {
     static final class JwtSecretCondition implements Condition {
 
         /**
+         * Creates the condition used to decide whether to register the optional JWT service.
+         */
+        JwtSecretCondition() {
+            // No initialization required.
+        }
+
+        /**
          * Returns whether Spring contains an explicit JWT secret property.
          *
          * @param context  current condition context
@@ -386,21 +395,32 @@ public class AuthConfiguration {
     static class ServiceGuardConfig {
 
         /**
-         * Registers the service identity filter across all Servlet URL patterns when the service identity guard is
-         * enabled. The evaluator selects the policy for each path when inbound verification is enabled. With
-         * verification disabled, the filter still hides reserved identity headers.
+         * Creates the Servlet-only configuration that declares the service guard filter.
+         */
+        ServiceGuardConfig() {
+            // No initialization required.
+        }
+
+        /**
+         * Registers the service identity filter across all Servlet URL patterns when the guard is enabled or endpoint
+         * admission rules are present. The filter combines rules from environment properties and application beans. It
+         * hides reserved identity headers from downstream handlers, including when inbound verification is disabled.
          *
-         * @param identity    shared service identity evaluator
-         * @param environment configured endpoint policies and listener address
+         * @param identity          shared service identity evaluator
+         * @param environment       configured endpoint rules, guard switch, and listener address
+         * @param declaredAdmission endpoint admission rules declared as Spring beans
          * @return Servlet filter registration
+         * @throws IllegalStateException if multiple admission rules declare the same endpoint path
          */
         @Bean
         FilterRegistrationBean<ServiceGuardFilter> serviceGuardFilter(
                 GuardEvaluator identity,
-                Environment environment) {
-            var admission = Binder.get(environment)
+                Environment environment,
+                ObjectProvider<GuardConfig.Admission> declaredAdmission) {
+            var configured = Binder.get(environment)
                     .bind(GeniusBuilder.AUTH_GUARD + ".inbound.admission", Bindable.listOf(GuardConfig.Admission.class))
                     .orElseGet(java.util.List::of);
+            var admission = Stream.concat(configured.stream(), declaredAdmission.orderedStream()).toList();
             var registration = new FilterRegistrationBean<>(
                     new ServiceGuardFilter(identity, admission, environment.getProperty("server.address")));
             registration.setEnabled(

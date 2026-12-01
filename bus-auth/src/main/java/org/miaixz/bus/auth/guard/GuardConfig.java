@@ -388,14 +388,36 @@ public class GuardConfig {
      *
      * @param path                     exact context-relative request path
      * @param origins                  allowed original callers when forwarded identity is required
-     * @param directGetParameter       parameter that permits a direct caller on a GET request
-     * @param localReadWithoutIdentity whether that same GET may read from an exclusively loopback listener
+     * @param directGetParameter       selector for direct GET, or GET and HEAD when an application scope is declared
+     * @param localReadWithoutIdentity whether that read may run without identity on an exclusively loopback listener
+     * @param application              optional binding of an application field to the verified caller
      */
     public record Admission(String path, Set<String> origins, String directGetParameter,
-            boolean localReadWithoutIdentity) {
+            boolean localReadWithoutIdentity, ApplicationScope application) {
+
+        /**
+         * Creates an admission rule that uses the verified caller and optional direct GET selector.
+         *
+         * @param path                     exact context-relative request path
+         * @param origins                  allowed forwarded origins, or {@code null} for an empty allowlist
+         * @param directGetParameter       optional query parameter permitting direct GET requests
+         * @param localReadWithoutIdentity whether the selected GET may run anonymously on a loopback listener
+         * @throws IllegalArgumentException if the path is invalid or anonymous local reads lack a GET selector
+         */
+        public Admission(String path, Set<String> origins, String directGetParameter,
+                boolean localReadWithoutIdentity) {
+            this(path, origins, directGetParameter, localReadWithoutIdentity, null);
+        }
 
         /**
          * Creates an endpoint admission rule with an immutable origin allowlist.
+         *
+         * @param path                     exact context-relative request path
+         * @param origins                  allowed forwarded origins, or {@code null} for an empty allowlist
+         * @param directGetParameter       optional query parameter permitting direct GET requests
+         * @param localReadWithoutIdentity whether the selected GET may run anonymously on a loopback listener
+         * @param application              optional binding of an application field to the verified caller
+         * @throws IllegalArgumentException if the path is invalid or anonymous local reads lack a GET selector
          */
         public Admission {
             if (path == null || !path.startsWith(Symbol.SLASH)) {
@@ -411,8 +433,9 @@ public class GuardConfig {
          * Evaluates admission using only verified service identity or confirmed listener and peer addresses.
          *
          * @param caller     verified service caller, if any
-         * @param directRead whether the request matches the configured GET selector
-         * @param local      whether both endpoints belong to the exclusively loopback listener
+         * @param directRead whether the request qualifies for direct admission, or matches the loopback read selector
+         *                   when the caller is absent
+         * @param local      whether inbound verification is disabled and the listener and both endpoints are loopback
          * @return whether the request can enter the endpoint
          */
         public boolean admits(GuardEvaluator.Verified caller, boolean directRead, boolean local) {
@@ -421,6 +444,38 @@ public class GuardConfig {
             }
             return directRead && caller.origin() == null
                     || CallerValidator.matches(caller, Set.of(), origins, !origins.isEmpty());
+        }
+
+    }
+
+    /**
+     * Binds a project-declared field to the verified service subject or forwarded origin.
+     *
+     * @param field              application identity field in the request
+     * @param subjects           additional permitted token subjects
+     * @param jsonMethods        methods that supply the application identity in JSON. Other scoped methods use the
+     *                           query
+     * @param directJson         whether a configured JSON operation admits a direct caller
+     * @param directGetParameter optional query selector permitting a direct GET or HEAD
+     */
+    public record ApplicationScope(String field, Set<String> subjects, Set<String> jsonMethods, boolean directJson,
+            String directGetParameter) {
+
+        /**
+         * Validates the application field and freezes the caller and method declarations.
+         *
+         * @param field              application identity field
+         * @param subjects           additional permitted token subjects
+         * @param jsonMethods        project HTTP methods with a JSON body
+         * @param directJson         whether direct callers may use JSON operations
+         * @param directGetParameter optional selector for direct reads
+         */
+        public ApplicationScope {
+            if (field == null || field.isBlank()) {
+                throw new IllegalArgumentException("Service admission requires an application field name");
+            }
+            subjects = subjects == null ? Set.of() : Set.copyOf(subjects);
+            jsonMethods = jsonMethods == null ? Set.of() : Set.copyOf(jsonMethods);
         }
 
     }

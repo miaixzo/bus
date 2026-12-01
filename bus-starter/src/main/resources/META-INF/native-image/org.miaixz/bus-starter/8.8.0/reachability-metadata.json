@@ -296,6 +296,15 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.starter.cortex.CortexContributor",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.starter.cortex.CortexProperties",
       "methods": [
         {
@@ -1823,6 +1832,9 @@
     }
   ],
   "resources": [
+    {
+      "glob": "META-INF/services/org.miaixz.bus.spring.boot.environment.EnvironmentContributor"
+    },
     {
       "glob": "META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports"
     }

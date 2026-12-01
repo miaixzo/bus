@@ -43,7 +43,7 @@ import org.springframework.core.env.PropertySource;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.cortex.registry.RegistryEndpoint;
-import org.miaixz.bus.cortex.setting.secret.SealingSecretCodec;
+import org.miaixz.bus.cortex.registry.RegistryManifest;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.spring.boot.environment.EnvironmentContributor;
 import org.miaixz.bus.spring.boot.environment.EnvironmentSnapshotPropertySource;
@@ -121,7 +121,7 @@ public class CortexContributor implements EnvironmentContributor {
         Class<?> main = application.getMainApplicationClass();
         EnableCortex cortex = main == null ? null
                 : AnnotatedElementUtils.findMergedAnnotation(main, EnableCortex.class);
-        if (cortex != null && !cortex.registry()) {
+        if (cortex != null && (!cortex.registry() || cortex.server())) {
             return;
         }
 
@@ -133,20 +133,16 @@ public class CortexContributor implements EnvironmentContributor {
         }
         Options options = Options.read(binder, environment.getProperty(RegistryEndpoint.REGISTER_URL), app, token);
         Map<String, Object> bootstrap = bootstrap(environment, options);
-        Object secret = bootstrap.get("SECRET_KEY");
-        if (secret == null) {
-            throw new IllegalStateException("Cortex startup configuration requires SECRET_KEY");
-        }
 
         Source selected;
         try {
-            selected = load(options, secret.toString());
+            selected = load(options);
         } catch (IOException error) {
             throw new IllegalStateException("Could not load Cortex startup configuration", error);
         }
         install(environment, selected, bootstrap);
         this.pendingSnapshot = selected;
-        Logger.info("Cortex startup configuration revision=" + selected.revision);
+        Logger.info("Cortex startup configuration loaded");
     }
 
     /**
@@ -315,15 +311,31 @@ public class CortexContributor implements EnvironmentContributor {
     }
 
     /**
+     * Reads a required deployment field name or status for the startup configuration protocol.
+     *
+     * @param binder local startup binder
+     * @param name   field relative to the wire namespace
+     * @return configured name or status
+     */
+    private static String requiredWireField(Binder binder, String name) {
+        String configured = value(binder, "wire." + name);
+        if (configured.isBlank()) {
+            throw new IllegalStateException("Cortex startup configuration requires " + PREFIX + ".wire." + name);
+        }
+        return configured;
+    }
+
+    /**
      * Holds the validated settings for reading a startup snapshot.
      *
      * @param endpoint complete Vortex HTTPS registration URL
      * @param app      registered application code
      * @param token    application reader credential
      * @param ca       optional Vortex trust root file
+     * @param wire     deployment request and response fields
      * @author Kimi Liu
      */
-    private record Options(URI endpoint, String app, String token, Path ca) {
+    private record Options(URI endpoint, String app, String token, Path ca, CortexFetcher.Wire wire) {
 
         /**
          * Validates the endpoint, application identity, and optional trust file.
@@ -338,8 +350,8 @@ public class CortexContributor implements EnvironmentContributor {
          */
         static Options read(Binder binder, String configured, String app, String token) {
             URI endpoint = RegistryEndpoint.parse(configured);
-            if (!"https".equalsIgnoreCase(endpoint.getScheme()) || !SealingSecretCodec.validCoordinate(app)
-                    || !SealingSecretCodec.validCredential(token)) {
+            if (!"https".equalsIgnoreCase(endpoint.getScheme()) || !RegistryManifest.validCoordinate(app)
+                    || !RegistryManifest.validCredential(token)) {
                 throw new IllegalStateException(
                         "Cortex startup configuration requires an HTTPS registration URL, a registered app ID and a reader token");
             }
@@ -348,7 +360,14 @@ public class CortexContributor implements EnvironmentContributor {
             if (ca != null && !ca.isAbsolute()) {
                 throw new IllegalStateException("SDC trust file location must be absolute");
             }
-            return new Options(endpoint, app, token, ca);
+            var nodes = new RegistryManifest.NodeFields(requiredWireField(binder, "node-code"),
+                    requiredWireField(binder, "node-format"), requiredWireField(binder, "node-content"),
+                    requiredWireField(binder, "node-value"), requiredWireField(binder, "node-fallback"));
+            var protocol = new CortexFetcher.Wire(requiredWireField(binder, "application"),
+                    value(binder, "wire.selector"), value(binder, "wire.selection"),
+                    requiredWireField(binder, "configurations"), requiredWireField(binder, "status"),
+                    requiredWireField(binder, "success"), requiredWireField(binder, "data"), nodes);
+            return new Options(endpoint, app, token, ca, protocol);
         }
 
     }
@@ -357,13 +376,12 @@ public class CortexContributor implements EnvironmentContributor {
      * Fetches a published release and converts it into a startup property source.
      *
      * @param options validated startup settings
-     * @param secret  deployment secret used for configuration delivery
      * @return property source containing the selected snapshot
      * @throws IOException           if the configured gateway trust file cannot be read
      * @throws IllegalStateException if the release is unavailable or invalid
      */
-    private static Source load(Options options, String secret) throws IOException {
-        var remote = new CortexFetcher(options.endpoint(), options.app(), options.token(), secret, options.ca())
+    private static Source load(Options options) throws IOException {
+        var remote = new CortexFetcher(options.endpoint(), options.app(), options.token(), options.ca(), options.wire())
                 .fetch();
         if (remote.unavailable() != null) {
             throw new IllegalStateException("SDC startup configuration unavailable: " + remote.unavailable());
@@ -371,10 +389,10 @@ public class CortexContributor implements EnvironmentContributor {
 
         Map<String, Object> values = new LinkedHashMap<>();
         Set<ConfigurationPropertyName> emptyLists = new LinkedHashSet<>();
-        for (Object item : remote.configs().values()) {
-            flatten(Normal.EMPTY, item, values, emptyLists);
+        for (var node : remote.configs().values()) {
+            flatten(Normal.EMPTY, node, values, emptyLists);
         }
-        return new Source(values, validate(values, emptyLists), remote.revision());
+        return new Source(values, validate(values, emptyLists));
     }
 
     /**
@@ -483,27 +501,20 @@ public class CortexContributor implements EnvironmentContributor {
     }
 
     /**
-     * Contains the validated startup configuration for a published revision.
+     * Contains the validated published startup configuration.
      *
      * @author Kimi Liu
      */
     private static final class Source extends EnvironmentSnapshotPropertySource {
 
         /**
-         * Published release identifier.
-         */
-        private final String revision;
-
-        /**
          * Creates the startup source for a validated publication.
          *
-         * @param values   flattened startup values
-         * @param names    canonical startup property names
-         * @param revision published release identifier
+         * @param values flattened startup values
+         * @param names  canonical startup property names
          */
-        Source(Map<String, Object> values, Set<ConfigurationPropertyName> names, String revision) {
+        Source(Map<String, Object> values, Set<ConfigurationPropertyName> names) {
             super(SOURCE, values, names);
-            this.revision = revision;
         }
 
         /**
@@ -519,6 +530,15 @@ public class CortexContributor implements EnvironmentContributor {
                  */
                 private boolean managed;
 
+                /**
+                 * Determines at the root binding whether the published snapshot owns the current property tree.
+                 *
+                 * @param name    name of the property being bound
+                 * @param target  current binding target
+                 * @param context binding context containing the current depth
+                 * @param <T>     type of the binding target
+                 * @return the binding target returned by the parent handler
+                 */
                 @Override
                 public <T> Bindable<T> onStart(
                         ConfigurationPropertyName name,
@@ -530,6 +550,16 @@ public class CortexContributor implements EnvironmentContributor {
                     return super.onStart(name, target, context);
                 }
 
+                /**
+                 * Verifies that a property in a snapshot-owned tree was supplied by the published snapshot.
+                 *
+                 * @param name    name of the property just bound
+                 * @param target  current binding target
+                 * @param context binding context containing the resolved property and source
+                 * @param result  successfully bound value
+                 * @return the value returned by the parent handler
+                 * @throws IllegalStateException if the property in a snapshot-owned tree came from another source
+                 */
                 @Override
                 public Object onSuccess(
                         ConfigurationPropertyName name,

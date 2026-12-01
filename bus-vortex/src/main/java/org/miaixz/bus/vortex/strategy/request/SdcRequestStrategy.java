@@ -19,9 +19,8 @@
 */
 package org.miaixz.bus.vortex.strategy.request;
 
-import java.util.Set;
+import java.util.LinkedHashMap;
 
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.web.server.ServerWebExchange;
 
@@ -35,7 +34,7 @@ import org.miaixz.bus.vortex.strategy.RequestStrategy;
 import reactor.core.publisher.Mono;
 
 /**
- * Prepares SDC queries and leaves POST bodies available for the downstream executor.
+ * Preserves SDC query selectors and leaves request bodies available for the downstream executor.
  *
  * @author Kimi Liu
  */
@@ -53,7 +52,8 @@ public class SdcRequestStrategy extends RequestStrategy {
     }
 
     /**
-     * Captures query selectors and preserves the POST body for forwarding.
+     * Makes the first value for each query name available to the gateway, including valueless selectors. The downstream
+     * relay reads all query occurrences and the body from the original request.
      *
      * @param exchange incoming SDC exchange
      * @param chain    remaining strategies in the SDC chain
@@ -64,15 +64,22 @@ public class SdcRequestStrategy extends RequestStrategy {
         return Mono.deferContextual(view -> {
             Context context = view.get(Context.class);
             var request = exchange.getRequest();
-            HttpHeaders headers = request.getHeaders();
-            var input = new Input(headers.getFirst(HttpHeaders.CONTENT_TYPE), request.getQueryParams().keySet());
+            long contentLength = request.getHeaders().getContentLength();
+            boolean body = contentLength > 0 || request.getHeaders().getFirst(Http.Header.TRANSFER_ENCODING) != null
+                    || contentLength < 0 && request.getHeaders().getContentType() != null
+                            && context.getHttpMethod().permitsBody();
+            var query = new LinkedHashMap<String, String>();
+            request.getQueryParams().forEach((name, values) -> {
+                String value = values.isEmpty() ? null : values.getFirst();
+                query.put(name, value == null ? Normal.EMPTY : value);
+            });
             ServerWebExchange prepared = prepare(exchange, context, false);
-            return Mono.defer(() -> {
-                if (context.getHttpMethod() == Http.Method.GET)
-                    return parse(prepared, chain, context);
+            context.setQuery(query);
+            context.getParameters().putAll(context.getQuery());
+            if (body) {
                 prepared.getAttributes().put(Context.RAW_BODY_PASSTHROUGH_ATTRIBUTE, Boolean.TRUE);
-                return chain.apply(prepared);
-            }).contextWrite(current -> current.put(Input.class, input));
+            }
+            return chain.apply(prepared);
         });
     }
 
@@ -86,15 +93,6 @@ public class SdcRequestStrategy extends RequestStrategy {
     protected String getClientIp(ServerHttpRequest request) {
         var peer = request.getRemoteAddress();
         return peer == null ? Normal.UNKNOWN : peer.getHostString();
-    }
-
-    /**
-     * Original input needed by the SDC stages before single-value conversion and query sanitization.
-     *
-     * @param contentType original media type
-     * @param queryNames  supplied query names, including valueless parameters
-     */
-    public record Input(String contentType, Set<String> queryNames) {
     }
 
 }

@@ -31,6 +31,7 @@ import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.center.function.PredicateX;
 import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.center.stream.EasyStream;
+import org.miaixz.bus.core.lang.annotation.Ignore;
 import org.miaixz.bus.core.xyz.ObjectKit;
 import org.miaixz.bus.core.xyz.StringKit;
 
@@ -58,8 +59,10 @@ public class Optional<T> implements Serializable {
     private final T value;
 
     /**
-     * Stores a {@link Throwable} if an operation within {@link #ofTry(SupplierX)} fails.
+     * Stores the failure from {@link #ofTry(SupplierX)} or a subsequent operation for use within the Java process. JSON
+     * mapping excludes this property, while Java object serialization retains the failure.
      */
+    @Ignore(read = true)
     private Throwable throwable;
 
     /**

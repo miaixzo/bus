@@ -258,17 +258,6 @@ public class Assets extends Nature {
     }
 
     /**
-     * Preserves the historical numeric timeout, which has always represented seconds despite the method name.
-     *
-     * @return positive timeout in seconds without converting the stored value
-     * @deprecated use {@link #timeoutSeconds()} to make the existing unit explicit
-     */
-    @Deprecated
-    public int timeoutMs() {
-        return timeoutSeconds();
-    }
-
-    /**
      * Returns whether the asset contains one exact label.
      *
      * @param key   label key

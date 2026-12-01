@@ -26,21 +26,37 @@ import java.lang.annotation.Target;
 import java.lang.reflect.*;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.LinkedList;
+import java.util.List;
 import java.util.Map;
+import java.util.Queue;
+import java.util.Set;
+import java.util.SortedMap;
+import java.util.SortedSet;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.ConcurrentNavigableMap;
+import java.util.concurrent.ConcurrentSkipListMap;
 
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Optional;
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 
 /**
  * Associates an exact JSON object member vocabulary with a Java record instead of a parallel string declaration.
  * <p>
- * Each record component name is the exact JSON member name. Verifier construction derives and freezes the vocabulary
- * from the record, so adding, removing, or renaming a component automatically changes validation. This utility does not
- * instantiate the record, coerce values, select a JSON provider, or discover arbitrary application classes.
+ * The vocabulary comes from record component names and their {@link Member} overrides. Public record binding uses the
+ * same vocabulary as validation; application value types are delegated to the supplied provider.
  * </p>
  *
  * @param <T> record type that owns the JSON object vocabulary
@@ -78,7 +94,7 @@ public class JsonRecordVerifier<T extends Record> {
                     "JSON record verifier contains a duplicate member: {}",
                     member);
         }
-        this.members = Map.copyOf(derived);
+        this.members = Collections.unmodifiableMap(derived);
     }
 
     /**
@@ -90,6 +106,315 @@ public class JsonRecordVerifier<T extends Record> {
      */
     public static <T extends Record> JsonRecordVerifier<T> of(final Class<T> type) {
         return new JsonRecordVerifier<>(type);
+    }
+
+    /**
+     * Instantiates a public record using the verified members in canonical constructor order.
+     *
+     * @param object   source JSON object
+     * @param provider provider for application value types
+     * @return decoded public record
+     */
+    T decode(JsonValue.ObjectValue object, JsonProvider provider) {
+        requirePublic();
+        validate(object);
+        Set<String> visible = provider.recordInputMembers(type);
+        Class<?>[] parameterTypes = new Class<?>[members.size()];
+        Object[] arguments = new Object[members.size()];
+        int index = 0;
+        for (var entry : members.entrySet()) {
+            RecordComponent component = entry.getValue();
+            JsonValue value = object.values().get(entry.getKey());
+            if (value != null && JsonFieldPolicy.excludes(type, component.getName())) {
+                throw new ValidateException("JSON record member is excluded from input: " + entry.getKey());
+            }
+            parameterTypes[index] = component.getType();
+            arguments[index] = visible.contains(component.getName())
+                    ? decodeValue(value, component.getGenericType(), provider)
+                    : excludedInputValue(component, provider);
+            index++;
+        }
+        try {
+            return type.getConstructor(parameterTypes).newInstance(arguments);
+        } catch (ReflectiveOperationException failure) {
+            throw new InternalException("Cannot construct JSON record " + type.getName());
+        }
+    }
+
+    /**
+     * Provides the Java default for an excluded input without reading the supplied wire value.
+     *
+     * @param component excluded component
+     * @param provider  provider for an optional target
+     * @return primitive zero value, an empty optional, or null
+     */
+    private static Object excludedInputValue(RecordComponent component, JsonProvider provider) {
+        Class<?> target = component.getType();
+        if (target.isPrimitive()) {
+            return Array.get(Array.newInstance(target, 1), 0);
+        }
+        return isOptional(target) ? decodeValue(null, component.getGenericType(), provider) : null;
+    }
+
+    /**
+     * Reads public components under their exact wire names and validates the resulting object.
+     *
+     * @param record   source record
+     * @param provider provider for application value types
+     * @return encoded public record
+     */
+    JsonValue.ObjectValue encode(Record record, JsonProvider provider) {
+        requirePublic();
+        Map<String, JsonValue> object = new LinkedHashMap<>();
+        JsonPropertyFilter filter = JsonWriteOptions.defaults().propertyFilter();
+        Set<String> visible = provider.recordOutputMembers(type);
+        for (var entry : members.entrySet()) {
+            var component = entry.getValue();
+            String name = component.getName();
+            if (!visible.contains(name) || JsonFieldPolicy.excludes(type, name) || !filter.accept(record, name, null)) {
+                continue;
+            }
+            try {
+                object.put(entry.getKey(), encodeValue(component.getAccessor().invoke(record), provider));
+            } catch (ReflectiveOperationException failure) {
+                throw new InternalException("Cannot read JSON record component " + name);
+            }
+        }
+        return validate(new JsonValue.ObjectValue(object));
+    }
+
+    /**
+     * Checks the public reflection boundary before invoking any component or constructor.
+     */
+    private void requirePublic() {
+        Assert.isTrue(Modifier.isPublic(type.getModifiers()), "JSON record type must be public: {}", type.getName());
+        Module owner = type.getModule();
+        Assert.isTrue(
+                !owner.isNamed() || owner.isExported(type.getPackageName(), JsonRecordVerifier.class.getModule()),
+                "JSON record package must be exported to the provider module: {}",
+                type.getName());
+    }
+
+    /**
+     * Binds an already verified member, preserving neutral values in nested containers.
+     *
+     * @param value    source member, or null for an absent optional member
+     * @param declared declared member type
+     * @param provider provider for application value types
+     * @return Java member value
+     */
+    private static Object decodeValue(JsonValue value, Type declared, JsonProvider provider) {
+        if (declared instanceof WildcardType wildcard) {
+            return decodeValue(value, wildcard.getUpperBounds()[0], provider);
+        }
+        Class<?> raw = rawType(declared);
+        if (isOptional(declared)) {
+            Object wrapped = value == null || value instanceof JsonValue.NullValue ? null
+                    : decodeValue(value, ((ParameterizedType) declared).getActualTypeArguments()[0], provider);
+            return raw == Optional.class ? Optional.ofNullable(wrapped) : java.util.Optional.ofNullable(wrapped);
+        }
+        if (raw.isInstance(value) && JsonValue.class.isAssignableFrom(raw)) {
+            return value;
+        }
+        if (value instanceof JsonValue.NullValue) {
+            return null;
+        }
+        if (value instanceof JsonValue.NumberValue number) {
+            Object converted = decodeNumber(number.value(), raw);
+            if (converted != null) {
+                return converted;
+            }
+        }
+        if (value instanceof JsonValue.BooleanValue flag) {
+            return flag.value();
+        }
+        if (value instanceof JsonValue.StringValue text) {
+            if (raw == String.class || raw == CharSequence.class) {
+                return text.value();
+            }
+            if (raw == char.class || raw == Character.class) {
+                return text.value().charAt(0);
+            }
+            if (raw.isEnum()) {
+                return Enum.valueOf((Class) raw, text.value());
+            }
+        }
+        if (raw.isRecord()) {
+            return of(raw.asSubclass(Record.class)).decode((JsonValue.ObjectValue) value, provider);
+        }
+        if (raw.isArray()) {
+            Type component = declared instanceof GenericArrayType generic ? generic.getGenericComponentType()
+                    : raw.getComponentType();
+            List<JsonValue> values = ((JsonValue.ArrayValue) value).values();
+            Object array = Array.newInstance(raw.getComponentType(), values.size());
+            for (int index = 0; index < values.size(); index++) {
+                Array.set(array, index, decodeValue(values.get(index), component, provider));
+            }
+            return array;
+        }
+        if (declared instanceof ParameterizedType parameterized) {
+            Type[] arguments = parameterized.getActualTypeArguments();
+            if (Map.class.isAssignableFrom(raw)) {
+                Map<String, Object> map = container(raw, defaultMap(raw));
+                ((JsonValue.ObjectValue) value).values()
+                        .forEach((key, member) -> map.put(key, decodeValue(member, arguments[1], provider)));
+                return map;
+            }
+            if (Collection.class.isAssignableFrom(raw)) {
+                Collection<Object> collection = raw == EnumSet.class
+                        ? (Collection<Object>) (Collection<?>) EnumSet.noneOf((Class) rawType(arguments[0]))
+                        : container(raw, defaultCollection(raw));
+                ((JsonValue.ArrayValue) value).values()
+                        .forEach(member -> collection.add(decodeValue(member, arguments[0], provider)));
+                return collection;
+            }
+        }
+        return provider.read(provider.writeValue(value), declared);
+    }
+
+    /**
+     * Chooses a default container matching the declared map contract.
+     *
+     * @param type declared raw map type
+     * @return a mutable candidate map
+     */
+    private static Map<String, Object> defaultMap(Class<?> type) {
+        if (ConcurrentNavigableMap.class.isAssignableFrom(type)) {
+            return new ConcurrentSkipListMap<>();
+        }
+        if (ConcurrentMap.class.isAssignableFrom(type)) {
+            return new ConcurrentHashMap<>();
+        }
+        return SortedMap.class.isAssignableFrom(type) ? new TreeMap<>() : new LinkedHashMap<>();
+    }
+
+    /**
+     * Chooses an ordered default for a declared collection interface.
+     *
+     * @param type declared raw collection type
+     * @return a mutable candidate container
+     */
+    private static Collection<Object> defaultCollection(Class<?> type) {
+        if (SortedSet.class.isAssignableFrom(type)) {
+            return new TreeSet<>();
+        }
+        if (Queue.class.isAssignableFrom(type)) {
+            return new LinkedList<>();
+        }
+        return type.isAssignableFrom(ArrayList.class) ? new ArrayList<>() : new LinkedHashSet<>();
+    }
+
+    /**
+     * Converts a validated decimal to a standard Java numeric type without engine coercion.
+     *
+     * @param number numeric value
+     * @param type   target class
+     * @return converted number, or null for a provider-specific numeric class
+     */
+    private static Number decodeNumber(BigDecimal number, Class<?> type) {
+        if (type == BigDecimal.class || type == Number.class) {
+            return number;
+        }
+        if (type == BigInteger.class) {
+            return number.toBigIntegerExact();
+        }
+        if (type == byte.class || type == Byte.class) {
+            return number.byteValueExact();
+        }
+        if (type == short.class || type == Short.class) {
+            return number.shortValueExact();
+        }
+        if (type == int.class || type == Integer.class) {
+            return number.intValueExact();
+        }
+        if (type == long.class || type == Long.class) {
+            return number.longValueExact();
+        }
+        if (type == float.class || type == Float.class) {
+            return number.floatValue();
+        }
+        if (type == double.class || type == Double.class) {
+            return number.doubleValue();
+        }
+        return null;
+    }
+
+    /**
+     * Encodes a member recursively, applying record component names to nested records as well.
+     *
+     * @param value    Java member value
+     * @param provider provider for application value types
+     * @return neutral JSON member
+     */
+    private static JsonValue encodeValue(Object value, JsonProvider provider) {
+        return switch (value) {
+            case null -> JsonValue.NullValue.instance();
+            case JsonValue json -> json;
+            case Optional<?> optional -> encodeValue(optional.orElse(null), provider);
+            case java.util.Optional<?> optional -> encodeValue(optional.orElse(null), provider);
+            case Record record -> of(record.getClass()).encode(record, provider);
+            case Enum<?> constant -> new JsonValue.StringValue(constant.name());
+            case Map<?, ?> map -> {
+                Map<String, JsonValue> members = new LinkedHashMap<>();
+                map.forEach((name, member) -> {
+                    Assert.isTrue(name instanceof String, "JSON record map key must be a string");
+                    members.put((String) name, encodeValue(member, provider));
+                });
+                yield new JsonValue.ObjectValue(members);
+            }
+            case Collection<?> collection -> new JsonValue.ArrayValue(
+                    collection.stream().map(member -> encodeValue(member, provider)).toList());
+            default -> {
+                if (value instanceof String || value instanceof Boolean || value instanceof Character
+                        || value instanceof Number) {
+                    yield JsonKit.toValue(value);
+                }
+                if (!value.getClass().isArray()) {
+                    yield provider.readValue(provider.write(value));
+                }
+                int length = Array.getLength(value);
+                List<JsonValue> values = new ArrayList<>(length);
+                for (int index = 0; index < length; index++) {
+                    values.add(encodeValue(Array.get(value, index), provider));
+                }
+                yield new JsonValue.ArrayValue(values);
+            }
+        };
+    }
+
+    /**
+     * Resolves a verified member declaration to its raw class.
+     *
+     * @param declared member declaration
+     * @return raw class
+     */
+    private static Class<?> rawType(Type declared) {
+        return switch (declared) {
+            case Class<?> raw -> raw;
+            case ParameterizedType parameterized -> rawType(parameterized.getRawType());
+            case GenericArrayType array -> rawType(array.getGenericComponentType()).arrayType();
+            case WildcardType wildcard -> rawType(wildcard.getUpperBounds()[0]);
+            default -> throw new ValidateException("JSON record member uses an unresolved type");
+        };
+    }
+
+    /**
+     * Creates a verified container using its public constructor or a compatible default implementation.
+     *
+     * @param raw      raw container class
+     * @param fallback default container implementation
+     * @param <C>      container supertype
+     * @return mutable Java container
+     */
+    private static <C> C container(Class<?> raw, C fallback) {
+        if (raw.isInstance(fallback)) {
+            return fallback;
+        }
+        try {
+            return (C) raw.getConstructor().newInstance();
+        } catch (ReflectiveOperationException failure) {
+            throw new ValidateException("No public JSON record container constructor for " + raw.getName());
+        }
     }
 
     /**
@@ -214,6 +539,7 @@ public class JsonRecordVerifier<T extends Record> {
             require(path, value, JsonValue.BooleanValue.class);
         } else if (isNumber(declaredType)) {
             require(path, value, JsonValue.NumberValue.class);
+            validateNumber(path, ((JsonValue.NumberValue) value).value(), declaredType);
         } else if (declaredType == char.class || declaredType == Character.class) {
             require(path, value, JsonValue.StringValue.class);
             Assert.isTrue(
@@ -237,6 +563,36 @@ public class JsonRecordVerifier<T extends Record> {
             throw new ValidateException("JSON record verifier member must not use java.lang.Object at " + path);
         } else {
             require(path, value, JsonValue.StringValue.class);
+        }
+    }
+
+    /**
+     * Rejects numeric values that would be truncated or overflow during record binding.
+     *
+     * @param path   record member path
+     * @param number exact JSON number
+     * @param type   declared numeric target type
+     * @throws ValidateException if the number cannot be converted within the target type's range
+     */
+    private static void validateNumber(final String path, final BigDecimal number, final Class<?> type) {
+        try {
+            if (type == byte.class || type == Byte.class) {
+                number.byteValueExact();
+            } else if (type == short.class || type == Short.class) {
+                number.shortValueExact();
+            } else if (type == int.class || type == Integer.class) {
+                number.intValueExact();
+            } else if (type == long.class || type == Long.class) {
+                number.longValueExact();
+            } else if (type == BigInteger.class && number.stripTrailingZeros().scale() > 0) {
+                throw new ArithmeticException();
+            } else if ((type == float.class || type == Float.class) && !Float.isFinite(number.floatValue())) {
+                throw new ArithmeticException();
+            } else if ((type == double.class || type == Double.class) && !Double.isFinite(number.doubleValue())) {
+                throw new ArithmeticException();
+            }
+        } catch (ArithmeticException failure) {
+            throw new ValidateException("JSON number is outside the range of " + type.getSimpleName() + " at " + path);
         }
     }
 

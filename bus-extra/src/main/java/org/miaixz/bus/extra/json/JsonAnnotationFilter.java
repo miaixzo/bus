@@ -32,6 +32,7 @@ import org.miaixz.bus.core.lang.annotation.Include;
 import org.miaixz.bus.core.lang.reflect.Invoker;
 import org.miaixz.bus.core.lang.reflect.method.MethodInvoker;
 import org.miaixz.bus.core.xyz.BeanKit;
+import org.miaixz.bus.core.xyz.FieldKit;
 
 /**
  * Default {@link JsonPropertyFilter} decorator that enforces Bus JSON annotations consistently across providers.
@@ -70,28 +71,32 @@ public class JsonAnnotationFilter implements JsonPropertyFilter {
     /**
      * Resolves a JavaBean property and evaluates its field and getter annotations.
      *
-     * @param source owning object
-     * @param name   Java property name
+     * @param type owning Java type
+     * @param name Java property name
      * @return {@code true} when {@link Ignore} excludes the property and {@link Include} does not override it
      */
-    private static boolean isIgnored(Object source, String name) {
-        if (source == null || source instanceof Map<?, ?> || name == null) {
+    public static boolean isIgnored(Class<?> type, String name) {
+        if (name == null || Map.class.isAssignableFrom(type)) {
             return false;
         }
         PropDesc property;
         try {
-            property = BeanKit.getBeanDesc(source.getClass()).getProp(name);
+            property = BeanKit.getBeanDesc(type).getProp(name);
         } catch (RuntimeException ignored) {
             return false;
         }
-        if (property == null) {
-            return false;
-        }
-        Field field = property.getField();
+        Field field = property == null ? FieldKit.getField(type, name) : property.getField();
         Method getter = null;
-        Invoker getterInvoker = property.getGetter();
+        Invoker getterInvoker = property == null ? null : property.getGetter();
         if (getterInvoker instanceof MethodInvoker methodInvoker) {
             getter = methodInvoker.getMethod();
+        } else if (type.isRecord()) {
+            for (var component : type.getRecordComponents()) {
+                if (name.equals(component.getName())) {
+                    getter = component.getAccessor();
+                    break;
+                }
+            }
         }
         if (hasAnnotation(field, Include.class) || hasAnnotation(getter, Include.class)) {
             return false;
@@ -123,13 +128,31 @@ public class JsonAnnotationFilter implements JsonPropertyFilter {
      * Applies mandatory annotation rules followed by the caller-supplied filter.
      *
      * @param source owning object, or {@code null} when unavailable
-     * @param name   Java property name
+     * @param name   property name when the Java and JSON names are the same
      * @param value  current property value
      * @return {@code true} when both annotation and caller rules include the property
      */
     @Override
     public boolean accept(Object source, String name, Object value) {
-        return !isIgnored(source, name) && delegate.accept(source, name, value);
+        return (source == null || !isIgnored(source.getClass(), name)) && delegate.accept(source, name, value);
+    }
+
+    /**
+     * Checks annotations under the Java property name and passes the wire name to the caller filter.
+     *
+     * @param source   owning object, or null when unavailable
+     * @param javaName Java property name
+     * @param wireName output JSON member name
+     * @param value    current property value
+     * @return whether the property should be written
+     */
+    public boolean accept(Object source, String javaName, String wireName, Object value) {
+        if (source != null && isIgnored(source.getClass(), javaName)) {
+            return false;
+        }
+        // Preserve subclasses that implement the original property-filter callback.
+        return getClass() == JsonAnnotationFilter.class ? delegate.accept(source, wireName, value)
+                : accept(source, wireName, value);
     }
 
 }

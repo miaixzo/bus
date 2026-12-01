@@ -19,17 +19,37 @@
 */
 package org.miaixz.bus.extra.json.provider;
 
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.GenericArrayType;
+import java.lang.reflect.Method;
+import java.lang.reflect.Parameter;
+import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
+import java.lang.reflect.TypeVariable;
+import java.lang.reflect.WildcardType;
 import java.math.BigDecimal;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 import com.alibaba.fastjson2.*;
+import com.alibaba.fastjson2.codec.BeanInfo;
+import com.alibaba.fastjson2.codec.FieldInfo;
 import com.alibaba.fastjson2.filter.Filter;
 import com.alibaba.fastjson2.filter.PropertyFilter;
 import com.alibaba.fastjson2.filter.ValueFilter;
+import com.alibaba.fastjson2.reader.ObjectReader;
+import com.alibaba.fastjson2.reader.ObjectReaderProvider;
+import com.alibaba.fastjson2.util.TypeUtils;
+import com.alibaba.fastjson2.writer.ObjectWriter;
+import com.alibaba.fastjson2.writer.ObjectWriterProvider;
 
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.exception.InternalException;
+import org.miaixz.bus.core.xyz.FieldKit;
+import org.miaixz.bus.extra.json.JsonAnnotationFilter;
+import org.miaixz.bus.extra.json.JsonFieldPolicy;
+import org.miaixz.bus.extra.json.JsonKit;
 import org.miaixz.bus.extra.json.JsonPropertyFilter;
 import org.miaixz.bus.extra.json.JsonValue;
 import org.miaixz.bus.extra.json.JsonWriteOptions;
@@ -37,20 +57,14 @@ import org.miaixz.bus.extra.json.JsonWriteOptions;
 /**
  * Provides Bus JSON operations through Fastjson2 while confining its mutable containers to this provider.
  * <p>
- * Provider-neutral reads enable arbitrary-precision numeric features and reject single-quoted strings. The legacy
- * object API retains the established Fastjson2 field-based writer options for compatibility.
+ * Provider-neutral reads retain the exact decimal token for every number. Typed binding uses Fastjson2's native readers
+ * and delegates dynamic values to the shared exact decoder. Its reader and writer metadata are owned by the provider so
+ * field exclusions apply to nested objects without changing Fastjson2's global registries.
  * </p>
  *
  * @author Kimi Liu
  */
 public class FastJsonProvider extends AbstractJsonProvider {
-
-    /**
-     * Reader features that retain arbitrary-precision numbers and disallow non-standard single-quoted strings.
-     */
-    private static final JSONReader.Feature[] VALUE_READER_FEATURES = { JSONReader.Feature.UseBigDecimalForFloats,
-            JSONReader.Feature.UseBigDecimalForDoubles, JSONReader.Feature.UseBigIntegerForInts,
-            JSONReader.Feature.DisableSingleQuote };
 
     /**
      * Writer feature that retains explicit JSON null members in provider-neutral object values.
@@ -61,14 +75,12 @@ public class FastJsonProvider extends AbstractJsonProvider {
      * Field-based writer features used when null-valued properties must remain in legacy object output.
      */
     private static final JSONWriter.Feature[] WRITER_FEATURES = { JSONWriter.Feature.FieldBased,
-            JSONWriter.Feature.WriteMapNullValue, JSONWriter.Feature.WriteNullListAsEmpty,
-            JSONWriter.Feature.BrowserCompatible, JSONWriter.Feature.WriteNulls };
+            JSONWriter.Feature.WriteMapNullValue, JSONWriter.Feature.WriteNulls };
 
     /**
      * Field-based writer features used when null-valued properties must be omitted from legacy object output.
      */
-    private static final JSONWriter.Feature[] NON_NULL_WRITER_FEATURES = { JSONWriter.Feature.FieldBased,
-            JSONWriter.Feature.WriteNullListAsEmpty, JSONWriter.Feature.BrowserCompatible };
+    private static final JSONWriter.Feature[] NON_NULL_WRITER_FEATURES = { JSONWriter.Feature.FieldBased };
 
     /**
      * Identity value filter retained as the base of the legacy per-call filter chain.
@@ -76,26 +88,88 @@ public class FastJsonProvider extends AbstractJsonProvider {
     private static final Filter[] FILTERS = { (ValueFilter) (object, name, value) -> value };
 
     /**
-     * Creates a stateless provider backed by Fastjson2's static reader and writer facilities.
+     * Reader metadata scoped to the Bus provider.
+     */
+    private final ReaderFieldExclusions readers = new ReaderFieldExclusions();
+
+    /**
+     * Writer metadata scoped to the Bus provider.
+     */
+    private final ObjectWriterProvider writers = new WriterFieldExclusions();
+
+    /**
+     * Creates a Fastjson2 provider with its own Bus reader and writer metadata.
      */
     public FastJsonProvider() {
-        // No initialization required.
+        // Field exclusions are installed in the scoped metadata providers.
     }
 
     /**
-     * Parses one complete JSON document into Fastjson2 containers and converts them to provider-neutral values.
+     * Resolves visible Java record components using the same field-based metadata as ordinary Fastjson2 output.
+     *
+     * @param type record class
+     * @return component names with a configured field writer
+     */
+    @Override
+    public Set<String> recordOutputMembers(Class<? extends Record> type) {
+        Set<String> names = new HashSet<>();
+        ObjectWriter<?> objectWriter = writers.getObjectWriter(type, type, true);
+        for (var writer : objectWriter.getFieldWriters()) {
+            if (writer.field != null) {
+                names.add(writer.field.getName());
+            } else if (writer.method != null) {
+                names.add(writer.method.getName());
+            } else {
+                names.add(writer.fieldName);
+            }
+        }
+        return names;
+    }
+
+    /**
+     * Resolves record input exclusions using Fastjson2's configured reader annotations.
+     *
+     * @param type record class
+     * @return Java component names accepted on input
+     */
+    @Override
+    public Set<String> recordInputMembers(Class<? extends Record> type) {
+        Set<String> names = new HashSet<>();
+        for (var component : type.getRecordComponents()) {
+            FieldInfo field = new FieldInfo();
+            FieldInfo accessor = new FieldInfo();
+            readers.getFieldInfo(field, type, FieldKit.getField(type, component.getName()));
+            readers.getFieldInfo(accessor, type, component.getAccessor());
+            if (!field.ignore && !accessor.ignore) {
+                names.add(component.getName());
+            }
+        }
+        return names;
+    }
+
+    /**
+     * Reads original number tokens for the neutral JSON model.
      *
      * @param document complete non-empty JSON document
      * @return immutable provider-neutral JSON value
-     * @throws InternalException if Fastjson2 rejects the syntax or exposes a value outside the RFC 8259 data model
+     * @throws InternalException if the document is invalid
      */
     @Override
     protected JsonValue decodeValue(final String document) {
-        try {
-            return fromFastJsonTree(JSON.parse(document, VALUE_READER_FEATURES));
-        } catch (JSONException | NumberFormatException cause) {
-            throw new InternalException("Fastjson2 cannot parse the RFC 8259 document", cause);
-        }
+        return decodeExactDocument(document, Integer.MAX_VALUE, false);
+    }
+
+    /**
+     * Reads the exact value tree while applying the caller's input bounds.
+     *
+     * @param document             complete JSON document
+     * @param maximumDepth         maximum container nesting
+     * @param rejectDuplicateNames whether to reject duplicate members
+     * @return exact JSON value
+     */
+    @Override
+    protected JsonValue decodeDocument(String document, int maximumDepth, boolean rejectDuplicateNames) {
+        return decodeExactDocument(document, maximumDepth, rejectDuplicateNames);
     }
 
     /**
@@ -112,41 +186,6 @@ public class FastJsonProvider extends AbstractJsonProvider {
         } catch (JSONException | IllegalArgumentException cause) {
             throw new InternalException("Fastjson2 cannot serialize the provider-neutral JSON value", cause);
         }
-    }
-
-    /**
-     * Recursively converts Fastjson2 containers and scalar values without exposing them through the public contract.
-     *
-     * @param tree Fastjson2 container or scalar representing one JSON value
-     * @return immutable provider-neutral JSON value
-     * @throws InternalException if the parsed value is not part of the RFC 8259 data model
-     */
-    private JsonValue fromFastJsonTree(final Object tree) {
-        if (tree == null) {
-            return JsonValue.NullValue.instance();
-        }
-        if (tree instanceof JSONObject object) {
-            final Map<String, JsonValue> values = new LinkedHashMap<>(object.size());
-            object.forEach((name, member) -> values.put(name, fromFastJsonTree(member)));
-            return new JsonValue.ObjectValue(values);
-        }
-        if (tree instanceof JSONArray array) {
-            final List<JsonValue> values = new ArrayList<>(array.size());
-            array.forEach(element -> values.add(fromFastJsonTree(element)));
-            return new JsonValue.ArrayValue(values);
-        }
-        if (tree instanceof String string) {
-            return new JsonValue.StringValue(string);
-        }
-        if (tree instanceof Boolean bool) {
-            return new JsonValue.BooleanValue(bool);
-        }
-        if (tree instanceof Number number) {
-            final BigDecimal decimal = number instanceof BigDecimal bigDecimal ? bigDecimal
-                    : new BigDecimal(number.toString());
-            return new JsonValue.NumberValue(decimal);
-        }
-        throw new InternalException("Fastjson2 tree contains a non-JSON value: " + tree.getClass().getName());
     }
 
     /**
@@ -230,12 +269,14 @@ public class FastJsonProvider extends AbstractJsonProvider {
     public byte[] write(Object object, JsonWriteOptions options) {
         JsonWriteOptions resolved = options == null ? JsonWriteOptions.defaults() : options;
         List<Filter> filters = new ArrayList<>(List.of(FILTERS));
-        filters.add((PropertyFilter) resolved.propertyFilter()::accept);
-        JSONWriter.Feature[] features = resolved.writeNulls() ? WRITER_FEATURES : NON_NULL_WRITER_FEATURES;
-        String json = resolved.dateFormat() == null
-                ? JSON.toJSONString(object, filters.toArray(Filter[]::new), features)
-                : JSON.toJSONString(object, resolved.dateFormat(), filters.toArray(Filter[]::new), features);
-        return json.getBytes(Charset.UTF_8);
+        filters.add(
+                (PropertyFilter) (source, name, value) -> (value != null || resolved.writesNullProperty(source))
+                        && resolved.propertyFilter().accept(source, name, value));
+        JSONWriter.Feature[] features = resolved.writeMapNulls() ? WRITER_FEATURES : NON_NULL_WRITER_FEATURES;
+        var context = JSONFactory.createWriteContext(writers, features);
+        context.setDateFormat(resolved.dateFormat());
+        context.configFilter(filters.toArray(Filter[]::new));
+        return JSON.toJSONString(object, context).getBytes(Charset.UTF_8);
     }
 
     /**
@@ -249,7 +290,7 @@ public class FastJsonProvider extends AbstractJsonProvider {
      */
     @Override
     public <T> T toPojo(String json, Class<T> clazz) {
-        return JSON.parseObject(json, clazz);
+        return toPojo(json, (Type) clazz);
     }
 
     /**
@@ -263,7 +304,44 @@ public class FastJsonProvider extends AbstractJsonProvider {
      */
     @Override
     public <T> T toPojo(String json, Type type) {
-        return JSON.parseObject(json, type);
+        try {
+            if (json == null || json.isBlank()) {
+                return null;
+            }
+            if (usesExactValues(type)) {
+                return readers.castExactValue(JsonKit.toJavaValue(decodeValue(json)), type);
+            }
+            return readers.bind(json, type);
+        } catch (JSONException | InternalException failure) {
+            throw new JSONException("Fastjson2 cannot bind JSON to the requested type");
+        }
+    }
+
+    /**
+     * Checks whether a requested type represents dynamic JSON numbers or a container of such values.
+     *
+     * @param type declared target type
+     * @return whether to use the exact value decoder
+     */
+    private static boolean usesExactValues(Type type) {
+        return switch (type) {
+            case Class<?> clazz -> clazz == Object.class || clazz == Number.class || clazz == BigDecimal.class
+                    || clazz == Map.class || clazz == List.class || clazz == Collection.class
+                    || clazz.isArray() && usesExactValues(clazz.getComponentType());
+            case GenericArrayType array -> usesExactValues(array.getGenericComponentType());
+            case WildcardType wildcard -> usesExactValues(wildcard.getUpperBounds()[0]);
+            case TypeVariable<?> variable -> variable.getBounds()[0] instanceof Class<?> bound
+                    && usesExactValues(bound);
+            case ParameterizedType parameterized -> {
+                Type raw = parameterized.getRawType();
+                Type[] arguments = parameterized.getActualTypeArguments();
+                yield raw instanceof Class<?> clazz && (Map.class.isAssignableFrom(clazz) && arguments.length == 2
+                        && arguments[0] == String.class && usesExactValues(arguments[1])
+                        || Collection.class.isAssignableFrom(clazz) && arguments.length == 1
+                                && usesExactValues(arguments[0]));
+            }
+            default -> false;
+        };
     }
 
     /**
@@ -277,7 +355,7 @@ public class FastJsonProvider extends AbstractJsonProvider {
      */
     @Override
     public <T> T toPojo(Map map, Class<T> clazz) {
-        return JSON.parseObject(JSON.toJSONString(map), clazz);
+        return toPojo(JSON.toJSONString(map, JSONFactory.createWriteContext(writers)), clazz);
     }
 
     /**
@@ -304,7 +382,7 @@ public class FastJsonProvider extends AbstractJsonProvider {
      */
     @Override
     public <T> List<T> toList(String json, Class<T> clazz) {
-        return JSON.parseArray(json, clazz);
+        return toPojo(json, TypeReference.collectionType(List.class, clazz));
     }
 
     /**
@@ -318,7 +396,7 @@ public class FastJsonProvider extends AbstractJsonProvider {
      */
     @Override
     public <T> List<T> toList(String json, Type type) {
-        return JSON.parseObject(json, type);
+        return toPojo(json, type);
     }
 
     /**
@@ -346,7 +424,7 @@ public class FastJsonProvider extends AbstractJsonProvider {
      */
     @Override
     public <K, V> Map<K, V> toMap(Object object) {
-        return toMap(JSON.toJSONString(object));
+        return toMap(JSON.toJSONString(object, JSONFactory.createWriteContext(writers)));
     }
 
     /**
@@ -381,6 +459,296 @@ public class FastJsonProvider extends AbstractJsonProvider {
             }
         }
         return true;
+    }
+
+    /**
+     * Applies field exclusions to Fastjson2's reader metadata after its native annotation processing.
+     *
+     * @author Kimi Liu
+     */
+    private static final class ReaderFieldExclusions extends ObjectReaderProvider {
+
+        /**
+         * The exact value reader shared by native paths that resolve a dynamic type directly.
+         */
+        private final ExactValueReader exactReader = new ExactValueReader();
+
+        /**
+         * Native container coercion for values that have already been parsed. These readers do not read text.
+         */
+        private final ObjectReaderProvider valueConversion = new ObjectReaderProvider();
+
+        /**
+         * Source documents for the currently active native binding contexts.
+         */
+        private final Map<JSONReader.Context, String> sourceDocuments = new ConcurrentHashMap<>();
+
+        /**
+         * Supplies exact readers to native paths that resolve the type at runtime, such as getter-only collections.
+         *
+         * @param type       resolved target type
+         * @param fieldBased whether to use field-based bean access
+         * @return configured reader
+         */
+        @Override
+        public ObjectReader getObjectReader(Type type, boolean fieldBased) {
+            return type != null && usesExactValues(type) ? exactReader : super.getObjectReader(type, fieldBased);
+        }
+
+        /**
+         * Converts an already parsed JSON value to its declared dynamic type without re-entering a text reader.
+         *
+         * @param value parsed Java JSON value
+         * @param type  declared target type
+         * @param <T>   result type
+         * @return converted value
+         */
+        private <T> T castExactValue(Object value, Type type) {
+            if (value == null || type == null || type == Object.class) {
+                return (T) value;
+            }
+            if (type instanceof WildcardType wildcard) {
+                return castExactValue(value, wildcard.getUpperBounds()[0]);
+            }
+            if (type instanceof TypeVariable<?> variable) {
+                return castExactValue(value, variable.getBounds()[0]);
+            }
+            return TypeUtils.cast(value, type, valueConversion);
+        }
+
+        /**
+         * Runs the configured native reader with a character-based cursor and a request-scoped source document.
+         *
+         * @param json source document
+         * @param type declared target type
+         * @param <T>  result type
+         * @return decoded value
+         */
+        private <T> T bind(String json, Type type) {
+            JSONReader.Context context = JSONFactory.createReadContext(this);
+            sourceDocuments.put(context, json);
+            try (JSONReader reader = JSONReader.of(json.toCharArray(), context)) {
+                ObjectReader<T> binding = context.getObjectReader(type);
+                T result = binding.readObject(reader, type, null, 0);
+                reader.handleResolveTasks(result);
+                if (!reader.isEnd()) {
+                    throw new JSONException("JSON input contains trailing content");
+                }
+                return result;
+            } finally {
+                sourceDocuments.remove(context);
+            }
+        }
+
+        /**
+         * Removes a transient field from the property readers.
+         *
+         * @param info  metadata populated by Fastjson2
+         * @param type  target type that owns the mapping
+         * @param field field being considered
+         */
+        @Override
+        public void getFieldInfo(FieldInfo info, Class type, Field field) {
+            super.getFieldInfo(info, type, field);
+            if (JsonFieldPolicy.excludes(field)) {
+                exclude(info);
+            } else {
+                useExactReader(info, field.getGenericType());
+            }
+        }
+
+        /**
+         * Excludes an accessor that represents a transient Java field.
+         *
+         * @param info   metadata populated by Fastjson2
+         * @param type   target type that owns the mapping
+         * @param method accessor being considered
+         */
+        @Override
+        public void getFieldInfo(FieldInfo info, Class type, Method method) {
+            super.getFieldInfo(info, type, method);
+            if (JsonFieldPolicy.excludes(type, method)) {
+                exclude(info);
+            } else if (method.getParameterCount() == 1) {
+                useExactReader(info, method.getGenericParameterTypes()[0]);
+            }
+        }
+
+        /**
+         * Applies the exclusion to a constructor parameter mapped to a transient field.
+         *
+         * @param info        metadata populated by Fastjson2
+         * @param type        target type that owns the mapping
+         * @param constructor constructor selected for object creation
+         * @param index       position of the constructor parameter
+         * @param parameter   constructor parameter being considered
+         */
+        @Override
+        public void getFieldInfo(FieldInfo info, Class type, Constructor constructor, int index, Parameter parameter) {
+            super.getFieldInfo(info, type, constructor, index, parameter);
+            if (JsonFieldPolicy.excludes(type, constructor, index, info.fieldName)) {
+                exclude(info);
+            } else {
+                useExactReader(info, parameter.getParameterizedType());
+            }
+        }
+
+        /**
+         * Applies the exclusion to a factory parameter mapped to a transient field.
+         *
+         * @param info      metadata populated by Fastjson2
+         * @param type      target type that owns the mapping
+         * @param factory   factory method selected for object creation
+         * @param index     position of the factory parameter
+         * @param parameter factory parameter being considered
+         */
+        @Override
+        public void getFieldInfo(FieldInfo info, Class type, Method factory, int index, Parameter parameter) {
+            super.getFieldInfo(info, type, factory, index, parameter);
+            if (JsonFieldPolicy.excludes(type, factory, index, info.fieldName)) {
+                exclude(info);
+            } else {
+                useExactReader(info, parameter.getParameterizedType());
+            }
+        }
+
+        /**
+         * Installs the exact reader when the member has no application-supplied reader.
+         *
+         * @param info native property metadata
+         * @param type declared property type
+         */
+        private static void useExactReader(FieldInfo info, Type type) {
+            if (!info.ignore && info.readUsing == null && (info.format == null || info.format.isEmpty())
+                    && usesExactValues(type)) {
+                info.readUsing = ExactValueReader.class;
+            }
+        }
+
+        /**
+         * Excludes a member or supplies an input-discarding reader for an engine-required creator argument.
+         *
+         * @param info reader metadata for the excluded field or argument
+         */
+        private static void exclude(FieldInfo info) {
+            info.ignore = true;
+            info.readUsing = DiscardingReader.class;
+            info.alternateNames = null;
+            info.defaultValue = null;
+            info.features &= ~FieldInfo.VALUE_MASK;
+        }
+
+    }
+
+    /**
+     * Reads one dynamic subtree from the original tokens while preserving native binding of the enclosing bean.
+     */
+    public static final class ExactValueReader implements ObjectReader<Object> {
+
+        /**
+         * Creates the reader installed in Fastjson2's property metadata.
+         */
+        public ExactValueReader() {
+            // The active native context supplies the source document.
+        }
+
+        /**
+         * Reads the exact value at the native character cursor and advances past that value.
+         *
+         * @param reader   native character reader
+         * @param type     requested target type
+         * @param name     native property name
+         * @param features active reader features
+         * @return decoded value
+         */
+        @Override
+        public Object readObject(JSONReader reader, Type type, Object name, long features) {
+            var context = reader.getContext();
+            var provider = (ReaderFieldExclusions) context.getProvider();
+            if (type != null && !usesExactValues(type)) {
+                // The generic declaration was resolved to a concrete, natively bound Java type.
+                return context.getObjectReader(type).readObject(reader, type, name, features);
+            }
+            String source = provider.sourceDocuments.get(context);
+            int start = reader.getOffset() - 1;
+            if (source == null || start < 0 || start >= source.length() || source.charAt(start) != reader.current()) {
+                throw new JSONException("JSON binding cursor does not match its source");
+            }
+            Object value = JsonKit.toJavaValue(decodeExactValue(source, start, context.getMaxLevel()));
+            reader.skipValue();
+            return provider.castExactValue(value, type);
+        }
+
+    }
+
+    /**
+     * Consumes the input without creating a typed reader for an excluded property. Fastjson2 retains the constructor
+     * parameter slot and supplies its default value.
+     *
+     * @author Kimi Liu
+     */
+    private static final class DiscardingReader implements ObjectReader<Object> {
+
+        /**
+         * Creates the reader used when an excluded constructor argument has a JSON member.
+         */
+        private DiscardingReader() {
+            // No initialization required.
+        }
+
+        /**
+         * Skips an input member associated with an excluded creator argument.
+         *
+         * @param reader   active JSON reader
+         * @param type     declared parameter type
+         * @param name     JSON member name
+         * @param features Fastjson2 reader features
+         * @return {@code null} so the creator receives the default argument value
+         */
+        @Override
+        public Object readObject(JSONReader reader, Type type, Object name, long features) {
+            reader.skipValue();
+            return null;
+        }
+
+    }
+
+    /**
+     * Applies field exclusions to Fastjson2's writer metadata after its native annotation processing.
+     *
+     * @author Kimi Liu
+     */
+    private static final class WriterFieldExclusions extends ObjectWriterProvider {
+
+        /**
+         * Removes a transient field from the property writers.
+         *
+         * @param bean  Fastjson2 metadata for the containing type
+         * @param info  metadata populated by Fastjson2
+         * @param type  type that owns the mapping
+         * @param field field being considered
+         */
+        @Override
+        public void getFieldInfo(BeanInfo bean, FieldInfo info, Class type, Field field) {
+            super.getFieldInfo(bean, info, type, field);
+            info.ignore |= JsonFieldPolicy.excludes(field) || JsonAnnotationFilter.isIgnored(type, field.getName());
+        }
+
+        /**
+         * Excludes a getter that represents a transient Java field.
+         *
+         * @param bean   Fastjson2 metadata for the containing type
+         * @param info   metadata populated by Fastjson2
+         * @param type   type that owns the mapping
+         * @param method getter being considered
+         */
+        @Override
+        public void getFieldInfo(BeanInfo bean, FieldInfo info, Class type, Method method) {
+            super.getFieldInfo(bean, info, type, method);
+            info.ignore |= JsonFieldPolicy.excludes(type, method)
+                    || JsonAnnotationFilter.isIgnored(type, JsonFieldPolicy.accessorProperty(method));
+        }
+
     }
 
 }

@@ -54,9 +54,30 @@ META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports
 
 ### 从 Cortex 加载启动配置
 
-在现有 `bus.cortex.config` 配置 Vortex 的 HTTPS `endpoint`、与注册一致的 `app.id` 和应用读取凭据 `token`。Spring Boot 装配本地配置后，Cortex 通过 Fabric 请求 `GET /router/sdc?app_id=<app-id>&configs=all`。现有 Starter 和项目属性类直接绑定已发布的 Spring 属性，无需额外声明前缀。
+设置 `REGISTER_URL` 指向项目的 HTTPS 配置入口，设置 `bus.cortex.config.app.id` 和 `bus.cortex.config.token` 提供应用标识及读取凭据。使用私有 CA 时设置 `bus.cortex.config.ca.file`。
 
-使用私有 CA 时，设置 `bus.cortex.config.ca.file`。Cortex 从部署提供的 `SECRET_KEY` 按应用派生密钥，解密配置快照。可用 `bus.cortex.config.fallback.location` 指定单文档 YAML 或 Properties 的绝对 `file:` URI。远程暂时不可用或已注册应用尚未发布时，Cortex 读取该文件。认证、TLS 和配置校验失败会中止启动。
+在 `bus.cortex.config.wire` 下声明项目使用的查询参数和响应字段。以下以 Lattice 的当前协议为例。
+
+```yaml
+bus:
+  cortex:
+    config:
+      wire:
+        application: app_id
+        selector: configs
+        selection: all
+        configurations: configs
+        status: code
+        success: "0"
+        data: data
+        node-code: code
+        node-format: format
+        node-content: content
+        node-value: value
+        node-fallback: default
+```
+
+`selector` 和 `selection` 可省略。应用直接绑定发布后的 Spring 属性。认证、TLS 或配置校验失败会中止启动。
 
 ### 冲突与更新
 
