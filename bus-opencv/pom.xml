@@ -83,4 +83,11 @@
         <url>https://github.com/818000/bus/issues</url>
     </issueManagement>
 
+    <dependencies>
+        <dependency>
+            <groupId>org.miaixz</groupId>
+            <artifactId>bus-core</artifactId>
+        </dependency>
+    </dependencies>
+
 </project>

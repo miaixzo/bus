@@ -25,8 +25,6 @@ import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
-import java.util.function.Function;
-import java.util.function.Supplier;
 
 import org.miaixz.bus.auth.*;
 import org.miaixz.bus.auth.Credential;
@@ -41,17 +39,21 @@ import org.miaixz.bus.auth.source.vendor.VendorTargets;
 import org.miaixz.bus.auth.worker.loader.SecretLoader;
 import org.miaixz.bus.core.basic.normal.ErrorCode;
 import org.miaixz.bus.core.basic.normal.Errors;
+import org.miaixz.bus.core.center.function.FunctionX;
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.codec.binary.Base64;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Optional;
+import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.TimeoutException;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.Port;
 import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.core.net.url.RFC3986;
+import org.miaixz.bus.core.xyz.FunctionKit;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.extra.json.JsonKit;
 import org.miaixz.bus.extra.json.JsonValue;
@@ -171,7 +173,7 @@ public class GitHubRealmAdapter implements VendorAdapter {
      * @return whether the relation is next
      */
     private static boolean nextRelation(final String parameters) {
-        for (String parameter : parameters.split(";")) {
+        for (String parameter : parameters.split(Symbol.SEMICOLON)) {
             final String normalized = StringKit.toLowerCase(StringKit.trim(parameter));
             if ("rel=next".equals(normalized) || "rel=\"next\"".equals(normalized)) {
                 return true;
@@ -512,15 +514,15 @@ public class GitHubRealmAdapter implements VendorAdapter {
     private static String fallback(
             final JsonValue.ObjectValue object,
             final String name,
-            final Supplier<String> fallback) {
+            final SupplierX<String> fallback) {
         final JsonValue value = object.values().get(name);
         if (value == null || value instanceof JsonValue.NullValue) {
-            return fallback.get();
+            return FunctionKit.getUnwrapped(fallback);
         }
         if (!(value instanceof JsonValue.StringValue text)) {
             throw new ValidateException(name + " must be a string or null");
         }
-        return StringKit.hasText(text.value()) ? requireText(text.value(), name) : fallback.get();
+        return StringKit.hasText(text.value()) ? requireText(text.value(), name) : FunctionKit.getUnwrapped(fallback);
     }
 
     /**
@@ -1164,7 +1166,7 @@ public class GitHubRealmAdapter implements VendorAdapter {
     private <T> CompletionStage<Outcome<T>> withSecret(
             final Context context,
             final Timeout timeout,
-            final Function<SecretLease, Outcome<T>> operation) {
+            final FunctionX<SecretLease, Outcome<T>> operation) {
         final CompletionStage<Outcome<SecretLoader.Record>> loaded;
         try {
             loaded = services.secretLoader()
@@ -1200,7 +1202,7 @@ public class GitHubRealmAdapter implements VendorAdapter {
     private <T> CompletionStage<Outcome<T>> execute(
             final SecretLoader.Record loaded,
             final Timeout timeout,
-            final Function<SecretLease, Outcome<T>> operation) {
+            final FunctionX<SecretLease, Outcome<T>> operation) {
         final SecretLease raw = loaded == null ? null : loaded.lease();
         final SecretLease secret;
         try {
@@ -1217,7 +1219,9 @@ public class GitHubRealmAdapter implements VendorAdapter {
                     return failed(ErrorCode._408, "GitHub Enterprise operation has no remaining timeout");
                 }
                 try {
-                    return Assert.notNull(operation.apply(secret), "GitHub Enterprise operation returned no outcome");
+                    return Assert.notNull(
+                            FunctionKit.applyUnwrapped(operation, secret),
+                            "GitHub Enterprise operation returned no outcome");
                 } catch (TimeoutException ignored) {
                     return failed(ErrorCode._408, "GitHub Enterprise operation timed out");
                 } catch (ValidateException ignored) {
@@ -1254,7 +1258,7 @@ public class GitHubRealmAdapter implements VendorAdapter {
             final SecretLease secret,
             final Timeout timeout,
             final String operation,
-            final Function<JsonValue.ObjectValue, T> parser) {
+            final FunctionX<JsonValue.ObjectValue, T> parser) {
         final int perPage = Math.min(limit, Normal._100);
         final List<String> segments = phase == Phase.TEAMS ? List.of()
                 : List.of(
@@ -1268,7 +1272,7 @@ public class GitHubRealmAdapter implements VendorAdapter {
         return request(request, secret, timeout, operation, response -> {
             final List<T> items = new ArrayList<>();
             for (JsonValue value : array(response)) {
-                items.add(parser.apply(requiredObject(value, "GitHub collection item")));
+                items.add(FunctionKit.applyUnwrapped(parser, requiredObject(value, "GitHub collection item")));
             }
             return new WirePage<>(items, nextPage(response.headers(), phase, parent, perPage, page));
         });
@@ -1307,7 +1311,7 @@ public class GitHubRealmAdapter implements VendorAdapter {
             final SecretLease secret,
             final Timeout timeout,
             final String operation,
-            final Function<Response, T> reader) {
+            final FunctionX<Response, T> reader) {
         if (timeout.expired()) {
             return failed(ErrorCode._408, "GitHub Enterprise request has no remaining timeout");
         }
@@ -1326,7 +1330,7 @@ public class GitHubRealmAdapter implements VendorAdapter {
             if (!response.successful()) {
                 return httpFailure(response, operation);
             }
-            return Outcome.succeeded(reader.apply(response));
+            return Outcome.succeeded(FunctionKit.applyUnwrapped(reader, response));
         } catch (RuntimeException ignored) {
             return failed(ErrorCode._502, "GitHub Enterprise returned an invalid response");
         }
@@ -1383,9 +1387,9 @@ public class GitHubRealmAdapter implements VendorAdapter {
             final int current) {
         Integer selected = null;
         for (String header : headers.values(Http.Header.LINK)) {
-            for (String element : header.split(",")) {
-                final int opening = element.indexOf('<');
-                final int closing = element.indexOf('>', opening + 1);
+            for (String element : header.split(Symbol.COMMA)) {
+                final int opening = element.indexOf(Symbol.C_LT);
+                final int closing = element.indexOf(Symbol.C_GT, opening + 1);
                 final String parameters = closing < 0 ? element : element.substring(closing + 1);
                 if (!nextRelation(parameters)) {
                     continue;
@@ -1419,7 +1423,8 @@ public class GitHubRealmAdapter implements VendorAdapter {
         final Url candidate = Url.parse(requireText(value, "GitHub continuation URL"));
         final Url base = target(Builder.REALM_GROUPS).url();
         final String expectedPath = phase == Phase.TEAMS ? base.path()
-                : base.path() + "/" + RFC3986.SEGMENT.encode(requireText(parent, "GitHub Team slug"), Charset.UTF_8)
+                : base.path() + Symbol.SLASH
+                        + RFC3986.SEGMENT.encode(requireText(parent, "GitHub Team slug"), Charset.UTF_8)
                         + (phase == Phase.TEAM_MEMBERS ? "/memberships" : "/organizations");
         if (!Protocol.HTTPS.getName().equalsIgnoreCase(candidate.scheme()) || candidate.port() != Port._443.getPort()
                 || !base.host().equals(candidate.host())
@@ -1452,7 +1457,8 @@ public class GitHubRealmAdapter implements VendorAdapter {
         final Url base = target(targetName).url();
         final StringBuilder path = new StringBuilder(base.path());
         for (String segment : segments) {
-            path.append('/').append(RFC3986.SEGMENT.encode(requireText(segment, "GitHub path segment"), Charset.UTF_8));
+            path.append(Symbol.C_SLASH)
+                    .append(RFC3986.SEGMENT.encode(requireText(segment, "GitHub path segment"), Charset.UTF_8));
         }
         final UrlBuilder builder = Url.builder().scheme(base.scheme()).host(base.host()).path(path.toString());
         query.forEach(builder::query);
@@ -1733,6 +1739,7 @@ public class GitHubRealmAdapter implements VendorAdapter {
                 case TEAM_ORGANIZATIONS -> null;
             };
         }
+
     }
 
     /**
@@ -1747,6 +1754,10 @@ public class GitHubRealmAdapter implements VendorAdapter {
 
         /**
          * Validates one cursor state.
+         *
+         * @param phase    snapshot phase represented by this cursor
+         * @param kinds    requested kinds
+         * @param position recoverable position
          */
         private CursorState {
             phase = Assert.notNull(phase, "GitHub cursor phase must not be null");
@@ -1770,6 +1781,7 @@ public class GitHubRealmAdapter implements VendorAdapter {
                     : ordered.contains(Realm.Kind.USER) ? Phase.TEAM_MEMBERS : Phase.TEAM_ORGANIZATIONS;
             return new CursorState(initial, ordered, Position.initial());
         }
+
     }
 
     /**
@@ -1784,6 +1796,10 @@ public class GitHubRealmAdapter implements VendorAdapter {
 
         /**
          * Validates one position.
+         *
+         * @param start          one-based official Team page
+         * @param parentId       current replay Team identifier
+         * @param relationOffset one-based dependent collection page or zero
          */
         private Position {
             if (start <= 0 || relationOffset < 0) {
@@ -1837,6 +1853,7 @@ public class GitHubRealmAdapter implements VendorAdapter {
                 throw new ValidateException("GitHub cursor position does not belong to its phase");
             }
         }
+
     }
 
     /**
@@ -1851,6 +1868,9 @@ public class GitHubRealmAdapter implements VendorAdapter {
 
         /**
          * Freezes one page.
+         *
+         * @param items minimal items
+         * @param next  next page or zero
          */
         private WirePage {
             items = List.copyOf(Assert.notNull(items, "GitHub collection items must not be null"));
@@ -1858,6 +1878,7 @@ public class GitHubRealmAdapter implements VendorAdapter {
                 throw new ValidateException("GitHub collection next page must not be negative");
             }
         }
+
     }
 
     /**
@@ -1873,6 +1894,11 @@ public class GitHubRealmAdapter implements VendorAdapter {
 
         /**
          * Freezes and validates one replay result.
+         *
+         * @param items  Teams on the official outer page
+         * @param index  selected Team index or negative at natural exhaustion
+         * @param next   following outer page or zero
+         * @param parent selected Team or empty at natural exhaustion
          */
         private ParentPage {
             items = List.copyOf(Assert.notNull(items, "GitHub replay Teams must not be null"));
@@ -1882,6 +1908,7 @@ public class GitHubRealmAdapter implements VendorAdapter {
                 throw new ValidateException("GitHub replay parent state is inconsistent");
             }
         }
+
     }
 
     /**
@@ -1896,12 +1923,17 @@ public class GitHubRealmAdapter implements VendorAdapter {
 
         /**
          * Validates one user.
+         *
+         * @param id          stable identifier
+         * @param login       login identifier
+         * @param displayName display name
          */
         private User {
             id = requireText(id, "GitHub user identifier");
             login = requireText(login, "GitHub user login");
             displayName = requireText(displayName, "GitHub user display name");
         }
+
     }
 
     /**
@@ -1916,12 +1948,17 @@ public class GitHubRealmAdapter implements VendorAdapter {
 
         /**
          * Validates one group.
+         *
+         * @param id   stable identifier
+         * @param slug stable Team slug
+         * @param name display name
          */
         private Group {
             id = requireText(id, "GitHub group identifier");
             slug = requireText(slug, "GitHub Team slug");
             name = requireText(name, "GitHub Team name");
         }
+
     }
 
     /**
@@ -1935,11 +1972,15 @@ public class GitHubRealmAdapter implements VendorAdapter {
 
         /**
          * Validates one organization.
+         *
+         * @param id    stable numeric identifier
+         * @param login stable organization login
          */
         private Organization {
             id = requireText(id, "GitHub organization identifier");
             login = requireText(login, "GitHub organization login");
         }
+
     }
 
 }

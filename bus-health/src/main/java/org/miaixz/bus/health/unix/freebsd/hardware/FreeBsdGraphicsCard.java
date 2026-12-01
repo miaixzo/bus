@@ -131,7 +131,12 @@ final class FreeBsdGraphicsCard extends AbstractGraphicsCard {
         return Collections.unmodifiableList(cardList);
     }
 
-    /** Adds one parsed PCI device when it is a display controller. */
+    /**
+     * Adds one parsed PCI device when it is a display controller.
+     *
+     * @param cards  destination list receiving detected graphics cards
+     * @param device parsed PCI device properties
+     */
     private static void addIfDisplay(List<GraphicsCard> cards, PciDevice device) {
         if (device != null && device.display) {
             String vendor = device.vendorName.isEmpty() ? device.vendorId
@@ -150,24 +155,38 @@ final class FreeBsdGraphicsCard extends AbstractGraphicsCard {
      */
     private static final class PciDevice {
 
-        /** Whether the device belongs to the display class. */
+        /**
+         * Whether the device belongs to the display class.
+         */
         private boolean display;
-        /** Vendor identifier. */
+        /**
+         * Vendor identifier.
+         */
         private String vendorId = Normal.UNKNOWN;
-        /** Device identifier. */
+        /**
+         * Device identifier.
+         */
         private String deviceId = Normal.UNKNOWN;
-        /** Revision information. */
+        /**
+         * Revision information.
+         */
         private String versionInfo = Normal.UNKNOWN;
-        /** Vendor name. */
+        /**
+         * Vendor name.
+         */
         private String vendorName = Normal.EMPTY;
-        /** Device name. */
+        /**
+         * Device name.
+         */
         private String name = Normal.EMPTY;
 
         /**
          * Creates an empty PCI device record.
          */
         private PciDevice() {
+            // No initialization required.
         }
+
     }
 
 }

@@ -24,8 +24,8 @@
  * Provides shared integration APIs for Spring Framework and Spring Boot applications.
  *
  * <p>
- * Includes annotations, AOP, bean lookup, runtime context propagation, startup hooks, conditional configuration,
- * JDBC data source routing, web advice, converters, interceptors, argument resolvers, and request wrappers.
+ * Includes annotations, AOP, bean lookup, runtime context propagation, startup hooks, conditional configuration, JDBC
+ * data source routing, web advice, converters, interceptors, argument resolvers, and request wrappers.
  *
  * @author Kimi Liu
  */
@@ -36,7 +36,10 @@ module bus.spring {
     requires java.sql;
 
     requires bus.core;
+    requires bus.cortex;
+    requires bus.errors;
     requires bus.extra;
+    requires bus.fabric;
     requires bus.logger;
 
     requires static jakarta.servlet;
@@ -49,6 +52,7 @@ module bus.spring {
     requires static spring.context;
     requires static spring.core;
     requires static spring.jdbc;
+    requires static spring.tx;
     requires static spring.web;
     requires static spring.webmvc;
 
@@ -63,8 +67,8 @@ module bus.spring {
     exports org.miaixz.bus.spring.boot.listener;
     exports org.miaixz.bus.spring.boot.startup;
     exports org.miaixz.bus.spring.context;
-    exports org.miaixz.bus.spring.context.task;
     exports org.miaixz.bus.spring.context.spi;
+    exports org.miaixz.bus.spring.context.task;
     exports org.miaixz.bus.spring.context.web;
     exports org.miaixz.bus.spring.jdbc;
     exports org.miaixz.bus.spring.web;
@@ -79,5 +83,7 @@ module bus.spring {
     opens org.miaixz.bus.spring.boot.environment to spring.boot, spring.core;
     opens org.miaixz.bus.spring.boot.listener to spring.boot, spring.core;
     opens org.miaixz.bus.spring.boot.startup to spring.boot;
+
+    uses org.miaixz.bus.spring.boot.environment.EnvironmentContributor;
 
 }

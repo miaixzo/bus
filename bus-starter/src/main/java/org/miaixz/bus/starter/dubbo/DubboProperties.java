@@ -28,6 +28,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
 
 import org.miaixz.bus.core.lang.Normal;
+import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.starter.GeniusBuilder;
 
 /**
@@ -88,12 +89,14 @@ public class DubboProperties {
     }
 
     /**
+     * Returns a safe diagnostic representation of this configuration.
+     *
      * @return safe diagnostic text
      */
     @Override
     public String toString() {
         return "DubboProperties[enabled=" + enabled + ", basePackages=" + Arrays.toString(basePackages)
-                + ", basePackageClasses=" + Arrays.toString(basePackageClasses) + "]";
+                + ", basePackageClasses=" + Arrays.toString(basePackageClasses) + Symbol.BRACKET_RIGHT;
     }
 
 }

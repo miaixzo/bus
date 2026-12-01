@@ -70,7 +70,10 @@ public record JsonReadOptions(JsonTypeFilter typeFilter) {
      */
     private void validateType(Type type) {
         if (type instanceof Class<?> clazz) {
-            Class<?> candidate = clazz.isArray() ? clazz.getComponentType() : clazz;
+            Class<?> candidate = clazz;
+            while (candidate.isArray()) {
+                candidate = candidate.getComponentType();
+            }
             if (!candidate.isPrimitive() && !typeFilter.accept(candidate)) {
                 throw new IllegalArgumentException("JSON target type is not allowed: " + candidate.getName());
             }
@@ -94,7 +97,9 @@ public record JsonReadOptions(JsonTypeFilter typeFilter) {
             for (Type bound : wildcardType.getLowerBounds()) {
                 validateType(bound);
             }
+            return;
         }
+        throw new IllegalArgumentException("JSON target type cannot be resolved: " + type.getTypeName());
     }
 
 }

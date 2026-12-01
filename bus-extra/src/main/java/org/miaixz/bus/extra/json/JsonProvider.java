@@ -19,10 +19,15 @@
 */
 package org.miaixz.bus.extra.json;
 
-import java.lang.reflect.Modifier;
+import java.lang.reflect.RecordComponent;
 import java.lang.reflect.Type;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.miaixz.bus.core.Provider;
 import org.miaixz.bus.core.lang.Assert;
@@ -34,6 +39,12 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
  * Defines the contract for a JSON service provider. This interface specifies a set of common methods for JSON
  * serialization and deserialization, allowing for different underlying JSON libraries (e.g., Jackson, Gson, Fastjson)
  * to be used interchangeably.
+ * <p>
+ * When mapping beans, providers exclude Java {@code transient} properties and fields marked with
+ * {@code @Ignore(read = true)} in both directions. The rule is applied while constructing the object mapping and
+ * includes accessors and creator arguments associated with an excluded field. Literal names in maps and
+ * provider-neutral JSON values are handled as data.
+ * </p>
  *
  * @author Kimi Liu
  */
@@ -164,9 +175,14 @@ public interface JsonProvider extends Provider<String> {
      * @param json UTF-8 JSON bytes
      * @param type target Java type
      * @return deserialized value
+     * @throws InternalException if the input is not valid UTF-8
      */
     default <T> T read(byte[] json, Type type) {
-        return toPojo(new String(json, Charset.UTF_8), type);
+        try {
+            return toPojo(Charset.UTF_8.newDecoder().decode(ByteBuffer.wrap(json)).toString(), type);
+        } catch (CharacterCodingException failure) {
+            throw new InternalException("JSON document is not valid UTF-8");
+        }
     }
 
     /**
@@ -237,8 +253,8 @@ public interface JsonProvider extends Provider<String> {
         if (json == null) {
             throw new IllegalArgumentException("JSON document must not be null");
         }
-        if (member == null || member.isBlank()) {
-            throw new IllegalArgumentException("JSON member name must not be blank");
+        if (member == null) {
+            throw new IllegalArgumentException("JSON member name must not be null");
         }
         if (maximumDepth <= 0) {
             throw new IllegalArgumentException("JSON maximum depth must be positive");
@@ -279,20 +295,7 @@ public interface JsonProvider extends Provider<String> {
      * @throws InternalException        if this provider cannot encode or decode the validated value
      */
     default <T extends Record> T toRecord(final JsonValue.ObjectValue value, final Class<T> type) {
-        final JsonValue.ObjectValue object = Assert.notNull(value, "JSON record source must not be null");
-        final Class<T> recordType = Assert.notNull(type, "JSON record type must not be null");
-        Assert.isTrue(recordType.isRecord(), "JSON record type must declare a record: {}", recordType.getName());
-        Assert.isTrue(
-                Modifier.isPublic(recordType.getModifiers()),
-                "JSON record type must be public: {}",
-                recordType.getName());
-        final Module owner = recordType.getModule();
-        Assert.isTrue(
-                !owner.isNamed() || owner.isExported(recordType.getPackageName(), JsonProvider.class.getModule()),
-                "JSON record package must be exported to the provider module: {}",
-                recordType.getName());
-        JsonRecordVerifier.of(recordType).validate(object);
-        return Assert.notNull(read(writeValue(object), recordType), "JSON provider returned a null record");
+        return JsonRecordVerifier.of(type).decode(value, this);
     }
 
     /**
@@ -312,21 +315,28 @@ public interface JsonProvider extends Provider<String> {
      */
     default <T extends Record> JsonValue.ObjectValue toObject(final T record) {
         final T value = Assert.notNull(record, "JSON record value must not be null");
-        final Class<T> recordType = (Class<T>) value.getClass();
-        Assert.isTrue(
-                Modifier.isPublic(recordType.getModifiers()),
-                "JSON record type must be public: {}",
-                recordType.getName());
-        final Module owner = recordType.getModule();
-        Assert.isTrue(
-                !owner.isNamed() || owner.isExported(recordType.getPackageName(), JsonProvider.class.getModule()),
-                "JSON record package must be exported to the provider module: {}",
-                recordType.getName());
-        final JsonValue encoded = readValue(write(value));
-        if (!(encoded instanceof JsonValue.ObjectValue object)) {
-            throw new ValidateException("JSON record must encode as an object: " + recordType.getName());
-        }
-        return JsonRecordVerifier.of(recordType).validate(object);
+        return JsonRecordVerifier.of(value.getClass()).encode(value, this);
+    }
+
+    /**
+     * Returns the Java names of record components visible to the provider's writer. Implementations with native
+     * property exclusions should resolve them without reading component values.
+     *
+     * @param type record class
+     * @return visible Java component names
+     */
+    default Set<String> recordOutputMembers(Class<? extends Record> type) {
+        return Arrays.stream(type.getRecordComponents()).map(RecordComponent::getName).collect(Collectors.toSet());
+    }
+
+    /**
+     * Returns the Java names of record components accepted by the provider's reader.
+     *
+     * @param type record class
+     * @return Java component names not excluded from input
+     */
+    default Set<String> recordInputMembers(Class<? extends Record> type) {
+        return Arrays.stream(type.getRecordComponents()).map(RecordComponent::getName).collect(Collectors.toSet());
     }
 
     /**

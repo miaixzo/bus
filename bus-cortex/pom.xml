@@ -82,11 +82,11 @@
     <dependencies>
         <dependency>
             <groupId>org.miaixz</groupId>
-            <artifactId>bus-cache</artifactId>
+            <artifactId>bus-auth</artifactId>
         </dependency>
         <dependency>
             <groupId>org.miaixz</groupId>
-            <artifactId>bus-fabric</artifactId>
+            <artifactId>bus-crypto</artifactId>
         </dependency>
         <dependency>
             <groupId>org.miaixz</groupId>

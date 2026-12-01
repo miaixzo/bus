@@ -40,6 +40,20 @@ import org.miaixz.bus.core.lang.Normal;
 public interface JsonValue extends Serializable {
 
     /**
+     * Checks that a Java string consists of Unicode scalar values.
+     *
+     * @param text non-null decoded string or member name
+     * @return the validated text
+     */
+    private static String requireUnicode(String text) {
+        Assert.isTrue(
+                text.codePoints()
+                        .noneMatch(point -> point >= Character.MIN_SURROGATE && point <= Character.MAX_SURROGATE),
+                "JSON string contains an unpaired surrogate");
+        return text;
+    }
+
+    /**
      * Represents a JSON object while preserving the insertion order of its members.
      *
      * @param values member names and provider-neutral values; neither keys nor values may be {@code null}
@@ -58,10 +72,11 @@ public interface JsonValue extends Serializable {
             final Map<String, JsonValue> copy = new LinkedHashMap<>(values.size());
             values.forEach(
                     (name, value) -> copy.put(
-                            Assert.notNull(name, "JSON object member name must not be null"),
+                            requireUnicode(Assert.notNull(name, "JSON object member name must not be null")),
                             Assert.notNull(value, "JSON object member value must not be null")));
             values = Collections.unmodifiableMap(copy);
         }
+
     }
 
     /**
@@ -86,6 +101,7 @@ public interface JsonValue extends Serializable {
             }
             values = Collections.unmodifiableList(copy);
         }
+
     }
 
     /**
@@ -103,8 +119,9 @@ public interface JsonValue extends Serializable {
          * @throws IllegalArgumentException if the value is {@code null}
          */
         public StringValue {
-            Assert.notNull(value, "JSON string value must not be null");
+            requireUnicode(Assert.notNull(value, "JSON string value must not be null"));
         }
+
     }
 
     /**
@@ -124,6 +141,7 @@ public interface JsonValue extends Serializable {
         public NumberValue {
             Assert.notNull(value, "JSON number value must not be null");
         }
+
     }
 
     /**
@@ -155,7 +173,7 @@ public interface JsonValue extends Serializable {
         private static final NullValue INSTANCE = new NullValue();
 
         /**
-         * Prevents creation of additional JSON null values.
+         * Creates a JSON null equal to the shared instance.
          */
         public NullValue() {
             // No initialization required.
@@ -168,6 +186,27 @@ public interface JsonValue extends Serializable {
          */
         public static NullValue instance() {
             return INSTANCE;
+        }
+
+        /**
+         * Tests whether another object represents JSON null.
+         *
+         * @param other object to compare
+         * @return whether the other object is a JSON null
+         */
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof NullValue;
+        }
+
+        /**
+         * Returns the same hash for all JSON null instances.
+         *
+         * @return JSON null hash code
+         */
+        @Override
+        public int hashCode() {
+            return 0;
         }
 
         /**
@@ -189,6 +228,7 @@ public interface JsonValue extends Serializable {
         public String toString() {
             return Normal.NULL;
         }
+
     }
 
 }

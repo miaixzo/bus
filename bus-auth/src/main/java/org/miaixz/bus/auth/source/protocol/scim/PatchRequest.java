@@ -37,6 +37,9 @@ public record PatchRequest(ResourceTarget target, PatchOp patch, Optional<String
     /**
      * Validates the individual target and optional HTTP precondition.
      *
+     * @param target  exact individual-resource target selected by the route
+     * @param patch   standard RFC 7644 PatchOp request body
+     * @param ifMatch optional complete HTTP entity-tag from If-Match
      * @throws IllegalArgumentException if a component or optional container is {@code null}
      * @throws ValidateException        if the target is a collection or If-Match is not a complete entity-tag
      */
@@ -60,7 +63,7 @@ public record PatchRequest(ResourceTarget target, PatchOp patch, Optional<String
      * @param value complete entity-tag candidate
      */
     private static void validateEntityTag(final String value) {
-        final int quote = value.startsWith("W/\"") ? 2 : value.startsWith("\"") ? 0 : -1;
+        final int quote = value.startsWith("W/\"") ? 2 : value.startsWith(Symbol.DOUBLE_QUOTES) ? 0 : -1;
         if (quote < 0 || value.length() <= quote + 1 || value.charAt(value.length() - 1) != Symbol.C_DOUBLE_QUOTES) {
             throw new ValidateException("SCIM patch If-Match must be a complete HTTP entity-tag");
         }

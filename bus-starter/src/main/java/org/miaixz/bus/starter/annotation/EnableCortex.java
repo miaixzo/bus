@@ -26,12 +26,7 @@ import org.springframework.context.annotation.Import;
 import org.miaixz.bus.starter.cortex.CortexConfiguration;
 
 /**
- * Enables Bus Cortex — unified service registry and configuration center.
- * <p>
- * Importing this annotation bootstraps all Cortex beans: registry, health checking, config center, cluster, audit log,
- * and the client-side SDK beans.
- * <p>
- * Then configure {@code bus.cortex.server-addr} in {@code application.yml}.
+ * Enables the Cortex registry and its integration services.
  *
  * @author Kimi Liu
  */
@@ -41,5 +36,19 @@ import org.miaixz.bus.starter.cortex.CortexConfiguration;
 @Target({ ElementType.TYPE })
 @Import({ CortexConfiguration.class })
 public @interface EnableCortex {
+
+    /**
+     * Enables Cortex registry, configuration, and watch services.
+     *
+     * @return whether registry services should be assembled
+     */
+    boolean registry() default true;
+
+    /**
+     * Indicates that the application hosts the registry and skips the client startup configuration fetch.
+     *
+     * @return whether the application hosts the registry
+     */
+    boolean server() default false;
 
 }

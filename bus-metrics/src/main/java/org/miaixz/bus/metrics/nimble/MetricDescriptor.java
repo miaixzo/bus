@@ -21,6 +21,7 @@ package org.miaixz.bus.metrics.nimble;
 
 import java.util.*;
 
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.metrics.Builder;
 import org.miaixz.bus.metrics.observe.tag.AttributeDescriptor;
 import org.miaixz.bus.metrics.observe.tag.Attributes;
@@ -42,6 +43,14 @@ public record MetricDescriptor(String scope, String name, InstrumentKind kind, N
 
     /**
      * Validates and canonicalizes a descriptor.
+     *
+     * @param scope       instrumentation scope
+     * @param name        metric name
+     * @param kind        instrument kind
+     * @param numberKind  numeric channel
+     * @param unit        unit, or an empty string when unspecified
+     * @param description human-readable description, or an empty string
+     * @param attributes  ordered attribute schema
      */
     public MetricDescriptor {
         scope = scope == null || scope.isBlank() ? Builder.OTEL_SCOPE : scope.trim();
@@ -155,7 +164,7 @@ public record MetricDescriptor(String scope, String name, InstrumentKind kind, N
         for (Attributes.Value<?> value : attributes.values()) {
             schema.add(value.descriptor());
         }
-        return of(name, kind, numberKind, "", "", schema);
+        return of(name, kind, numberKind, Normal.EMPTY, Normal.EMPTY, schema);
     }
 
     /**

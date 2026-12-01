@@ -38,12 +38,11 @@ import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.ServerWebExchangeDecorator;
 
 import org.miaixz.bus.core.Order;
-import org.miaixz.bus.core.lang.Charset;
-import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
-import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.extra.json.JsonKit;
+import org.miaixz.bus.extra.json.JsonValue;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.Context;
 import org.miaixz.bus.vortex.Holder;
@@ -218,9 +217,9 @@ public class RequestStrategy extends AbstractStrategy {
     /**
      * Performs the actual parsing of a JSON request body.
      * <p>
-     * The body has already been copied into one exact array. Object properties are added to the {@link Context}; array
-     * roots are validated and marked for original-body forwarding. A request decorator then exposes the same bytes to
-     * the downstream client without another aggregation.
+     * The body has already been copied into one exact array. Object values and routing parameters are captured
+     * separately; array roots are validated and marked for original-body forwarding. A request decorator then exposes
+     * the same bytes to the downstream client without another aggregation.
      *
      * @param exchange The current server exchange.
      * @param chain    The next strategy in the chain.
@@ -236,16 +235,15 @@ public class RequestStrategy extends AbstractStrategy {
 
         return Mono.fromCallable(() -> {
             byte[] bytes = body.bytes();
-            String jsonBody = new String(bytes, Charset.UTF_8);
-            boolean jsonArray = isJsonArray(jsonBody);
             try {
-                if (jsonArray) {
-                    JsonKit.toList(jsonBody);
+                JsonValue json = JsonKit.readValue(bytes, Normal._64, true);
+                if (json instanceof JsonValue.ArrayValue) {
                     context.getParameters().putAll(context.getQuery());
                     exchange.getAttributes().put(Context.JSON_ARRAY_BODY_ATTRIBUTE, Boolean.TRUE);
+                } else if (json instanceof JsonValue.ObjectValue object) {
+                    context.captureJsonRequestBody(object);
                 } else {
-                    Map<String, Object> jsonMap = JsonKit.toMap(jsonBody);
-                    context.getParameters().putAll(jsonMap);
+                    throw new ValidateException(ErrorCode._100302);
                 }
             } catch (ValidateException exception) {
                 throw exception;
@@ -281,6 +279,7 @@ public class RequestStrategy extends AbstractStrategy {
                     return Flux.defer(() -> Mono.just(exchange.getResponse().bufferFactory().wrap(body.bytes())))
                             .doFinally(signal -> body.discardBytes());
                 }
+
             };
 
             Logger.info(
@@ -310,36 +309,6 @@ public class RequestStrategy extends AbstractStrategy {
                             e.getClass().getSimpleName());
                     return Mono.error(e);
                 });
-    }
-
-    /**
-     * Determines whether a JSON request uses an array as its root.
-     * <p>
-     * UTF-8 byte-order marks and leading whitespace are ignored. REST request bodies must use either an object or an
-     * array as the root value.
-     *
-     * @param json JSON request text
-     * @return {@code true} for an array root, or {@code false} for an object root
-     * @throws ValidateException when the body is empty or uses an unsupported root value
-     */
-    private boolean isJsonArray(String json) {
-        if (StringKit.isBlank(json)) {
-            throw new ValidateException(ErrorCode._100302);
-        }
-        for (int index = 0; index < json.length(); index++) {
-            char value = json.charAt(index);
-            if (value == '\uFEFF' || Character.isWhitespace(value)) {
-                continue;
-            }
-            if (value == Symbol.C_BRACKET_LEFT) {
-                return true;
-            }
-            if (value == Symbol.C_BRACE_LEFT) {
-                return false;
-            }
-            throw new ValidateException(ErrorCode._100302);
-        }
-        throw new ValidateException(ErrorCode._100302);
     }
 
     /**
@@ -383,11 +352,6 @@ public class RequestStrategy extends AbstractStrategy {
             Octets.BufferedBody body) {
 
         return Mono.defer(() -> {
-            /**
-             * Decorator that exposes the already buffered request body to the form reader.
-             * <p>
-             * The form reader consumes one wrapped view of the exact array; no second aggregation is performed.
-             */
             ServerHttpRequest newRequest = new ServerHttpRequestDecorator(exchange.getRequest()) {
 
                 /**
@@ -402,6 +366,7 @@ public class RequestStrategy extends AbstractStrategy {
                 public Flux<DataBuffer> getBody() {
                     return Flux.defer(() -> Mono.just(exchange.getResponse().bufferFactory().wrap(body.bytes())));
                 }
+
             };
 
             FormHttpMessageReader reader = new FormHttpMessageReader();
@@ -412,15 +377,26 @@ public class RequestStrategy extends AbstractStrategy {
                     Map.of()).defaultIfEmpty(new LinkedMultiValueMap<>()).cache();
             ServerWebExchange newExchange = new ServerWebExchangeDecorator(exchange) {
 
+                /**
+                 * Exposes the decorated request that carries the replayable body.
+                 *
+                 * @return the request used by the remaining strategies
+                 */
                 @Override
                 public ServerHttpRequest getRequest() {
                     return newRequest;
                 }
 
+                /**
+                 * Exposes the form data parsed during request preparation.
+                 *
+                 * @return the parsed form fields
+                 */
                 @Override
                 public Mono<MultiValueMap<String, String>> getFormData() {
                     return formData;
                 }
+
             };
 
             return formData.flatMap(params -> {

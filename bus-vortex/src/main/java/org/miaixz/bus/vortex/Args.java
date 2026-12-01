@@ -25,6 +25,7 @@ import lombok.experimental.SuperBuilder;
 
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.net.Http;
+import org.miaixz.bus.cortex.registry.RegistryEndpoint;
 import org.miaixz.bus.vortex.strategy.RequestStrategy;
 import org.miaixz.bus.vortex.strategy.qualifier.McpQualifierStrategy;
 import org.miaixz.bus.vortex.strategy.qualifier.RestQualifierStrategy;
@@ -89,21 +90,6 @@ public class Args {
     public static final String X_REMOTE_CHANNEL = "x_remote_channel";
 
     /**
-     * Signature timestamp header name.
-     */
-    public static final String X_TIMESTAMP = "X-Timestamp";
-
-    /**
-     * Signature nonce header name.
-     */
-    public static final String X_NONCE = "X-Nonce";
-
-    /**
-     * Signature value header name.
-     */
-    public static final String X_SIGN = "X-Sign";
-
-    /**
      * MCP protocol-version header name.
      */
     public static final String MCP_PROTOCOL_VERSION = "MCP-Protocol-Version";
@@ -154,49 +140,49 @@ public class Args {
     public static final String CST_PATH_PREFIX = Symbol.SLASH + "router" + Symbol.SLASH + "cst";
 
     /**
-     * Default registry method used to resolve public slug forwarding assets.
-     */
-    public static final String VORTEX_SLUG_GET = "vortex.slug.get";
-
-    /**
      * A constant for a default API version, e.g., "1.0".
      */
     public static final String DEFAULT_VERSION = "1.0";
 
     /**
-     * Route protocol for HTTP assets.
+     * Gateway route identifier for REST forwarding over HTTP.
      */
-    public static final int PROTOCOL_HTTP = 1;
+    public static final int ROUTE_REST = 1;
 
     /**
-     * Route protocol for MQ assets.
+     * Gateway route identifier for message queue forwarding.
      */
-    public static final int PROTOCOL_MQ = 2;
+    public static final int ROUTE_MQ = 2;
 
     /**
-     * Route protocol for MCP assets.
+     * Gateway route identifier for MCP requests.
      */
-    public static final int PROTOCOL_MCP = 3;
+    public static final int ROUTE_MCP = 3;
 
     /**
-     * Route protocol for gRPC assets.
+     * Gateway route identifier for gRPC requests.
      */
-    public static final int PROTOCOL_GRPC = 4;
+    public static final int ROUTE_GRPC = 4;
 
     /**
-     * Route protocol for WebSocket assets.
+     * Gateway route identifier for WebSocket forwarding.
      */
-    public static final int PROTOCOL_WS = 5;
+    public static final int ROUTE_WS = 5;
 
     /**
-     * Route protocol for LLM assets.
+     * Gateway route identifier for LLM proxy requests.
      */
-    public static final int PROTOCOL_LLM = 6;
+    public static final int ROUTE_LLM = 6;
 
     /**
-     * Route protocol for public slug forwarding assets.
+     * Gateway route identifier for public slug forwarding.
      */
-    public static final int PROTOCOL_SLUG = 7;
+    public static final int ROUTE_SLUG = 7;
+
+    /**
+     * Gateway route identifier for service discovery and configuration (SDC) over HTTP.
+     */
+    public static final int ROUTE_SDC = 8;
 
     /**
      * Creates an empty gateway argument contract holder.
@@ -276,15 +262,52 @@ public class Args {
     }
 
     /**
-     * Checks if the given path matches any of the known gateway prefixes (REST, MCP, MQ, WS, CST, gRPC, or LLM). This
-     * method combines the individual check methods for convenience.
+     * Checks the request path against the configured SDC route family.
      *
-     * @param path The URL path string to check.
-     * @return {@code true} if the path matches any known gateway prefix, {@code false} otherwise.
+     * @param path             request path
+     * @param registrationPath configured registration path
+     * @return whether the request selects SDC
+     */
+    public static boolean isSdcRequest(String path, String registrationPath) {
+        return registrationPath != null && !registrationPath.isEmpty() && isPathPrefix(path, registrationPath);
+    }
+
+    /**
+     * Validates that a registration path is distinct from other fixed gateway route families.
+     *
+     * @param path configured registration path
+     * @throws IllegalArgumentException if the route conflicts with another gateway protocol
+     */
+    public static void validateSdcPath(String path) {
+        RegistryEndpoint.validatePath(path);
+        for (String other : new String[] { REST_PATH_PREFIX, CST_PATH_PREFIX, MCP_PATH_PREFIX, MQ_PATH_PREFIX,
+                GRPC_PATH_PREFIX, WS_PATH_PREFIX, LLM_PATH_PREFIX }) {
+            if (isPathPrefix(path, other) || isPathPrefix(other, path)) {
+                throw new IllegalArgumentException("The registration path overlaps the gateway route " + other);
+            }
+        }
+    }
+
+    /**
+     * Checks the protocol routes that do not require a configured registration path.
+     *
+     * @param path request path
+     * @return whether a built-in route matches
      */
     public static boolean isKnownRequest(String path) {
+        return isKnownRequest(path, null);
+    }
+
+    /**
+     * Checks if the path matches any built-in or configured gateway route.
+     *
+     * @param path             The URL path string to check.
+     * @param registrationPath configured registration path
+     * @return {@code true} if the path matches any known gateway route, {@code false} otherwise.
+     */
+    public static boolean isKnownRequest(String path, String registrationPath) {
         return isRestRequest(path) || isMcpRequest(path) || isMqRequest(path) || isWsRequest(path) || isCstRequest(path)
-                || isGrpcRequest(path) || isLlmRequest(path);
+                || isGrpcRequest(path) || isLlmRequest(path) || isSdcRequest(path, registrationPath);
     }
 
     /**

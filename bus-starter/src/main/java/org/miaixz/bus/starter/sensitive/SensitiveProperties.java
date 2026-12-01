@@ -25,6 +25,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
 
+import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.starter.GeniusBuilder;
 
 /**
@@ -74,6 +75,8 @@ public class SensitiveProperties {
     }
 
     /**
+     * Returns a safe diagnostic representation of this configuration.
+     *
      * @return masked diagnostic representation
      */
     @Override
@@ -83,6 +86,8 @@ public class SensitiveProperties {
 
     /**
      * Supported symmetric algorithms.
+     *
+     * @author Kimi Liu
      */
     public enum Type {
         /**
@@ -97,6 +102,7 @@ public class SensitiveProperties {
          * Chinese SM4.
          */
         SM4
+
     }
 
     /**
@@ -104,6 +110,8 @@ public class SensitiveProperties {
      *
      * @param key  lookup key
      * @param type allowlisted encryption algorithm
+     *
+     * @author Kimi Liu
      */
     public record Encrypt(String key, Type type) {
 
@@ -126,12 +134,15 @@ public class SensitiveProperties {
         }
 
         /**
+         * Returns a safe diagnostic representation of this configuration.
+         *
          * @return masked representation
          */
         @Override
         public String toString() {
-            return "Encrypt[key=***, type=" + type + "]";
+            return "Encrypt[key=***, type=" + type + Symbol.BRACKET_RIGHT;
         }
+
     }
 
     /**
@@ -139,6 +150,8 @@ public class SensitiveProperties {
      *
      * @param key  lookup key
      * @param type allowlisted decryption algorithm
+     *
+     * @author Kimi Liu
      */
     public record Decrypt(String key, Type type) {
 
@@ -161,12 +174,15 @@ public class SensitiveProperties {
         }
 
         /**
+         * Returns a safe diagnostic representation of this configuration.
+         *
          * @return masked representation
          */
         @Override
         public String toString() {
-            return "Decrypt[key=***, type=" + type + "]";
+            return "Decrypt[key=***, type=" + type + Symbol.BRACKET_RIGHT;
         }
+
     }
 
 }

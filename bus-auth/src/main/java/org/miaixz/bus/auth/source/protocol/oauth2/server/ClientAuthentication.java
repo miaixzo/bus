@@ -24,6 +24,7 @@ import org.miaixz.bus.auth.resolver.ConsumerMetadata;
 import org.miaixz.bus.auth.source.protocol.oauth2.ClientAuthenticationMethod;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Optional;
+import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.extra.json.JsonValue;
 
@@ -41,6 +42,11 @@ public record ClientAuthentication(ConsumerMetadata consumer, Kind kind, Optiona
 
     /**
      * Creates and validates one request-scoped authentication result.
+     *
+     * @param consumer   immutable authenticated Consumer metadata
+     * @param kind       authentication result profile
+     * @param method     optional registered authentication method for a standard result
+     * @param federation optional verified federation facts for a federated JWT result
      */
     public ClientAuthentication {
         Assert.notNull(consumer, "Authenticated consumer must not be null");
@@ -100,7 +106,7 @@ public record ClientAuthentication(ConsumerMetadata consumer, Kind kind, Optiona
         final Federation facts = federation.getOrNull();
         return "ClientAuthentication[consumer=" + consumer.id() + ", kind=" + kind + ", method="
                 + method.map(ClientAuthenticationMethod::value).orElse(null) + ", issuer="
-                + (facts == null ? null : facts.issuer()) + ']';
+                + (facts == null ? null : facts.issuer()) + Symbol.C_BRACKET_RIGHT;
     }
 
     /**
@@ -135,6 +141,11 @@ public record ClientAuthentication(ConsumerMetadata consumer, Kind kind, Optiona
 
         /**
          * Freezes verified non-secret claims.
+         *
+         * @param issuer          verified external assertion issuer
+         * @param externalSubject verified external assertion subject
+         * @param subject         project Subject selected by the federation relation
+         * @param claims          detached verified assertion claims
          */
         public Federation {
             Assert.notBlank(issuer, "Federation issuer must not be blank");

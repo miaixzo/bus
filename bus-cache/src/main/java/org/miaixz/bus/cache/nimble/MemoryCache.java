@@ -33,8 +33,10 @@ import java.util.function.LongSupplier;
 import org.miaixz.bus.cache.CacheX;
 import org.miaixz.bus.cache.magic.CacheExpire;
 import org.miaixz.bus.core.cache.CacheListener;
+import org.miaixz.bus.core.center.function.RunnableX;
 import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Normal;
+import org.miaixz.bus.core.xyz.FunctionKit;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.logger.Logger;
 
@@ -1160,8 +1162,9 @@ public class MemoryCache<K, V> implements CacheX<K, V> {
          * @param delay positive initial and recurring delay in milliseconds
          * @return future that controls the scheduled task
          */
-        private ScheduledFuture<?> schedule(Runnable task, long delay) {
-            return executor.scheduleWithFixedDelay(task, delay, delay, TimeUnit.MILLISECONDS);
+        private ScheduledFuture<?> schedule(RunnableX task, long delay) {
+            return executor
+                    .scheduleWithFixedDelay(() -> FunctionKit.runUnwrapped(task), delay, delay, TimeUnit.MILLISECONDS);
         }
 
     }

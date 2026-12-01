@@ -1,5 +1,5 @@
 name: Maven Central
-description: 'Publishes Bus modules to Maven Central'
+description: 'Packages all Bus modules and publishes one deployment to Maven Central'
 
 inputs:
   modules:
@@ -13,10 +13,6 @@ inputs:
     description: 'Maven compiler release target. Leave empty to use Maven defaults.'
     required: false
     default: '21'
-  goals:
-    description: 'Maven goals to execute for modules that publish themselves.'
-    required: false
-    default: 'clean deploy'
 
 runs:
   using: composite
@@ -37,154 +33,59 @@ runs:
 
         gpg --batch --list-secret-keys --keyid-format LONG
 
-    - name: Deploy Modules
+    - name: Build Central Bundle
+      id: bundle
       shell: bash
       env:
         MODULES: ${{ inputs.modules }}
-        MAVEN_ARGS: ${{ inputs.maven-args }}
+        INPUT_MAVEN_ARGS: ${{ inputs.maven-args }}
         COMPILER_RELEASE: ${{ inputs.compiler-release }}
-        GOALS: ${{ inputs.goals }}
       run: |
         set -euo pipefail
 
-        COMPILER_ARGS=""
+        read -r -a MAVEN_OPTIONS <<< "$INPUT_MAVEN_ARGS"
         if [ -n "$COMPILER_RELEASE" ]; then
-          COMPILER_ARGS="-Dmaven.compiler.release=$COMPILER_RELEASE"
+          MAVEN_OPTIONS+=("-Dmaven.compiler.release=$COMPILER_RELEASE")
         fi
 
         BUS_RELEASE_VERSION="$(tr -d '[:space:]' < VERSION)"
-        PARENT_WORK_DIR="$(mktemp -d)"
-        trap 'rm -rf "$PARENT_WORK_DIR"' EXIT
-
-        central_request() {
-          local token="$1"
-          shift
-          printf 'Authorization: Bearer %s\n' "$token" | \
-            curl --disable --fail --silent --show-error --connect-timeout 15 --max-time 120 --header @- "$@"
-        }
-
-        publish_parent_bundle() {
-          local bundle="$1" token deployment_id status state deadline
-          local api="https://central.sonatype.com/api/v1/publisher"
-          token="$(printf '%s:%s' "$MAVEN_CENTRAL_TOKEN_USERNAME" "$MAVEN_CENTRAL_TOKEN_PASSWORD" | base64 | tr -d '\r\n')"
-          deployment_id="$(central_request "$token" \
-            --form "bundle=@$bundle;type=application/octet-stream" \
-            "$api/upload?publishingType=AUTOMATIC&name=bus-parent-$BUS_RELEASE_VERSION")"
-          if ! [[ "$deployment_id" =~ ^[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$ ]]; then
-            echo "::error::Maven Central did not return a valid bus-parent deployment ID"
-            return 1
+        if ! [[ "$BUS_RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z]+)*$ ]]; then
+          echo "::error::Invalid release version: $BUS_RELEASE_VERSION"
+          exit 1
+        fi
+        read -r -a RELEASE_MODULES <<< "$MODULES"
+        for module in "${RELEASE_MODULES[@]}"; do
+          if ! [[ "$module" =~ ^bus-[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
+            echo "::error::Invalid Bus module: $module"
+            exit 1
           fi
-
-          # Match the Maven publishing plugin's default validation wait.
-          deadline=$((SECONDS + 1800))
-          while (( SECONDS < deadline )); do
-            status="$(central_request "$token" --request POST "$api/status?id=$deployment_id")"
-            state="$(jq -er '.deploymentState | strings' <<< "$status")"
-            case "$state" in
-              VALIDATED|PUBLISHING|PUBLISHED)
-                echo "bus-parent deployment $deployment_id reached $state"
-                return 0
-                ;;
-              PENDING|VALIDATING) sleep 5 ;;
-              FAILED)
-                echo "::error::Maven Central rejected bus-parent deployment $deployment_id"
-                jq -c '.errors // {}' <<< "$status"
-                return 1
-                ;;
-              *)
-                echo "::error::Unexpected bus-parent deployment state"
-                return 1
-                ;;
-            esac
-          done
-          echo "::error::Timed out waiting for bus-parent deployment $deployment_id to be validated"
-          return 1
-        }
-
-        for module in $MODULES; do
-          case "$module" in
-            bus-*) ;;
-            *)
-              echo "::error::Non-Bus module '$module' is not supported by the Bus Maven Central action"
-              exit 1
-              ;;
-          esac
         done
 
-        # Both parent POM checks must pass before publishing even the first module.
+        WORK_DIR="$(mktemp -d)"
+        trap 'rm -rf "$WORK_DIR"' EXIT
+
         echo "::group::Install bus-bom locally for parent preflight"
-        mvn $MAVEN_ARGS $COMPILER_ARGS -Dgpg.skip=true -Dgroom.updatePomFile=true \
+        mvn "${MAVEN_OPTIONS[@]}" -Dgpg.skip=true -Dgroom.updatePomFile=true \
           -f bus-bom/pom.xml clean install
         echo "::endgroup::"
 
         echo "::group::Prepare and verify bus-parent release bundle"
-        mvn $MAVEN_ARGS $COMPILER_ARGS -Dgroom.updatePomFile=true -Dgroom.pomElements.buildPlugins=remove \
-          -f bus-parent/pom.xml $GOALS -DskipUpload=true
+        mvn "${MAVEN_OPTIONS[@]}" -Dgroom.updatePomFile=true -Dgroom.pomElements.buildPlugins=remove \
+          -DskipUpload=true -f bus-parent/pom.xml clean deploy
         # Keep the exact verified bundle outside target because reinstall cleans it.
-        PARENT_BUNDLE="$PARENT_WORK_DIR/central-bundle.zip"
+        PARENT_BUNDLE="$WORK_DIR/bus-parent.zip"
         cp bus-parent/target/central-publishing/central-bundle.zip "$PARENT_BUNDLE"
-        SOURCE_PARENT_POM="$PARENT_WORK_DIR/source-parent.pom"
+        SOURCE_PARENT_POM="$WORK_DIR/source-parent.pom"
         cp bus-parent/pom.xml "$SOURCE_PARENT_POM"
-        ruby - "$BUS_RELEASE_VERSION" "$PARENT_BUNDLE" "$SOURCE_PARENT_POM" <<'RUBY'
-          require 'open3'
-          require 'rexml/document'
-
-          def project(xml)
-            root = REXML::Document.new(xml).root
-            abort 'Expected a Maven project POM' unless root&.name == 'project'
-            root
-          end
-
-          # Maven can omit the standard plugin group ID in a generated POM.
-          def plugins(pom, path)
-            pom.get_elements(path).map do |plugin|
-              [plugin.elements['groupId']&.text || 'org.apache.maven.plugins', plugin.elements['artifactId']&.text]
-            end.sort
-          end
-
-          version, bundle, source_path = ARGV
-          abort 'Invalid release version' unless version.match?(/\A\d+\.\d+\.\d+(?:[.-][0-9A-Za-z]+)*\z/)
-          source = project(File.binread(source_path))
-          active_plugins = 'build/plugins/plugin'
-          managed_plugins = 'build/pluginManagement/plugins/plugin'
-          abort 'Source bus-parent POM has no active build plugins' if plugins(source, active_plugins).empty?
-
-          # A single expected POM entry rules out wrong or duplicate artifacts.
-          entry = "org/miaixz/bus-parent/#{version}/bus-parent-#{version}.pom"
-          listing, status = Open3.capture2('unzip', '-Z1', bundle)
-          unless status.success? && listing.lines.map(&:strip).grep(/\.pom\z/) == [entry]
-            abort "Expected only #{entry} in the bus-parent bundle"
-          end
-          xml, status = Open3.capture2('unzip', '-p', bundle, entry)
-          abort 'Could not read the bundled bus-parent POM' unless status.success?
-
-          bundled = project(xml)
-          coordinates = {
-            'groupId' => 'org.miaixz',
-            'artifactId' => 'bus-parent',
-            'version' => version,
-            'packaging' => 'pom',
-            'parent/groupId' => 'org.miaixz',
-            'parent/artifactId' => 'bus-bom',
-            'parent/version' => version
-          }
-          coordinates.each do |element, expected|
-            abort "Bundled bus-parent POM must have #{element}=#{expected}" unless bundled.elements[element]&.text == expected
-          end
-          abort 'Bundled bus-parent POM contains an unresolved version placeholder' if xml.match?(/\$\{(?:revision|sha1|changelist)\}/)
-          abort 'Bundled bus-parent POM contains active build plugins' unless plugins(bundled, active_plugins).empty?
-          unless plugins(bundled, managed_plugins) == plugins(source, managed_plugins)
-            abort 'Bundled bus-parent POM changed the managed plugin list'
-          end
-          puts 'bus-parent bundle POM verification passed'
-        RUBY
+        sh .github/scripts/bundle.sh verify-parent "$BUS_RELEASE_VERSION" \
+          "$PARENT_BUNDLE" "$SOURCE_PARENT_POM" "$WORK_DIR/release-parent.pom"
         echo "::endgroup::"
 
         echo "::group::Install and verify source bus-parent"
-        mvn $MAVEN_ARGS $COMPILER_ARGS -Dgpg.skip=true -Dgroom.skip=true -f bus-parent/pom.xml \
+        mvn "${MAVEN_OPTIONS[@]}" -Dgpg.skip=true -Dgroom.skip=true -f bus-parent/pom.xml \
           clean install org.apache.maven.plugins:maven-help-plugin:3.5.2:evaluate \
-          -Dexpression=session.localRepository.basedir -Doutput="$PARENT_WORK_DIR/local-repository"
-        LOCAL_REPOSITORY="$(cat "$PARENT_WORK_DIR/local-repository")"
+          -Dexpression=session.localRepository.basedir -Doutput="$WORK_DIR/local-repository"
+        LOCAL_REPOSITORY="$(cat "$WORK_DIR/local-repository")"
         INSTALLED_PARENT_POM="$LOCAL_REPOSITORY/org/miaixz/bus-parent/$BUS_RELEASE_VERSION/bus-parent-$BUS_RELEASE_VERSION.pom"
         # Match the source captured before reinstall, including every plugin execution.
         if ! cmp -s "$SOURCE_PARENT_POM" "$INSTALLED_PARENT_POM"; then
@@ -194,17 +95,80 @@ runs:
         echo "bus-parent installed POM verification passed"
         echo "::endgroup::"
 
-        for module in $MODULES; do
-          echo "::group::Deploy $module"
-          case "$module" in
-            bus-parent)
-              publish_parent_bundle "$PARENT_BUNDLE"
-              ;;
-            *)
-              mvn $MAVEN_ARGS $COMPILER_ARGS -Dgroom.updatePomFile=true -DautoPublish=true -DpublishingServerId=central -f "$module/pom.xml" \
-                clean install org.apache.maven.plugins:maven-gpg-plugin:sign \
-                org.sonatype.central:central-publishing-maven-plugin:publish
-              ;;
-          esac
+        for module in "${RELEASE_MODULES[@]}"; do
+          if [ "$module" = "bus-parent" ]; then
+            continue
+          fi
+          echo "::group::Package $module"
+          mvn "${MAVEN_OPTIONS[@]}" -Dgroom.updatePomFile=true -DskipUpload=true -f "$module/pom.xml" \
+            clean install org.apache.maven.plugins:maven-gpg-plugin:sign \
+            org.sonatype.central:central-publishing-maven-plugin:publish
+          cp "$module/target/central-publishing/central-bundle.zip" "$WORK_DIR/$module.zip"
           echo "::endgroup::"
         done
+
+        BUNDLE_PATH="target/central-publishing/bus-$BUS_RELEASE_VERSION-central.zip"
+        sh .github/scripts/bundle.sh merge "$BUS_RELEASE_VERSION" "$WORK_DIR" "$BUNDLE_PATH" \
+          "${RELEASE_MODULES[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+        echo "path=$BUNDLE_PATH" >> "$GITHUB_OUTPUT"
+        echo "version=$BUS_RELEASE_VERSION" >> "$GITHUB_OUTPUT"
+
+    - name: Publish Central Bundle
+      shell: bash
+      env:
+        BUNDLE_PATH: ${{ steps.bundle.outputs.path }}
+        RELEASE_VERSION: ${{ steps.bundle.outputs.version }}
+      run: |
+        set -euo pipefail
+
+        api="https://central.sonatype.com/api/v1/publisher"
+        token="$(printf '%s:%s' "$MAVEN_CENTRAL_TOKEN_USERNAME" "$MAVEN_CENTRAL_TOKEN_PASSWORD" | base64 | tr -d '\r\n')"
+        central_request() {
+          printf 'Authorization: Bearer %s\n' "$token" | \
+            curl --disable --fail-with-body --silent --show-error --connect-timeout 15 --header @- "$@"
+        }
+
+        # Submit the bundle once. A failed response may still have created a deployment.
+        if ! deployment_id="$(central_request --max-time 600 \
+            --form "bundle=@$BUNDLE_PATH;type=application/octet-stream" \
+            "$api/upload?publishingType=AUTOMATIC&name=bus-$RELEASE_VERSION")"; then
+          printf '%s\n' "$deployment_id"
+          echo "::error::Central upload failed. Check Deployments before rerunning."
+          exit 1
+        fi
+        if ! [[ "$deployment_id" =~ ^[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$ ]]; then
+          echo "::error::Maven Central did not return a valid deployment ID"
+          exit 1
+        fi
+        echo "Submitted Maven Central deployment $deployment_id"
+
+        status_file="$(mktemp)"
+        trap 'rm -f "$status_file"' EXIT
+        deadline=$((SECONDS + 1800))
+        while (( SECONDS < deadline )); do
+          if ! central_request --max-time 30 --retry 2 --retry-max-time 90 \
+              --output "$status_file" --request POST "$api/status?id=$deployment_id"; then
+            cat "$status_file"
+            echo "::error::Unable to check deployment $deployment_id. Check Deployments before rerunning."
+            exit 1
+          fi
+          state="$(jq -er '.deploymentState | strings' "$status_file")"
+          case "$state" in
+            PUBLISHED)
+              echo "Maven Central deployment $deployment_id published"
+              exit 0
+              ;;
+            PENDING|VALIDATING|VALIDATED|PUBLISHING) sleep 5 ;;
+            FAILED)
+              echo "::error::Maven Central rejected deployment $deployment_id"
+              jq -c '.errors // {}' "$status_file"
+              exit 1
+              ;;
+            *)
+              echo "::error::Unexpected Maven Central deployment state: $state"
+              exit 1
+              ;;
+          esac
+        done
+        echo "::error::Timed out waiting for Maven Central deployment $deployment_id to publish"
+        exit 1

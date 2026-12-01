@@ -22,6 +22,7 @@ package org.miaixz.bus.metrics.builtin;
 import java.util.List;
 import java.util.Objects;
 
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.metrics.Provider;
 import org.miaixz.bus.metrics.bridge.CpuSnapshot;
 import org.miaixz.bus.metrics.bridge.SnapshotCache;
@@ -73,7 +74,7 @@ public final class CpuHostMetrics implements MetricBinder {
      *
      * @param name       metric name
      * @param kind       instrument kind
-     * @param numberKind numeric representation
+     * @param number     numeric representation
      * @param unit       metric unit
      * @param attributes ordered attribute schema
      * @return metric descriptor
@@ -84,7 +85,7 @@ public final class CpuHostMetrics implements MetricBinder {
             NumberKind number,
             String unit,
             List<AttributeDescriptor<?>> attributes) {
-        return MetricDescriptor.of(name, kind, number, unit, "", attributes);
+        return MetricDescriptor.of(name, kind, number, unit, Normal.EMPTY, attributes);
     }
 
     @Override

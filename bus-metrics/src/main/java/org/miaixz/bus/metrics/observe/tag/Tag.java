@@ -20,6 +20,7 @@
 package org.miaixz.bus.metrics.observe.tag;
 
 import org.miaixz.bus.core.lang.Normal;
+import org.miaixz.bus.core.lang.Symbol;
 
 /**
  * An immutable key=value metric tag.
@@ -33,6 +34,8 @@ public record Tag(String key, String value) {
     /**
      * Compact constructor — validates key and normalises null value to empty string.
      *
+     * @param key   tag key; must not be blank
+     * @param value tag value; {@code null} is normalised to {@code ""}
      * @throws IllegalArgumentException if {@code key} is null or blank
      */
     public Tag {
@@ -57,10 +60,12 @@ public record Tag(String key, String value) {
 
     /**
      * Returns {@code key="value"} suitable for use in Prometheus label strings.
+     *
+     * @return Prometheus-compatible label text in key="value" form
      */
     @Override
     public String toString() {
-        return key + "=\"" + value + "\"";
+        return key + "=\"" + value + Symbol.DOUBLE_QUOTES;
     }
 
 }

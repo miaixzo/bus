@@ -20,16 +20,26 @@
 package org.miaixz.bus.vortex;
 
 import java.io.Serial;
+import java.net.URI;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 
+import lombok.AccessLevel;
 import lombok.Getter;
 
 import org.springframework.http.codec.multipart.Part;
 
+import org.miaixz.bus.auth.guard.CallerValidator;
+import org.miaixz.bus.auth.guard.GuardConfig;
 import org.miaixz.bus.core.basic.entity.Tracer;
+import org.miaixz.bus.core.center.function.BiFunctionX;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.cortex.Assets;
+import org.miaixz.bus.extra.json.JsonKit;
+import org.miaixz.bus.extra.json.JsonValue;
 import org.miaixz.bus.vortex.filter.PrimaryFilter;
 import org.miaixz.bus.vortex.handler.ErrorsHandler;
 import org.miaixz.bus.vortex.magic.Parameter;
@@ -67,9 +77,9 @@ public class Context extends Tracer {
     public static final String JSON_ARRAY_BODY_ATTRIBUTE = "X.JSON_ARRAY_BODY";
 
     /**
-     * The exchange attribute marking a CST JSON body that must be forwarded without parsing or replay caching.
+     * Marks a request body that must be forwarded without parsing or replay caching.
      */
-    public static final String RAW_JSON_PASSTHROUGH_ATTRIBUTE = "X.RAW_JSON_PASSTHROUGH";
+    public static final String RAW_BODY_PASSTHROUGH_ATTRIBUTE = "X.RAW_BODY_PASSTHROUGH";
 
     /**
      * A map of the HTTP request headers. This map is a direct, single-value representation of the incoming request's
@@ -81,6 +91,25 @@ public class Context extends Tracer {
      * Controlled business-parameter storage. External callers only see read-only views and sanitized snapshots.
      */
     private Parameter parameters = new Parameter();
+
+    /**
+     * Original business JSON, including members omitted by the normalized routing parameter view.
+     */
+    @Getter(AccessLevel.NONE)
+    private transient JsonValue.ObjectValue jsonRequestBody;
+
+    /**
+     * Normalized parameter values at JSON request parsing time, used to detect later gateway edits.
+     */
+    @Getter(AccessLevel.NONE)
+    private transient JsonValue.ObjectValue initialJsonParameters;
+
+    /**
+     * Pairs the original normalized map instances with their immutable snapshots so that an in-place edit can be
+     * distinguished from replacing an entire object.
+     */
+    @Getter(AccessLevel.NONE)
+    private transient Map<Map<?, ?>, JsonValue.ObjectValue> initialJsonObjects;
 
     /**
      * Controlled query-parameter storage. External callers only see read-only sanitized views.
@@ -116,6 +145,20 @@ public class Context extends Tracer {
     private Assets assets;
 
     /**
+     * Signs the selected downstream URI and the exact forwarded body.
+     */
+    private transient BiFunctionX<URI, byte[], String> forwardProof;
+
+    /**
+     * Installs the signer after successful authentication for the current protected REST call.
+     *
+     * @param signer signer bound to this request's verified authorization
+     */
+    public void setForwardProof(BiFunctionX<URI, byte[], String> signer) {
+        this.forwardProof = signer;
+    }
+
+    /**
      * The remaining request path produced by route resolution. Prefix-routed protocols can use this value for
      * downstream path rewriting without repeating route matching in executors.
      */
@@ -133,10 +176,70 @@ public class Context extends Tracer {
     private Http.Method httpMethod;
 
     /**
+     * Whether direct client Bearer authentication is enabled for this listener.
+     */
+    private final boolean bearerEnabled;
+
+    /**
+     * Whether client API key authentication is enabled for this listener.
+     */
+    private final boolean apiKeyEnabled;
+
+    /**
+     * Maximum Bearer credential length for V1 request signing.
+     */
+    private final int bearerMaxLength;
+
+    /**
+     * Maximum API key length for V1 request signing.
+     */
+    private final int apiKeyMaxLength;
+
+    /**
+     * Whether the client's request signature is verified when required by the asset.
+     */
+    private final boolean signingEnabled;
+
+    /**
      * Creates an empty request context.
      */
     public Context() {
-        // No initialization required.
+        this(true, true, true);
+    }
+
+    /**
+     * Creates an empty request context using the client's effective Guard switches.
+     *
+     * @param bearerEnabled  whether direct client Bearer authentication is enabled
+     * @param apiKeyEnabled  whether client API key authentication is enabled
+     * @param signingEnabled whether client request-signature verification is enabled
+     */
+    public Context(boolean bearerEnabled, boolean apiKeyEnabled, boolean signingEnabled) {
+        this(new GuardConfig.Bearer(bearerEnabled), new GuardConfig.ApiKey(apiKeyEnabled), signingEnabled);
+    }
+
+    /**
+     * Creates a request context with the listener's client credential and signing settings.
+     *
+     * @param bearerGuard    direct Bearer authentication settings
+     * @param apiKeyGuard    API key authentication settings
+     * @param signingEnabled whether client request-signature verification is enabled
+     */
+    public Context(GuardConfig.Bearer bearerGuard, GuardConfig.ApiKey apiKeyGuard, boolean signingEnabled) {
+        this.bearerEnabled = bearerGuard.enabled();
+        this.apiKeyEnabled = apiKeyGuard.enabled();
+        this.bearerMaxLength = bearerGuard.maxLength();
+        this.apiKeyMaxLength = apiKeyGuard.maxLength();
+        this.signingEnabled = signingEnabled;
+    }
+
+    /**
+     * Selects the first presented, enabled client authentication method.
+     *
+     * @return the enabled Bearer or API key credential, or {@code null} if neither is available
+     */
+    public Http.Auth.Credential clientCredential() {
+        return CallerValidator.credential(getHeaders(), bearerEnabled, apiKeyEnabled);
     }
 
     /**
@@ -168,12 +271,112 @@ public class Context extends Tracer {
     }
 
     /**
+     * Removes a single request header from the controlled header view.
+     *
+     * @param key header name
+     */
+    public void removeHeader(String key) {
+        this.headers.remove(key);
+    }
+
+    /**
      * Returns a read-only live view of the business parameters.
      *
      * @return The controlled parameter map.
      */
     public Map<String, Object> getParameters() {
         return this.parameters;
+    }
+
+    /**
+     * Captures exact business JSON and derives the separately normalized request parameters.
+     *
+     * @param body parsed JSON object
+     */
+    public void captureJsonRequestBody(JsonValue.ObjectValue body) {
+        this.jsonRequestBody = Objects.requireNonNull(body, "body");
+        body.values().forEach((name, value) -> parameters.put(name, JsonKit.toJavaValue(value)));
+        this.initialJsonParameters = JsonKit.toObject(parameters);
+        this.initialJsonObjects = new IdentityHashMap<>();
+        indexJsonObjects(parameters, initialJsonParameters);
+    }
+
+    /**
+     * Applies the gateway's parameter removals and updates to the original JSON object. Unchanged business values
+     * retain their structure, including explicit nulls and values that normalization intentionally omitted from the
+     * routing parameter view.
+     *
+     * @return downstream JSON object, or null when the body used a different request format
+     */
+    public JsonValue.ObjectValue forwardJsonRequestBody() {
+        if (jsonRequestBody == null) {
+            return null;
+        }
+        Map<String, JsonValue> forwarded = mergeJsonObject(
+                jsonRequestBody,
+                initialJsonParameters,
+                parameters,
+                JsonKit.toObject(parameters));
+        forwarded.keySet().removeIf(Args::isForwardingControlParameter);
+        return new JsonValue.ObjectValue(forwarded);
+    }
+
+    /**
+     * Records normalized maps at their initial object locations without retaining mutable values as snapshots.
+     *
+     * @param map      normalized Java map
+     * @param snapshot immutable projection of the map
+     */
+    private void indexJsonObjects(Map<?, ?> map, JsonValue.ObjectValue snapshot) {
+        initialJsonObjects.put(map, snapshot);
+        snapshot.values().forEach((name, value) -> {
+            if (value instanceof JsonValue.ObjectValue object && map.get(name) instanceof Map<?, ?> child) {
+                indexJsonObjects(child, object);
+            }
+        });
+    }
+
+    /**
+     * Merges edits to one normalized object into its exact request value. A different map instance replaces the whole
+     * member, while edits to the existing map preserve untouched JSON siblings.
+     *
+     * @param source  original business object
+     * @param initial initial normalized object
+     * @param live    current Java map
+     * @param updated current normalized object
+     * @return ordered merged members
+     */
+    private Map<String, JsonValue> mergeJsonObject(
+            JsonValue.ObjectValue source,
+            JsonValue.ObjectValue initial,
+            Map<?, ?> live,
+            JsonValue.ObjectValue updated) {
+        Map<String, JsonValue> forwarded = new LinkedHashMap<>(source.values());
+        Map<String, JsonValue> original = initial.values();
+        Map<String, JsonValue> current = updated.values();
+        original.keySet().forEach(name -> {
+            if (!current.containsKey(name)) {
+                forwarded.remove(name);
+            }
+        });
+        current.forEach((name, value) -> {
+            JsonValue submitted = forwarded.get(name);
+            JsonValue prior = original.get(name);
+            if (value instanceof JsonValue.ObjectValue object && submitted instanceof JsonValue.ObjectValue sourceObject
+                    && prior instanceof JsonValue.ObjectValue initialObject
+                    && live.get(name) instanceof Map<?, ?> map) {
+                if (initialJsonObjects.get(map) != initialObject) {
+                    forwarded.put(name, object);
+                } else if (!object.equals(initialObject)) {
+                    forwarded.put(
+                            name,
+                            new JsonValue.ObjectValue(mergeJsonObject(sourceObject, initialObject, map, object)));
+                }
+            } else if (submitted == null || !Objects.equals(value, prior)) {
+                forwarded.put(name, value);
+            }
+        });
+        return forwarded;
     }
 
     /**

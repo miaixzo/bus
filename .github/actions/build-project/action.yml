@@ -13,9 +13,10 @@ inputs:
       bus-bom
       bus-parent
       bus-core
-      bus-opencv
       bus-preset
       bus-logger
+      bus-opencv
+      bus-errors
       bus-crypto
       bus-gitlab
       bus-mapper
@@ -32,22 +33,22 @@ inputs:
       bus-cache
       bus-image
       bus-sensitive
-      bus-spring
       bus-tempus
       bus-auth
-      bus-cortex
       bus-limiter
       bus-metrics
       bus-notify
       bus-pay
       bus-storage
+      bus-cortex
+      bus-spring
       bus-vortex
       bus-starter
       bus-all
   maven-args:
     description: 'Additional Maven arguments.'
     required: false
-    default: '-B -ntp -DskipTests'
+    default: '-B -ntp'
   compiler-release:
     description: 'Maven compiler release target. Leave empty to use Maven defaults.'
     required: false

@@ -32,6 +32,7 @@ import org.miaixz.bus.auth.source.vendor.Vendor;
 import org.miaixz.bus.auth.source.vendor.VendorOptions;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Optional;
+import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Protocol;
 
@@ -78,6 +79,12 @@ public record VkOptions(Vendor.Id vendor, Vendor.Variant variant, String clientI
     /**
      * Validates and freezes one VK ID registration without resolving credential material.
      *
+     * @param vendor      exact VK platform identifier
+     * @param variant     exact default VK variant
+     * @param clientId    VK ID application identifier
+     * @param credential  external VK application-secret reference
+     * @param redirectUri exact callback URI registered with VK ID
+     * @param scopes      ordered approved VK scopes, or empty to select manifest defaults
      * @throws IllegalArgumentException if a required component, container, or scope is {@code null} or blank
      * @throws ValidateException        if routing, credential, callback, or scope state violates the frozen profile
      */
@@ -157,7 +164,7 @@ public record VkOptions(Vendor.Id vendor, Vendor.Variant variant, String clientI
     @Override
     public String toString() {
         return "VkOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
-                + "]";
+                + Symbol.BRACKET_RIGHT;
     }
 
 }

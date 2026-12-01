@@ -22,8 +22,8 @@ package org.miaixz.bus.fabric.protocol.sse.event;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Consumer;
 
+import org.miaixz.bus.core.center.function.ConsumerX;
 import org.miaixz.bus.core.io.ByteString;
 import org.miaixz.bus.core.io.buffer.Buffer;
 import org.miaixz.bus.core.io.source.Source;
@@ -210,7 +210,7 @@ public class SseReader implements AutoCloseable {
                 case Normal._3 -> {
                     seen = true;
                     final String value = value(valueStart, length);
-                    id = value.indexOf('\0') >= Normal._0 ? id : value;
+                    id = value.indexOf(Symbol.C_NUL) >= Normal._0 ? id : value;
                 }
                 case Normal._4 -> {
                     final Duration parsed = parseRetry(valueStart, length);
@@ -234,7 +234,7 @@ public class SseReader implements AutoCloseable {
      *
      * @param handler non-null consumer invoked for each assembled event
      */
-    public void readLoop(final Consumer<SseEvent> handler) {
+    public void readLoop(final ConsumerX<SseEvent> handler) {
         Assert.notNull(handler, () -> new ValidateException("SSE event handler must not be null"));
         try {
             SseEvent event;
@@ -427,7 +427,7 @@ public class SseReader implements AutoCloseable {
                 case Normal._2 -> event = value(valueStart, length);
                 case Normal._3 -> {
                     final String value = value(valueStart, length);
-                    id = value.indexOf('\0') >= Normal._0 ? id : value;
+                    id = value.indexOf(Symbol.C_NUL) >= Normal._0 ? id : value;
                 }
                 case Normal._4 -> {
                     final Duration parsed = parseRetry(valueStart, length);

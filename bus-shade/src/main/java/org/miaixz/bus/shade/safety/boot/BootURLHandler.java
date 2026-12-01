@@ -32,6 +32,8 @@ import java.util.Set;
 
 import org.springframework.boot.loader.net.protocol.jar.Handler;
 
+import org.miaixz.bus.core.lang.Normal;
+import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.shade.safety.Builder;
 import org.miaixz.bus.shade.safety.algorithm.Key;
@@ -85,18 +87,53 @@ public class BootURLHandler extends Handler {
         Enumeration<URL> resources = classLoader.getResources(Builder.XJAR_INF_DIR + Builder.XJAR_INF_IDX);
         while (resources.hasMoreElements()) {
             URL resource = resources.nextElement();
-            String url = resource.toString();
-            String classpath = url.substring(0, url.lastIndexOf("!/") + 2);
             try (InputStream in = resource.openStream();
                     InputStreamReader isr = new InputStreamReader(in);
                     LineNumberReader lnr = new LineNumberReader(isr)) {
                 String name;
                 while (null != (name = lnr.readLine())) {
-                    indexes.add(classpath + name);
+                    indexes.add(normalize(name));
                 }
             }
         }
         Logger.debug(false, "Shade", "Boot URL handler initialized: encryptedResourceCount={}", indexes.size());
+    }
+
+    /**
+     * Resolves the archive entry name of a URL, supporting both the {@code jar:file:...!/entry} form and the nested
+     * {@code jar:nested:.../!entry!/entry} form used by Spring Boot 3.2 and later.
+     *
+     * @param url the resource URL
+     * @return the normalized entry name, or {@code null} when the URL does not point at an archive entry
+     */
+    private static String entryName(final URL url) {
+        String spec = url.toString();
+        int index = spec.indexOf("!/");
+        if (index < 0) {
+            return null;
+        }
+        String name = normalize(spec.substring(index + 2));
+        return name.isEmpty() || name.endsWith(Symbol.SLASH) ? null : name;
+    }
+
+    /**
+     * Normalizes an archive entry name by collapsing the nested marker and duplicate separators.
+     *
+     * @param value raw entry name
+     * @return normalized entry name
+     */
+    private static String normalize(final String value) {
+        if (null == value) {
+            return Normal.EMPTY;
+        }
+        String name = value.replace("!/", Symbol.SLASH);
+        while (name.contains("//")) {
+            name = name.replace("//", Symbol.SLASH);
+        }
+        while (name.startsWith(Symbol.SLASH)) {
+            name = name.substring(1);
+        }
+        return name;
     }
 
     /**
@@ -111,7 +148,8 @@ public class BootURLHandler extends Handler {
     @Override
     protected URLConnection openConnection(URL url) throws IOException {
         URLConnection urlConnection = super.openConnection(url);
-        if (indexes.contains(url.toString()) && urlConnection instanceof JarURLConnection) {
+        String name = entryName(url);
+        if (null != name && indexes.contains(name) && urlConnection instanceof JarURLConnection) {
             Logger.trace(
                     true,
                     "Shade",

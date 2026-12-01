@@ -34,6 +34,7 @@ import org.miaixz.bus.core.center.date.format.parser.FastDateParser;
 import org.miaixz.bus.core.center.date.format.parser.PositionDateParser;
 import org.miaixz.bus.core.center.date.printer.FastDatePrinter;
 import org.miaixz.bus.core.center.date.printer.FormatPrinter;
+import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.DateException;
 
 /**
@@ -59,12 +60,16 @@ public class FormatBuilder extends Format implements PositionDateParser, FormatP
         /**
          * Createinstance method.
          *
+         * @param pattern  The non-null date format, compatible with {@link java.text.SimpleDateFormat} format.
+         * @param timeZone The time zone; defaults to the current time zone if {@code null}.
+         * @param locale   The locale; defaults to the current locale if {@code null}.
          * @return the FormatBuilder value
          */
         @Override
         protected FormatBuilder createInstance(final String pattern, final TimeZone timeZone, final Locale locale) {
             return new FormatBuilder(pattern, timeZone, locale);
         }
+
     };
 
     /**
@@ -525,8 +530,8 @@ public class FormatBuilder extends Format implements PositionDateParser, FormatP
      */
     @Override
     public String toString() {
-        return "FastFormat[" + printer.getPattern() + "," + printer.getLocale() + "," + printer.getTimeZone().getID()
-                + "]";
+        return "FastFormat[" + printer.getPattern() + Symbol.COMMA + printer.getLocale() + Symbol.COMMA
+                + printer.getTimeZone().getID() + Symbol.BRACKET_RIGHT;
     }
 
 }

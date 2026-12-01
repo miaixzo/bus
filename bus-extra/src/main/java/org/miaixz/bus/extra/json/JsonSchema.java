@@ -23,8 +23,8 @@ import java.math.BigDecimal;
 import java.util.*;
 
 import org.miaixz.bus.core.center.regex.Pattern;
-import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Normal;
+import org.miaixz.bus.core.lang.Symbol;
 
 /**
  * Validates the explicitly supported, local-only JSON Schema vocabulary using exact provider-neutral values. Unknown
@@ -143,7 +143,7 @@ public final class JsonSchema {
         evaluation.steps = 0;
         List<Violation> findings = new ArrayList<>();
         try {
-            evaluation.matches(schema, instance, "", findings, 0);
+            evaluation.matches(schema, instance, Normal.EMPTY, findings, 0);
         } catch (ArithmeticException failure) {
             throw invalid("numericBudget");
         }
@@ -167,7 +167,7 @@ public final class JsonSchema {
         evaluation.bound(right, 0);
         evaluation.steps = 0;
         try {
-            return evaluation.canonical(left, 0).equals(evaluation.canonical(right, 0));
+            return evaluation.normalized(left, 0).equals(evaluation.normalized(right, 0));
         } catch (ArithmeticException failure) {
             throw invalid("numericBudget");
         }
@@ -184,7 +184,7 @@ public final class JsonSchema {
         if (pointer == null || member == null)
             throw invalid("pointer");
         tokens(pointer);
-        return pointer + "/" + member.replace("~", "~0").replace("/", "~1");
+        return pointer + Symbol.SLASH + member.replace(Symbol.TILDE, "~0").replace(Symbol.SLASH, "~1");
     }
 
     /**
@@ -194,14 +194,14 @@ public final class JsonSchema {
      * @return immutable exact decoded member names; empty for the root
      */
     public static List<String> tokens(String pointer) {
-        if (pointer == null || !pointer.isEmpty() && !pointer.startsWith("/"))
+        if (pointer == null || !pointer.isEmpty() && !pointer.startsWith(Symbol.SLASH))
             throw invalid("pointer");
         if (pointer.isEmpty())
             return List.of();
         List<String> names = new ArrayList<>();
-        for (String token : pointer.substring(1).split("/", -1)) {
-            String name = token.replace("~1", "/").replace("~0", "~");
-            if (!name.replace("~", "~0").replace("/", "~1").equals(token))
+        for (String token : pointer.substring(1).split(Symbol.SLASH, -1)) {
+            String name = token.replace("~1", Symbol.SLASH).replace("~0", Symbol.TILDE);
+            if (!name.replace(Symbol.TILDE, "~0").replace(Symbol.SLASH, "~1").equals(token))
                 throw invalid("pointer");
             names.add(name);
         }
@@ -397,9 +397,9 @@ public final class JsonSchema {
                         case "enum" -> {
                             if (!(value instanceof JsonValue.ArrayValue array) || array.values().isEmpty())
                                 throw invalid(key);
-                            Set<String> unique = new HashSet<>();
+                            Set<JsonValue> unique = new HashSet<>();
                             for (JsonValue child : array.values())
-                                if (!unique.add(canonical(child, depth + 1)))
+                                if (!unique.add(normalized(child, depth + 1)))
                                     throw invalid(key);
                         }
                         case "uniqueItems" -> {
@@ -411,7 +411,7 @@ public final class JsonSchema {
                                 throw invalid(key);
                         }
                         default -> {
-                            /* const and default retain their exact annotation or comparison values. */
+                            // const and default retain their exact annotation or comparison values.
                         }
                     }
             }
@@ -443,15 +443,15 @@ public final class JsonSchema {
             }
             if (fields.containsKey("const"))
                 valid &= check(
-                        canonical(value, depth + 1).equals(canonical(fields.get("const"), depth + 1)),
+                        normalized(value, depth + 1).equals(normalized(fields.get("const"), depth + 1)),
                         path,
                         "const",
                         findings);
             if (fields.get("enum") instanceof JsonValue.ArrayValue choices) {
-                String actual = canonical(value, depth + 1);
+                JsonValue actual = normalized(value, depth + 1);
                 boolean found = false;
                 for (JsonValue choice : choices.values())
-                    found |= actual.equals(canonical(choice, depth + 1));
+                    found |= actual.equals(normalized(choice, depth + 1));
                 valid &= check(found, path, "enum", findings);
             }
             if (value instanceof JsonValue.ObjectValue object)
@@ -583,7 +583,7 @@ public final class JsonSchema {
                     path,
                     findings);
             boolean unique = fields.get("uniqueItems") instanceof JsonValue.BooleanValue flag && flag.value();
-            Set<String> seen = new HashSet<>();
+            Set<JsonValue> seen = new HashSet<>();
             for (int index = 0; index < array.values().size(); index++) {
                 tick(depth);
                 JsonValue child = array.values().get(index);
@@ -591,7 +591,7 @@ public final class JsonSchema {
                 if (fields.containsKey("items"))
                     valid &= matches(fields.get("items"), child, childPath, findings, depth + 1);
                 if (unique)
-                    valid &= check(seen.add(canonical(child, depth + 1)), childPath, "uniqueItems", findings);
+                    valid &= check(seen.add(normalized(child, depth + 1)), childPath, "uniqueItems", findings);
             }
             return valid;
         }
@@ -650,7 +650,7 @@ public final class JsonSchema {
          * @return referenced schema node
          */
         private JsonValue resolve(String reference) {
-            if (!reference.startsWith("#") || reference.indexOf('%') >= 0)
+            if (!reference.startsWith(Symbol.HASH) || reference.indexOf(Symbol.C_PERCENT) >= 0)
                 throw invalid("$ref");
             JsonValue selected = at(root, reference.substring(1));
             if (selected == null)
@@ -659,19 +659,8 @@ public final class JsonSchema {
         }
 
         /**
-         * Canonicalizes values for enum, const and uniqueness using exact decimal equality and unordered object
-         * members.
-         *
-         * @param value exact input value
-         * @param depth current evaluation depth
-         * @return stable JSON comparison representation
-         */
-        private String canonical(JsonValue value, int depth) {
-            return new String(JsonKit.writeValue(normalized(value, depth)), Charset.UTF_8);
-        }
-
-        /**
-         * Normalizes comparison-only member order and numeric scale without modifying the original immutable input.
+         * Normalizes numeric scale for structural comparison without serializing values or modifying the original tree.
+         * Object equality is defined by its member map and is independent of member order.
          *
          * @param value exact input value
          * @param depth current comparison depth
@@ -682,9 +671,9 @@ public final class JsonSchema {
             if (value instanceof JsonValue.NumberValue number)
                 return new JsonValue.NumberValue(number.value().stripTrailingZeros());
             if (value instanceof JsonValue.ObjectValue object) {
-                Map<String, JsonValue> sorted = new TreeMap<>();
-                object.values().forEach((key, child) -> sorted.put(key, normalized(child, depth + 1)));
-                return new JsonValue.ObjectValue(sorted);
+                Map<String, JsonValue> members = new LinkedHashMap<>();
+                object.values().forEach((key, child) -> members.put(key, normalized(child, depth + 1)));
+                return new JsonValue.ObjectValue(members);
             }
             if (value instanceof JsonValue.ArrayValue array) {
                 List<JsonValue> children = new ArrayList<>();
@@ -757,6 +746,7 @@ public final class JsonSchema {
                 findings.add(new Violation(path, keyword));
             return passed;
         }
+
     }
 
 }

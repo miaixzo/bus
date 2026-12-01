@@ -215,13 +215,15 @@ public class CorsProperties {
     }
 
     /**
+     * Returns a safe diagnostic representation of this configuration.
+     *
      * @return safe diagnostic text
      */
     @Override
     public String toString() {
         return "CorsProperties[enabled=" + enabled + ", path=" + path + ", allowedOrigins="
                 + Arrays.toString(allowedOrigins) + ", allowCredentials=" + allowCredentials + ", maxAge=" + maxAge
-                + "]";
+                + Symbol.BRACKET_RIGHT;
     }
 
 }

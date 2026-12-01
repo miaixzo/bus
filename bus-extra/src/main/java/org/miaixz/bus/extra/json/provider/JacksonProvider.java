@@ -19,16 +19,22 @@
 */
 package org.miaixz.bus.extra.json.provider;
 
+import java.lang.reflect.Executable;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.lang.reflect.Type;
 import java.math.BigDecimal;
 import java.text.SimpleDateFormat;
 import java.util.*;
 
 import com.fasterxml.jackson.annotation.JsonFilter;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.exception.InternalException;
+import org.miaixz.bus.extra.json.JsonAnnotationFilter;
+import org.miaixz.bus.extra.json.JsonFieldPolicy;
 import org.miaixz.bus.extra.json.JsonPropertyFilter;
 import org.miaixz.bus.extra.json.JsonValue;
 import org.miaixz.bus.extra.json.JsonWriteOptions;
@@ -37,10 +43,19 @@ import org.miaixz.bus.logger.Logger;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.AnnotationIntrospector;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.MapperFeature;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.PropertyName;
 import tools.jackson.databind.SerializationContext;
+import tools.jackson.databind.cfg.MapperConfig;
+import tools.jackson.databind.introspect.Annotated;
+import tools.jackson.databind.introspect.AnnotatedClass;
+import tools.jackson.databind.introspect.AnnotatedMember;
+import tools.jackson.databind.introspect.AnnotatedWithParams;
+import tools.jackson.databind.introspect.NopAnnotationIntrospector;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.JsonNodeFactory;
@@ -81,13 +96,16 @@ public class JacksonProvider extends AbstractJsonProvider {
     }
 
     /**
-     * Creates a provider backed by an application-configured Jackson mapper.
+     * Creates a provider that retains the supplied mapper configuration and installs Bus field exclusions on its
+     * derived mapper. Reader construction and per-call output mappers share the same rule.
      *
      * @param objectMapper non-null Jackson mapper whose modules and features remain available to legacy object mapping
      * @throws NullPointerException if the mapper is {@code null}
      */
     public JacksonProvider(ObjectMapper objectMapper) {
-        this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper");
+        var builder = Objects.requireNonNull(objectMapper, "objectMapper").rebuild();
+        this.objectMapper = builder.enable(MapperFeature.PROPAGATE_TRANSIENT_MARKER).annotationIntrospector(
+                AnnotationIntrospector.pair(new FieldExclusions(), builder.annotationIntrospector())).build();
     }
 
     /**
@@ -98,6 +116,74 @@ public class JacksonProvider extends AbstractJsonProvider {
     @Override
     public String type() {
         return "jackson";
+    }
+
+    /**
+     * Resolves visible record components using Jackson's configured serialization metadata and mix-ins.
+     *
+     * @param type record class
+     * @return Java property names visible to the Jackson writer
+     */
+    @Override
+    public Set<String> recordOutputMembers(Class<? extends Record> type) {
+        var config = objectMapper.serializationConfig();
+        var javaType = config.constructType(type);
+        var introspector = config.classIntrospectorInstance().forOperation(config);
+        var annotations = introspector.introspectClassAnnotations(javaType);
+        var description = introspector.introspectForSerialization(javaType, annotations);
+        var ignored = config.getDefaultPropertyIgnorals(type, annotations);
+        var included = config.getDefaultPropertyInclusions(type, annotations);
+        Set<String> names = new HashSet<>();
+        for (var property : description.findProperties()) {
+            String name = property.getName();
+            if (property.couldSerialize() && (ignored == null || !ignored.findIgnoredForSerialization().contains(name))
+                    && (included == null || included.getIncluded() == null || included.getIncluded().contains(name))) {
+                names.add(property.getInternalName());
+            }
+        }
+        return names;
+    }
+
+    /**
+     * Resolves record components accepted by Jackson's configured deserializer, including read-only exclusions.
+     *
+     * @param type record class
+     * @return Java component names accepted on input
+     */
+    @Override
+    public Set<String> recordInputMembers(Class<? extends Record> type) {
+        var config = objectMapper.deserializationConfig();
+        var javaType = config.constructType(type);
+        var introspector = config.classIntrospectorInstance().forOperation(config);
+        var annotations = introspector.introspectClassAnnotations(javaType);
+        var description = introspector.introspectForDeserialization(javaType, annotations);
+        var ignored = config.getDefaultPropertyIgnorals(type, annotations);
+        var included = config.getDefaultPropertyInclusions(type, annotations);
+        var policy = config.getAnnotationIntrospector();
+        Set<String> ignoredMembers = new HashSet<>();
+        for (var field : annotations.fields()) {
+            if (policy.hasIgnoreMarker(config, field)) {
+                ignoredMembers.add(field.getName());
+            }
+        }
+        for (var method : annotations.memberMethods()) {
+            if (policy.hasIgnoreMarker(config, method)) {
+                ignoredMembers.add(method.getName());
+            }
+        }
+        Set<String> names = new HashSet<>();
+        for (var property : description.findProperties()) {
+            String name = property.getName();
+            var parameter = property.getConstructorParameter();
+            // Jackson can retain an implicit record creator parameter after ignoring its field and accessor.
+            boolean explicitInput = parameter != null && policy.findNameForDeserialization(config, parameter) != null;
+            if (property.couldDeserialize() && (explicitInput || !ignoredMembers.contains(property.getInternalName()))
+                    && (ignored == null || !ignored.findIgnoredForDeserialization().contains(name))
+                    && (included == null || included.getIncluded() == null || included.getIncluded().contains(name))) {
+                names.add(property.getInternalName());
+            }
+        }
+        return names;
     }
 
     /**
@@ -116,8 +202,8 @@ public class JacksonProvider extends AbstractJsonProvider {
                     DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS,
                     DeserializationFeature.USE_BIG_INTEGER_FOR_INTS).readTree(document);
             return fromJacksonNode(node);
-        } catch (JacksonException | IllegalArgumentException cause) {
-            throw new InternalException("Jackson cannot parse the RFC 8259 document", cause);
+        } catch (JacksonException | IllegalArgumentException failure) {
+            throw new InternalException("Jackson cannot parse the RFC 8259 document");
         }
     }
 
@@ -258,7 +344,7 @@ public class JacksonProvider extends AbstractJsonProvider {
                 .changeDefaultPropertyInclusion(
                         value -> JsonInclude.Value.construct(
                                 resolved.writeNulls() ? JsonInclude.Include.ALWAYS : JsonInclude.Include.NON_NULL,
-                                resolved.writeNulls() ? JsonInclude.Include.ALWAYS : JsonInclude.Include.NON_NULL))
+                                resolved.writeMapNulls() ? JsonInclude.Include.ALWAYS : JsonInclude.Include.NON_NULL))
                 .build();
         try {
             String json = resolved.dateFormat() == null ? mapper.writeValueAsString(object)
@@ -281,16 +367,16 @@ public class JacksonProvider extends AbstractJsonProvider {
     @Override
     public <T> T toPojo(String json, Class<T> valueType) {
         try {
-            return objectMapper.readValue(json, valueType);
+            return objectMapper.readerFor(valueType).with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
+                    .readValue(json);
         } catch (JacksonException e) {
             Logger.warn(
                     false,
                     "Extra",
-                    e,
                     "JSON operation failed: provider={}, exception={}",
                     "JacksonProvider",
                     e.getClass().getSimpleName());
-            throw new InternalException(e);
+            throw new InternalException("Jackson cannot bind JSON to the requested type");
         }
     }
 
@@ -306,9 +392,10 @@ public class JacksonProvider extends AbstractJsonProvider {
     @Override
     public <T> T toPojo(String json, Type type) {
         try {
-            return objectMapper.readValue(json, objectMapper.getTypeFactory().constructType(type));
+            return objectMapper.readerFor(objectMapper.getTypeFactory().constructType(type))
+                    .with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).readValue(json);
         } catch (JacksonException e) {
-            throw new InternalException(e);
+            throw new InternalException("Jackson cannot bind JSON to the requested type");
         }
     }
 
@@ -398,6 +485,7 @@ public class JacksonProvider extends AbstractJsonProvider {
             public Type getType() {
                 return type;
             }
+
         };
         try {
             return objectMapper.readValue(json, typeReference);
@@ -509,6 +597,122 @@ public class JacksonProvider extends AbstractJsonProvider {
     }
 
     /**
+     * Applies Bus field exclusions while Jackson discovers accessors and creator properties.
+     *
+     * @author Kimi Liu
+     */
+    private static final class FieldExclusions extends NopAnnotationIntrospector {
+
+        /**
+         * Marks a transient field or its bean accessor as ignored before Jackson creates a property binding.
+         *
+         * @param config mapper configuration used for discovery
+         * @param member member being considered by Jackson
+         * @return whether Bus excludes the member
+         */
+        @Override
+        public boolean hasIgnoreMarker(MapperConfig<?> config, AnnotatedMember member) {
+            return switch (member.getMember()) {
+                case Field field -> JsonFieldPolicy.excludes(field);
+                case Method method -> JsonFieldPolicy.excludes(member.getDeclaringClass(), method);
+                case null, default -> false;
+            };
+        }
+
+        /**
+         * Declares the JSON names and aliases of excluded properties. Jackson tracks these names separately from field
+         * and accessor ignore markers when checking unknown properties and selecting creator arguments.
+         *
+         * @param config mapper configuration used for discovery
+         * @param target type or member being inspected
+         * @return JSON property names excluded by Bus, or null when there are none
+         */
+        @Override
+        public JsonIgnoreProperties.Value findPropertyIgnoralByName(MapperConfig<?> config, Annotated target) {
+            if (!(target instanceof AnnotatedClass type) || !JsonFieldPolicy.hasExclusions(type.getRawType())) {
+                return null;
+            }
+            AnnotationIntrospector annotations = config.getAnnotationIntrospector();
+            Set<String> excluded = new HashSet<>();
+            for (var field : type.fields()) {
+                if (JsonFieldPolicy.excludes(type.getRawType(), field.getName())) {
+                    excludeNames(config, annotations, field, excluded);
+                }
+            }
+            for (var method : type.memberMethods()) {
+                if (JsonFieldPolicy.excludes(type.getRawType(), method.getAnnotated())) {
+                    excludeNames(config, annotations, method, excluded);
+                }
+            }
+            type.getConstructors().forEach(creator -> excludeCreatorArguments(config, type, creator, excluded));
+            type.getFactoryMethods().forEach(creator -> excludeCreatorArguments(config, type, creator, excluded));
+            return excluded.isEmpty() ? null : JsonIgnoreProperties.Value.forIgnoredProperties(excluded);
+        }
+
+        /**
+         * Adds explicit names and input aliases for a field or accessor already marked as excluded.
+         *
+         * @param config      mapper configuration
+         * @param annotations Jackson introspector, including application naming annotations
+         * @param member      excluded field or accessor
+         * @param excluded    JSON names being collected
+         */
+        private static void excludeNames(
+                MapperConfig<?> config,
+                AnnotationIntrospector annotations,
+                AnnotatedMember member,
+                Set<String> excluded) {
+            PropertyName input = annotations.findNameForDeserialization(config, member);
+            if (input != null && input.hasSimpleName()) {
+                excluded.add(input.getSimpleName());
+            }
+            PropertyName output = annotations.findNameForSerialization(config, member);
+            if (output != null && output.hasSimpleName()) {
+                excluded.add(output.getSimpleName());
+            }
+            List<PropertyName> aliases = annotations.findPropertyAliases(config, member);
+            if (aliases != null) {
+                aliases.forEach(alias -> excluded.add(alias.getSimpleName()));
+            }
+        }
+
+        /**
+         * Resolves creator property names before Jackson builds typed deserializers for them.
+         *
+         * @param config   mapper configuration
+         * @param type     class being mapped
+         * @param creator  constructor or factory method being considered
+         * @param excluded JSON names of excluded creator arguments
+         */
+        private static void excludeCreatorArguments(
+                MapperConfig<?> config,
+                AnnotatedClass type,
+                AnnotatedWithParams creator,
+                Set<String> excluded) {
+            Executable executable = (Executable) creator.getMember();
+            AnnotationIntrospector annotations = config.getAnnotationIntrospector();
+            for (int index = 0; index < creator.getParameterCount(); index++) {
+                var argument = creator.getParameter(index);
+                PropertyName explicit = annotations.findNameForDeserialization(config, argument);
+                String implicit = annotations.findImplicitPropertyName(config, argument);
+                String name = explicit != null && explicit.hasSimpleName() ? explicit.getSimpleName() : implicit;
+                if (!JsonFieldPolicy.excludes(type.getRawType(), executable, index, name)) {
+                    continue;
+                }
+                if (name == null) {
+                    name = executable.getParameters()[index].getName();
+                }
+                if ((explicit == null || !explicit.hasSimpleName()) && config.getPropertyNamingStrategy() != null) {
+                    name = config.getPropertyNamingStrategy().nameForConstructorParameter(config, argument, name);
+                }
+                excluded.add(name);
+                excludeNames(config, annotations, argument, excluded);
+            }
+        }
+
+    }
+
+    /**
      * Jackson filter bridge for framework-independent null and property-filtering options.
      */
     private static final class SharedPropertyFilter extends SimpleBeanPropertyFilter {
@@ -543,22 +747,33 @@ public class JacksonProvider extends AbstractJsonProvider {
                 SerializationContext context,
                 PropertyWriter property) throws Exception {
             Object value;
+            String wireName = property.getName();
+            String javaName = wireName;
             if (property instanceof BeanPropertyWriter beanProperty) {
                 value = beanProperty.get(source);
+                if (beanProperty.getMember() != null) {
+                    javaName = switch (beanProperty.getMember().getMember()) {
+                        case Field field -> field.getName();
+                        case Method method -> Objects
+                                .requireNonNullElse(JsonFieldPolicy.accessorProperty(method), method.getName());
+                        case null, default -> wireName;
+                    };
+                }
             } else if (property instanceof MapProperty mapProperty) {
                 value = mapProperty.getValue();
             } else {
                 property.serializeAsProperty(source, output, context);
                 return;
             }
-            if ((options.writeNulls() || value != null)
-                    && options.propertyFilter().accept(source, property.getName(), value)) {
+            if ((options.writesNullProperty(source) || value != null)
+                    && JsonAnnotationFilter.of(options.propertyFilter()).accept(source, javaName, wireName, value)) {
                 property.serializeAsProperty(source, output, context);
             } else if (!output.canOmitProperties()) {
                 output.writeName(property.getName());
                 output.writeNull();
             }
         }
+
     }
 
 }

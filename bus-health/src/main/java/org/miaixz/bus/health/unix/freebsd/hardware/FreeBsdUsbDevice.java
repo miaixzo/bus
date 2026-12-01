@@ -177,14 +177,17 @@ public class FreeBsdUsbDevice extends AbstractUsbDevice {
 
     /**
      * Parses plug-and-play fields from one device line.
+     *
+     * @param fields plug-and-play device fields to parse
+     * @return plug-and-play field names and values parsed from the device line
      */
     private static Map<String, String> parseFields(String fields) {
         Map<String, String> values = new HashMap<>();
         Matcher matcher = PNP_FIELD.matcher(fields);
         while (matcher.find()) {
             String value = matcher.group(Normal._2);
-            if (value.length() >= Normal._2 && value.charAt(Normal._0) == '"'
-                    && value.charAt(value.length() - Normal._1) == '"') {
+            if (value.length() >= Normal._2 && value.charAt(Normal._0) == Symbol.C_DOUBLE_QUOTES
+                    && value.charAt(value.length() - Normal._1) == Symbol.C_DOUBLE_QUOTES) {
                 value = value.substring(Normal._1, value.length() - Normal._1);
             }
             values.put(matcher.group(Normal._1), value);
@@ -194,6 +197,10 @@ public class FreeBsdUsbDevice extends AbstractUsbDevice {
 
     /**
      * Adds a hexadecimal USB identifier when present.
+     *
+     * @param values values to apply
+     * @param key    property name receiving the normalized identifier
+     * @param hex    hexadecimal identifier text to normalize
      */
     private static void putHexId(Map<String, String> values, String key, String hex) {
         if (hex != null && hex.startsWith("0x")) {

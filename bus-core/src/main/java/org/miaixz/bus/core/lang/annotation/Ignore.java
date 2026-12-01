@@ -36,6 +36,8 @@ import org.miaixz.bus.core.lang.Normal;
  * <li>When applied to a <strong>parameter</strong>, it may be ignored by frameworks that process method
  * parameters.</li>
  * </ul>
+ * For JSON, the default hides the property from output and preserves input binding. Set {@link #read()} on a field to
+ * exclude its entire property from JSON input and output when mappings are built.
  *
  * @author Kimi Liu
  */
@@ -50,5 +52,12 @@ public @interface Ignore {
      * @return Reason for ignoring
      */
     String value() default Normal.EMPTY;
+
+    /**
+     * Excludes a field and its corresponding accessors and creator arguments from JSON object mapping.
+     *
+     * @return whether the annotated field must also be excluded from JSON input
+     */
+    boolean read() default false;
 
 }
