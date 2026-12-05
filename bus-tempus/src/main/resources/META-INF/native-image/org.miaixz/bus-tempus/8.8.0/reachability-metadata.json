@@ -1633,6 +1633,12 @@
           ]
         },
         {
+          "name": "getRangeMax",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
           "name": "isMatchAllString",
           "parameterTypes": [
             "java.lang.String"
