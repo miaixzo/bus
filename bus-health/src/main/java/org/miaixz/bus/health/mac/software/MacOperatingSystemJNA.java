@@ -19,11 +19,8 @@
 */
 package org.miaixz.bus.health.mac.software;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-
-import com.sun.jna.platform.mac.SystemB;
 
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
@@ -31,11 +28,13 @@ import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.core.lang.tuple.Pair;
 import org.miaixz.bus.health.Executor;
 import org.miaixz.bus.health.Parsing;
+import org.miaixz.bus.health.builtin.jna.ByRef.CloseableIntByReference;
 import org.miaixz.bus.health.builtin.jna.Struct;
 import org.miaixz.bus.health.builtin.software.*;
 import org.miaixz.bus.health.mac.SysctlKit;
 import org.miaixz.bus.health.mac.driver.Who;
 import org.miaixz.bus.health.mac.driver.WindowInfo;
+import org.miaixz.bus.health.mac.jna.SystemB;
 
 /**
  * macOS, previously Mac OS X and later OS X) is a series of proprietary graphical operating systems developed and
@@ -146,20 +145,28 @@ public class MacOperatingSystemJNA extends MacOperatingSystem {
      */
     @Override
     public List<OSProcess> queryAllProcesses() {
-        List<OSProcess> procs = new ArrayList<>();
-        int[] pids = new int[this.maxProc];
-        Arrays.fill(pids, -1);
-        int numberOfProcesses = SystemB.INSTANCE
-                .proc_listpids(SystemB.PROC_ALL_PIDS, 0, pids, pids.length * SystemB.INT_SIZE) / SystemB.INT_SIZE;
-        for (int i = 0; i < numberOfProcesses; i++) {
-            if (pids[i] >= 0) {
-                OSProcess proc = getProcess(pids[i]);
-                if (proc != null) {
-                    procs.add(proc);
-                }
-            }
-        }
-        return procs;
+        return queryProcesses(Arrays.stream(queryPids(SystemB.PROC_ALL_PIDS, Normal._0)));
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    protected int[] queryChildPids(int parentPid) {
+        return queryPids(Normal._6, parentPid);
+    }
+
+    /**
+     * Lists PIDs using the native size estimate and a small allowance for newly started processes.
+     *
+     * @param type     The proc_listpids filter type.
+     * @param typeInfo The optional filter argument, such as the parent PID.
+     * @return The PIDs written by the kernel.
+     */
+    private static int[] queryPids(int type, int typeInfo) {
+        int estimate = SystemB.INSTANCE.proc_listpids(type, typeInfo, null, Normal._0);
+        int[] pids = new int[Math.max(Normal._0, estimate / SystemB.INT_SIZE) + Normal._10];
+        int count = SystemB.INSTANCE.proc_listpids(type, typeInfo, pids, pids.length * SystemB.INT_SIZE)
+                / SystemB.INT_SIZE;
+        return Arrays.copyOf(pids, Math.max(Normal._0, Math.min(count, pids.length)));
     }
 
     /**
@@ -191,12 +198,7 @@ public class MacOperatingSystemJNA extends MacOperatingSystem {
      */
     @Override
     public int getProcessCount() {
-        int[] pids = new int[SystemB.INSTANCE.proc_listpids(SystemB.PROC_ALL_PIDS, 0, null, 0) / SystemB.INT_SIZE
-                + Normal._10];
-        return Math.min(
-                SystemB.INSTANCE.proc_listpids(SystemB.PROC_ALL_PIDS, 0, pids, pids.length * SystemB.INT_SIZE)
-                        / SystemB.INT_SIZE,
-                pids.length);
+        return queryPids(SystemB.PROC_ALL_PIDS, Normal._0).length;
     }
 
     /**
@@ -206,16 +208,49 @@ public class MacOperatingSystemJNA extends MacOperatingSystem {
      */
     @Override
     public int getThreadCount() {
-        // Get current pids, then slightly pad in case new process starts while
-        // allocating array space
-        int[] pids = new int[getProcessCount() + 10];
-        int numberOfProcesses = SystemB.INSTANCE
-                .proc_listpids(SystemB.PROC_ALL_PIDS, 0, pids, pids.length * SystemB.INT_SIZE) / SystemB.INT_SIZE;
+        int count = queryProcessorSetThreadCount();
+        return count >= Normal._0 ? count : sumProcessThreadCounts();
+    }
+
+    /**
+     * Gets the system-wide thread count from the Mach processor set.
+     *
+     * @return the thread count, or {@code -1} when unavailable
+     */
+    private static int queryProcessorSetThreadCount() {
+        SystemB lib = SystemB.INSTANCE;
+        int host = lib.mach_host_self();
+        try (CloseableIntByReference pset = new CloseableIntByReference()) {
+            if (lib.processor_set_default(host, pset) != Normal._0) {
+                return -1;
+            }
+            try (CloseableIntByReference count = new CloseableIntByReference(Normal._4)) {
+                // PROCESSOR_SET_LOAD_INFO contains the task count, thread count, load average and Mach factor.
+                int[] info = new int[Normal._4];
+                if (lib.processor_set_statistics(pset.getValue(), Normal._4, info, count) != Normal._0
+                        || count.getValue() < Normal._2) {
+                    return -1;
+                }
+                return info[Normal._1];
+            } finally {
+                lib.mach_port_deallocate(lib.mach_task_self(), pset.getValue());
+            }
+        } finally {
+            lib.mach_port_deallocate(lib.mach_task_self(), host);
+        }
+    }
+
+    /**
+     * Counts threads by enumerating processes when processor-set statistics are unavailable.
+     *
+     * @return the number of observed threads
+     */
+    private int sumProcessThreadCounts() {
+        int[] pids = queryPids(SystemB.PROC_ALL_PIDS, Normal._0);
         int numberOfThreads = 0;
         try (Struct.CloseableProcTaskInfo taskInfo = new Struct.CloseableProcTaskInfo()) {
-            for (int i = 0; i < numberOfProcesses; i++) {
-                int exit = SystemB.INSTANCE
-                        .proc_pidinfo(pids[i], SystemB.PROC_PIDTASKINFO, 0, taskInfo, taskInfo.size());
+            for (int pid : pids) {
+                int exit = SystemB.INSTANCE.proc_pidinfo(pid, SystemB.PROC_PIDTASKINFO, 0, taskInfo, taskInfo.size());
                 if (exit > 0) {
                     numberOfThreads += taskInfo.pti_threadnum;
                 }

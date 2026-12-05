@@ -20,6 +20,7 @@
 package org.miaixz.bus.health.mac.hardware;
 
 import java.net.NetworkInterface;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -27,6 +28,7 @@ import com.sun.jna.Pointer;
 import com.sun.jna.platform.mac.CoreFoundation.CFArrayRef;
 import com.sun.jna.platform.mac.CoreFoundation.CFStringRef;
 
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.health.builtin.hardware.NetworkIF;
 import org.miaixz.bus.health.builtin.hardware.common.AbstractNetworkIF;
@@ -106,18 +108,30 @@ public class MacNetworkIF extends AbstractNetworkIF {
      * @throws InstantiationException If the network interface cannot be properly initialized.
      */
     public MacNetworkIF(NetworkInterface netint, Map<Integer, NetStat.IFdata> data) throws InstantiationException {
-        super(netint, queryIfDisplayName(netint));
+        this(netint, data, queryIfDisplayNames());
+    }
+
+    /**
+     * Creates an interface with already collected counters and display names.
+     *
+     * @param netint       The network interface.
+     * @param data         The counters, indexed by interface ID.
+     * @param displayNames The localized display names, indexed by BSD name.
+     * @throws InstantiationException If the interface cannot be initialized.
+     */
+    private MacNetworkIF(NetworkInterface netint, Map<Integer, NetStat.IFdata> data, Map<String, String> displayNames)
+            throws InstantiationException {
+        super(netint, displayNames.getOrDefault(netint.getName(), netint.getName()));
         updateNetworkStats(data);
     }
 
     /**
-     * Queries the display name for a given network interface.
+     * Queries display names in one System Configuration listing.
      *
-     * @param netint The {@link NetworkInterface} to query.
-     * @return The localized display name of the network interface, or its BSD name if the display name cannot be found.
+     * @return The localized display names keyed by BSD name.
      */
-    private static String queryIfDisplayName(NetworkInterface netint) {
-        String name = netint.getName();
+    private static Map<String, String> queryIfDisplayNames() {
+        Map<String, String> displayNames = new HashMap<>();
         CFArrayRef ifArray = SystemConfiguration.INSTANCE.SCNetworkInterfaceCopyAll();
         if (ifArray != null) {
             try {
@@ -127,11 +141,11 @@ public class MacNetworkIF extends AbstractNetworkIF {
                     SystemConfiguration.SCNetworkInterfaceRef scNetIf = new SystemConfiguration.SCNetworkInterfaceRef(
                             pNetIf);
                     CFStringRef cfName = SystemConfiguration.INSTANCE.SCNetworkInterfaceGetBSDName(scNetIf);
-                    if (cfName != null && name.equals(cfName.stringValue())) {
+                    if (cfName != null) {
                         CFStringRef cfDisplayName = SystemConfiguration.INSTANCE
                                 .SCNetworkInterfaceGetLocalizedDisplayName(scNetIf);
                         if (cfDisplayName != null) {
-                            return cfDisplayName.stringValue();
+                            displayNames.putIfAbsent(cfName.stringValue(), cfDisplayName.stringValue());
                         }
                     }
                 }
@@ -139,7 +153,7 @@ public class MacNetworkIF extends AbstractNetworkIF {
                 ifArray.release();
             }
         }
-        return name;
+        return displayNames;
     }
 
     /**
@@ -151,7 +165,8 @@ public class MacNetworkIF extends AbstractNetworkIF {
     public static List<NetworkIF> getNetworks(boolean includeLocalInterfaces) {
         // One time fetch of stats
         final Map<Integer, NetStat.IFdata> data = NetStat.queryIFdata(-1);
-        return getNetworks(includeLocalInterfaces, ni -> new MacNetworkIF(ni, data));
+        Map<String, String> displayNames = queryIfDisplayNames();
+        return getNetworks(includeLocalInterfaces, ni -> new MacNetworkIF(ni, data, displayNames));
     }
 
     /**
@@ -292,6 +307,21 @@ public class MacNetworkIF extends AbstractNetworkIF {
     }
 
     /**
+     * The observed operational status of the interface.
+     */
+    private volatile IfOperStatus ifOperStatus = IfOperStatus.UNKNOWN;
+
+    /**
+     * Returns the interface's observed operational status.
+     *
+     * @return the operational status
+     */
+    @Override
+    public IfOperStatus getIfOperStatus() {
+        return ifOperStatus;
+    }
+
+    /**
      * Updates interface network statistics on the given interface. Statistics include packets and bytes sent and
      * received, and interface speed.
      *
@@ -314,6 +344,15 @@ public class MacNetworkIF extends AbstractNetworkIF {
             this.inDrops = ifData.getIDrops();
             this.speed = ifData.getSpeed();
             this.timeStamp = ifData.getTimeStamp();
+            int flags = ifData.getFlags();
+            if ((flags & Normal._1) == Normal._0) {
+                this.ifOperStatus = IfOperStatus.DOWN;
+            } else {
+                int media = NetStat.queryMediaStatus(queryNetworkInterface().getName());
+                boolean up = media >= Normal._0 && (media & Normal._1) != Normal._0 ? (media & Normal._2) != Normal._0
+                        : (flags & Normal._64) != Normal._0;
+                this.ifOperStatus = up ? IfOperStatus.UP : IfOperStatus.DOWN;
+            }
             return true;
         }
         return false;

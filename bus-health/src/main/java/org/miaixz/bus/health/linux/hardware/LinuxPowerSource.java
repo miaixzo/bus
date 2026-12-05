@@ -304,7 +304,7 @@ public class LinuxPowerSource extends AbstractPowerSource {
         File[] supplies = new File(powerSupplyPath).listFiles();
         if (supplies != null) {
             for (File supply : supplies) {
-                String path = powerSupplyPath + Symbol.SLASH + supply.getName() + Symbol.SLASH;
+                String path = supply.getPath() + File.separator;
                 String type = Builder.getStringFromFile(path + "type");
                 if (("Mains".equals(type) || "USB".equals(type) || "Wireless".equals(type))
                         && Builder.getIntFromFile(path + "online") > 0) {

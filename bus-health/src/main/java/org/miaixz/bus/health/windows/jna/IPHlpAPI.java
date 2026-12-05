@@ -23,6 +23,7 @@ import com.sun.jna.Native;
 import com.sun.jna.Pointer;
 import com.sun.jna.Structure;
 import com.sun.jna.Structure.FieldOrder;
+import com.sun.jna.ptr.IntByReference;
 import com.sun.jna.ptr.PointerByReference;
 import com.sun.jna.win32.W32APIOptions;
 
@@ -34,6 +35,108 @@ import org.miaixz.bus.core.lang.Normal;
  * @author Kimi Liu
  */
 public interface IPHlpAPI extends com.sun.jna.platform.win32.IPHlpAPI {
+
+    /**
+     * The leading fields of {@code IP_ADAPTER_ADDRESSES_LH}, through {@code OperStatus}. The structure is read in place
+     * from the buffer {@link #GetAdaptersAddresses} fills, so the fields after these need not be mapped.
+     */
+    @FieldOrder({ "Length", "IfIndex", "Next", "AdapterName", "FirstUnicastAddress", "FirstAnycastAddress",
+            "FirstMulticastAddress", "FirstDnsServerAddress", "DnsSuffix", "Description", "FriendlyName",
+            "PhysicalAddress", "PhysicalAddressLength", "Flags", "Mtu", "IfType", "OperStatus" })
+    class IP_ADAPTER_ADDRESSES extends Structure {
+
+        /** The native {@code Length} field. */
+        public int Length;
+        /** The native {@code IfIndex} field. */
+        public int IfIndex;
+        /** The native {@code Next} field. */
+        public Pointer Next;
+        /** The native {@code AdapterName} field. */
+        public Pointer AdapterName;
+        /** The native {@code FirstUnicastAddress} field. */
+        public Pointer FirstUnicastAddress;
+        /** The native {@code FirstAnycastAddress} field. */
+        public Pointer FirstAnycastAddress;
+        /** The native {@code FirstMulticastAddress} field. */
+        public Pointer FirstMulticastAddress;
+        /** The native {@code FirstDnsServerAddress} field. */
+        public Pointer FirstDnsServerAddress;
+        /** The native {@code DnsSuffix} field. */
+        public Pointer DnsSuffix;
+        /** The native {@code Description} field. */
+        public Pointer Description;
+        /** The native {@code FriendlyName} field. */
+        public Pointer FriendlyName;
+        /** The native {@code PhysicalAddress} field. */
+        public byte[] PhysicalAddress = new byte[Normal._8];
+        /** The native {@code PhysicalAddressLength} field. */
+        public int PhysicalAddressLength;
+        /** The native {@code Flags} field. */
+        public int Flags;
+        /** The native {@code Mtu} field. */
+        public int Mtu;
+        /** The native {@code IfType} field. */
+        public int IfType;
+        /** The native {@code OperStatus} field. */
+        public int OperStatus;
+
+        /**
+         * Reads a native entry from the adapter buffer.
+         *
+         * @param p the native entry address
+         */
+        public IP_ADAPTER_ADDRESSES(Pointer p) {
+            super(p);
+            read();
+        }
+
+    }
+
+    /** One DNS server address of an adapter, in a linked list. */
+    @FieldOrder({ "Length", "Reserved", "Next", "lpSockaddr", "iSockaddrLength" })
+    class IP_ADAPTER_DNS_SERVER_ADDRESS extends Structure {
+
+        /** The native {@code Length} field. */
+        public int Length;
+        /** The native {@code Reserved} field. */
+        public int Reserved;
+        /** The native {@code Next} field. */
+        public Pointer Next;
+        /** The native {@code lpSockaddr} field. */
+        public Pointer lpSockaddr;
+        /** The native {@code iSockaddrLength} field. */
+        public int iSockaddrLength;
+
+        /**
+         * Reads a native entry from the adapter buffer.
+         *
+         * @param p the native entry address
+         */
+        public IP_ADAPTER_DNS_SERVER_ADDRESS(Pointer p) {
+            super(p);
+            read();
+        }
+
+    }
+
+    /**
+     * Retrieves the addresses associated with the adapters on the local computer.
+     *
+     * @param Family           {@link #AF_INET}, {@link #AF_INET6}, or {@link #AF_UNSPEC} for both
+     * @param Flags            the {@code GAA_FLAG_*} flags
+     * @param Reserved         must be null
+     * @param AdapterAddresses the buffer to fill with a linked list of {@link IP_ADAPTER_ADDRESSES}
+     * @param SizePointer      the buffer size, updated to the size required on {@code ERROR_BUFFER_OVERFLOW}
+     * @return {@code ERROR_SUCCESS} on success
+     * @see <a href=
+     *      "https://learn.microsoft.com/en-us/windows/win32/api/iphlpapi/nf-iphlpapi-getadaptersaddresses">GetAdaptersAddresses</a>
+     */
+    int GetAdaptersAddresses(
+            int Family,
+            int Flags,
+            Pointer Reserved,
+            Pointer AdapterAddresses,
+            IntByReference SizePointer);
 
     /**
      * The IP Helper API instance.

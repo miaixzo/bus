@@ -246,7 +246,8 @@ public class AixFileSystem extends AbstractFileSystem {
      */
     @Override
     public long getMaxFileDescriptors() {
-        return Parsing.parseLongOrDefault(Executor.getFirstAnswer("ulimit -n"), 0L);
+        // AIX allocates its file table dynamically.
+        return 0L;
     }
 
     /**
@@ -256,13 +257,19 @@ public class AixFileSystem extends AbstractFileSystem {
      */
     @Override
     public long getMaxFileDescriptorsPerProcess() {
-        final List<String> lines = Builder.readFile("/etc/security/limits");
-        for (final String line : lines) {
-            if (line.trim().startsWith("nofiles")) {
-                return Parsing.parseLastLong(line, Long.MAX_VALUE);
+        long maximum = openMax;
+        if (maximum <= 0L) {
+            maximum = Parsing.parseLongOrDefault(Executor.getFirstAnswer("getconf OPEN_MAX"), 0L);
+            if (maximum > 0L) {
+                openMax = maximum;
             }
         }
-        return Long.MAX_VALUE;
+        return maximum;
     }
+
+    /**
+     * Cached kernel ceiling on file descriptors per process; failed reads are not retained.
+     */
+    private static volatile long openMax;
 
 }

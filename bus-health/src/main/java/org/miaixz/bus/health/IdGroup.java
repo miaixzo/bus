@@ -80,7 +80,8 @@ public class IdGroup {
      */
     public static String getUser(String userId) {
         // If the value is in the cached /etc/passwd, return it; otherwise, execute getent passwd uid.
-        return USERS_ID_MAP.get().getOrDefault(userId, getentPasswd(userId));
+        String name = USERS_ID_MAP.get().get(userId);
+        return name == null ? getentPasswd(userId) : name;
     }
 
     /**
@@ -91,7 +92,8 @@ public class IdGroup {
      */
     public static String getGroupName(String groupId) {
         // If the value is in the cached /etc/group, return it; otherwise, execute getent group gid.
-        return GROUPS_ID_MAP.get().getOrDefault(groupId, getentGroup(groupId));
+        String name = GROUPS_ID_MAP.get().get(groupId);
+        return name == null ? getentGroup(groupId) : name;
     }
 
     /**
@@ -115,8 +117,11 @@ public class IdGroup {
         }
         Map<String, String> newUsers = parsePasswd(Executor.runNative("getent passwd " + userId));
         // Add new users to the user map for subsequent queries
-        USERS_ID_MAP.get().putAll(newUsers);
-        return newUsers.getOrDefault(userId, Normal.UNKNOWN);
+        Map<String, String> users = USERS_ID_MAP.get();
+        users.putAll(newUsers);
+        String name = newUsers.getOrDefault(userId, Normal.UNKNOWN);
+        String cached = users.putIfAbsent(userId, name);
+        return cached == null ? name : cached;
     }
 
     /**
@@ -161,8 +166,11 @@ public class IdGroup {
         }
         Map<String, String> newGroups = parseGroup(Executor.runNative("getent group " + groupId));
         // Add new groups to the group map for subsequent queries
-        GROUPS_ID_MAP.get().putAll(newGroups);
-        return newGroups.getOrDefault(groupId, Normal.UNKNOWN);
+        Map<String, String> groups = GROUPS_ID_MAP.get();
+        groups.putAll(newGroups);
+        String name = newGroups.getOrDefault(groupId, Normal.UNKNOWN);
+        String cached = groups.putIfAbsent(groupId, name);
+        return cached == null ? name : cached;
     }
 
     /**

@@ -95,12 +95,6 @@ public class WindowsOperatingSystem extends AbstractOperatingSystem {
         enableDebugPrivilege();
     }
 
-    /**
-     * The installedAppsSupplier value.
-     */
-    private final SupplierX<List<ApplicationInfo>> installedAppsSupplier = Memoizer
-            .memoize(WindowsInstalledApps::queryInstalledApps, Memoizer.installedAppsExpiration());
-
     /*
      * Cache full process stats queries. Second query will only populate if first one returns null.
      */
@@ -117,8 +111,7 @@ public class WindowsOperatingSystem extends AbstractOperatingSystem {
             .memoize(WindowsOperatingSystem::queryProcessMapFromPerfCounters, Memoizer.defaultExpiration());
 
     /*
-     * Cache full thread stats queries. Second query will only populate if first one returns null. Only used if
-     * USE_PROCSTATE_SUSPENDED is set true.
+     * Cache full thread stats queries. Performance counters are used when registry data is unavailable.
      */
     /**
      * The threadMapFromRegistry value.
@@ -144,22 +137,47 @@ public class WindowsOperatingSystem extends AbstractOperatingSystem {
      *
      * @return the get parent pids from snapshot result
      */
-    private static Map<Integer, Integer> getParentPidsFromSnapshot() {
+    private Map<Integer, Integer> getParentPidsFromSnapshot() {
         Map<Integer, Integer> parentPidMap = new HashMap<>();
-        // Read processes from the Windows snapshot API to resolve parent PIDs
-        try (ByRef.CloseablePROCESSENTRY32ByReference processEntry = new ByRef.CloseablePROCESSENTRY32ByReference()) {
-            WinNT.HANDLE snapshot = Kernel32.INSTANCE
-                    .CreateToolhelp32Snapshot(Tlhelp32.TH32CS_SNAPPROCESS, new DWORD(0));
-            try {
-                while (Kernel32.INSTANCE.Process32Next(snapshot, processEntry)) {
-                    parentPidMap
-                            .put(processEntry.th32ProcessID.intValue(), processEntry.th32ParentProcessID.intValue());
-                }
-            } finally {
-                Kernel32.INSTANCE.CloseHandle(snapshot);
-            }
-        }
+        getCachedProcessMap().forEach((pid, block) -> parentPidMap.put(pid, block.getParentProcessID()));
         return parentPidMap;
+    }
+
+    /**
+     * Returns the registry process snapshot, or the cached performance-counter fallback.
+     *
+     * @return The process counters keyed by process ID.
+     */
+    Map<Integer, ProcessPerformanceData.PerfCounterBlock> getCachedProcessMap() {
+        return resolveProcessMap(null);
+    }
+
+    /**
+     * Retrieves counters for a process selection, with a targeted fallback if registry data is unavailable.
+     *
+     * @param pids The requested process IDs, or {@code null} for every process.
+     * @return The process counters keyed by process ID.
+     */
+    private Map<Integer, ProcessPerformanceData.PerfCounterBlock> resolveProcessMap(Collection<Integer> pids) {
+        Map<Integer, ProcessPerformanceData.PerfCounterBlock> processes = processMapFromRegistry.get();
+        if (processes == null || processes.isEmpty()) {
+            processes = pids == null ? processMapFromPerfCounters.get()
+                    : ProcessPerformanceData.buildProcessMapFromPerfCounters(pids);
+        }
+        return processes == null ? Collections.emptyMap() : processes;
+    }
+
+    /**
+     * Returns one shared snapshot of thread counters.
+     *
+     * @return The thread counters keyed by thread ID.
+     */
+    Map<Integer, ThreadPerformanceData.PerfCounterBlock> getCachedThreadMap() {
+        Map<Integer, ThreadPerformanceData.PerfCounterBlock> threads = threadMapFromRegistry.get();
+        if (threads == null || threads.isEmpty()) {
+            threads = threadMapFromPerfCounters.get();
+        }
+        return threads == null ? Collections.emptyMap() : threads;
     }
 
     /**
@@ -430,8 +448,8 @@ public class WindowsOperatingSystem extends AbstractOperatingSystem {
      * @return the get installed applications result
      */
     @Override
-    public List<ApplicationInfo> getInstalledApplications() {
-        return installedAppsSupplier.get();
+    protected List<ApplicationInfo> queryInstalledApps() {
+        return WindowsInstalledApps.queryInstalledApps();
     }
 
     /**
@@ -572,7 +590,7 @@ public class WindowsOperatingSystem extends AbstractOperatingSystem {
         OSProcess proc = getCurrentProcess();
         final int tid = getThreadId();
         return proc.getThreadDetails().stream().filter(t -> t.getThreadId() == tid).findFirst()
-                .orElse(new WindowsOSThread(proc.getProcessID(), tid, null, null));
+                .orElseGet(() -> new WindowsOSThread(this, proc.getProcessID(), tid, null, null));
     }
 
     /**
@@ -644,28 +662,17 @@ public class WindowsOperatingSystem extends AbstractOperatingSystem {
      * @return the process map to list result
      */
     private List<OSProcess> processMapToList(Collection<Integer> pids) {
-        // Get data from the registry if possible
-        Map<Integer, ProcessPerformanceData.PerfCounterBlock> processMap = processMapFromRegistry.get();
-        // otherwise performance counters with WMI backup
-        if (processMap == null || processMap.isEmpty()) {
-            processMap = (pids == null) ? processMapFromPerfCounters.get()
-                    : ProcessPerformanceData.buildProcessMapFromPerfCounters(pids);
-        }
-        Map<Integer, ThreadPerformanceData.PerfCounterBlock> threadMap = null;
-        if (USE_PROCSTATE_SUSPENDED) {
-            // Get data from the registry if possible
-            threadMap = threadMapFromRegistry.get();
-            // otherwise performance counters with WMI backup
-            if (threadMap == null || threadMap.isEmpty()) {
-                threadMap = (pids == null) ? threadMapFromPerfCounters.get()
-                        : ThreadPerformanceData.buildThreadMapFromPerfCounters(pids);
-            }
-        }
+        Map<Integer, ProcessPerformanceData.PerfCounterBlock> processMap = resolveProcessMap(pids);
+        Map<Integer, ThreadPerformanceData.PerfCounterBlock> threadMap = USE_PROCSTATE_SUSPENDED ? getCachedThreadMap()
+                : null;
 
         Map<Integer, ProcessWtsData.WtsInfo> processWtsMap = ProcessWtsData.queryProcessWtsMap(pids);
 
         Set<Integer> mapKeys = new HashSet<>(processWtsMap.keySet());
         mapKeys.retainAll(processMap.keySet());
+        if (pids != null) {
+            mapKeys.retainAll(pids);
+        }
 
         final Map<Integer, ProcessPerformanceData.PerfCounterBlock> finalProcessMap = processMap;
         final Map<Integer, ThreadPerformanceData.PerfCounterBlock> finalThreadMap = threadMap;

@@ -251,8 +251,6 @@ public class LinuxOSThread extends AbstractOSThread {
      */
     @Override
     public synchronized boolean updateAttributes() {
-        this.name = Builder.getStringFromFile(
-                String.format(Locale.ROOT, ProcPath.TASK_COMM, this.getOwningProcessId(), this.threadId));
         Map<String, String> status = Builder.getKeyValueMapFromFile(
                 String.format(Locale.ROOT, ProcPath.TASK_STATUS, this.getOwningProcessId(), this.threadId),
                 Symbol.COLON);
@@ -262,6 +260,8 @@ public class LinuxOSThread extends AbstractOSThread {
             this.state = OSProcess.State.INVALID;
             return false;
         }
+        LinuxOSProcess.getMissingDetails(status, stat);
+        this.name = parseStatName(stat, status.getOrDefault("Name", ""));
         long now = System.currentTimeMillis();
         long[] statArray = Parsing
                 .parseStringToLongArray(stat, PROC_TASK_STAT_ORDERS, ProcessStat.PROC_PID_STAT_LENGTH, Symbol.C_SPACE);
@@ -289,6 +289,19 @@ public class LinuxOSThread extends AbstractOSThread {
         this.upTime = now - startTime;
         this.priority = (int) statArray[ThreadPidStat.PRIORITY.ordinal()];
         return true;
+    }
+
+    /**
+     * Extracts the thread name from a proc stat row, including embedded parentheses.
+     *
+     * @param stat     A proc stat row.
+     * @param fallback The name to use when the stat row is malformed.
+     * @return The thread name.
+     */
+    static String parseStatName(String stat, String fallback) {
+        int first = stat.indexOf(Symbol.C_PARENTHESE_LEFT);
+        int last = stat.lastIndexOf(Symbol.C_PARENTHESE_RIGHT);
+        return first >= 0 && first < last ? stat.substring(first + 1, last) : fallback;
     }
 
     /**

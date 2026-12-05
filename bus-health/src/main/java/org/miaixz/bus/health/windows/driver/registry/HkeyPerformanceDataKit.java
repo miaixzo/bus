@@ -262,7 +262,7 @@ public class HkeyPerformanceDataKit {
             }
             // Grow buffer as needed to fit the data
             while (ret == WinError.ERROR_MORE_DATA) {
-                maxPerfBufferSize += 8192;
+                maxPerfBufferSize = Math.multiplyExact(maxPerfBufferSize, 2);
                 lpcbData.setValue(maxPerfBufferSize);
                 pPerfData.close();
                 pPerfData = new Memory(maxPerfBufferSize);

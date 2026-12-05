@@ -46,7 +46,6 @@ import org.miaixz.bus.health.builtin.software.OSThread;
 import org.miaixz.bus.health.builtin.software.common.AbstractOSProcess;
 import org.miaixz.bus.health.unix.shared.jna.SolarisLibc;
 import org.miaixz.bus.health.unix.solaris.driver.PsInfo;
-import org.miaixz.bus.logger.Logger;
 
 /**
  * OSProcess implementation
@@ -431,21 +430,7 @@ public class SolarisOSProcess extends AbstractOSProcess {
      */
     @Override
     public String getCurrentWorkingDirectory() {
-        try {
-            String cwdLink = "/proc/" + getProcessID() + "/cwd";
-            String cwd = new File(cwdLink).getCanonicalPath();
-            if (!cwd.equals(cwdLink)) {
-                return cwd;
-            }
-        } catch (IOException e) {
-            Logger.trace(
-                    false,
-                    "Health",
-                    "Couldn't find cwd for pid {}: {}",
-                    getProcessID(),
-                    e.getClass().getSimpleName());
-        }
-        return Normal.EMPTY;
+        return readWorkingDirectoryLink("/proc/" + getProcessID() + "/path/cwd");
     }
 
     /**

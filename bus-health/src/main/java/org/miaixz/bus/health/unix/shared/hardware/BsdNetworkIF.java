@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.regex.Matcher;
 
 import org.miaixz.bus.core.center.regex.Pattern;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.health.Executor;
@@ -41,6 +42,32 @@ import org.miaixz.bus.health.builtin.hardware.common.AbstractNetworkIF;
  */
 @ThreadSafe
 public class BsdNetworkIF extends AbstractNetworkIF {
+
+    /** The interface description, when published by the administrator. */
+    private volatile String ifAlias = Normal.EMPTY;
+
+    /** The interface operational state. */
+    private volatile IfOperStatus ifOperStatus = IfOperStatus.UNKNOWN;
+
+    /**
+     * Returns the interface description.
+     *
+     * @return the configured alias, or an empty string
+     */
+    @Override
+    public String getIfAlias() {
+        return ifAlias;
+    }
+
+    /**
+     * Returns the interface operational status.
+     *
+     * @return the status observed by ifconfig
+     */
+    @Override
+    public IfOperStatus getIfOperStatus() {
+        return ifOperStatus;
+    }
 
     /**
      * Pattern fragment matching an Ethernet or wireless media rate.
@@ -251,8 +278,50 @@ public class BsdNetworkIF extends AbstractNetworkIF {
         this.outErrors = stats.getOrDefault("Oerrs", stats.getOrDefault("Ofail", 0L));
         this.collisions = stats.getOrDefault("Coll", stats.getOrDefault("Colls", 0L));
         this.inDrops = stats.getOrDefault("Idrop", 0L);
-        this.speed = parseMediaSpeed(Executor.runNative("/sbin/ifconfig " + getName()));
+        List<String> ifconfig = Executor.runNative("/sbin/ifconfig " + getName());
+        this.speed = parseMediaSpeed(ifconfig);
+        this.ifOperStatus = parseOperStatus(ifconfig);
+        this.ifAlias = ifconfig.stream().map(String::trim).filter(line -> line.startsWith("description:"))
+                .map(line -> line.substring("description:".length()).trim()).findFirst().orElse(Normal.EMPTY);
         return true;
+    }
+
+    /**
+     * Interprets the administrative flags and media state printed by BSD ifconfig.
+     *
+     * @param lines the interface output
+     * @return the operational status, or unknown if it cannot be determined
+     */
+    static IfOperStatus parseOperStatus(List<String> lines) {
+        if (lines.isEmpty()) {
+            return IfOperStatus.UNKNOWN;
+        }
+        String first = lines.get(Normal._0);
+        int open = first.indexOf(Symbol.C_LT);
+        int close = first.indexOf(Symbol.C_GT, open + Normal._1);
+        if (open < Normal._0 || close < Normal._0) {
+            return IfOperStatus.UNKNOWN;
+        }
+        List<String> flags = Arrays.asList(first.substring(open + Normal._1, close).split(Symbol.COMMA));
+        if (!flags.contains("UP")) {
+            return IfOperStatus.DOWN;
+        }
+        for (String line : lines) {
+            String value = line.trim();
+            if (value.startsWith("status:")) {
+                String status = value.substring("status:".length()).trim();
+                if (status.startsWith("no ")) {
+                    return IfOperStatus.DOWN;
+                }
+                return switch (status) {
+                    case "active", "associated", "running", "inserted", "master", "half-duplex", "full-duplex" -> IfOperStatus.UP;
+                    case "down" -> IfOperStatus.DOWN;
+                    case "backup" -> IfOperStatus.DORMANT;
+                    default -> IfOperStatus.UNKNOWN;
+                };
+            }
+        }
+        return flags.contains("RUNNING") ? IfOperStatus.UP : IfOperStatus.DOWN;
     }
 
     /**

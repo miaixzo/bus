@@ -337,7 +337,7 @@ final class LinuxSensors extends AbstractSensors {
     @Override
     public double queryCpuTemperature() {
         double temperature = queryCpuTemperatureFromSysfs();
-        if (temperature <= 0 && hasVcgencmd.get()) {
+        if (temperature <= 0 && Boolean.TRUE.equals(hasVcgencmd.get())) {
             return queryCpuTemperatureFromVcGenCmd();
         }
         return temperature;
@@ -432,7 +432,7 @@ final class LinuxSensors extends AbstractSensors {
                 return volts;
             }
         }
-        return hasVcgencmd.get() ? queryCpuVoltageFromVcGenCmd() : 0d;
+        return Boolean.TRUE.equals(hasVcgencmd.get()) ? queryCpuVoltageFromVcGenCmd() : 0d;
     }
 
 }

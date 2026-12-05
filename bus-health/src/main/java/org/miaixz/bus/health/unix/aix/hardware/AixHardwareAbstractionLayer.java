@@ -42,6 +42,16 @@ import org.miaixz.bus.health.unix.shared.hardware.UnixDisplay;
 public class AixHardwareAbstractionLayer extends AbstractHardwareAbstractionLayer {
 
     /**
+     * Returns the active AIX logical volume groups.
+     *
+     * @return the logical volume groups
+     */
+    @Override
+    public List<LogicalVolumeGroup> getLogicalVolumeGroups() {
+        return AixLogicalVolumeGroup.getLogicalVolumeGroups();
+    }
+
+    /**
      * Memoized hardware listing.
      */
     private final SupplierX<List<String>> lscfg = Memoizer

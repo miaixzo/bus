@@ -66,6 +66,25 @@ final class AixCentralProcessor extends AbstractCentralProcessor {
             .memoize(PerfstatCpu::queryCpuTotal, Memoizer.defaultExpiration());
 
     /**
+     * Stable timebase frequency used to convert stolen PURR cycles into elapsed time.
+     */
+    private final SupplierX<Long> timebaseHz = Memoizer.memoize(() -> queryTimebaseHz(cpuTotal.get()));
+
+    /**
+     * Measures the timebase frequency from boot ticks, with the POWER6 and later rate as a fallback.
+     *
+     * @param total the CPU totals from perfstat
+     * @return the timebase frequency in hertz
+     */
+    private static long queryTimebaseHz(perfstat_cpu_total_t total) {
+        long bootTicks = total.lbolt.longValue();
+        long hz = bootTicks > Normal._0 && total.tb_last > Normal._0
+                ? (long) (total.tb_last * (double) USER_HZ / bootTicks)
+                : 0L;
+        return hz >= Normal._1000 ? hz : 512_000_000L;
+    }
+
+    /**
      * The cpuProc value.
      */
     private final SupplierX<perfstat_cpu_t[]> cpuProc = Memoizer
@@ -266,10 +285,9 @@ final class AixCentralProcessor extends AbstractCentralProcessor {
         ticks[CentralProcessor.TickType.SYSTEM.ordinal()] = perfstat.sys * 1000L / USER_HZ;
         ticks[CentralProcessor.TickType.IDLE.ordinal()] = perfstat.idle * 1000L / USER_HZ;
         ticks[CentralProcessor.TickType.IOWAIT.ordinal()] = perfstat.wait * 1000L / USER_HZ;
-        ticks[CentralProcessor.TickType.IRQ.ordinal()] = perfstat.devintrs * 1000L / USER_HZ;
-        ticks[CentralProcessor.TickType.SOFTIRQ.ordinal()] = perfstat.softintrs * 1000L / USER_HZ;
+        // The interrupt counters are event counts, not time.
         ticks[CentralProcessor.TickType.STEAL.ordinal()] = (perfstat.idle_stolen_purr + perfstat.busy_stolen_purr)
-                * 1000L / USER_HZ;
+                / (timebaseHz.get() / Normal._1000);
         return ticks;
     }
 
@@ -365,6 +383,7 @@ final class AixCentralProcessor extends AbstractCentralProcessor {
     @Override
     public long[][] queryProcessorCpuLoadTicks() {
         perfstat_cpu_t[] cpu = cpuProc.get();
+        long timebasePerMillis = timebaseHz.get() / Normal._1000;
         // oversize the array to ensure constant length; we'll only fill cpu.length of it
         long[][] ticks = new long[getLogicalProcessorCount()][CentralProcessor.TickType.values().length];
         for (int i = 0; i < cpu.length && i < ticks.length; i++) {
@@ -374,10 +393,8 @@ final class AixCentralProcessor extends AbstractCentralProcessor {
             ticks[i][CentralProcessor.TickType.SYSTEM.ordinal()] = cpu[i].sys * 1000L / USER_HZ;
             ticks[i][CentralProcessor.TickType.IDLE.ordinal()] = cpu[i].idle * 1000L / USER_HZ;
             ticks[i][CentralProcessor.TickType.IOWAIT.ordinal()] = cpu[i].wait * 1000L / USER_HZ;
-            ticks[i][CentralProcessor.TickType.IRQ.ordinal()] = cpu[i].devintrs * 1000L / USER_HZ;
-            ticks[i][CentralProcessor.TickType.SOFTIRQ.ordinal()] = cpu[i].softintrs * 1000L / USER_HZ;
             ticks[i][CentralProcessor.TickType.STEAL.ordinal()] = (cpu[i].idle_stolen_purr + cpu[i].busy_stolen_purr)
-                    * 1000L / USER_HZ;
+                    / timebasePerMillis;
         }
         return ticks;
     }

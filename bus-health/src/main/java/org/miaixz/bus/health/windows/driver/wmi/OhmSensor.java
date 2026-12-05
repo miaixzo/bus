@@ -19,6 +19,8 @@
 */
 package org.miaixz.bus.health.windows.driver.wmi;
 
+import java.util.List;
+
 import com.sun.jna.platform.win32.COM.WbemcliUtil.WmiQuery;
 import com.sun.jna.platform.win32.COM.WbemcliUtil.WmiResult;
 
@@ -66,8 +68,25 @@ public class OhmSensor {
             String namespace,
             String identifier,
             String sensorType) {
+        return querySensorValue(h, namespace, List.of(identifier), sensorType);
+    }
+
+    /**
+     * Queries one sensor type across multiple hardware identifiers.
+     *
+     * @param h           The query handler, with COM initialized.
+     * @param namespace   The hardware monitor WMI namespace.
+     * @param identifiers The hardware identifiers.
+     * @param sensorType  The sensor type to query.
+     * @return The matching sensor readings.
+     */
+    public static WmiResult<ValueProperty> querySensorValue(
+            WmiQueryHandler h,
+            String namespace,
+            List<String> identifiers,
+            String sensorType) {
         WmiQuery<ValueProperty> ohmSensorQuery = new WmiQuery<>(namespace,
-                buildSensorWmiClassNameWithWhere(identifier, sensorType), ValueProperty.class);
+                buildSensorWmiClassNameWithWhere(identifiers, sensorType), ValueProperty.class);
         return h.queryWMI(ohmSensorQuery, false);
     }
 
@@ -91,9 +110,32 @@ public class OhmSensor {
      * @return the WMI class name with WHERE clause
      */
     public static String buildSensorWmiClassNameWithWhere(String identifier, String sensorType) {
-        StringBuilder sb = new StringBuilder(SENSOR);
-        sb.append(" WHERE Parent = \"").append(identifier);
-        sb.append("\" AND SensorType = \"").append(sensorType).append(Symbol.C_DOUBLE_QUOTES);
+        return buildSensorWmiClassNameWithWhere(List.of(identifier), sensorType);
+    }
+
+    /**
+     * Builds a filter for matching sensors of one type across several hardware parents.
+     *
+     * @param identifiers The hardware identifiers, with at least one entry.
+     * @param sensorType  The sensor type.
+     * @return The WMI class name and filter.
+     */
+    public static String buildSensorWmiClassNameWithWhere(List<String> identifiers, String sensorType) {
+        StringBuilder sb = new StringBuilder(SENSOR).append(" WHERE ");
+        boolean multiple = identifiers.size() > 1;
+        if (multiple) {
+            sb.append(Symbol.C_PARENTHESE_LEFT);
+        }
+        for (int i = 0; i < identifiers.size(); i++) {
+            if (i > 0) {
+                sb.append(" OR ");
+            }
+            sb.append("Parent = \"").append(identifiers.get(i)).append(Symbol.C_DOUBLE_QUOTES);
+        }
+        if (multiple) {
+            sb.append(Symbol.C_PARENTHESE_RIGHT);
+        }
+        sb.append(" AND SensorType = \"").append(sensorType).append(Symbol.C_DOUBLE_QUOTES);
         return sb.toString();
     }
 
@@ -103,6 +145,9 @@ public class OhmSensor {
      * @author Kimi Liu
      */
     public enum ValueProperty {
+        /** The monitor's name for this sensor. */
+        NAME,
+
         /**
          * Executes the value operation.
          */

@@ -25,6 +25,8 @@ import com.sun.jna.Structure;
 import com.sun.jna.Structure.FieldOrder;
 import com.sun.jna.platform.unix.Resource;
 
+import org.miaixz.bus.core.lang.Normal;
+
 /**
  * C library for OpenBSD. This class should be considered non-API as it may be removed if/when its code is incorporated
  * into the JNA project.
@@ -44,9 +46,9 @@ public interface OpenBsdLibc extends CLibrary {
     int CTL_KERN = 1;
 
     /**
-     * High kernel: proc, limits
+     * Virtual memory sysctls.
      */
-    int CTL_VM = 1;
+    int CTL_VM = Normal._2;
 
     /**
      * Generic CPU/IO
@@ -107,6 +109,11 @@ public interface OpenBsdLibc extends CLibrary {
      * Array: cp_time2
      */
     int KERN_CPTIME2 = 71;
+
+    /**
+     * CPU statistics, including scheduler flags.
+     */
+    int KERN_CPUSTATS = Normal._85;
 
     /**
      * Struct uvmexp

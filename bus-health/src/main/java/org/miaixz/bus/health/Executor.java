@@ -21,6 +21,7 @@ package org.miaixz.bus.health;
 
 import java.io.*;
 import java.util.*;
+import java.util.concurrent.*;
 import java.util.stream.Collectors;
 
 import org.miaixz.bus.core.lang.Charset;
@@ -48,6 +49,21 @@ public class Executor {
      * Default environment settings to ensure command output uses standard language format.
      */
     private static final String[] DEFAULT_ENV = getDefaultEnv();
+
+    /**
+     * System command directories to try when the inherited search path does not resolve an executable.
+     */
+    private static final List<String> SBIN_DIRS = List.of("/sbin", "/usr/sbin", "/usr/local/sbin", "/usr/pkg/sbin");
+
+    /**
+     * Absolute paths of commands previously found in system command directories.
+     */
+    private static final Map<String, String> SBIN_PATHS = new ConcurrentHashMap<>();
+
+    /**
+     * Default maximum runtime of a health command, in milliseconds.
+     */
+    private static final int DEFAULT_TIMEOUT_MILLIS = 60_000;
 
     /**
      * Constructs a new Executor instance.
@@ -109,8 +125,22 @@ public class Executor {
     public static List<String> runNative(String[] cmdToRunWithArgs, String[] envp) {
         Process p = null;
         try {
-            p = Runtime.getRuntime().exec(cmdToRunWithArgs, envp);
-            return getProcessOutput(p, cmdToRunWithArgs);
+            p = startInPath(cmdToRunWithArgs, envp);
+            Process running = p;
+            return awaitOutput(() -> getProcessOutput(running, cmdToRunWithArgs));
+        } catch (TimeoutException e) {
+            stopTimedOutProcess(p);
+            Logger.debug(false, "Health", "Stopped command {} after its timeout", Arrays.toString(cmdToRunWithArgs));
+        } catch (InterruptedException e) {
+            stopTimedOutProcess(p);
+            FAILURES.failed(ErrorType.CANCELLED, e);
+            Logger.trace(
+                    true,
+                    "Health",
+                    "Interrupted while reading output from {}: {}",
+                    Arrays.toString(cmdToRunWithArgs),
+                    e.getClass().getSimpleName());
+            Thread.currentThread().interrupt();
         } catch (SecurityException | IOException e) {
             FAILURES.failed(ErrorType.IO_FAILURE, e);
             Logger.trace(
@@ -126,6 +156,118 @@ public class Executor {
             }
         }
         return Collections.emptyList();
+    }
+
+    /**
+     * Starts a command, retrying with a system command directory when its name is not found.
+     *
+     * @param command the executable and arguments
+     * @param envp    the optional replacement environment
+     * @return the running process
+     * @throws IOException if no command could be started
+     */
+    private static Process startInPath(String[] command, String[] envp) throws IOException {
+        String name = command.length == Normal._0 ? Normal.EMPTY : command[Normal._0];
+        String known = SBIN_PATHS.get(name);
+        if (known != null) {
+            try {
+                return start(withExecutable(command, known), envp, ProcessBuilder.Redirect.DISCARD);
+            } catch (IOException e) {
+                SBIN_PATHS.remove(name, known);
+            }
+        }
+        try {
+            return start(command, envp, ProcessBuilder.Redirect.DISCARD);
+        } catch (IOException e) {
+            if (!Platform.isWindows() && !name.isEmpty() && name.indexOf(Symbol.C_SLASH) < Normal._0) {
+                for (String dir : SBIN_DIRS) {
+                    File executable = new File(dir, name);
+                    if (executable.isFile() && executable.canExecute()) {
+                        String path = executable.getPath();
+                        Process process = start(withExecutable(command, path), envp, ProcessBuilder.Redirect.DISCARD);
+                        SBIN_PATHS.put(name, path);
+                        return process;
+                    }
+                }
+            }
+            throw e;
+        }
+    }
+
+    /**
+     * Copies a command with a different executable path.
+     *
+     * @param command the original command
+     * @param path    the resolved executable
+     * @return the command using that executable
+     */
+    private static String[] withExecutable(String[] command, String path) {
+        String[] resolved = command.clone();
+        resolved[Normal._0] = path;
+        return resolved;
+    }
+
+    /**
+     * Starts a process without giving it interactive input.
+     *
+     * @param command the executable and arguments
+     * @param envp    the optional replacement environment
+     * @param error   how to handle standard error
+     * @return the running process
+     * @throws IOException if the process cannot be started
+     */
+    private static Process start(String[] command, String[] envp, ProcessBuilder.Redirect error) throws IOException {
+        ProcessBuilder builder = new ProcessBuilder(command).redirectError(error);
+        if (envp != null) {
+            Map<String, String> environment = builder.environment();
+            environment.clear();
+            for (String variable : envp) {
+                int equals = variable.indexOf(Symbol.C_EQUAL, Normal._1);
+                if (equals > Normal._0) {
+                    environment.put(variable.substring(Normal._0, equals), variable.substring(equals + Normal._1));
+                }
+            }
+        }
+        Process process = builder.start();
+        closeSilently(process.getOutputStream());
+        return process;
+    }
+
+    /**
+     * Reads process output on a daemon thread so a blocked pipe cannot hold the caller past the timeout.
+     *
+     * @param read the output reader
+     * @param <T>  type of captured output
+     * @return the captured output
+     * @throws InterruptedException if the caller was interrupted
+     * @throws TimeoutException     if the command did not finish in time
+     * @throws IOException          if the reader failed
+     */
+    private static <T> T awaitOutput(Callable<T> read) throws InterruptedException, TimeoutException, IOException {
+        FutureTask<T> task = new FutureTask<>(read);
+        Thread reader = new Thread(task, "bus-health-command-output");
+        reader.setDaemon(true);
+        reader.start();
+        int timeout = Builder.get(Builder._COMMAND_TIMEOUT, DEFAULT_TIMEOUT_MILLIS);
+        try {
+            return timeout > Normal._0 ? task.get(timeout, TimeUnit.MILLISECONDS) : task.get();
+        } catch (ExecutionException e) {
+            throw new IOException("Unable to read command output", e.getCause());
+        } finally {
+            task.cancel(true);
+        }
+    }
+
+    /**
+     * Terminates a command and its children after timeout or interruption.
+     *
+     * @param process the command to terminate, if started
+     */
+    private static void stopTimedOutProcess(Process process) {
+        if (process != null) {
+            process.descendants().forEach(ProcessHandle::destroyForcibly);
+            process.destroyForcibly();
+        }
     }
 
     /**
@@ -261,33 +403,55 @@ public class Executor {
     static byte[] readBytesWithPrivilege(String filename, boolean reportError) {
         Process process = null;
         try {
-            process = Runtime.getRuntime().exec(buildPrivilegedFileCommand(filename));
-            byte[] stdout;
-            byte[] stderr;
-            try (InputStream input = process.getInputStream(); InputStream error = process.getErrorStream()) {
-                stdout = input.readAllBytes();
-                stderr = error.readAllBytes();
-            }
-            int exitCode = process.waitFor();
-            if (exitCode == 0) {
-                return stdout;
-            }
-            String error = new String(stderr, Charset.UTF_8).trim();
-            if (reportError) {
-                Logger.error(false, "Health", "Privileged file read exited with code {}: {}", exitCode, error);
-            } else {
-                Logger.debug(false, "Health", "Privileged file read exited with code {}: {}", exitCode, error);
-            }
+            process = start(buildPrivilegedFileCommand(filename), null, ProcessBuilder.Redirect.PIPE);
+            Process running = process;
+            return awaitOutput(() -> readPrivilegedOutput(running, reportError));
+        } catch (TimeoutException e) {
+            stopTimedOutProcess(process);
+            Logger.debug(false, "Health", "Privileged file read timed out");
         } catch (SecurityException | IOException e) {
             FAILURES.failed(ErrorType.IO_FAILURE, e);
             Logger.debug(false, "Health", "Privileged file read failed: {}", e.getClass().getSimpleName());
         } catch (InterruptedException e) {
+            stopTimedOutProcess(process);
             FAILURES.failed(ErrorType.CANCELLED, e);
             Thread.currentThread().interrupt();
             Logger.debug(false, "Health", "Privileged file read interrupted");
         } finally {
             if (process != null) {
                 destroyProcess(process);
+            }
+        }
+        return Normal.EMPTY_BYTE_ARRAY;
+    }
+
+    /**
+     * Reads binary output and drains diagnostics concurrently.
+     *
+     * @param process     the privileged process
+     * @param reportError whether to log errors at error level
+     * @return the file contents, or an empty array on failure
+     * @throws IOException          if a process stream fails
+     * @throws InterruptedException if interrupted
+     * @throws ExecutionException   if the diagnostic read fails
+     */
+    private static byte[] readPrivilegedOutput(Process process, boolean reportError)
+            throws IOException, InterruptedException, ExecutionException {
+        try (InputStream input = process.getInputStream(); InputStream error = process.getErrorStream()) {
+            FutureTask<byte[]> stderr = new FutureTask<>(error::readAllBytes);
+            Thread reader = new Thread(stderr, "bus-health-command-error");
+            reader.setDaemon(true);
+            reader.start();
+            byte[] stdout = input.readAllBytes();
+            int exitCode = process.waitFor();
+            String diagnostic = new String(stderr.get(), Charset.UTF_8).trim();
+            if (exitCode == Normal._0) {
+                return stdout;
+            }
+            if (reportError) {
+                Logger.error(false, "Health", "Privileged file read exited with code {}: {}", exitCode, diagnostic);
+            } else {
+                Logger.debug(false, "Health", "Privileged file read exited with code {}: {}", exitCode, diagnostic);
             }
         }
         return Normal.EMPTY_BYTE_ARRAY;

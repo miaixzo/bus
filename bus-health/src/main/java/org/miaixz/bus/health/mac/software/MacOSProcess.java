@@ -20,6 +20,8 @@
 package org.miaixz.bus.health.mac.software;
 
 import java.util.*;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.IntFunction;
 import java.util.stream.Collectors;
 
 import com.sun.jna.Memory;
@@ -177,29 +179,24 @@ public class MacOSProcess extends AbstractOSProcess {
     private volatile String path = Normal.EMPTY;
 
     /**
-     * The currentWorkingDirectory value.
+     * Cached user name and the ID it was resolved for.
      */
-    private volatile String currentWorkingDirectory;
-
-    /**
-     * The user value.
-     */
-    private volatile String user;
+    private final AtomicReference<Pair<String, String>> user = new AtomicReference<>();
 
     /**
      * The userID value.
      */
-    private volatile String userID;
+    private volatile String userID = Normal.EMPTY;
 
     /**
-     * The group value.
+     * Cached group name and the ID it was resolved for.
      */
-    private volatile String group;
+    private final AtomicReference<Pair<String, String>> group = new AtomicReference<>();
 
     /**
      * The groupID value.
      */
-    private volatile String groupID;
+    private volatile String groupID = Normal.EMPTY;
 
     /**
      * The state value.
@@ -519,7 +516,17 @@ public class MacOSProcess extends AbstractOSProcess {
      */
     @Override
     public String getCurrentWorkingDirectory() {
-        return this.currentWorkingDirectory;
+        try (Struct.CloseableVnodePathInfo vpi = new Struct.CloseableVnodePathInfo()) {
+            if (SystemB.INSTANCE.proc_pidinfo(
+                    getProcessID(),
+                    SystemB.PROC_PIDVNODEPATHINFO,
+                    Normal._0,
+                    vpi,
+                    vpi.size()) > Normal._0) {
+                return Native.toString(vpi.pvi_cdir.vip_path, Charset.UTF_8);
+            }
+        }
+        return Normal.EMPTY;
     }
 
     /**
@@ -529,7 +536,10 @@ public class MacOSProcess extends AbstractOSProcess {
      */
     @Override
     public String getUser() {
-        return this.user;
+        return nameForId(this.user, this.userID, uid -> {
+            Passwd entry = SystemB.INSTANCE.getpwuid(uid);
+            return entry == null ? null : entry.pw_name;
+        });
     }
 
     /**
@@ -554,7 +564,32 @@ public class MacOSProcess extends AbstractOSProcess {
      */
     @Override
     public String getGroup() {
-        return this.group;
+        return nameForId(this.group, this.groupID, gid -> {
+            Group entry = SystemB.INSTANCE.getgrgid(gid);
+            return entry == null ? null : entry.gr_name;
+        });
+    }
+
+    /**
+     * Resolves an identity on demand, reusing the answer until its ID changes.
+     *
+     * @param cache  The last ID and name.
+     * @param id     The current identity.
+     * @param lookup The native name lookup.
+     * @return The name, falling back to the numeric ID.
+     */
+    private static String nameForId(
+            AtomicReference<Pair<String, String>> cache,
+            String id,
+            IntFunction<String> lookup) {
+        Pair<String, String> cached = cache.get();
+        if (cached != null && cached.getLeft().equals(id)) {
+            return cached.getRight();
+        }
+        String name = id.isEmpty() ? null : lookup.apply(Parsing.parseIntOrDefault(id, -1));
+        String value = name == null || name.isEmpty() ? id : name;
+        cache.set(Pair.of(id, value));
+        return value;
     }
 
     /**
@@ -613,12 +648,55 @@ public class MacOSProcess extends AbstractOSProcess {
     @Override
     public List<OSThread> getThreadDetails() {
         long now = System.currentTimeMillis();
-        return ThreadInfo.queryTaskThreads(getProcessID()).stream().parallel().map(stat -> {
+        List<ThreadInfo.ThreadStats> threads = ThreadInfo.parseThreadInfos(queryThreadInfos());
+        if (threads.isEmpty()) {
+            threads = ThreadInfo.queryTaskThreads(getProcessID());
+        }
+        return threads.stream().parallel().map(stat -> {
             // For long running threads the start time calculation can overestimate
             long start = Math.max(now - stat.getUpTime(), getStartTime());
             return new MacOSThread(getProcessID(), stat.getThreadId(), stat.getState(), stat.getSystemTime(),
                     stat.getUserTime(), start, now - start, stat.getPriority());
         }).collect(Collectors.toList());
+    }
+
+    /**
+     * Reads per-thread kernel statistics when this process is visible to the native API.
+     *
+     * @return The records in listing order, or an empty list to request the ps fallback.
+     */
+    private List<byte[]> queryThreadInfos() {
+        int maxCapacity = Normal._1 << Normal._20;
+        int capacity = Math.min(maxCapacity, Math.max(Normal._0, getThreadCount()) + Normal._16);
+        while (true) {
+            try (Memory handles = new Memory((long) capacity * Long.BYTES)) {
+                int count = SystemB.INSTANCE
+                        .proc_pidinfo(getProcessID(), Normal._6, Normal._0, handles, (int) handles.size()) / Long.BYTES;
+                if (count <= Normal._0 || count > capacity) {
+                    return Collections.emptyList();
+                }
+                if (count == capacity && capacity < maxCapacity) {
+                    capacity = Math.min(maxCapacity, capacity * Normal._2);
+                    continue;
+                }
+                long[] ids = handles.getLongArray(Normal._0, count);
+                if (!ThreadInfo.handlesAreDistinct(ids)) {
+                    return Collections.emptyList();
+                }
+                try (Memory info = new Memory(ThreadInfo.PROC_THREADINFO_SIZE)) {
+                    List<byte[]> results = new ArrayList<>(count);
+                    for (long id : ids) {
+                        int read = SystemB.INSTANCE
+                                .proc_pidinfo(getProcessID(), Normal._5, id, info, ThreadInfo.PROC_THREADINFO_SIZE);
+                        results.add(
+                                read >= ThreadInfo.PROC_THREADINFO_SIZE
+                                        ? info.getByteArray(Normal._0, ThreadInfo.PROC_THREADINFO_SIZE)
+                                        : null);
+                    }
+                    return results;
+                }
+            }
+        }
     }
 
     /**
@@ -950,11 +1028,7 @@ public class MacOSProcess extends AbstractOSProcess {
             }
             this.parentProcessID = taskAllInfo.pbsd.pbi_ppid;
             this.userID = Integer.toString(taskAllInfo.pbsd.pbi_uid);
-            Passwd pwuid = SystemB.INSTANCE.getpwuid(taskAllInfo.pbsd.pbi_uid);
-            this.user = pwuid == null ? Integer.toString(taskAllInfo.pbsd.pbi_uid) : pwuid.pw_name;
             this.groupID = Integer.toString(taskAllInfo.pbsd.pbi_gid);
-            Group grgid = SystemB.INSTANCE.getgrgid(taskAllInfo.pbsd.pbi_gid);
-            this.group = grgid == null ? Integer.toString(taskAllInfo.pbsd.pbi_gid) : grgid.gr_name;
             this.threadCount = taskAllInfo.ptinfo.pti_threadnum;
             this.priority = taskAllInfo.ptinfo.pti_priority;
             this.virtualSize = taskAllInfo.ptinfo.pti_virtual_size;
@@ -992,11 +1066,6 @@ public class MacOSProcess extends AbstractOSProcess {
                     this.bytesWritten = rUsageInfoV2.ri_diskio_byteswritten;
                     this.memoryFootprint = rUsageInfoV2.ri_phys_footprint;
                 }
-            }
-        }
-        try (Struct.CloseableVnodePathInfo vpi = new Struct.CloseableVnodePathInfo()) {
-            if (0 < SystemB.INSTANCE.proc_pidinfo(getProcessID(), SystemB.PROC_PIDVNODEPATHINFO, 0, vpi, vpi.size())) {
-                this.currentWorkingDirectory = Native.toString(vpi.pvi_cdir.vip_path, Charset.UTF_8);
             }
         }
         return true;

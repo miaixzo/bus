@@ -25,6 +25,7 @@ import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.center.regex.Pattern;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.core.lang.tuple.Pair;
+import org.miaixz.bus.core.lang.tuple.Triplet;
 import org.miaixz.bus.health.Builder;
 import org.miaixz.bus.health.Memoizer;
 import org.miaixz.bus.health.Parsing;
@@ -47,10 +48,21 @@ public class LinuxGlobalMemory extends AbstractGlobalMemory {
     private static final long PAGE_SIZE = LinuxOperatingSystem.getPageSize();
 
     /**
-     * The availTotal value.
+     * The shared physical and virtual memory snapshot from one procfs read.
      */
-    private final SupplierX<Pair<Long, Long>> availTotal = Memoizer
-            .memoize(LinuxGlobalMemory::readMemInfo, Memoizer.defaultExpiration());
+    private final SupplierX<Pair<Pair<Long, Long>, Triplet<Long, Long, Long>>> memory = Memoizer.memoize(() -> {
+        List<String> lines = Builder.readFile(ProcPath.MEMINFO);
+        return Pair.of(parseMemInfo(lines), LinuxVirtualMemory.parseMemInfo(lines));
+    }, Memoizer.defaultExpiration());
+
+    /**
+     * Returns the swap and commit figures from the shared snapshot.
+     *
+     * @return swap used, swap total and commit limit in bytes
+     */
+    Triplet<Long, Long, Long> swapUsedTotalCommitLimit() {
+        return memory.get().getRight();
+    }
 
     /**
      * The vm value.
@@ -74,9 +86,10 @@ public class LinuxGlobalMemory extends AbstractGlobalMemory {
      * Internally, reading /proc/meminfo is faster than sysinfo because it only spends time populating the memory
      * components of the sysinfo structure.
      *
+     * @param procMemInfo the lines from {@code /proc/meminfo}
      * @return A pair containing available and total memory in bytes
      */
-    private static Pair<Long, Long> readMemInfo() {
+    static Pair<Long, Long> parseMemInfo(List<String> procMemInfo) {
         long memFree = 0L;
         long activeFile = 0L;
         long inactiveFile = 0L;
@@ -85,7 +98,6 @@ public class LinuxGlobalMemory extends AbstractGlobalMemory {
         long memTotal = 0L;
         long memAvailable;
 
-        List<String> procMemInfo = Builder.readFile(ProcPath.MEMINFO);
         for (String checkLine : procMemInfo) {
             String[] memorySplit = Pattern.SPACES_PATTERN.split(checkLine, 2);
             if (memorySplit.length > 1) {
@@ -132,7 +144,7 @@ public class LinuxGlobalMemory extends AbstractGlobalMemory {
      */
     @Override
     public long getAvailable() {
-        return availTotal.get().getLeft();
+        return memory.get().getLeft().getLeft();
     }
 
     /**
@@ -142,7 +154,7 @@ public class LinuxGlobalMemory extends AbstractGlobalMemory {
      */
     @Override
     public long getTotal() {
-        return availTotal.get().getRight();
+        return memory.get().getLeft().getRight();
     }
 
     /**

@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.sun.jna.Memory;
+import com.sun.jna.Pointer;
 
 import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Symbol;
@@ -52,9 +53,9 @@ public class MacInternetProtocolStats extends AbstractInternetProtocolStats {
     private final boolean isElevated;
 
     /**
-     * The establishedv4v6 value.
+     * The established TCP counts, shared across IPv4 and IPv6 queries on all instances.
      */
-    private final SupplierX<Pair<Long, Long>> establishedv4v6 = Memoizer
+    private static final SupplierX<Pair<Long, Long>> establishedv4v6 = Memoizer
             .memoize(NetStat::queryTcpnetstat, Memoizer.defaultExpiration());
 
     /**
@@ -262,7 +263,7 @@ public class MacInternetProtocolStats extends AbstractInternetProtocolStats {
      */
     private static List<Integer> queryFdList(int pid) {
         List<Integer> fdList = new ArrayList<>();
-        int bufferSize = SystemB.INSTANCE.proc_pidinfo(pid, SystemB.PROC_PIDLISTFDS, 0, null, 0);
+        int bufferSize = SystemB.INSTANCE.proc_pidinfo(pid, SystemB.PROC_PIDLISTFDS, 0, (Pointer) null, 0);
         if (bufferSize > 0) {
             SystemB.ProcFdInfo fdInfo = new SystemB.ProcFdInfo();
             int numStructs = bufferSize / fdInfo.size();

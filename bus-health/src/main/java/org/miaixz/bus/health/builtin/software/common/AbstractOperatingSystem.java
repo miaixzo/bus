@@ -20,7 +20,6 @@
 package org.miaixz.bus.health.builtin.software.common;
 
 import java.util.*;
-import java.util.Map.Entry;
 import java.util.stream.Collectors;
 
 import org.miaixz.bus.core.center.function.PredicateX;
@@ -30,6 +29,7 @@ import org.miaixz.bus.core.lang.tuple.Pair;
 import org.miaixz.bus.health.Builder;
 import org.miaixz.bus.health.Memoizer;
 import org.miaixz.bus.health.Platform;
+import org.miaixz.bus.health.builtin.software.ApplicationInfo;
 import org.miaixz.bus.health.builtin.software.OSProcess;
 import org.miaixz.bus.health.builtin.software.OperatingSystem;
 
@@ -60,6 +60,31 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
      * The bitness value.
      */
     private final SupplierX<Integer> bitness = Memoizer.memoize(this::queryPlatformBitness);
+
+    /**
+     * The immutable installed-application snapshot shared by callers.
+     */
+    private final SupplierX<List<ApplicationInfo>> installedApps = Memoizer
+            .memoize(() -> List.copyOf(queryInstalledApps()), Memoizer.installedAppsExpiration());
+
+    /**
+     * Returns the cached, unmodifiable list of installed applications.
+     *
+     * @return the installed applications
+     */
+    @Override
+    public List<ApplicationInfo> getInstalledApplications() {
+        return installedApps.get();
+    }
+
+    /**
+     * Queries installed applications from this platform's package manager or registry.
+     *
+     * @return installed applications, or an empty list if unsupported
+     */
+    protected List<ApplicationInfo> queryInstalledApps() {
+        return Collections.emptyList();
+    }
 
     /**
      * Constructs a new AbstractOperatingSystem instance.
@@ -98,6 +123,12 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
             Map<Integer, Integer> parentPidMap,
             int parentPid,
             boolean allDescendants) {
+        Map<Integer, List<Integer>> children = new HashMap<>();
+        parentPidMap.forEach((pid, parent) -> {
+            if (!pid.equals(parent)) {
+                children.computeIfAbsent(parent, key -> new ArrayList<>()).add(pid);
+            }
+        });
         // Set to hold results
         Set<Integer> descendantPids = new HashSet<>();
         descendantPids.add(parentPid);
@@ -106,27 +137,13 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
         queue.add(parentPid);
         // Add children, repeating if recursive
         do {
-            for (int pid : getChildren(parentPidMap, queue.poll())) {
-                if (!descendantPids.contains(pid)) {
-                    descendantPids.add(pid);
+            for (int pid : children.getOrDefault(queue.poll(), Collections.emptyList())) {
+                if (descendantPids.add(pid)) {
                     queue.add(pid);
                 }
             }
         } while (allDescendants && !queue.isEmpty());
         return descendantPids;
-    }
-
-    /**
-     * Returns the children.
-     *
-     * @param parentPidMap the parent pid map
-     * @param parentPid    the parent pid
-     * @return the get children result
-     */
-    private static Set<Integer> getChildren(Map<Integer, Integer> parentPidMap, int parentPid) {
-        return parentPidMap.entrySet().stream()
-                .filter(e -> e.getValue().equals(parentPid) && !e.getKey().equals(parentPid)).map(Entry::getKey)
-                .collect(Collectors.toSet());
     }
 
     /**
@@ -250,7 +267,7 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
         // Get the parent's start time
         long parentStartTime = parent == null ? 0 : parent.getStartTime();
         // Get children after parent
-        return queryChildProcesses(parentPid).stream().filter(filter == null ? ProcessFiltering.ALL_PROCESSES : filter)
+        return childProcs.stream().filter(filter == null ? ProcessFiltering.ALL_PROCESSES : filter)
                 .filter(p -> p.getProcessID() != parentPid && p.getStartTime() >= parentStartTime)
                 .sorted(sort == null ? ProcessSorting.NO_SORTING : sort).limit(limit > 0 ? limit : Long.MAX_VALUE)
                 .collect(Collectors.toList());
@@ -286,8 +303,7 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
         // Get the parent's start time
         long parentStartTime = parent == null ? 0 : parent.getStartTime();
         // Get descendants after parent
-        return queryDescendantProcesses(parentPid).stream()
-                .filter(filter == null ? ProcessFiltering.ALL_PROCESSES : filter)
+        return descendantProcs.stream().filter(filter == null ? ProcessFiltering.ALL_PROCESSES : filter)
                 .filter(p -> p.getProcessID() != parentPid && p.getStartTime() >= parentStartTime)
                 .sorted(sort == null ? ProcessSorting.NO_SORTING : sort).limit(limit > 0 ? limit : Long.MAX_VALUE)
                 .collect(Collectors.toList());

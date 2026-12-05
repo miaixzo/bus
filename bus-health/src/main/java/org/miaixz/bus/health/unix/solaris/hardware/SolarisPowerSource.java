@@ -20,7 +20,7 @@
 package org.miaixz.bus.health.unix.solaris.hardware;
 
 import java.time.LocalDate;
-import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 import com.sun.jna.platform.unix.solaris.LibKstat.Kstat;
@@ -110,14 +110,15 @@ public class SolarisPowerSource extends AbstractPowerSource {
      * @return A list of PowerSource objects representing batteries, etc.
      */
     public static List<PowerSource> getPowerSources() {
-        return Arrays.asList(getPowerSource("BAT0"));
+        SolarisPowerSource battery = getPowerSource("BAT0");
+        return battery == null ? Collections.emptyList() : Collections.singletonList(battery);
     }
 
     /**
      * Returns the power source.
      *
      * @param name the name
-     * @return the get power source result
+     * @return the battery, or {@code null} if neither battery kstat is available
      */
     private static SolarisPowerSource getPowerSource(String name) {
         String psName = name;
@@ -142,12 +143,14 @@ public class SolarisPowerSource extends AbstractPowerSource {
         String psSerialNumber = Normal.UNKNOWN;
         double psTemperature = 0d;
 
+        boolean batteryFound = false;
         // If no kstat info, return empty
         if (KSTAT_BATT_IDX > 0) {
             // Get kstat for the battery information
             try (KstatChain kc = KstatKit.openChain()) {
                 Kstat ksp = kc.lookup(KSTAT_BATT_MOD[KSTAT_BATT_IDX], 0, "battery BIF0");
                 if (ksp != null && kc.read(ksp)) {
+                    batteryFound = true;
                     // Predicted battery capacity when fully charged.
                     long energyFull = KstatKit.dataLookupLong(ksp, "bif_last_cap");
                     if (energyFull == UNKNOWN_CAP || energyFull <= 0) {
@@ -171,6 +174,7 @@ public class SolarisPowerSource extends AbstractPowerSource {
                 // Get kstat for the battery state
                 ksp = kc.lookup(KSTAT_BATT_MOD[KSTAT_BATT_IDX], 0, "battery BST0");
                 if (ksp != null && kc.read(ksp)) {
+                    batteryFound = true;
                     // estimated remaining battery capacity
                     long energyNow = KstatKit.dataLookupLong(ksp, "bst_rem_cap");
                     if (energyNow >= 0 && energyNow != UNKNOWN_CAP) {
@@ -203,10 +207,11 @@ public class SolarisPowerSource extends AbstractPowerSource {
             }
         }
 
-        return new SolarisPowerSource(psName, psDeviceName, psRemainingCapacityPercent, psTimeRemainingEstimated,
-                psTimeRemainingInstant, psPowerUsageRate, psVoltage, psAmperage, psPowerOnLine, psCharging,
-                psDischarging, psCapacityUnits, psCurrentCapacity, psMaxCapacity, psDesignCapacity, psCycleCount,
-                psChemistry, psManufactureDate, psManufacturer, psSerialNumber, psTemperature);
+        return !batteryFound ? null
+                : new SolarisPowerSource(psName, psDeviceName, psRemainingCapacityPercent, psTimeRemainingEstimated,
+                        psTimeRemainingInstant, psPowerUsageRate, psVoltage, psAmperage, psPowerOnLine, psCharging,
+                        psDischarging, psCapacityUnits, psCurrentCapacity, psMaxCapacity, psDesignCapacity,
+                        psCycleCount, psChemistry, psManufactureDate, psManufacturer, psSerialNumber, psTemperature);
     }
 
     /**

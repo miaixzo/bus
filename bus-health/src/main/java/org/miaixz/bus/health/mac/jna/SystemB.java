@@ -21,9 +21,11 @@ package org.miaixz.bus.health.mac.jna;
 
 import com.sun.jna.Native;
 import com.sun.jna.NativeLong;
+import com.sun.jna.Pointer;
 import com.sun.jna.Structure;
 import com.sun.jna.Structure.FieldOrder;
 import com.sun.jna.Union;
+import com.sun.jna.ptr.IntByReference;
 import com.sun.jna.ptr.NativeLongByReference;
 
 import org.miaixz.bus.health.Builder;
@@ -38,9 +40,61 @@ import org.miaixz.bus.health.unix.shared.jna.CLibrary;
 public interface SystemB extends com.sun.jna.platform.mac.SystemB, CLibrary {
 
     /**
+     * Reads process information into an untyped native buffer.
+     *
+     * @param pid    The process ID.
+     * @param flavor The kind of process information to read.
+     * @param arg    The additional argument for this flavor, such as a thread handle.
+     * @param buffer The native destination.
+     * @param size   The destination size in bytes.
+     * @return The number of bytes written, or a nonpositive value on failure.
+     */
+    int proc_pidinfo(int pid, int flavor, long arg, Pointer buffer, int size);
+
+    /**
      * Singleton instance of the SystemB library.
      */
     SystemB INSTANCE = Native.load("System", SystemB.class);
+
+    /**
+     * Gets the host's default processor set.
+     *
+     * @param host       the host port
+     * @param defaultSet receives the processor set port, which the caller must deallocate
+     * @return the Mach status code
+     */
+    int processor_set_default(int host, IntByReference defaultSet);
+
+    /**
+     * Reads statistics about a processor set.
+     *
+     * @param pset   the processor set port
+     * @param flavor the statistics flavor
+     * @param info   the destination buffer
+     * @param count  the buffer capacity on input and the number of integers written on output
+     * @return the Mach status code
+     */
+    int processor_set_statistics(int pset, int flavor, int[] info, IntByReference count);
+
+    /**
+     * Opens a socket.
+     *
+     * @param domain   the protocol family
+     * @param type     the socket type
+     * @param protocol the protocol
+     * @return a descriptor, or a negative value on failure
+     */
+    int socket(int domain, int type, int protocol);
+
+    /**
+     * Issues a device control request. The arguments are variadic in Darwin's C ABI.
+     *
+     * @param fd      the descriptor
+     * @param request the request code
+     * @param args    the request arguments
+     * @return the native result
+     */
+    int ioctl(int fd, NativeLong request, Object... args);
 
     /**
      * Command to list file descriptors for a process.

@@ -170,7 +170,7 @@ public class CpuInfo {
     static List<String> queryFeatureFlags(List<String> cpuInfo) {
         return cpuInfo.stream().filter(f -> {
             String s = StringKit.toLowerCase(f);
-            return s.startsWith("flags") || s.startsWith("features");
+            return s.startsWith("flags") || s.startsWith("features") || s.startsWith("isa");
         }).distinct().collect(Collectors.toList());
     }
 

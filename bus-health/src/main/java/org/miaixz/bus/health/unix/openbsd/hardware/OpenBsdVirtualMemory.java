@@ -19,8 +19,11 @@
 */
 package org.miaixz.bus.health.unix.openbsd.hardware;
 
-import org.miaixz.bus.core.center.function.SupplierX;
+import java.util.List;
 
+import org.miaixz.bus.core.center.function.SupplierX;
+import org.miaixz.bus.core.center.regex.Pattern;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.core.lang.tuple.Triplet;
 import org.miaixz.bus.health.Executor;
@@ -44,13 +47,13 @@ final class OpenBsdVirtualMemory extends AbstractVirtualMemory {
     /**
      * The usedTotalPgin value.
      */
-    private final SupplierX<Triplet<Integer, Integer, Integer>> usedTotalPgin = Memoizer
+    private final SupplierX<Triplet<Long, Long, Long>> usedTotalPgin = Memoizer
             .memoize(OpenBsdVirtualMemory::queryVmstat, Memoizer.defaultExpiration());
 
     /**
      * The pgout value.
      */
-    private final SupplierX<Integer> pgout = Memoizer
+    private final SupplierX<Long> pgout = Memoizer
             .memoize(OpenBsdVirtualMemory::queryUvm, Memoizer.defaultExpiration());
 
     /**
@@ -67,17 +70,27 @@ final class OpenBsdVirtualMemory extends AbstractVirtualMemory {
      *
      * @return the query vmstat result
      */
-    private static Triplet<Integer, Integer, Integer> queryVmstat() {
-        int used = 0;
-        int total = 0;
-        int swapIn = 0;
-        for (String line : Executor.runNative("vmstat -s")) {
+    private static Triplet<Long, Long, Long> queryVmstat() {
+        return parseVmstat(Executor.runNative("vmstat -s"));
+    }
+
+    /**
+     * Reads the used and total swap pages and the page-in operation count.
+     *
+     * @param lines the output of {@code vmstat -s}
+     * @return the three swap counters
+     */
+    static Triplet<Long, Long, Long> parseVmstat(List<String> lines) {
+        long used = 0L;
+        long total = 0L;
+        long swapIn = 0L;
+        for (String line : lines) {
             if (line.contains("swap pages in use")) {
-                used = Parsing.getFirstIntValue(line);
+                used = parseLeadingCount(line);
             } else if (line.contains("swap pages")) {
-                total = Parsing.getFirstIntValue(line);
+                total = parseLeadingCount(line);
             } else if (line.contains("pagein operations")) {
-                swapIn = Parsing.getFirstIntValue(line);
+                swapIn = parseLeadingCount(line);
             }
         }
         return Triplet.of(used, total, swapIn);
@@ -88,13 +101,37 @@ final class OpenBsdVirtualMemory extends AbstractVirtualMemory {
      *
      * @return the query uvm result
      */
-    private static int queryUvm() {
-        for (String line : Executor.runNative("systat -ab uvm")) {
-            if (line.contains("pdpageouts")) {
-                return Parsing.getFirstIntValue(line);
+    private static long queryUvm() {
+        return parseUvmCounter(Executor.runNative("systat -ab -w 200 uvm"), "pdpageouts");
+    }
+
+    /**
+     * Reads the value immediately preceding a named counter in batch UVM output.
+     *
+     * @param lines the batch output
+     * @param name  the counter name
+     * @return the counter value, or zero when absent or blank
+     */
+    static long parseUvmCounter(List<String> lines, String name) {
+        for (String line : lines) {
+            String[] tokens = Pattern.SPACES_PATTERN.split(line.trim());
+            for (int index = Normal._0; index < tokens.length; index++) {
+                if (tokens[index].equalsIgnoreCase(name)) {
+                    return index == Normal._0 ? 0L : Parsing.parseLongOrDefault(tokens[index - Normal._1], 0L);
+                }
             }
         }
-        return 0;
+        return 0L;
+    }
+
+    /**
+     * Parses a count at the beginning of a vmstat row.
+     *
+     * @param line the vmstat row
+     * @return the count, or zero when unavailable
+     */
+    private static long parseLeadingCount(String line) {
+        return Parsing.parseLongOrDefault(Pattern.SPACES_PATTERN.split(line.trim(), Normal._2)[Normal._0], 0L);
     }
 
     /**
@@ -144,7 +181,7 @@ final class OpenBsdVirtualMemory extends AbstractVirtualMemory {
      */
     @Override
     public long getSwapPagesIn() {
-        return usedTotalPgin.get().getRight() * global.getPageSize();
+        return usedTotalPgin.get().getRight();
     }
 
     /**
@@ -154,7 +191,7 @@ final class OpenBsdVirtualMemory extends AbstractVirtualMemory {
      */
     @Override
     public long getSwapPagesOut() {
-        return pgout.get() * global.getPageSize();
+        return pgout.get();
     }
 
 }

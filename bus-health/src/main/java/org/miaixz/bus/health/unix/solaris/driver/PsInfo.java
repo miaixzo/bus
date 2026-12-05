@@ -94,7 +94,7 @@ public class PsInfo {
     }
 
     /**
-     * Reads /proc/pid/lwp/tid/usage and returns data in a structure
+     * Reads /proc/pid/lwp/tid/lwpusage and returns data in a structure
      *
      * @param pid The process ID
      * @param tid The thread ID (lwpid)
@@ -102,7 +102,7 @@ public class PsInfo {
      */
     public static SolarisLibc.SolarisPrUsage queryPrUsage(int pid, int tid) {
         return new SolarisLibc.SolarisPrUsage(
-                Builder.readAllBytesAsBuffer(String.format(Locale.ROOT, "/proc/%d/lwp/%d/usage", pid, tid)));
+                Builder.readAllBytesAsBuffer(String.format(Locale.ROOT, "/proc/%d/lwp/%d/lwpusage", pid, tid)));
     }
 
     /**

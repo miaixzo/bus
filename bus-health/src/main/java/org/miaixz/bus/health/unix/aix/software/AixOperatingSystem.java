@@ -74,12 +74,6 @@ public class AixOperatingSystem extends AbstractOperatingSystem {
             .memoize(PerfstatProcess::queryProcesses, Memoizer.defaultExpiration());
 
     /**
-     * The installedAppsSupplier value.
-     */
-    private final SupplierX<List<ApplicationInfo>> installedAppsSupplier = Memoizer
-            .memoize(AixInstalledApps::queryInstalledApps, Memoizer.installedAppsExpiration());
-
-    /**
      * Constructs a new AixOperatingSystem instance.
      */
     public AixOperatingSystem() {
@@ -303,7 +297,7 @@ public class AixOperatingSystem extends AbstractOperatingSystem {
         OSProcess proc = getCurrentProcess();
         final int tid = getThreadId();
         return proc.getThreadDetails().stream().filter(t -> t.getThreadId() == tid).findFirst()
-                .orElse(new AixOSThread(proc.getProcessID(), tid));
+                .orElseGet(() -> new AixOSThread(proc.getProcessID(), tid));
     }
 
     /**
@@ -449,8 +443,8 @@ public class AixOperatingSystem extends AbstractOperatingSystem {
      * @return the get installed applications result
      */
     @Override
-    public List<ApplicationInfo> getInstalledApplications() {
-        return installedAppsSupplier.get();
+    protected List<ApplicationInfo> queryInstalledApps() {
+        return AixInstalledApps.queryInstalledApps();
     }
 
 }

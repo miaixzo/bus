@@ -365,7 +365,7 @@ public class MacUsbDevice extends AbstractUsbDevice {
             Map<Long, List<Long>> hubMap) {
         String vendorId = vendorIdMap.getOrDefault(registryEntryId, vid);
         String productId = productIdMap.getOrDefault(registryEntryId, pid);
-        List<Long> childIds = hubMap.getOrDefault(registryEntryId, new ArrayList<>());
+        List<Long> childIds = hubMap.getOrDefault(registryEntryId, Collections.emptyList());
         List<UsbDevice> usbDevices = new ArrayList<>();
         for (Long id : childIds) {
             usbDevices.add(

@@ -20,7 +20,6 @@
 package org.miaixz.bus.health.mac.software;
 
 import java.net.InetAddress;
-import java.net.UnknownHostException;
 import java.util.List;
 
 import com.sun.jna.Native;
@@ -65,25 +64,19 @@ final class MacNetworkParams extends AbstractNetworkParams {
     private static final String DEFAULT_GATEWAY = "default";
 
     /**
-     * Returns the domain name.
+     * Resolves the canonical name with the native resolver.
      *
-     * @return the get domain name result
+     * @param localAddress The resolved local address, or {@code null}.
+     * @return The canonical name, or an empty string if unavailable.
      */
     @Override
-    public String getDomainName() {
-        String hostname;
-        try {
-            hostname = InetAddress.getLocalHost().getHostName();
-            if (hostname == null || hostname.isEmpty()) {
-                Logger.debug(false, "Health", "Could not determine hostname");
-                return Normal.EMPTY;
-            }
-        } catch (UnknownHostException e) {
-            Logger.debug(
-                    false,
-                    "Health",
-                    "Unknown host exception when getting address of local host: {}",
-                    e.getClass().getSimpleName());
+    protected String queryCanonicalName(InetAddress localAddress) {
+        if (localAddress == null) {
+            return Normal.EMPTY;
+        }
+        String hostname = localAddress.getHostName();
+        if (hostname.isEmpty()) {
+            Logger.debug(false, "Health", "Could not determine hostname");
             return Normal.EMPTY;
         }
         try (CLibrary.Addrinfo hint = new CLibrary.Addrinfo();
@@ -97,9 +90,9 @@ final class MacNetworkParams extends AbstractNetworkParams {
                 return Normal.EMPTY;
             }
             try (CLibrary.Addrinfo info = new CLibrary.Addrinfo(ptr.getValue())) {
-                String canonname = info.ai_canonname == null ? Normal.EMPTY : info.ai_canonname.trim();
+                return info.ai_canonname == null ? Normal.EMPTY : info.ai_canonname.trim();
+            } finally {
                 SYS.freeaddrinfo(ptr.getValue());
-                return canonname;
             }
         }
     }

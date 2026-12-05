@@ -19,7 +19,6 @@
 */
 package org.miaixz.bus.health.linux.software;
 
-import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -254,7 +253,7 @@ public class LinuxOSProcess extends AbstractOSProcess {
      * @param status status map to fill.
      * @param stat   string to read from.
      */
-    private static void getMissingDetails(Map<String, String> status, String stat) {
+    static void getMissingDetails(Map<String, String> status, String stat) {
         if (status == null || stat == null) {
             return;
         }
@@ -418,21 +417,7 @@ public class LinuxOSProcess extends AbstractOSProcess {
      */
     @Override
     public String getCurrentWorkingDirectory() {
-        try {
-            String cwdLink = String.format(Locale.ROOT, ProcPath.PID_CWD, getProcessID());
-            String cwd = new File(cwdLink).getCanonicalPath();
-            if (!cwd.equals(cwdLink)) {
-                return cwd;
-            }
-        } catch (IOException e) {
-            Logger.trace(
-                    false,
-                    "Health",
-                    "Couldn't find cwd for pid {}: {}",
-                    getProcessID(),
-                    e.getClass().getSimpleName());
-        }
-        return Normal.EMPTY;
+        return readWorkingDirectoryLink(String.format(Locale.ROOT, ProcPath.PID_CWD, getProcessID()));
     }
 
     /**

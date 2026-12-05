@@ -325,8 +325,8 @@ public class WindowsNetworkIF extends AbstractNetworkIF {
                 this.connectorPresent = (ifRow.InterfaceAndOperStatusFlags & CONNECTOR_PRESENT_BIT) > 0;
                 this.bytesSent = ifRow.OutOctets;
                 this.bytesRecv = ifRow.InOctets;
-                this.packetsSent = ifRow.OutUcastPkts;
-                this.packetsRecv = ifRow.InUcastPkts;
+                this.packetsSent = ifRow.OutUcastPkts + ifRow.OutNUcastPkts;
+                this.packetsRecv = ifRow.InUcastPkts + ifRow.InNUcastPkts;
                 this.outErrors = ifRow.OutErrors;
                 this.inErrors = ifRow.InErrors;
                 this.collisions = ifRow.OutDiscards; // closest proxy
@@ -353,8 +353,10 @@ public class WindowsNetworkIF extends AbstractNetworkIF {
                 // These are unsigned ints. Widen them to longs.
                 this.bytesSent = Parsing.unsignedIntToLong(ifRow.dwOutOctets);
                 this.bytesRecv = Parsing.unsignedIntToLong(ifRow.dwInOctets);
-                this.packetsSent = Parsing.unsignedIntToLong(ifRow.dwOutUcastPkts);
-                this.packetsRecv = Parsing.unsignedIntToLong(ifRow.dwInUcastPkts);
+                this.packetsSent = Parsing.unsignedIntToLong(ifRow.dwOutUcastPkts)
+                        + Parsing.unsignedIntToLong(ifRow.dwOutNUcastPkts);
+                this.packetsRecv = Parsing.unsignedIntToLong(ifRow.dwInUcastPkts)
+                        + Parsing.unsignedIntToLong(ifRow.dwInNUcastPkts);
                 this.outErrors = Parsing.unsignedIntToLong(ifRow.dwOutErrors);
                 this.inErrors = Parsing.unsignedIntToLong(ifRow.dwInErrors);
                 this.collisions = Parsing.unsignedIntToLong(ifRow.dwOutDiscards); // closest proxy

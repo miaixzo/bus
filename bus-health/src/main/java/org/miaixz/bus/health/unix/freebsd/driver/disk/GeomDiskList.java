@@ -57,25 +57,48 @@ public class GeomDiskList {
      * @return A map with disk name as the key and a Triplet of model, serial, and size as the value
      */
     public static Map<String, Triplet<String, String, Long>> queryDisks() {
+        Map<String, Triplet<String, String, Long>> metadata = new HashMap<>();
+        queryDiskDetails().forEach(
+                (name, details) -> metadata.put(name, Triplet.of(details.model(), details.serial(), details.size())));
+        return metadata;
+    }
+
+    /**
+     * Queries disk identities and media types from GEOM.
+     *
+     * @return disk details keyed by device name
+     */
+    public static Map<String, DiskDetails> queryDiskDetails() {
+        return parseDiskDetails(Executor.runNative(GEOM_DISK_LIST));
+    }
+
+    /**
+     * Parses disk identities and rotation rates from GEOM.
+     *
+     * @param geom the command output
+     * @return disk details keyed by device name
+     */
+    static Map<String, DiskDetails> parseDiskDetails(List<String> geom) {
         // Map of device name to disk, to be returned
-        Map<String, Triplet<String, String, Long>> diskMap = new HashMap<>();
+        Map<String, DiskDetails> diskMap = new HashMap<>();
         // Parameters needed.
         String diskName = null; // Non-null identifies a valid partition
         String descr = Normal.UNKNOWN;
         String ident = Normal.UNKNOWN;
         long mediaSize = 0L;
+        String diskType = "Unknown";
 
-        List<String> geom = Executor.runNative(GEOM_DISK_LIST);
         for (String line : geom) {
             line = line.trim();
             // Marks the DiskStore device
             if (line.startsWith("Geom name:")) {
                 // Save any previous disk in the map
                 if (diskName != null) {
-                    diskMap.put(diskName, Triplet.of(descr, ident, mediaSize));
+                    diskMap.put(diskName, new DiskDetails(descr, ident, mediaSize, diskType));
                     descr = Normal.UNKNOWN;
                     ident = Normal.UNKNOWN;
                     mediaSize = 0L;
+                    diskType = "Unknown";
                 }
                 // Now use new diskName
                 diskName = line.substring(line.lastIndexOf(Symbol.C_SPACE) + 1);
@@ -94,13 +117,28 @@ public class GeomDiskList {
                 }
                 if (line.startsWith("ident:")) {
                     ident = line.replace("ident:", Normal.EMPTY).replace("(null)", Normal.EMPTY).trim();
+                } else if (line.startsWith("rotationrate:")) {
+                    String rate = line.substring("rotationrate:".length()).trim();
+                    diskType = Symbol.ZERO.equals(rate) ? "SSD"
+                            : Parsing.parseIntOrDefault(rate, Normal._0) > Normal._0 ? "HDD" : "Unknown";
                 }
             }
         }
         if (diskName != null) {
-            diskMap.put(diskName, Triplet.of(descr, ident, mediaSize));
+            diskMap.put(diskName, new DiskDetails(descr, ident, mediaSize, diskType));
         }
         return diskMap;
+    }
+
+    /**
+     * Media metadata reported by GEOM.
+     *
+     * @param model  the disk model
+     * @param serial the serial number
+     * @param size   the media size in bytes
+     * @param type   the type inferred from the reported rotation rate
+     */
+    public record DiskDetails(String model, String serial, long size, String type) {
     }
 
 }

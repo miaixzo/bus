@@ -255,12 +255,13 @@ public class SolarisOSThread extends AbstractOSThread {
         this.userTime = info.pr_time.tv_sec.longValue() * 1000L + info.pr_time.tv_nsec.longValue() / 1_000_000L;
         this.startMemoryAddress = Pointer.nativeValue(info.pr_addr);
         this.priority = info.pr_pri;
-        this.contextSwitches = 0L;
+        this.contextSwitches = usage == null ? 0L : usage.pr_ictx.longValue() + usage.pr_vctx.longValue();
+        this.minorFaults = usage == null ? 0L : usage.pr_minf.longValue();
+        this.majorFaults = usage == null ? 0L : usage.pr_majf.longValue();
         if (usage != null) {
             this.userTime = usage.pr_utime.tv_sec.longValue() * 1000L + usage.pr_utime.tv_nsec.longValue() / 1_000_000L;
             this.kernelTime = usage.pr_stime.tv_sec.longValue() * 1000L
                     + usage.pr_stime.tv_nsec.longValue() / 1_000_000L;
-            this.contextSwitches = usage.pr_ictx.longValue() + usage.pr_vctx.longValue();
         }
         this.name = Native.toString(info.pr_name);
         if (StringKit.isBlank(name)) {

@@ -6936,6 +6936,12 @@
         {
           "name": "toString",
           "parameterTypes": []
+        },
+        {
+          "name": "queryCanonicalName",
+          "parameterTypes": [
+            "java.net.InetAddress"
+          ]
         }
       ]
     },
@@ -7105,13 +7111,6 @@
           ]
         },
         {
-          "name": "getChildren",
-          "parameterTypes": [
-            "java.util.Map",
-            "int"
-          ]
-        },
-        {
           "name": "getChildrenOrDescendants",
           "parameterTypes": [
             "java.util.Collection",
@@ -7162,6 +7161,14 @@
         },
         {
           "name": "toString",
+          "parameterTypes": []
+        },
+        {
+          "name": "getInstalledApplications",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryInstalledApps",
           "parameterTypes": []
         }
       ]
@@ -8527,8 +8534,10 @@
           "parameterTypes": []
         },
         {
-          "name": "readMemInfo",
-          "parameterTypes": []
+          "name": "parseMemInfo",
+          "parameterTypes": [
+            "java.util.List"
+          ]
         }
       ]
     },
@@ -9450,8 +9459,10 @@
           "parameterTypes": []
         },
         {
-          "name": "queryMemInfo",
-          "parameterTypes": []
+          "name": "parseMemInfo",
+          "parameterTypes": [
+            "java.util.List"
+          ]
         },
         {
           "name": "queryVmStat",
@@ -11063,6 +11074,12 @@
           "parameterTypes": [
             "int"
           ]
+        },
+        {
+          "name": "queryMediaStatus",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
         }
       ]
     },
@@ -11563,10 +11580,8 @@
           "parameterTypes": []
         },
         {
-          "name": "queryIfDisplayName",
-          "parameterTypes": [
-            "java.net.NetworkInterface"
-          ]
+          "name": "queryIfDisplayNames",
+          "parameterTypes": []
         },
         {
           "name": "updateAttributes",
@@ -12319,6 +12334,13 @@
       ]
     },
     {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.health.mac.jna.SystemB"
+        ]
+      }
+    },
+    {
       "type": "org.miaixz.bus.health.mac.jna.SystemB",
       "fields": [
         {
@@ -12403,6 +12425,48 @@
             "int",
             "long",
             "long"
+          ]
+        },
+        {
+          "name": "processor_set_default",
+          "parameterTypes": [
+            "int",
+            "com.sun.jna.ptr.IntByReference"
+          ]
+        },
+        {
+          "name": "processor_set_statistics",
+          "parameterTypes": [
+            "int",
+            "int",
+            "int[]",
+            "com.sun.jna.ptr.IntByReference"
+          ]
+        },
+        {
+          "name": "socket",
+          "parameterTypes": [
+            "int",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "ioctl",
+          "parameterTypes": [
+            "int",
+            "com.sun.jna.NativeLong",
+            "java.lang.Object[]"
+          ]
+        },
+        {
+          "name": "proc_pidinfo",
+          "parameterTypes": [
+            "int",
+            "int",
+            "long",
+            "com.sun.jna.Pointer",
+            "int"
           ]
         }
       ]
@@ -13039,7 +13103,7 @@
           "parameterTypes": []
         },
         {
-          "name": "getInstalledApplications",
+          "name": "queryInstalledApps",
           "parameterTypes": []
         },
         {
@@ -14241,7 +14305,7 @@
           "parameterTypes": []
         },
         {
-          "name": "getInstalledApplications",
+          "name": "queryInstalledApps",
           "parameterTypes": []
         },
         {
@@ -21973,6 +22037,9 @@
       "type": "org.miaixz.bus.health.windows.driver.wmi.OhmSensor$ValueProperty",
       "fields": [
         {
+          "name": "NAME"
+        },
+        {
           "name": "VALUE"
         }
       ],
@@ -23360,9 +23427,7 @@
         },
         {
           "name": "queryReadWriteStats",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
+          "parameterTypes": []
         },
         {
           "name": "queryStorageProperties",
@@ -23519,6 +23584,13 @@
       ]
     },
     {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.health.windows.jna.IPHlpAPI"
+        ]
+      }
+    },
+    {
       "type": "org.miaixz.bus.health.windows.jna.IPHlpAPI",
       "fields": [
         {
@@ -23535,6 +23607,108 @@
         },
         {
           "name": "FreeMibTable",
+          "parameterTypes": [
+            "com.sun.jna.Pointer"
+          ]
+        },
+        {
+          "name": "GetAdaptersAddresses",
+          "parameterTypes": [
+            "int",
+            "int",
+            "com.sun.jna.Pointer",
+            "com.sun.jna.Pointer",
+            "com.sun.jna.ptr.IntByReference"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.windows.jna.IPHlpAPI$IP_ADAPTER_ADDRESSES",
+      "fields": [
+        {
+          "name": "Length"
+        },
+        {
+          "name": "IfIndex"
+        },
+        {
+          "name": "Next"
+        },
+        {
+          "name": "AdapterName"
+        },
+        {
+          "name": "FirstUnicastAddress"
+        },
+        {
+          "name": "FirstAnycastAddress"
+        },
+        {
+          "name": "FirstMulticastAddress"
+        },
+        {
+          "name": "FirstDnsServerAddress"
+        },
+        {
+          "name": "DnsSuffix"
+        },
+        {
+          "name": "Description"
+        },
+        {
+          "name": "FriendlyName"
+        },
+        {
+          "name": "PhysicalAddress"
+        },
+        {
+          "name": "PhysicalAddressLength"
+        },
+        {
+          "name": "Flags"
+        },
+        {
+          "name": "Mtu"
+        },
+        {
+          "name": "IfType"
+        },
+        {
+          "name": "OperStatus"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "com.sun.jna.Pointer"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.windows.jna.IPHlpAPI$IP_ADAPTER_DNS_SERVER_ADDRESS",
+      "fields": [
+        {
+          "name": "Length"
+        },
+        {
+          "name": "Reserved"
+        },
+        {
+          "name": "Next"
+        },
+        {
+          "name": "lpSockaddr"
+        },
+        {
+          "name": "iSockaddrLength"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
           "parameterTypes": [
             "com.sun.jna.Pointer"
           ]

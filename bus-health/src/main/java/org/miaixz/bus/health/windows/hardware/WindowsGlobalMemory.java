@@ -28,8 +28,8 @@ import com.sun.jna.platform.win32.Psapi;
 import com.sun.jna.platform.win32.VersionHelpers;
 
 import org.miaixz.bus.core.center.function.SupplierX;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
-import org.miaixz.bus.core.lang.tuple.Triplet;
 import org.miaixz.bus.health.Memoizer;
 import org.miaixz.bus.health.builtin.hardware.PhysicalMemory;
 import org.miaixz.bus.health.builtin.hardware.VirtualMemory;
@@ -55,7 +55,7 @@ final class WindowsGlobalMemory extends AbstractGlobalMemory {
     /**
      * The availTotalSize value.
      */
-    private final SupplierX<Triplet<Long, Long, Long>> availTotalSize = Memoizer
+    private final SupplierX<MemorySnapshot> availTotalSize = Memoizer
             .memoize(WindowsGlobalMemory::readPerfInfo, Memoizer.defaultExpiration());
 
     /**
@@ -266,7 +266,7 @@ final class WindowsGlobalMemory extends AbstractGlobalMemory {
      *
      * @return the read perf info result
      */
-    private static Triplet<Long, Long, Long> readPerfInfo() {
+    private static MemorySnapshot readPerfInfo() {
         try (Struct.CloseablePerformanceInformation performanceInfo = new Struct.CloseablePerformanceInformation()) {
             if (!Psapi.INSTANCE.GetPerformanceInfo(performanceInfo, performanceInfo.size())) {
                 Logger.error(
@@ -274,12 +274,14 @@ final class WindowsGlobalMemory extends AbstractGlobalMemory {
                         "Health",
                         "Failed to get Performance Info. Error code: {}",
                         Kernel32.INSTANCE.GetLastError());
-                return Triplet.of(0L, 0L, 4096L);
+                return new MemorySnapshot(0L, 0L, Normal._4096, 0L, 0L);
             }
             long pageSize = performanceInfo.PageSize.longValue();
             long memAvailable = pageSize * performanceInfo.PhysicalAvailable.longValue();
             long memTotal = pageSize * performanceInfo.PhysicalTotal.longValue();
-            return Triplet.of(memAvailable, memTotal, pageSize);
+            return new MemorySnapshot(memAvailable, memTotal, pageSize,
+                    pageSize * performanceInfo.CommitLimit.longValue(),
+                    pageSize * performanceInfo.CommitTotal.longValue());
         }
     }
 
@@ -290,7 +292,7 @@ final class WindowsGlobalMemory extends AbstractGlobalMemory {
      */
     @Override
     public long getAvailable() {
-        return availTotalSize.get().getLeft();
+        return availTotalSize.get().available();
     }
 
     /**
@@ -300,7 +302,7 @@ final class WindowsGlobalMemory extends AbstractGlobalMemory {
      */
     @Override
     public long getTotal() {
-        return availTotalSize.get().getMiddle();
+        return availTotalSize.get().total();
     }
 
     /**
@@ -310,7 +312,28 @@ final class WindowsGlobalMemory extends AbstractGlobalMemory {
      */
     @Override
     public long getPageSize() {
-        return availTotalSize.get().getRight();
+        return availTotalSize.get().pageSize();
+    }
+
+    /**
+     * Returns the physical and virtual memory data from the same native sample.
+     *
+     * @return the current memory sample
+     */
+    MemorySnapshot memorySnapshot() {
+        return availTotalSize.get();
+    }
+
+    /**
+     * One GetPerformanceInfo sample.
+     *
+     * @param available   available physical bytes
+     * @param total       total physical bytes
+     * @param pageSize    the page size in bytes
+     * @param commitLimit the maximum committed bytes
+     * @param commitTotal the current committed bytes
+     */
+    record MemorySnapshot(long available, long total, long pageSize, long commitLimit, long commitTotal) {
     }
 
     /**

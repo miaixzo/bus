@@ -449,11 +449,9 @@ final class SolarisCentralProcessor extends AbstractCentralProcessor {
                 dmesg.put(coreId, m.group(2).trim());
             }
         }
-        if (dmesg.isEmpty()) {
-            return new Tuple(logProcs, null, caches, Collections.emptyList());
-        }
         List<String> featureFlags = Executor.runNative("isainfo -x");
-        return new Tuple(logProcs, createProcListFromDmesg(logProcs, dmesg), caches, featureFlags);
+        return new Tuple(logProcs, dmesg.isEmpty() ? null : createProcListFromDmesg(logProcs, dmesg), caches,
+                featureFlags);
     }
 
     /**
@@ -594,7 +592,7 @@ final class SolarisCentralProcessor extends AbstractCentralProcessor {
             return queryInterrupts2();
         }
         long intr = 0;
-        List<String> kstat = Executor.runNative("kstat -p cpu_stat:::/intr/");
+        List<String> kstat = Executor.runNative("kstat -p cpu_stat:::intr");
         for (String s : kstat) {
             intr += Parsing.parseLastLong(s, 0L);
         }

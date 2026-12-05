@@ -684,31 +684,20 @@ public class MacHWDiskStore extends AbstractHWDiskStore {
      */
     @Override
     public synchronized boolean updateAttributes() {
-        // Open a session and create CFStrings
-        DASessionRef session = DA.DASessionCreate(CF.CFAllocatorGetDefault());
-        if (session == null) {
-            Logger.error(false, "Health", "Unable to open session to DiskArbitration framework.");
-            return false;
-        }
+        Map<CFKey, CFStringRef> cfKeyMap = mapCFKeys();
         try {
-            Map<CFKey, CFStringRef> cfKeyMap = mapCFKeys();
-            try {
-                // Execute the update
-                return updateDiskStats(session, Fsstat.queryPartitionToMountMap(), cfKeyMap);
-            } finally {
-                for (CFTypeRef value : cfKeyMap.values()) {
-                    value.release();
-                }
-            }
+            return updateDiskStats(null, Collections.emptyMap(), cfKeyMap);
         } finally {
-            session.release();
+            for (CFTypeRef value : cfKeyMap.values()) {
+                value.release();
+            }
         }
     }
 
     /**
      * Updates disk statistics for this disk store.
      *
-     * @param session       The DiskArbitration session reference.
+     * @param session       The DiskArbitration session, or {@code null} to refresh only the counters.
      * @param mountPointMap A map of partition BSD names to their mount points.
      * @param cfKeyMap      A map of {@link CFKey} enum values to their corresponding {@link CFStringRef}.
      * @return {@code true} if the disk statistics were successfully updated, {@code false} otherwise.
@@ -783,86 +772,89 @@ public class MacHWDiskStore extends AbstractHWDiskStore {
                                     "Unable to find block storage driver properties for {}",
                                     bsdName);
                         }
-                        // Now get partitions for this disk.
-                        List<HWPartition> partitions = new ArrayList<>();
-
-                        CFMutableDictionaryRef properties = drive.createCFProperties();
-                        // Partitions will match BSD Unit property
-                        Pointer result = properties.getValue(cfKeyMap.get(CFKey.BSD_UNIT));
-                        CFNumberRef bsdUnit = new CFNumberRef(result);
-                        // We need a CFBoolean that's false.
-                        // Whole disk has 'true' for Whole and 'false'
-                        // for leaf; store the boolean false
-                        result = properties.getValue(cfKeyMap.get(CFKey.LEAF));
-                        CFBooleanRef cfFalse = new CFBooleanRef(result);
-                        // create a matching dict for BSD Unit
-                        CFMutableDictionaryRef propertyDict = CF
-                                .CFDictionaryCreateMutable(CF.CFAllocatorGetDefault(), new CFIndex(0), null, null);
-                        propertyDict.setValue(cfKeyMap.get(CFKey.BSD_UNIT), bsdUnit);
-                        propertyDict.setValue(cfKeyMap.get(CFKey.WHOLE), cfFalse);
-                        matchingDict = CF
-                                .CFDictionaryCreateMutable(CF.CFAllocatorGetDefault(), new CFIndex(0), null, null);
-                        matchingDict.setValue(cfKeyMap.get(CFKey.IO_PROPERTY_MATCH), propertyDict);
-
-                        // search for IOservices that match the BSD Unit
-                        // with whole=false; these are partitions
-                        IOIterator serviceIterator = IOKitUtil.getMatchingServices(matchingDict);
-                        // getMatchingServices releases matchingDict
-                        properties.release();
-                        propertyDict.release();
-
-                        if (serviceIterator != null) {
-                            // Iterate disks
-                            IORegistryEntry sdService = IOKit.INSTANCE.IOIteratorNext(serviceIterator);
-                            while (sdService != null) {
-                                // look up the BSD Name
-                                String partBsdName = sdService.getStringProperty("BSD Name");
-                                String name = partBsdName;
-                                String type = Normal.EMPTY;
-                                String label = Normal.EMPTY;
-                                // Get the DiskArbitration dictionary for
-                                // this partition
-                                DADiskRef disk = DA
-                                        .DADiskCreateFromBSDName(CF.CFAllocatorGetDefault(), session, partBsdName);
-                                if (disk != null) {
-                                    CFDictionaryRef diskInfo = DA.DADiskCopyDescription(disk);
-                                    if (diskInfo != null) {
-                                        // get volume name from its key
-                                        result = diskInfo.getValue(cfKeyMap.get(CFKey.DA_MEDIA_NAME));
-                                        type = CFKit.cfPointerToString(result);
-                                        result = diskInfo.getValue(cfKeyMap.get(CFKey.DA_VOLUME_NAME));
-                                        if (result == null) {
-                                            name = type;
-                                        } else {
-                                            String volumeName = CFKit.cfPointerToString(result);
-                                            name = volumeName;
-                                            label = volumeName;
-                                        }
-                                        diskInfo.release();
-                                    }
-                                    disk.release();
-                                }
-                                String mountPoint = mountPointMap.getOrDefault(partBsdName, Normal.EMPTY);
-                                Long size = sdService.getLongProperty("Size");
-                                Integer bsdMajor = sdService.getIntegerProperty("BSD Major");
-                                Integer bsdMinor = sdService.getIntegerProperty("BSD Minor");
-                                String uuid = sdService.getStringProperty("UUID");
-                                partitions.add(
-                                        new HWPartition(partBsdName, name, type, uuid == null ? Normal.UNKNOWN : uuid,
-                                                label, size == null ? 0L : size, bsdMajor == null ? 0 : bsdMajor,
-                                                bsdMinor == null ? 0 : bsdMinor, mountPoint));
-                                // iterate
-                                // iterate
-                                sdService.release();
-                                sdService = IOKit.INSTANCE.IOIteratorNext(serviceIterator);
-                            }
-                            serviceIterator.release();
-                        }
-                        this.partitionList = Collections.unmodifiableList(
-                                partitions.stream().sorted(Comparator.comparing(HWPartition::getName))
-                                        .collect(Collectors.toList()));
                         if (parent != null) {
                             parent.release();
+                        }
+                        if (session != null) {
+                            // Now get partitions for this disk.
+                            List<HWPartition> partitions = new ArrayList<>();
+
+                            CFMutableDictionaryRef properties = drive.createCFProperties();
+                            // Partitions will match BSD Unit property
+                            Pointer result = properties.getValue(cfKeyMap.get(CFKey.BSD_UNIT));
+                            CFNumberRef bsdUnit = new CFNumberRef(result);
+                            // We need a CFBoolean that's false.
+                            // Whole disk has 'true' for Whole and 'false'
+                            // for leaf; store the boolean false
+                            result = properties.getValue(cfKeyMap.get(CFKey.LEAF));
+                            CFBooleanRef cfFalse = new CFBooleanRef(result);
+                            // create a matching dict for BSD Unit
+                            CFMutableDictionaryRef propertyDict = CF
+                                    .CFDictionaryCreateMutable(CF.CFAllocatorGetDefault(), new CFIndex(0), null, null);
+                            propertyDict.setValue(cfKeyMap.get(CFKey.BSD_UNIT), bsdUnit);
+                            propertyDict.setValue(cfKeyMap.get(CFKey.WHOLE), cfFalse);
+                            matchingDict = CF
+                                    .CFDictionaryCreateMutable(CF.CFAllocatorGetDefault(), new CFIndex(0), null, null);
+                            matchingDict.setValue(cfKeyMap.get(CFKey.IO_PROPERTY_MATCH), propertyDict);
+
+                            // search for IOservices that match the BSD Unit
+                            // with whole=false; these are partitions
+                            IOIterator serviceIterator = IOKitUtil.getMatchingServices(matchingDict);
+                            // getMatchingServices releases matchingDict
+                            properties.release();
+                            propertyDict.release();
+
+                            if (serviceIterator != null) {
+                                // Iterate disks
+                                IORegistryEntry sdService = IOKit.INSTANCE.IOIteratorNext(serviceIterator);
+                                while (sdService != null) {
+                                    // look up the BSD Name
+                                    String partBsdName = sdService.getStringProperty("BSD Name");
+                                    String name = partBsdName;
+                                    String type = Normal.EMPTY;
+                                    String label = Normal.EMPTY;
+                                    // Get the DiskArbitration dictionary for
+                                    // this partition
+                                    DADiskRef disk = DA
+                                            .DADiskCreateFromBSDName(CF.CFAllocatorGetDefault(), session, partBsdName);
+                                    if (disk != null) {
+                                        CFDictionaryRef diskInfo = DA.DADiskCopyDescription(disk);
+                                        if (diskInfo != null) {
+                                            // get volume name from its key
+                                            result = diskInfo.getValue(cfKeyMap.get(CFKey.DA_MEDIA_NAME));
+                                            type = CFKit.cfPointerToString(result);
+                                            result = diskInfo.getValue(cfKeyMap.get(CFKey.DA_VOLUME_NAME));
+                                            if (result == null) {
+                                                name = type;
+                                            } else {
+                                                String volumeName = CFKit.cfPointerToString(result);
+                                                name = volumeName;
+                                                label = volumeName;
+                                            }
+                                            diskInfo.release();
+                                        }
+                                        disk.release();
+                                    }
+                                    String mountPoint = mountPointMap.getOrDefault(partBsdName, Normal.EMPTY);
+                                    Long size = sdService.getLongProperty("Size");
+                                    Integer bsdMajor = sdService.getIntegerProperty("BSD Major");
+                                    Integer bsdMinor = sdService.getIntegerProperty("BSD Minor");
+                                    String uuid = sdService.getStringProperty("UUID");
+                                    partitions.add(
+                                            new HWPartition(partBsdName, name, type,
+                                                    uuid == null ? Normal.UNKNOWN : uuid, label,
+                                                    size == null ? 0L : size, bsdMajor == null ? 0 : bsdMajor,
+                                                    bsdMinor == null ? 0 : bsdMinor, mountPoint));
+                                    // iterate
+                                    // iterate
+                                    sdService.release();
+                                    sdService = IOKit.INSTANCE.IOIteratorNext(serviceIterator);
+                                }
+                                serviceIterator.release();
+                            }
+                            this.partitionList = Collections.unmodifiableList(
+                                    partitions.stream().sorted(Comparator.comparing(HWPartition::getName))
+                                            .collect(Collectors.toList()));
                         }
                     }
                     drive.release();

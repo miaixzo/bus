@@ -46,12 +46,6 @@ final class LinuxVirtualMemory extends AbstractVirtualMemory {
     private final LinuxGlobalMemory global;
 
     /**
-     * The usedTotalCommitLim value.
-     */
-    private final SupplierX<Triplet<Long, Long, Long>> usedTotalCommitLim = Memoizer
-            .memoize(LinuxVirtualMemory::queryMemInfo, Memoizer.defaultExpiration());
-
-    /**
      * The inOut value.
      */
     private final SupplierX<Pair<Long, Long>> inOut = Memoizer
@@ -67,17 +61,20 @@ final class LinuxVirtualMemory extends AbstractVirtualMemory {
     }
 
     /**
-     * Queries the mem info.
+     * Parses swap and commit information.
      *
+     * @param procMemInfo the lines from {@code /proc/meminfo}
      * @return the query mem info result
      */
-    private static Triplet<Long, Long, Long> queryMemInfo() {
+    static Triplet<Long, Long, Long> parseMemInfo(List<String> procMemInfo) {
         long swapFree = 0L;
         long swapTotal = 0L;
         long commitLimit = 0L;
 
-        List<String> procMemInfo = Builder.readFile(ProcPath.MEMINFO);
         for (String checkLine : procMemInfo) {
+            if (!checkLine.startsWith("Swap") && !checkLine.startsWith("CommitLimit:")) {
+                continue;
+            }
             String[] memorySplit = Pattern.SPACES_PATTERN.split(checkLine, 2);
             if (memorySplit.length > 1) {
                 switch (memorySplit[0]) {
@@ -112,6 +109,9 @@ final class LinuxVirtualMemory extends AbstractVirtualMemory {
         long swapPagesOut = 0L;
         List<String> procVmStat = Builder.readFile(ProcPath.VMSTAT);
         for (String checkLine : procVmStat) {
+            if (!checkLine.startsWith("pswp")) {
+                continue;
+            }
             String[] memorySplit = Pattern.SPACES_PATTERN.split(checkLine);
             if (memorySplit.length > 1) {
                 switch (memorySplit[0]) {
@@ -139,7 +139,7 @@ final class LinuxVirtualMemory extends AbstractVirtualMemory {
      */
     @Override
     public long getSwapUsed() {
-        return usedTotalCommitLim.get().getLeft();
+        return global.swapUsedTotalCommitLimit().getLeft();
     }
 
     /**
@@ -149,7 +149,7 @@ final class LinuxVirtualMemory extends AbstractVirtualMemory {
      */
     @Override
     public long getSwapTotal() {
-        return usedTotalCommitLim.get().getMiddle();
+        return global.swapUsedTotalCommitLimit().getMiddle();
     }
 
     /**
@@ -159,7 +159,7 @@ final class LinuxVirtualMemory extends AbstractVirtualMemory {
      */
     @Override
     public long getVirtualMax() {
-        return usedTotalCommitLim.get().getRight();
+        return global.swapUsedTotalCommitLimit().getRight();
     }
 
     /**

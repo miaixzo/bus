@@ -21,8 +21,10 @@ package org.miaixz.bus.health.windows.software;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import com.sun.jna.Memory;
 import com.sun.jna.Native;
@@ -41,6 +43,8 @@ import org.miaixz.bus.health.Parsing;
 import org.miaixz.bus.health.builtin.jna.ByRef;
 import org.miaixz.bus.health.builtin.software.NetworkParams;
 import org.miaixz.bus.health.builtin.software.common.AbstractNetworkParams;
+import org.miaixz.bus.health.windows.jna.IPHlpAPI.IP_ADAPTER_ADDRESSES;
+import org.miaixz.bus.health.windows.jna.IPHlpAPI.IP_ADAPTER_DNS_SERVER_ADDRESS;
 import org.miaixz.bus.health.windows.jna.IPHlpAPI.MIB_IPFORWARD_ROW2;
 import org.miaixz.bus.health.windows.jna.IPHlpAPI.SOCKADDR_INET;
 import org.miaixz.bus.logger.Logger;
@@ -150,11 +154,8 @@ final class WindowsNetworkParams extends AbstractNetworkParams {
      */
     @Override
     public String getHostName() {
-        try {
-            return Kernel32Util.getComputerName();
-        } catch (Win32Exception e) {
-            return super.getHostName();
-        }
+        String hostname = queryComputerName(Normal._1);
+        return hostname.isEmpty() ? super.getHostName() : hostname;
     }
 
     /**
@@ -235,13 +236,24 @@ final class WindowsNetworkParams extends AbstractNetworkParams {
      */
     @Override
     public String getDomainName() {
+        return queryComputerName(Normal._3);
+    }
+
+    /**
+     * Queries a DNS computer-name format without the NetBIOS length limit.
+     *
+     * @param format the Windows computer-name format
+     * @return the DNS name, or an empty string if unavailable
+     */
+    private static String queryComputerName(int format) {
         char[] buffer = new char[256];
         try (ByRef.CloseableIntByReference bufferSize = new ByRef.CloseableIntByReference(buffer.length)) {
-            if (!Kernel32.INSTANCE.GetComputerNameEx(Normal._3, buffer, bufferSize)) {
+            if (!Kernel32.INSTANCE.GetComputerNameEx(format, buffer, bufferSize)) {
                 Logger.error(
                         false,
                         "Health",
-                        "Failed to get dns domain name. Error code: {}",
+                        "Failed to get DNS computer name (format {}). Error code: {}",
+                        format,
                         Kernel32.INSTANCE.GetLastError());
                 return Normal.EMPTY;
             }
@@ -256,6 +268,68 @@ final class WindowsNetworkParams extends AbstractNetworkParams {
      */
     @Override
     public String[] getDnsServers() {
+        int size = 15 * Normal._1000;
+        for (int attempt = Normal._0; attempt < Normal._3; attempt++) {
+            try (Memory buffer = new Memory(size);
+                    ByRef.CloseableIntByReference sizeRef = new ByRef.CloseableIntByReference(size)) {
+                // Skip unicast, anycast, multicast, and friendly names; none are needed for DNS.
+                int flags = Normal._1 | Normal._2 | Normal._4 | Normal._32;
+                int result = org.miaixz.bus.health.windows.jna.IPHlpAPI.INSTANCE
+                        .GetAdaptersAddresses(IPHlpAPI.AF_UNSPEC, flags, null, buffer, sizeRef);
+                if (result == WinError.NO_ERROR) {
+                    Set<String> servers = new LinkedHashSet<>();
+                    for (Pointer p = buffer; p != null;) {
+                        IP_ADAPTER_ADDRESSES adapter = new IP_ADAPTER_ADDRESSES(p);
+                        if (adapter.OperStatus == Normal._1) {
+                            addDnsServers(servers, adapter.FirstDnsServerAddress);
+                        }
+                        p = adapter.Next;
+                    }
+                    return servers.toArray(Normal.EMPTY_STRING_ARRAY);
+                }
+                if (result != WinError.ERROR_BUFFER_OVERFLOW || sizeRef.getValue() <= size) {
+                    break;
+                }
+                size = sizeRef.getValue();
+            }
+        }
+        return getLegacyDnsServers();
+    }
+
+    /**
+     * Adds IPv4 and IPv6 DNS addresses from an adapter's native address list.
+     *
+     * @param servers the destination set
+     * @param first   the first address entry
+     */
+    private static void addDnsServers(Set<String> servers, Pointer first) {
+        for (Pointer p = first; p != null;) {
+            IP_ADAPTER_DNS_SERVER_ADDRESS entry = new IP_ADAPTER_DNS_SERVER_ADDRESS(p);
+            Pointer address = entry.lpSockaddr;
+            if (address != null && entry.iSockaddrLength >= Short.BYTES) {
+                short family = address.getShort(Normal._0);
+                if (family == IPHlpAPI.AF_INET && entry.iSockaddrLength >= Normal._8) {
+                    byte[] bytes = address.getByteArray(Normal._4, Normal._4);
+                    if (!isUnspecified(bytes)) {
+                        servers.add(Parsing.formatIpAddress(bytes));
+                    }
+                } else if (family == IPHlpAPI.AF_INET6 && entry.iSockaddrLength >= Normal._24) {
+                    byte[] bytes = address.getByteArray(Normal._8, Normal._16);
+                    if (!isUnspecified(bytes)) {
+                        servers.add(Parsing.formatIpAddress(bytes));
+                    }
+                }
+            }
+            p = entry.Next;
+        }
+    }
+
+    /**
+     * Uses the legacy IPv4 DNS list when adapter enumeration is unavailable.
+     *
+     * @return the legacy DNS server addresses
+     */
+    private static String[] getLegacyDnsServers() {
         try (ByRef.CloseableIntByReference bufferSize = new ByRef.CloseableIntByReference()) {
             int ret = IPHlpAPI.INSTANCE.GetNetworkParams(null, bufferSize);
             if (ret != WinError.ERROR_BUFFER_OVERFLOW) {

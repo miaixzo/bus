@@ -80,6 +80,10 @@ import org.miaixz.bus.logger.Logger;
 @ThreadSafe
 public class WindowsHWDiskStore extends AbstractHWDiskStore {
 
+    /** Shared, briefly cached performance counters for all disks. */
+    private static final SupplierX<DiskStats> DISK_STATS = Memoizer
+            .memoize(WindowsHWDiskStore::queryReadWriteStats, Memoizer.defaultExpiration());
+
     /**
      * The PHYSICALDRIVE_PREFIX constant.
      */
@@ -219,7 +223,7 @@ public class WindowsHWDiskStore extends AbstractHWDiskStore {
         boolean comInit = false;
         try {
             comInit = h.initCOM();
-            DiskStats stats = queryReadWriteStats(null);
+            DiskStats stats = DISK_STATS.get();
             PartitionMaps maps = queryPartitionMaps(h);
 
             WmiResult<DiskDriveProperty> vals = Win32DiskDrive.queryDiskDrive(h);
@@ -501,12 +505,11 @@ public class WindowsHWDiskStore extends AbstractHWDiskStore {
     }
 
     /**
-     * Gets disk stats for the specified index. If the index is null, populates all the maps
+     * Reads one snapshot of counters for all disks.
      *
-     * @param index The index to populate/update maps for
      * @return An object encapsulating maps with the stats
      */
-    private static DiskStats queryReadWriteStats(String index) {
+    private static DiskStats queryReadWriteStats() {
         // Create object to hold and return results
         DiskStats stats = new DiskStats();
         Pair<List<String>, Map<PhysicalDiskProperty, List<Long>>> instanceValuePair = PhysicalDisk.queryDiskCounters();
@@ -526,10 +529,6 @@ public class WindowsHWDiskStore extends AbstractHWDiskStore {
         }
         for (int i = 0; i < instances.size(); i++) {
             String name = getIndexFromName(instances.get(i));
-            // If index arg passed, only update passed arg
-            if (index != null && !index.equals(name)) {
-                continue;
-            }
             stats.readMap.put(name, readList.get(i));
             stats.readByteMap.put(name, readByteList.get(i));
             stats.writeMap.put(name, writeList.get(i));
@@ -591,6 +590,14 @@ public class WindowsHWDiskStore extends AbstractHWDiskStore {
             String deviceID = WmiKit.getString(hwPartitionQueryMap, DiskPartitionProperty.DEVICEID, i);
             List<Pair<String, Long>> logicalDrives = maps.partitionToLogicalDriveMap.get(deviceID);
             if (logicalDrives == null) {
+                HWPartition partition = new HWPartition(
+                        WmiKit.getString(hwPartitionQueryMap, DiskPartitionProperty.NAME, i),
+                        WmiKit.getString(hwPartitionQueryMap, DiskPartitionProperty.TYPE, i),
+                        WmiKit.getString(hwPartitionQueryMap, DiskPartitionProperty.DESCRIPTION, i), Normal.EMPTY,
+                        Normal.EMPTY, WmiKit.getUint64(hwPartitionQueryMap, DiskPartitionProperty.SIZE, i),
+                        WmiKit.getUint32(hwPartitionQueryMap, DiskPartitionProperty.DISKINDEX, i),
+                        WmiKit.getUint32(hwPartitionQueryMap, DiskPartitionProperty.INDEX, i), Normal.EMPTY);
+                maps.partitionMap.computeIfAbsent(deviceID, key -> new ArrayList<>()).add(partition);
                 continue;
             }
             for (int j = 0; j < logicalDrives.size(); j++) {
@@ -965,7 +972,7 @@ public class WindowsHWDiskStore extends AbstractHWDiskStore {
             Logger.warn(false, "Health", "Couldn't match index for {}", getName());
             return false;
         }
-        DiskStats stats = queryReadWriteStats(index);
+        DiskStats stats = DISK_STATS.get();
         if (stats.readMap.containsKey(index)) {
             this.reads = stats.readMap.getOrDefault(index, 0L);
             this.readBytes = stats.readByteMap.getOrDefault(index, 0L);

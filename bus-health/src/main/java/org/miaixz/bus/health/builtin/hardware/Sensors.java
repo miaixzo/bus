@@ -30,12 +30,9 @@ import org.miaixz.bus.core.lang.annotation.ThreadSafe;
  * provide the information.
  * <p>
  * Windows information is generally retrieved via Windows Management Instrumentation (WMI). Unfortunately, most hardware
- * providers do not publish sensor values to WMI. OSHI attempts to retrieve values from
- * <a href="https://github.com/LibreHardwareMonitor/LibreHardwareMonitor">LibreHardwareMonitor</a> if the optional
- * <a href="https://github.com/pandalxb/jLibreHardwareMonitor">jLibreHardwareMonitor</a> dependency is included.
- * Otherwise, OSHI attempts to retrieve values from <a href="https://openhardwaremonitor.org/">Open Hardware Monitor</a>
- * if it is running. Otherwise, OSHI retrieves via the Microsoft API, which may require elevated permissions and still
- * may provide no results or unchanging results depending on the motherboard manufacturer.
+ * providers do not publish sensor values to WMI. Bus first tries the Open Hardware Monitor and Libre Hardware Monitor
+ * WMI namespaces. For Libre Hardware Monitor 0.9.5 and later, it can read the configured web server instead. Standard
+ * WMI is the fallback and may provide no readings depending on the hardware.
  *
  * @author Kimi Liu
  */

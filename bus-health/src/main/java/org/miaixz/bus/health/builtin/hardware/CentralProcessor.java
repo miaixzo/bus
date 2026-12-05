@@ -60,7 +60,10 @@ public interface CentralProcessor {
     ProcessorIdentifier getProcessorIdentifier();
 
     /**
-     * Maximum frequeny (in Hz), of the logical processors on this CPU.
+     * Maximum frequency (in Hz) of the logical processors on this CPU.
+     * <p>
+     * On Windows, this is the processor's rated frequency from {@code CallNtPowerInformation}, not its boost frequency.
+     * Values from {@link #getCurrentFreq()} can exceed it.
      *
      * @return The max frequency or -1 if unknown.
      */

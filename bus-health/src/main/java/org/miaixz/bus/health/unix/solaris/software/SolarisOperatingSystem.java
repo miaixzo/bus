@@ -57,6 +57,16 @@ import org.miaixz.bus.health.unix.solaris.driver.Who;
 public class SolarisOperatingSystem extends AbstractOperatingSystem {
 
     /**
+     * Queries the packages installed on this operating system.
+     *
+     * @return the installed applications
+     */
+    @Override
+    protected List<ApplicationInfo> queryInstalledApps() {
+        return SolarisInstalledApps.queryInstalledApps();
+    }
+
+    /**
      * This static field identifies if the kstat2 library (available in Solaris 11.4 or greater) can be loaded.
      */
     public static final boolean HAS_KSTAT2;
@@ -414,7 +424,6 @@ public class SolarisOperatingSystem extends AbstractOperatingSystem {
      */
     @Override
     public List<OSService> getServices() {
-        List<OSService> services = new ArrayList<>();
         // Get legacy RC service name possibilities
         List<String> legacySvcs = new ArrayList<>();
         File dir = new File("/etc/init.d");
@@ -425,7 +434,18 @@ public class SolarisOperatingSystem extends AbstractOperatingSystem {
             }
         }
         // Iterate service list
-        List<String> svcs = Executor.runNative("svcs -p");
+        return parseServices(Executor.runNative("svcs -p"), legacySvcs);
+    }
+
+    /**
+     * Associates each online SMF service with its first process, if any.
+     *
+     * @param svcs       the lines from {@code svcs -p}
+     * @param legacySvcs the names of legacy init scripts
+     * @return services reported by SMF
+     */
+    static List<OSService> parseServices(List<String> svcs, List<String> legacySvcs) {
+        List<OSService> services = new ArrayList<>();
         // -
         // Output:
         // STATE STIME FRMI
@@ -436,7 +456,21 @@ public class SolarisOperatingSystem extends AbstractOperatingSystem {
         // online 23:56:25 svc:/system/svc/restarter:default
         // 23:56:24 13 svc.startd
         // ...
+        String online = null;
+        int pid = Normal._0;
         for (String line : svcs) {
+            if (line.startsWith(Symbol.SPACE) || line.startsWith("\t")) {
+                String[] split = Pattern.SPACES_PATTERN.split(line.trim(), Normal._3);
+                if (online != null && pid == Normal._0 && split.length == Normal._3) {
+                    pid = Parsing.parseIntOrDefault(split[Normal._1], Normal._0);
+                }
+                continue;
+            }
+            if (online != null) {
+                services.add(new OSService(online, pid, OSService.State.RUNNING));
+                online = null;
+                pid = Normal._0;
+            }
             if (line.startsWith("online")) {
                 int delim = line.lastIndexOf(":/");
                 if (delim > 0) {
@@ -444,13 +478,7 @@ public class SolarisOperatingSystem extends AbstractOperatingSystem {
                     if (name.endsWith(":default")) {
                         name = name.substring(0, name.length() - 8);
                     }
-                    services.add(new OSService(name, 0, OSService.State.STOPPED));
-                }
-            } else if (line.startsWith(Symbol.SPACE)) {
-                String[] split = Pattern.SPACES_PATTERN.split(line.trim());
-                if (split.length == 3) {
-                    services.add(
-                            new OSService(split[2], Parsing.parseIntOrDefault(split[1], 0), OSService.State.RUNNING));
+                    online = name;
                 }
             } else if (line.startsWith("legacy_run")) {
                 for (String svc : legacySvcs) {
@@ -460,6 +488,9 @@ public class SolarisOperatingSystem extends AbstractOperatingSystem {
                     }
                 }
             }
+        }
+        if (online != null) {
+            services.add(new OSService(online, pid, OSService.State.RUNNING));
         }
         return services;
     }

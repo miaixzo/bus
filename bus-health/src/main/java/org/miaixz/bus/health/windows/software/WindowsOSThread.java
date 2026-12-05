@@ -39,6 +39,9 @@ import org.miaixz.bus.health.windows.driver.registry.ThreadPerformanceData.PerfC
 @ThreadSafe
 public class WindowsOSThread extends AbstractOSThread {
 
+    /** Operating-system instance supplying the cached thread counters, when available. */
+    private final WindowsOperatingSystem os;
+
     /**
      * The threadId value.
      */
@@ -98,7 +101,21 @@ public class WindowsOSThread extends AbstractOSThread {
      * @param pcb      the pcb
      */
     public WindowsOSThread(int pid, int tid, String procName, PerfCounterBlock pcb) {
+        this(null, pid, tid, procName, pcb);
+    }
+
+    /**
+     * Creates a thread that shares a performance snapshot with its operating system.
+     *
+     * @param os       The operating system supplying thread counters.
+     * @param pid      The owning process ID.
+     * @param tid      The thread ID.
+     * @param procName The owning process name.
+     * @param pcb      The initial performance counter block.
+     */
+    WindowsOSThread(WindowsOperatingSystem os, int pid, int tid, String procName, PerfCounterBlock pcb) {
         super(pid);
+        this.os = os;
         this.threadId = tid;
         updateAttributes(procName, pcb);
     }
@@ -212,9 +229,13 @@ public class WindowsOSThread extends AbstractOSThread {
     public boolean updateAttributes() {
         Set<Integer> pids = Collections.singleton(getOwningProcessId());
         String procName = this.name == null ? Normal.EMPTY : this.name.split(Symbol.SLASH)[0];
-        Map<Integer, ThreadPerformanceData.PerfCounterBlock> threads = ThreadPerformanceData
-                .buildThreadMapFromPerfCounters(pids, procName, getThreadId());
-        return updateAttributes(procName, threads == null ? null : threads.get(getThreadId()));
+        Map<Integer, PerfCounterBlock> threads = this.os == null
+                ? ThreadPerformanceData.buildThreadMapFromPerfCounters(pids, procName, getThreadId())
+                : this.os.getCachedThreadMap();
+        PerfCounterBlock block = threads == null ? null : threads.get(getThreadId());
+        return updateAttributes(
+                procName,
+                block != null && block.getOwningProcessID() == getOwningProcessId() ? block : null);
     }
 
     /**

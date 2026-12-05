@@ -21,7 +21,7 @@ package org.miaixz.bus.health.windows.hardware;
 
 import java.time.DateTimeException;
 import java.time.LocalDate;
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.List;
 
 import com.sun.jna.Memory;
@@ -152,37 +152,7 @@ public class WindowsPowerSource extends AbstractPowerSource {
      * @return A list of PowerSource objects representing batteries, etc.
      */
     public static List<PowerSource> getPowerSources() {
-        return Arrays.asList(getPowerSource("System Battery"));
-    }
-
-    /**
-     * Returns the power source.
-     *
-     * @param name the name
-     * @return the get power source result
-     */
-    private static WindowsPowerSource getPowerSource(String name) {
-        String psName = name;
-        String psDeviceName = Normal.UNKNOWN;
-        double psRemainingCapacityPercent = 1d;
-        double psTimeRemainingEstimated = -1d; // -1 = unknown, -2 = unlimited
-        double psTimeRemainingInstant = 0d;
-        int psPowerUsageRate = 0;
-        double psVoltage = -1d;
-        double psAmperage = 0d;
-        boolean psPowerOnLine = false;
-        boolean psCharging = false;
-        boolean psDischarging = false;
-        PowerSource.CapacityUnits psCapacityUnits = PowerSource.CapacityUnits.RELATIVE;
-        int psCurrentCapacity = 0;
-        int psMaxCapacity = 1;
-        int psDesignCapacity = 1;
-        int psCycleCount = -1;
-        String psChemistry = Normal.UNKNOWN;
-        LocalDate psManufactureDate = null;
-        String psManufacturer = Normal.UNKNOWN;
-        String psSerialNumber = Normal.UNKNOWN;
-        double psTemperature = 0d;
+        List<PowerSource> batteries = new ArrayList<>();
 
         // CallNtPowerInformation(SystemBatteryState) no longer returns accurate data
         // on newer Windows 11 builds, so source battery information from DeviceIoControl.
@@ -198,9 +168,8 @@ public class WindowsPowerSource extends AbstractPowerSource {
                 SetupApi.DIGCF_PRESENT | SetupApi.DIGCF_DEVICEINTERFACE);
         if (!WinBase.INVALID_HANDLE_VALUE.equals(hdev)) {
             try {
-                boolean batteryFound = false;
                 // Limit search to 100 batteries max
-                for (int idev = 0; !batteryFound && idev < 100; idev++) {
+                for (int idev = Normal._0; idev < Normal._100; idev++) {
                     try (Struct.CloseableSpDeviceInterfaceData did = new Struct.CloseableSpDeviceInterfaceData();
                             ByRef.CloseableIntByReference requiredSize = new ByRef.CloseableIntByReference();
                             ByRef.CloseableIntByReference dwWait = new ByRef.CloseableIntByReference();
@@ -274,7 +243,31 @@ public class WindowsPowerSource extends AbstractPowerSource {
                                                                     || 0 != (bi.Capabilities & BATTERY_IS_SHORT_TERM)) {
                                                                 continue;
                                                             }
-                                                            int maxCapacitySafe = 1;
+                                                            String psName = batteries.isEmpty() ? "System Battery"
+                                                                    : "System Battery "
+                                                                            + (batteries.size() + Normal._1);
+                                                            String psDeviceName = Normal.UNKNOWN;
+                                                            double psRemainingCapacityPercent = 1d;
+                                                            double psTimeRemainingEstimated = -1d; // -1 = unknown, -2 =
+                                                                                                   // unlimited
+                                                            double psTimeRemainingInstant = 0d;
+                                                            int psPowerUsageRate = 0;
+                                                            double psVoltage = -1d;
+                                                            double psAmperage = 0d;
+                                                            boolean psPowerOnLine = false;
+                                                            boolean psCharging = false;
+                                                            boolean psDischarging = false;
+                                                            PowerSource.CapacityUnits psCapacityUnits = PowerSource.CapacityUnits.RELATIVE;
+                                                            int psCurrentCapacity = 0;
+                                                            int psMaxCapacity = 1;
+                                                            int psDesignCapacity = 1;
+                                                            int psCycleCount = -1;
+                                                            String psChemistry = Normal.UNKNOWN;
+                                                            LocalDate psManufactureDate = null;
+                                                            String psManufacturer = Normal.UNKNOWN;
+                                                            String psSerialNumber = Normal.UNKNOWN;
+                                                            double psTemperature = 0d;
+                                                            int maxCapacitySafe = Normal._1;
                                                             if (0 != (bi.Capabilities & BATTERY_SYSTEM_BATTERY)
                                                                     && 0 == (bi.Capabilities & BATTERY_IS_SHORT_TERM)) {
                                                                 // Capabilities flags non-mWh units
@@ -423,8 +416,17 @@ public class WindowsPowerSource extends AbstractPowerSource {
                                                             if (psDischarging && psTimeRemainingInstant > 0) {
                                                                 psTimeRemainingEstimated = psTimeRemainingInstant;
                                                             }
-                                                            // Exit loop
-                                                            batteryFound = true;
+                                                            batteries.add(
+                                                                    new WindowsPowerSource(psName, psDeviceName,
+                                                                            psRemainingCapacityPercent,
+                                                                            psTimeRemainingEstimated,
+                                                                            psTimeRemainingInstant, psPowerUsageRate,
+                                                                            psVoltage, psAmperage, psPowerOnLine,
+                                                                            psCharging, psDischarging, psCapacityUnits,
+                                                                            psCurrentCapacity, psMaxCapacity,
+                                                                            psDesignCapacity, psCycleCount, psChemistry,
+                                                                            psManufactureDate, psManufacturer,
+                                                                            psSerialNumber, psTemperature));
                                                         }
                                                     }
                                                 }
@@ -445,10 +447,7 @@ public class WindowsPowerSource extends AbstractPowerSource {
             }
         }
 
-        return new WindowsPowerSource(psName, psDeviceName, psRemainingCapacityPercent, psTimeRemainingEstimated,
-                psTimeRemainingInstant, psPowerUsageRate, psVoltage, psAmperage, psPowerOnLine, psCharging,
-                psDischarging, psCapacityUnits, psCurrentCapacity, psMaxCapacity, psDesignCapacity, psCycleCount,
-                psChemistry, psManufactureDate, psManufacturer, psSerialNumber, psTemperature);
+        return batteries;
     }
 
     /**

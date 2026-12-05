@@ -330,6 +330,12 @@ final class FreeBsdCentralProcessor extends AbstractCentralProcessor {
     @Override
     protected Tuple initProcessorCounts() {
         List<CentralProcessor.LogicalProcessor> logProcs = parseTopology();
+        if (BsdSysctlKit.sysctl("vm.ndomains", Normal._1) > Normal._1) {
+            logProcs.replaceAll(
+                    cpu -> new CentralProcessor.LogicalProcessor(cpu.getProcessorNumber(),
+                            cpu.getPhysicalProcessorNumber(), cpu.getPhysicalPackageNumber(),
+                            BsdSysctlKit.sysctl("dev.cpu." + cpu.getProcessorNumber() + ".%domain", Normal._0)));
+        }
         // Force at least one processor
         if (logProcs.isEmpty()) {
             logProcs.add(new CentralProcessor.LogicalProcessor(0, 0, 0));

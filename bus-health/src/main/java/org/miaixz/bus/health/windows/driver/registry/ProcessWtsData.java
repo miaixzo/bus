@@ -103,10 +103,13 @@ public class ProcessWtsData {
             // extract the pointed-to pointer and create array
             Pointer pProcessInfo = ppProcessInfo.getValue();
             try {
-                final WTS_PROCESS_INFO_EX processInfoRef = new WTS_PROCESS_INFO_EX(pProcessInfo);
-                WTS_PROCESS_INFO_EX[] processInfo = (WTS_PROCESS_INFO_EX[]) processInfoRef.toArray(pCount.getValue());
-                for (WTS_PROCESS_INFO_EX info : processInfo) {
-                    if (pids == null || pids.contains(info.ProcessId)) {
+                int count = pCount.getValue();
+                long stride = count > Normal._0 ? new WTS_PROCESS_INFO_EX(pProcessInfo).size() : Normal._0;
+                for (int i = Normal._0; i < count; i++) {
+                    Pointer entry = pProcessInfo.share(i * stride);
+                    // ProcessId is the second DWORD; avoid reading the other fields for unrequested processes.
+                    if (pids == null || pids.contains(entry.getInt(Normal._4))) {
+                        WTS_PROCESS_INFO_EX info = new WTS_PROCESS_INFO_EX(entry);
                         wtsMap.put(
                                 info.ProcessId,
                                 new WtsInfo(info.pProcessName, Normal.EMPTY, info.NumberOfThreads,

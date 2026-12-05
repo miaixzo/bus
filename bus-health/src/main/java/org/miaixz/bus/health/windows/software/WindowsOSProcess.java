@@ -205,9 +205,9 @@ public class WindowsOSProcess extends AbstractOSProcess {
     private volatile long openFiles;
 
     /**
-     * The bitness value.
+     * Native path and bitness, queried only when first requested.
      */
-    private volatile int bitness;
+    private final SupplierX<Pair<String, Integer>> pathBitness = Memoizer.memoize(this::queryPathAndBitness);
 
     /**
      * The pageFaults value.
@@ -229,8 +229,6 @@ public class WindowsOSProcess extends AbstractOSProcess {
         super(pid);
         // Save a copy of OS creating this object for later use
         this.os = os;
-        // Initially set to match OS bitness. If 64 will check later for 32-bit process
-        this.bitness = os.getBitness();
         // Initialize thread counters
         this.tcb.set(threadMap);
         updateAttributes(processMap.get(pid), processWtsMap.get(pid));
@@ -284,7 +282,8 @@ public class WindowsOSProcess extends AbstractOSProcess {
      */
     @Override
     public String getPath() {
-        return this.path;
+        String nativePath = this.pathBitness.get().getLeft();
+        return nativePath.isEmpty() ? this.path : nativePath;
     }
 
     /**
@@ -524,7 +523,7 @@ public class WindowsOSProcess extends AbstractOSProcess {
      */
     @Override
     public int getBitness() {
-        return this.bitness;
+        return this.pathBitness.get().getRight();
     }
 
     /**
@@ -575,17 +574,31 @@ public class WindowsOSProcess extends AbstractOSProcess {
      */
     @Override
     public List<OSThread> getThreadDetails() {
-        Map<Integer, ThreadPerformanceData.PerfCounterBlock> threads = this.tcb.get();
-        if (threads == null) {
-            threads = queryMatchingThreads(Collections.singleton(this.getProcessID()));
-        }
-        if (threads == null) {
-            threads = Collections.emptyMap();
-        }
-        return threads.entrySet().stream().parallel()
-                .filter(entry -> entry.getValue().getOwningProcessID() == this.getProcessID())
-                .map(entry -> new WindowsOSThread(getProcessID(), entry.getKey(), this.name, entry.getValue()))
+        return queryThreadBlocks().entrySet().stream()
+                .filter(entry -> entry.getValue().getOwningProcessID() == getProcessID())
+                .map(entry -> new WindowsOSThread(this.os, getProcessID(), entry.getKey(), this.name, entry.getValue()))
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * Sums the context-switch counters of the threads currently owned by this process.
+     *
+     * @return the observed thread context switches
+     */
+    @Override
+    public long getContextSwitches() {
+        return queryThreadBlocks().values().stream().filter(thread -> thread.getOwningProcessID() == getProcessID())
+                .mapToLong(ThreadPerformanceData.PerfCounterBlock::getContextSwitches).sum();
+    }
+
+    /**
+     * Gets the current thread counters, refreshing them if the process snapshot did not include them.
+     *
+     * @return the counters keyed by thread ID
+     */
+    private Map<Integer, ThreadPerformanceData.PerfCounterBlock> queryThreadBlocks() {
+        Map<Integer, ThreadPerformanceData.PerfCounterBlock> threads = this.tcb.get();
+        return threads == null ? this.os.getCachedThreadMap() : threads;
     }
 
     /**
@@ -596,39 +609,15 @@ public class WindowsOSProcess extends AbstractOSProcess {
     @Override
     public boolean updateAttributes() {
         Set<Integer> pids = Collections.singleton(this.getProcessID());
-        // Get data from the registry if possible
-        Map<Integer, ProcessPerformanceData.PerfCounterBlock> pcb = ProcessPerformanceData
-                .buildProcessMapFromRegistry(pids);
-        // otherwise performance counters with WMI backup
-        if (pcb == null || pcb.isEmpty()) {
-            pcb = ProcessPerformanceData.buildProcessMapFromPerfCounters(pids);
-        }
-        ProcessPerformanceData.PerfCounterBlock perfCounterBlock = pcb == null ? null : pcb.get(this.getProcessID());
-        if (USE_PROCSTATE_SUSPENDED) {
-            if (perfCounterBlock != null) {
-                this.name = perfCounterBlock.getName();
-            }
-            this.tcb.set(queryMatchingThreads(pids));
-        }
         Map<Integer, WtsInfo> wts = ProcessWtsData.queryProcessWtsMap(pids);
-        return updateAttributes(perfCounterBlock, wts == null ? null : wts.get(this.getProcessID()));
-    }
-
-    /**
-     * Queries the matching threads.
-     *
-     * @param pids the pids
-     * @return the query matching threads result
-     */
-    private Map<Integer, ThreadPerformanceData.PerfCounterBlock> queryMatchingThreads(Set<Integer> pids) {
-        // fetch from registry
-        Map<Integer, ThreadPerformanceData.PerfCounterBlock> threads = ThreadPerformanceData
-                .buildThreadMapFromRegistry(pids);
-        // otherwise performance counters with WMI backup
-        if (threads == null || threads.isEmpty()) {
-            threads = ThreadPerformanceData.buildThreadMapFromPerfCounters(pids, this.getName(), -1);
+        WtsInfo info = wts == null ? null : wts.get(getProcessID());
+        // WTS is queried live; the cached counters may still contain a process that has exited.
+        ProcessPerformanceData.PerfCounterBlock perfCounterBlock = info == null ? null
+                : this.os.getCachedProcessMap().get(getProcessID());
+        if (USE_PROCSTATE_SUSPENDED) {
+            this.tcb.set(this.os.getCachedThreadMap());
         }
-        return threads;
+        return updateAttributes(perfCounterBlock, info);
     }
 
     /**
@@ -815,22 +804,31 @@ public class WindowsOSProcess extends AbstractOSProcess {
             }
         }
 
-        // Get a handle to the process for various extended info. Only gets
-        // current user unless running as administrator
+        return !this.state.equals(OSProcess.State.INVALID);
+    }
+
+    /**
+     * Opens a process handle to determine its executable path and whether it is running under WOW64.
+     *
+     * @return The native path when available and the process bitness.
+     */
+    private Pair<String, Integer> queryPathAndBitness() {
+        int bitness = this.os.getBitness();
+        String nativePath = Normal.EMPTY;
         final HANDLE pHandle = Kernel32.INSTANCE.OpenProcess(WinNT.PROCESS_QUERY_INFORMATION, false, getProcessID());
         if (pHandle != null) {
             try {
                 // Test for 32-bit process on 64-bit windows
-                if (IS_VISTA_OR_GREATER && this.bitness == 64) {
+                if (IS_VISTA_OR_GREATER && bitness == Normal._64) {
                     try (ByRef.CloseableIntByReference wow64 = new ByRef.CloseableIntByReference()) {
                         if (Kernel32.INSTANCE.IsWow64Process(pHandle, wow64) && wow64.getValue() > 0) {
-                            this.bitness = 32;
+                            bitness = Normal._32;
                         }
                     }
                 }
                 try { // EXECUTABLEPATH
                     if (IS_WINDOWS7_OR_GREATER) {
-                        this.path = Kernel32Util.QueryFullProcessImageName(pHandle, 0);
+                        nativePath = Kernel32Util.QueryFullProcessImageName(pHandle, Normal._0);
                     }
                 } catch (Win32Exception e) {
                     // Best-effort path lookup; leave process state and path untouched on failure.
@@ -840,7 +838,7 @@ public class WindowsOSProcess extends AbstractOSProcess {
             }
         }
 
-        return !this.state.equals(OSProcess.State.INVALID);
+        return Pair.of(nativePath, bitness);
     }
 
     /**

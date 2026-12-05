@@ -26,6 +26,7 @@ import java.util.stream.Collectors;
 import com.sun.jna.Native;
 import com.sun.jna.platform.win32.COM.WbemcliUtil.WmiResult;
 import com.sun.jna.platform.win32.Kernel32;
+import com.sun.jna.platform.win32.Psapi;
 import com.sun.jna.platform.win32.WinBase;
 import com.sun.jna.platform.win32.WinNT;
 
@@ -34,13 +35,13 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.health.Parsing;
 import org.miaixz.bus.health.builtin.jna.ByRef;
+import org.miaixz.bus.health.builtin.jna.Struct;
 import org.miaixz.bus.health.builtin.software.OSFileStore;
 import org.miaixz.bus.health.builtin.software.common.AbstractFileSystem;
 import org.miaixz.bus.health.windows.WmiKit;
-import org.miaixz.bus.health.windows.driver.perfmon.ProcessInformation;
-import org.miaixz.bus.health.windows.driver.perfmon.ProcessInformation.HandleCountProperty;
 import org.miaixz.bus.health.windows.driver.wmi.Win32LogicalDisk;
 import org.miaixz.bus.health.windows.driver.wmi.Win32LogicalDisk.LogicalDiskProperty;
+import org.miaixz.bus.logger.Logger;
 
 /**
  * The Windows File System contains {@link OSFileStore}s which are a storage pool, device, partition, volume, concrete
@@ -155,7 +156,7 @@ public class WindowsFileSystem extends AbstractFileSystem {
     /**
      * The OPTIONS_MAP constant.
      */
-    private static final Map<Integer, String> OPTIONS_MAP = new HashMap<>();
+    private static final Map<Integer, String> OPTIONS_MAP = new LinkedHashMap<>();
 
     static {
         OPTIONS_MAP.put(FILE_CASE_PRESERVED_NAMES, "casepn");
@@ -393,7 +394,17 @@ public class WindowsFileSystem extends AbstractFileSystem {
      */
     @Override
     public long getOpenFileDescriptors() {
-        return ProcessInformation.queryHandles().getOrDefault(HandleCountProperty.HANDLECOUNT, 0L);
+        try (Struct.CloseablePerformanceInformation info = new Struct.CloseablePerformanceInformation()) {
+            if (!Psapi.INSTANCE.GetPerformanceInfo(info, info.size())) {
+                Logger.error(
+                        false,
+                        "Health",
+                        "Failed to get Performance Info. Error code: {}",
+                        Kernel32.INSTANCE.GetLastError());
+                return 0L;
+            }
+            return Integer.toUnsignedLong(info.HandleCount.intValue());
+        }
     }
 
     /**

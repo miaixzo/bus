@@ -23,8 +23,12 @@ import java.net.InetAddress;
 import java.net.NetworkInterface;
 import java.net.UnknownHostException;
 import java.util.*;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
-import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.center.regex.Pattern;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
@@ -51,8 +55,13 @@ public abstract class AbstractNetworkParams implements NetworkParams {
     /**
      * Memoized local host lookup.
      */
-    private final SupplierX<InetAddress> localHost = Memoizer
-            .memoize(this::queryLocalHost, Memoizer.defaultExpiration());
+    private final BoundedLookup<InetAddress> localHost = new BoundedLookup<>("bus-health-hostname");
+
+    /** Canonical name lookup with a resolved address. */
+    private final BoundedLookup<String> canonicalName = new BoundedLookup<>("bus-health-canonical-name");
+
+    /** Independent lookup for platforms that can resolve the name without a local address. */
+    private final BoundedLookup<String> canonicalNameWithoutHost = new BoundedLookup<>("bus-health-canonical-name");
 
     /**
      * Constructs a new AbstractNetworkParams instance.
@@ -130,8 +139,42 @@ public abstract class AbstractNetworkParams implements NetworkParams {
      */
     @Override
     public String getDomainName() {
-        InetAddress addr = this.localHost.get();
-        return addr == null ? Normal.EMPTY : addr.getCanonicalHostName();
+        int timeout = lookupTimeoutMillis();
+        long ttl = lookupCacheNanos();
+        InetAddress addr = this.localHost.get(this::queryLocalHost, timeout, ttl);
+        return Parsing.getStringValueOrEmpty(
+                addr == null
+                        ? this.canonicalNameWithoutHost
+                                .get(() -> queryCanonicalName(null), timeout, Math.max(ttl, Normal._0))
+                        : this.canonicalName.get(() -> queryCanonicalName(addr), timeout, ttl));
+    }
+
+    /**
+     * Resolves the canonical name on the bounded lookup thread.
+     *
+     * @param localAddress The local address, or {@code null} when it could not be resolved.
+     * @return The resolved name, or {@code null}.
+     */
+    protected String queryCanonicalName(InetAddress localAddress) {
+        return localAddress == null ? null : localAddress.getCanonicalHostName();
+    }
+
+    /**
+     * Returns the maximum wait for an individual name lookup.
+     *
+     * @return The timeout in milliseconds.
+     */
+    protected int lookupTimeoutMillis() {
+        return Math.max(Normal._0, Builder.get(Builder._HOSTNAME_LOOKUP_TIMEOUT, Normal._500));
+    }
+
+    /**
+     * Returns the lifetime of a cached lookup result.
+     *
+     * @return The lifetime in nanoseconds, or a negative value to keep completed results.
+     */
+    protected long lookupCacheNanos() {
+        return Memoizer.defaultExpiration();
     }
 
     /**
@@ -141,7 +184,7 @@ public abstract class AbstractNetworkParams implements NetworkParams {
      */
     @Override
     public String getHostName() {
-        InetAddress addr = this.localHost.get();
+        InetAddress addr = this.localHost.get(this::queryLocalHost, lookupTimeoutMillis(), lookupCacheNanos());
         if (addr == null) {
             return Normal.EMPTY;
         }
@@ -165,6 +208,98 @@ public abstract class AbstractNetworkParams implements NetworkParams {
             Logger.debug(false, "Health", "Unknown host exception when getting address of local host", e);
             return null;
         }
+    }
+
+    /**
+     * Shares one in-flight resolver call and caches its outcome without blocking callers indefinitely.
+     *
+     * @param <T> The lookup result type.
+     */
+    private static final class BoundedLookup<T> {
+
+        /** Name of the daemon thread used for resolver calls. */
+        private final String threadName;
+        /** In-flight resolver call, guarded by this instance. */
+        private FutureTask<T> pending;
+        /** Last cached answer, guarded by this instance. */
+        private T result;
+        /** Expiration timestamp of the last answer, guarded by this instance. */
+        private long expiresAt;
+        /** Whether the cache has an answer, including {@code null}. */
+        private boolean cached;
+        /** Whether the completed answer is cached indefinitely. */
+        private boolean keepForever;
+
+        /**
+         * Creates a lookup with its own resolver thread.
+         *
+         * @param threadName The name for resolver threads.
+         */
+        private BoundedLookup(String threadName) {
+            this.threadName = threadName;
+        }
+
+        /**
+         * Gets the cached result or waits up to the configured deadline for the resolver.
+         *
+         * @param lookup  The resolver to start when no lookup is in flight.
+         * @param timeout The longest wait in milliseconds.
+         * @param ttl     The cache lifetime in nanoseconds.
+         * @return The result, or {@code null} on failure or timeout.
+         */
+        private T get(Callable<T> lookup, int timeout, long ttl) {
+            FutureTask<T> task;
+            synchronized (this) {
+                if (cached && (keepForever || System.nanoTime() - expiresAt < Normal._0)) {
+                    return result;
+                }
+                if (pending == null) {
+                    pending = new FutureTask<>(lookup);
+                    Thread thread = new Thread(pending, threadName);
+                    thread.setDaemon(true);
+                    thread.start();
+                }
+                task = pending;
+            }
+            T value = null;
+            boolean finished = true;
+            try {
+                value = task.get(timeout, TimeUnit.MILLISECONDS);
+            } catch (TimeoutException e) {
+                finished = false;
+                Logger.debug(false, "Health", "Name lookup did not finish within {} ms", timeout);
+            } catch (ExecutionException e) {
+                Logger.debug(false, "Health", "Name lookup failed", e);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return null;
+            }
+            synchronized (this) {
+                if (pending != task) {
+                    return finished ? value : result;
+                }
+                if (!finished && task.isDone()) {
+                    try {
+                        value = task.get();
+                    } catch (ExecutionException e) {
+                        Logger.debug(false, "Health", "Name lookup failed", e);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        return null;
+                    }
+                    finished = true;
+                }
+                if (finished) {
+                    pending = null;
+                }
+                result = value;
+                cached = true;
+                keepForever = finished && ttl < Normal._0;
+                expiresAt = System.nanoTime() + Math.max(ttl, Normal._0);
+                return value;
+            }
+        }
+
     }
 
     /**

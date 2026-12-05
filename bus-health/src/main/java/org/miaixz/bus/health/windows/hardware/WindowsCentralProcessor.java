@@ -228,13 +228,15 @@ final class WindowsCentralProcessor extends AbstractCentralProcessor {
         String cpuModel = Normal.EMPTY;
         String cpuStepping = Normal.EMPTY;
         long cpuVendorFreq = 0L;
+        String cpuRegistryPath = Normal.EMPTY;
+        long midr = 0L;
         String processorID;
         boolean cpu64bit = false;
 
         final String cpuRegistryRoot = "HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\";
         String[] processorIds = registryGetKeys(cpuRegistryRoot);
         if (processorIds.length > 0) {
-            String cpuRegistryPath = cpuRegistryRoot + processorIds[0];
+            cpuRegistryPath = cpuRegistryRoot + processorIds[0];
             cpuVendor = registryGetString(cpuRegistryPath, "VendorIdentifier");
             cpuName = registryGetString(cpuRegistryPath, "ProcessorNameString");
             cpuIdentifier = registryGetString(cpuRegistryPath, "Identifier");
@@ -248,6 +250,13 @@ final class WindowsCentralProcessor extends AbstractCentralProcessor {
         try (Struct.CloseableSystemInfo sysinfo = new Struct.CloseableSystemInfo()) {
             Kernel32.INSTANCE.GetNativeSystemInfo(sysinfo);
             int processorArchitecture = sysinfo.processorArchitecture.pi.wProcessorArchitecture.intValue();
+            if (processorArchitecture == Normal._12 && !cpuRegistryPath.isEmpty()) {
+                midr = queryArmMidr(cpuRegistryPath);
+                if (cpuStepping.isEmpty()) {
+                    cpuStepping = midr == 0L ? parseIdentifier(cpuIdentifier, "Revision")
+                            : String.format(Locale.ROOT, "r%dp%d", (midr >>> Normal._20) & 0xf, midr & 0xf);
+                }
+            }
             if (processorArchitecture == 9 // PROCESSOR_ARCHITECTURE_AMD64
                     || processorArchitecture == 12 // PROCESSOR_ARCHITECTURE_ARM64
                     || processorArchitecture == 6) { // PROCESSOR_ARCHITECTURE_IA64
@@ -258,14 +267,40 @@ final class WindowsCentralProcessor extends AbstractCentralProcessor {
         if (processorId.getResultCount() > 0) {
             processorID = WmiKit.getString(processorId, ProcessorIdProperty.PROCESSORID, 0);
         } else {
-            processorID = createProcessorID(
-                    cpuStepping,
-                    cpuModel,
-                    cpuFamily,
-                    cpu64bit ? new String[] { "ia64" } : Normal.EMPTY_STRING_ARRAY);
+            processorID = Normal.EMPTY;
         }
+        if (processorID.isEmpty() || processorID.chars().allMatch(c -> c == Symbol.C_ZERO)) {
+            if (midr != 0L) {
+                processorID = String.format(Locale.ROOT, "%08X00000000", midr & 0xffff_ffffL);
+            } else {
+                processorID = createProcessorID(
+                        cpuStepping,
+                        cpuModel,
+                        cpuFamily,
+                        cpu64bit ? new String[] { "ia64" } : Normal.EMPTY_STRING_ARRAY);
+            }
+        }
+        String architecture = ((midr >>> Normal._24) & 0xff) == 0x41
+                ? Builder.readProperties(Builder._ARCHITECTURE_PROPERTIES).getProperty(
+                        String.format(Locale.ROOT, "arm.0x%03x", (midr >>> Normal._4) & 0xfff))
+                : null;
         return new CentralProcessor.ProcessorIdentifier(cpuVendor, cpuName, cpuFamily, cpuModel, cpuStepping,
-                processorID, cpu64bit, cpuVendorFreq);
+                processorID, cpu64bit, cpuVendorFreq, architecture);
+    }
+
+    /**
+     * Reads the ARM Main ID Register recorded by Windows.
+     *
+     * @param path the processor registry key
+     * @return the register value, or zero if not published
+     */
+    private static long queryArmMidr(String path) {
+        try {
+            return Advapi32Util.registryGetLongValue(WinReg.HKEY_LOCAL_MACHINE, path, "CP 4000");
+        } catch (Win32Exception e) {
+            Logger.debug(false, "Health", "Failed to read registry QWORD {} in {}", "CP 4000", path, e);
+            return 0L;
+        }
     }
 
     /**
@@ -459,6 +494,8 @@ final class WindowsCentralProcessor extends AbstractCentralProcessor {
             return freqs;
         }
         for (int i = 0; i < freqs.length; i++) {
+            // CallNtPowerInformation writes through a raw pointer; read each structure back into Java.
+            ppiArray[i].read();
             if (fieldIndex == 1) { // Max
                 freqs[i] = ppiArray[i].maxMhz * 1_000_000L;
             } else if (fieldIndex == 2) { // Current

@@ -22,14 +22,15 @@ package org.miaixz.bus.health.mac.software;
 import java.io.File;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
-import org.miaixz.bus.core.center.function.SupplierX;
+import org.miaixz.bus.core.center.regex.Pattern;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.health.Builder;
 import org.miaixz.bus.health.Executor;
-import org.miaixz.bus.health.Memoizer;
 import org.miaixz.bus.health.Parsing;
 import org.miaixz.bus.health.builtin.software.ApplicationInfo;
 import org.miaixz.bus.health.builtin.software.OSProcess;
@@ -76,12 +77,6 @@ public abstract class MacOperatingSystem extends AbstractOperatingSystem {
      * The minor value.
      */
     protected final int minor;
-
-    /**
-     * The installedAppsSupplier value.
-     */
-    private final SupplierX<List<ApplicationInfo>> installedAppsSupplier = Memoizer
-            .memoize(MacInstalledApps::queryInstalledApps, Memoizer.installedAppsExpiration());
 
     /**
      * Creates a new MacOperatingSystem instance.
@@ -170,9 +165,9 @@ public abstract class MacOperatingSystem extends AbstractOperatingSystem {
      */
     @Override
     public List<OSProcess> queryChildProcesses(int parentPid) {
-        List<OSProcess> allProcs = queryAllProcesses();
-        Set<Integer> descendantPids = getChildrenOrDescendants(allProcs, parentPid, false);
-        return allProcs.stream().filter(p -> descendantPids.contains(p.getProcessID())).collect(Collectors.toList());
+        List<OSProcess> candidates = queryProcesses(
+                IntStream.concat(IntStream.of(parentPid), Arrays.stream(queryChildPids(parentPid))));
+        return keepProcessTree(candidates, parentPid, false);
     }
 
     /**
@@ -183,9 +178,57 @@ public abstract class MacOperatingSystem extends AbstractOperatingSystem {
      */
     @Override
     public List<OSProcess> queryDescendantProcesses(int parentPid) {
-        List<OSProcess> allProcs = queryAllProcesses();
-        Set<Integer> descendantPids = getChildrenOrDescendants(allProcs, parentPid, true);
-        return allProcs.stream().filter(p -> descendantPids.contains(p.getProcessID())).collect(Collectors.toList());
+        Set<Integer> pids = new LinkedHashSet<>();
+        Deque<Integer> pending = new ArrayDeque<>();
+        pending.add(parentPid);
+        pids.add(parentPid);
+        for (int count = Normal._0; !pending.isEmpty(); count++) {
+            // Each native child listing walks the kernel's process list.
+            if (count >= Normal._64) {
+                return keepProcessTree(queryAllProcesses(), parentPid, true);
+            }
+            for (int pid : queryChildPids(pending.removeFirst())) {
+                if (pids.add(pid)) {
+                    pending.addLast(pid);
+                }
+            }
+        }
+        return keepProcessTree(queryProcesses(pids.stream().mapToInt(Integer::intValue)), parentPid, true);
+    }
+
+    /**
+     * Lists candidate children of a process. Backends without a native listing filter the full process list.
+     *
+     * @param parentPid The parent process ID.
+     * @return The process IDs to inspect.
+     */
+    protected int[] queryChildPids(int parentPid) {
+        return queryAllProcesses().stream().filter(p -> p.getParentProcessID() == parentPid)
+                .mapToInt(OSProcess::getProcessID).toArray();
+    }
+
+    /**
+     * Reads process records for a set of candidate IDs.
+     *
+     * @param pids The candidate process IDs.
+     * @return The available process records.
+     */
+    protected List<OSProcess> queryProcesses(IntStream pids) {
+        return pids.distinct().parallel().mapToObj(this::getProcess).filter(Objects::nonNull)
+                .filter(ProcessFiltering.VALID_PROCESS).collect(Collectors.toList());
+    }
+
+    /**
+     * Verifies parent relationships against the current process records.
+     *
+     * @param candidates  The process records to inspect.
+     * @param parentPid   The root process.
+     * @param descendants Whether to include all descendants.
+     * @return Processes whose current IDs place them in the tree.
+     */
+    private static List<OSProcess> keepProcessTree(List<OSProcess> candidates, int parentPid, boolean descendants) {
+        Set<Integer> matches = getChildrenOrDescendants(candidates, parentPid, descendants);
+        return candidates.stream().filter(p -> matches.contains(p.getProcessID())).collect(Collectors.toList());
     }
 
     /**
@@ -211,7 +254,7 @@ public abstract class MacOperatingSystem extends AbstractOperatingSystem {
     public OSThread getCurrentThread() {
         // Get oldest thread
         return getCurrentProcess().getThreadDetails().stream().sorted(Comparator.comparingLong(OSThread::getStartTime))
-                .findFirst().orElse(new MacOSThread(getProcessId()));
+                .findFirst().orElseGet(() -> new MacOSThread(getProcessId()));
     }
 
     /**
@@ -231,44 +274,93 @@ public abstract class MacOperatingSystem extends AbstractOperatingSystem {
      */
     @Override
     public List<OSService> getServices() {
-        // Get running services
+        // Jobs launchd has loaded, with a pid when running: the system domain, then the current user's
+        Map<String, OSService> services = new LinkedHashMap<>();
+        for (OSService s : parseLaunchctlPrint(Executor.runNative("launchctl print system"))) {
+            services.putIfAbsent(s.getName(), s);
+        }
+        for (OSService s : parseLaunchctlList(Executor.runNative("launchctl list"))) {
+            services.putIfAbsent(s.getName(), s);
+        }
+        if (services.isEmpty()) {
+            // launchctl unavailable: fall back to launchd's children, named by process
+            for (OSProcess p : getChildProcesses(1, ProcessFiltering.ALL_PROCESSES, ProcessSorting.PID_ASC, 0)) {
+                services.putIfAbsent(
+                        p.getName(),
+                        new OSService(p.getName(), p.getProcessID(), OSService.State.RUNNING));
+            }
+        }
+        // Installed jobs launchd has not loaded, named by their plist
+        String home = System.getProperty("user.home", Normal.EMPTY);
+        for (String dir : Arrays.asList(
+                SYSTEM_LIBRARY_LAUNCH_AGENTS,
+                SYSTEM_LIBRARY_LAUNCH_DAEMONS,
+                "/Library/LaunchAgents",
+                "/Library/LaunchDaemons",
+                home.isEmpty() ? SYSTEM_LIBRARY_LAUNCH_AGENTS : home + "/Library/LaunchAgents")) {
+            File[] plists = new File(dir).listFiles((f, name) -> name.toLowerCase(Locale.ROOT).endsWith(".plist"));
+            if (plists != null) {
+                for (File f : plists) {
+                    String label = f.getName().substring(0, f.getName().length() - 6);
+                    services.putIfAbsent(label, new OSService(label, 0, OSService.State.STOPPED));
+                }
+            }
+        }
+        return new ArrayList<>(services.values());
+    }
+
+    /**
+     * Parses the services block of {@code launchctl print <domain>}, whose rows are a pid (0 when not running), the
+     * last exit status, and the job label.
+     *
+     * @param lines the command output
+     * @return the loaded jobs
+     */
+    static List<OSService> parseLaunchctlPrint(List<String> lines) {
         List<OSService> services = new ArrayList<>();
-        Set<String> running = new HashSet<>();
-        for (OSProcess p : getChildProcesses(1, ProcessFiltering.ALL_PROCESSES, ProcessSorting.PID_ASC, 0)) {
-            OSService s = new OSService(p.getName(), p.getProcessID(), OSService.State.RUNNING);
-            services.add(s);
-            running.add(p.getName());
-        }
-        // Get Directories for stopped services
-        ArrayList<File> files = new ArrayList<>();
-        File[] listFiles;
-        File dir = new File(SYSTEM_LIBRARY_LAUNCH_AGENTS);
-        if (dir.exists() && dir.isDirectory()) {
-            if ((listFiles = dir.listFiles((f, name) -> StringKit.toLowerCase(name).endsWith(".plist"))) != null) {
-                files.addAll(Arrays.asList(listFiles));
-            }
-        } else {
-            Logger.error(false, "Health", "Directory: /System/Library/LaunchAgents does not exist");
-        }
-        dir = new File(SYSTEM_LIBRARY_LAUNCH_DAEMONS);
-        if (dir.exists() && dir.isDirectory()) {
-            if ((listFiles = dir.listFiles((f, name) -> StringKit.toLowerCase(name).endsWith(".plist"))) != null) {
-                files.addAll(Arrays.asList(listFiles));
-            }
-        } else {
-            Logger.error(false, "Health", "Directory: /System/Library/LaunchDaemons does not exist");
-        }
-        for (File f : files) {
-            // remove .plist extension
-            String name = f.getName().substring(0, f.getName().length() - 6);
-            int index = name.lastIndexOf(Symbol.C_DOT);
-            String shortName = (index < 0 || index > name.length() - 2) ? name : name.substring(index + 1);
-            if (!running.contains(name) && !running.contains(shortName)) {
-                OSService s = new OSService(name, 0, OSService.State.STOPPED);
-                services.add(s);
+        boolean inServices = false;
+        for (String line : lines) {
+            String trimmed = line.trim();
+            if (!inServices) {
+                inServices = "services = {".equals(trimmed);
+            } else if ("}".equals(trimmed)) {
+                break;
+            } else {
+                addLaunchdJob(services, Pattern.SPACES_PATTERN.split(trimmed));
             }
         }
         return services;
+    }
+
+    /**
+     * Parses {@code launchctl list}, whose rows are a pid ({@code -} when not running), the last exit status, and the
+     * job label, after a header row.
+     *
+     * @param lines the command output
+     * @return the loaded jobs
+     */
+    static List<OSService> parseLaunchctlList(List<String> lines) {
+        List<OSService> services = new ArrayList<>();
+        for (String line : lines) {
+            addLaunchdJob(services, Pattern.SPACES_PATTERN.split(line.trim()));
+        }
+        return services;
+    }
+
+    /**
+     * Adds a valid launchd job row to the service list.
+     *
+     * @param services the destination list
+     * @param row      the fields from launchctl
+     */
+    private static void addLaunchdJob(List<OSService> services, String[] row) {
+        // Skip the header and the per-instance jobs launchd creates for each GUI application
+        if (row.length != 3 || "Label".equals(row[2]) || row[2].startsWith("application.")) {
+            return;
+        }
+        int pid = Parsing.parseIntOrDefault(row[0], 0);
+        services.add(
+                new OSService(row[2], Math.max(pid, 0), pid > 0 ? OSService.State.RUNNING : OSService.State.STOPPED));
     }
 
     /**
@@ -277,8 +369,8 @@ public abstract class MacOperatingSystem extends AbstractOperatingSystem {
      * @return the get installed applications result
      */
     @Override
-    public List<ApplicationInfo> getInstalledApplications() {
-        return installedAppsSupplier.get();
+    protected List<ApplicationInfo> queryInstalledApps() {
+        return MacInstalledApps.queryInstalledApps();
     }
 
 }

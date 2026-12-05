@@ -24,6 +24,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.util.stream.LongStream;
 import java.util.stream.Stream;
@@ -34,6 +35,7 @@ import com.sun.jna.platform.linux.Udev.UdevDevice;
 import com.sun.jna.platform.linux.Udev.UdevEnumerate;
 import com.sun.jna.platform.linux.Udev.UdevListEntry;
 
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.center.regex.Pattern;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
@@ -43,6 +45,7 @@ import org.miaixz.bus.core.xyz.ObjectKit;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.health.Builder;
 import org.miaixz.bus.health.Executor;
+import org.miaixz.bus.health.Memoizer;
 import org.miaixz.bus.health.Parsing;
 import org.miaixz.bus.health.Platform;
 import org.miaixz.bus.health.builtin.hardware.CentralProcessor;
@@ -64,6 +67,22 @@ import org.miaixz.bus.logger.Logger;
  */
 @ThreadSafe
 final class LinuxCentralProcessor extends AbstractCentralProcessor {
+
+    /** One snapshot of system and per-CPU counters shared by the proc stat accessors. */
+    private final SupplierX<List<String>> procStat = Memoizer
+            .memoize(() -> Builder.readFile(ProcPath.STAT), Memoizer.defaultExpiration());
+
+    /** Cached sysfs CPU paths, retried when udev returns no devices. */
+    private static final SupplierX<List<String>> CPU_FREQ_PATHS = Memoizer.memoizeOnceValid(
+            LinuxCentralProcessor::queryCpuFrequencyPaths,
+            paths -> !paths.isEmpty(),
+            Memoizer.defaultExpiration());
+
+    /** Rated capacity, retried at most once per minute until available. */
+    private static final SupplierX<Long> LSHW_CAPACITY = Memoizer.memoizeOnceValid(
+            Lshw::queryCpuCapacity,
+            capacity -> capacity > Normal._0,
+            TimeUnit.MINUTES.toNanos(Normal._1));
 
     /**
      * Prefix used by s390 cache records in {@code /proc/cpuinfo}.
@@ -646,10 +665,10 @@ final class LinuxCentralProcessor extends AbstractCentralProcessor {
     @Override
     public long[] querySystemCpuLoadTicks() {
         // convert the Linux Jiffies to Milliseconds.
-        long[] ticks = CpuStat.getSystemCpuLoadTicks();
+        long[] ticks = CpuStat.parseSystemCpuLoadTicks(procStat.get());
         // In rare cases, /proc/stat reading fails. If so, try again.
         if (LongStream.of(ticks).sum() == 0) {
-            ticks = CpuStat.getSystemCpuLoadTicks();
+            ticks = CpuStat.parseSystemCpuLoadTicks(Builder.readFile(ProcPath.STAT));
         }
         long hz = LinuxOperatingSystem.getHz();
         for (int i = 0; i < ticks.length; i++) {
@@ -679,6 +698,7 @@ final class LinuxCentralProcessor extends AbstractCentralProcessor {
         String s390Ident = Normal.EMPTY;
         String s390Machine = Normal.EMPTY;
         String armArchitecture = Normal.EMPTY;
+        String armPart = Normal.EMPTY;
         String[] flags = Normal.EMPTY_STRING_ARRAY;
         List<String> cpuInfo = Builder.readFile(ProcPath.CPUINFO);
         for (String line : cpuInfo) {
@@ -758,8 +778,11 @@ final class LinuxCentralProcessor extends AbstractCentralProcessor {
                     break;
 
                 case "model":
-                case "cpu part":
                     cpuModel = splitLine[1];
+                    break;
+
+                case "cpu part":
+                    armPart = splitLine[Normal._1];
                     break;
 
                 case "cpu family":
@@ -770,9 +793,16 @@ final class LinuxCentralProcessor extends AbstractCentralProcessor {
                     cpuFreq = Parsing.parseHertz(splitLine[1]);
                     break;
 
+                case "cpu mhz static":
+                    cpuFreq = Parsing.parseHertz(splitLine[Normal._1].trim() + " MHz");
+                    break;
+
                 default:
                     // Do nothing
             }
+        }
+        if (!armPart.isEmpty()) {
+            cpuModel = armPart;
         }
         String s390ProcessorId = Normal.EMPTY;
         if (cpuVendor.startsWith("IBM/S390") && !s390Machine.isEmpty()) {
@@ -785,17 +815,22 @@ final class LinuxCentralProcessor extends AbstractCentralProcessor {
             }
         }
         if (cpuName.isEmpty()) {
-            cpuName = Builder.getStringFromFile(ProcPath.MODEL).trim();
+            String core = "0x41".equalsIgnoreCase(cpuVendor) ? Builder.readProperties(Builder._ARCHITECTURE_PROPERTIES)
+                    .getProperty(String.format(Locale.ROOT, "arm.0x%03x", Parsing.hexStringToInt(cpuModel, -1))) : null;
+            cpuName = core == null ? Builder.getStringFromFile(ProcPath.MODEL).trim() : core;
         }
         if (cpuName.contains("Hz")) {
             // if Name contains CPU vendor frequency, ignore cpuinfo and use it
             cpuFreq = -1L;
         } else {
             // Try lshw and use it in preference to cpuinfo
-            long cpuCapacity = Lshw.queryCpuCapacity();
+            long cpuCapacity = LSHW_CAPACITY.get();
             if (cpuCapacity > cpuFreq) {
                 cpuFreq = cpuCapacity;
             }
+        }
+        if (cpuFreq <= Normal._0 && !cpuName.contains("Hz") && cpuVendor.startsWith("0x")) {
+            cpuFreq = queryArmVendorFreq(SysPath.CPU + "cpufreq");
         }
         if (cpuStepping.isEmpty()) {
             cpuStepping = armStepping.toString();
@@ -808,19 +843,20 @@ final class LinuxCentralProcessor extends AbstractCentralProcessor {
         if (cpuVendor.startsWith("0x") || cpuModel.isEmpty() || cpuName.isEmpty()) {
             List<String> lscpu = Executor.runNative("lscpu");
             for (String line : lscpu) {
-                if (line.startsWith("Architecture:") && cpuVendor.startsWith("0x")) {
-                    cpuVendor = line.replace("Architecture:", Normal.EMPTY).trim();
-                } else if (line.startsWith("Vendor ID:")) {
+                if (line.startsWith("Vendor ID:") && !cpuVendor.startsWith("0x")) {
                     cpuVendor = line.replace("Vendor ID:", Normal.EMPTY).trim();
                 } else if (line.startsWith("Model name:")) {
                     String modelName = line.replace("Model name:", Normal.EMPTY).trim();
+                    if (Symbol.MINUS.equals(modelName)) {
+                        continue;
+                    }
                     cpuModel = cpuModel.isEmpty() ? modelName : cpuModel;
                     cpuName = cpuName.isEmpty() ? modelName : cpuName;
                 }
             }
         }
-        return new CentralProcessor.ProcessorIdentifier(cpuVendor, cpuName, cpuFamily, cpuModel, cpuStepping,
-                processorID, cpu64bit || Platform.is64Bit(), cpuFreq);
+        return new CentralProcessor.ProcessorIdentifier(cpuVendor, Parsing.getStringValueOrUnknown(cpuName), cpuFamily,
+                cpuModel, cpuStepping, processorID, cpu64bit || Platform.is64Bit(), cpuFreq);
     }
 
     /**
@@ -838,6 +874,22 @@ final class LinuxCentralProcessor extends AbstractCentralProcessor {
         }
         return Parsing.parseIntOrDefault(architecture, Normal._0) >= Normal._8
                 && !("0x41".equalsIgnoreCase(implementer) && "0xd01".equalsIgnoreCase(part));
+    }
+
+    /**
+     * Reads the highest hardware frequency of the ARM CPU frequency policies.
+     *
+     * @param cpufreq the directory containing the policy directories
+     * @return the frequency in hertz, or {@code -1} if unavailable
+     */
+    static long queryArmVendorFreq(String cpufreq) {
+        try (Stream<Path> policies = Files.list(Paths.get(cpufreq))) {
+            long khz = policies.filter(p -> p.getFileName().toString().startsWith("policy"))
+                    .mapToLong(p -> Builder.getLongFromFile(p.resolve("cpuinfo_max_freq").toString())).max().orElse(0L);
+            return khz > Normal._0 ? khz * Normal._1000 : -1L;
+        } catch (IOException e) {
+            return -1L;
+        }
     }
 
     /**
@@ -937,12 +989,12 @@ final class LinuxCentralProcessor extends AbstractCentralProcessor {
      */
     @Override
     public long[][] queryProcessorCpuLoadTicks() {
-        long[][] ticks = CpuStat.getProcessorCpuLoadTicks(getLogicalProcessorCount());
+        long[][] ticks = CpuStat.parseProcessorCpuLoadTicks(procStat.get(), getLogicalProcessorCount());
         // In rare cases, /proc/stat reading fails. If so, try again.
         // In theory we should check all of them, but on failure we can expect all 0's
         // so we only need to check for processor 0
-        if (LongStream.of(ticks[0]).sum() == 0) {
-            ticks = CpuStat.getProcessorCpuLoadTicks(getLogicalProcessorCount());
+        if (ticks.length > Normal._0 && LongStream.of(ticks[Normal._0]).sum() == Normal._0) {
+            ticks = CpuStat.parseProcessorCpuLoadTicks(Builder.readFile(ProcPath.STAT), getLogicalProcessorCount());
         }
         // convert the Linux Jiffies to Milliseconds.
         long hz = LinuxOperatingSystem.getHz();
@@ -962,94 +1014,88 @@ final class LinuxCentralProcessor extends AbstractCentralProcessor {
     @Override
     public long[] queryCurrentFreq() {
         long[] freqs = new long[getLogicalProcessorCount()];
-        // Attempt to fill array from cpu-freq source
-        long max = 0L;
-        if (!LinuxOperatingSystem.HAS_UDEV) {
-            if (queryCurrentFreqFromSysfs(freqs)) {
-                return freqs;
-            }
-            return queryCurrentFreqFromCpuInfo(freqs);
+        List<String> paths = CPU_FREQ_PATHS.get();
+        if (paths.isEmpty() && queryCurrentFreqFromSysfs(freqs)) {
+            return freqs;
         }
-        UdevContext udev = Udev.INSTANCE.udev_new();
-        if (udev == null) {
-            if (queryCurrentFreqFromSysfs(freqs)) {
-                return freqs;
+        long max = Normal._0;
+        for (String path : paths) {
+            int cpu = Parsing.getFirstIntValue(path.substring(path.lastIndexOf(Symbol.C_SLASH) + Normal._1));
+            if (cpu >= Normal._0 && cpu < freqs.length) {
+                freqs[cpu] = Builder.getLongFromFile(path + "/cpufreq/scaling_cur_freq");
+                if (freqs[cpu] == Normal._0) {
+                    freqs[cpu] = Builder.getLongFromFile(path + "/cpufreq/cpuinfo_cur_freq");
+                }
+                max = Math.max(max, freqs[cpu]);
             }
-            return queryCurrentFreqFromCpuInfo(freqs);
         }
-        try {
-            UdevEnumerate enumerate = udev.enumerateNew();
-            try {
-                enumerate.addMatchSubsystem("cpu");
-                enumerate.scanDevices();
-                for (UdevListEntry entry = enumerate.getListEntry(); entry != null; entry = entry.getNext()) {
-                    String syspath = entry.getName(); // /sys/devices/system/cpu/cpuX
-                    int cpu = Parsing.getFirstIntValue(syspath);
-                    if (cpu >= 0 && cpu < freqs.length) {
-                        freqs[cpu] = Builder.getLongFromFile(syspath + "/cpufreq/scaling_cur_freq");
-                        if (freqs[cpu] == 0) {
-                            freqs[cpu] = Builder.getLongFromFile(syspath + "/cpufreq/cpuinfo_cur_freq");
-                        }
-                    }
-                    if (max < freqs[cpu]) {
-                        max = freqs[cpu];
-                    }
-                }
-                if (max > 0L) {
-                    // If successful, array is filled with values in KHz.
-                    for (int i = 0; i < freqs.length; i++) {
-                        freqs[i] *= 1000L;
-                    }
-                    return freqs;
-                }
-            } finally {
-                enumerate.unref();
+        if (max > Normal._0) {
+            for (int i = Normal._0; i < freqs.length; i++) {
+                freqs[i] *= Normal._1000;
             }
-        } finally {
-            udev.unref();
+            return freqs;
         }
         return queryCurrentFreqFromCpuInfo(freqs);
     }
 
     /**
-     * Queries the max freq.
+     * Enumerates the sysfs CPU paths exposed by udev.
      *
-     * @return the query max freq result
+     * @return The available CPU paths.
+     */
+    private static List<String> queryCpuFrequencyPaths() {
+        if (!LinuxOperatingSystem.HAS_UDEV) {
+            return Collections.emptyList();
+        }
+        UdevContext udev = Udev.INSTANCE.udev_new();
+        if (udev == null) {
+            return Collections.emptyList();
+        }
+        List<String> paths = new ArrayList<>();
+        try {
+            UdevEnumerate enumerate = udev.enumerateNew();
+            if (enumerate != null) {
+                try {
+                    enumerate.addMatchSubsystem("cpu");
+                    enumerate.scanDevices();
+                    for (UdevListEntry entry = enumerate.getListEntry(); entry != null; entry = entry.getNext()) {
+                        String path = entry.getName();
+                        if (path != null) {
+                            paths.add(path);
+                        }
+                    }
+                } finally {
+                    enumerate.unref();
+                }
+            }
+        } finally {
+            udev.unref();
+        }
+        return paths;
+    }
+
+    /**
+     * Queries the maximum rated frequency.
+     *
+     * @return The maximum rated frequency.
      */
     @Override
     public long queryMaxFreq() {
-        long policyMax = LinuxOperatingSystem.HAS_UDEV ? -1L : queryMaxFreqFromSysfs();
-        // Iterate the policy directories to find the system-wide policy max
-        if (LinuxOperatingSystem.HAS_UDEV) {
-            UdevContext udev = Udev.INSTANCE.udev_new();
-            if (udev == null) {
-                policyMax = queryMaxFreqFromSysfs();
-            } else {
-                try {
-                    UdevEnumerate enumerate = udev.enumerateNew();
-                    try {
-                        enumerate.addMatchSubsystem("cpu");
-                        enumerate.scanDevices();
-                        // Find the parent directory of cpuX paths; only need the first one.
-                        UdevListEntry entry = enumerate.getListEntry();
-                        if (entry != null) {
-                            String syspath = entry.getName(); // /sys/devices/system/cpu/cpu0
-                            policyMax = queryMaxFreqFromCpuFreqPath(
-                                    syspath.substring(0, syspath.lastIndexOf(Symbol.C_SLASH)) + "/cpufreq");
-                        }
-                    } finally {
-                        enumerate.unref();
-                    }
-                } finally {
-                    udev.unref();
-                }
+        List<String> paths = CPU_FREQ_PATHS.get();
+        long policyMax = queryMaxFreqFromSysfs();
+        if (!paths.isEmpty()) {
+            String path = paths.get(Normal._0);
+            int slash = path.lastIndexOf(Symbol.C_SLASH);
+            if (slash > Normal._0) {
+                policyMax = queryMaxFreqFromCpuFreqPath(path.substring(Normal._0, slash) + "/cpufreq");
             }
         }
         // Check lshw as a backup
-        long lshwMax = Lshw.queryCpuCapacity();
-        // And get the highest of existing current frequencies
-        return LongStream.concat(LongStream.of(policyMax, lshwMax), Arrays.stream(this.getCurrentFreq())).max()
-                .orElse(-1L);
+        long lshwMax = LSHW_CAPACITY.get();
+        CentralProcessor.ProcessorIdentifier identifier = getProcessorIdentifier();
+        boolean rated = identifier.getName().contains("Hz") || identifier.getVendor().startsWith("IBM/S390");
+        long max = LongStream.of(policyMax, lshwMax, rated ? identifier.getVendorFreq() : -1L).max().orElse(-1L);
+        return max > Normal._0 ? max : -1L;
     }
 
     /**
@@ -1059,7 +1105,7 @@ final class LinuxCentralProcessor extends AbstractCentralProcessor {
      */
     @Override
     public long queryContextSwitches() {
-        return CpuStat.getContextSwitches();
+        return CpuStat.parseContextSwitches(procStat.get());
     }
 
     /**
@@ -1069,7 +1115,7 @@ final class LinuxCentralProcessor extends AbstractCentralProcessor {
      */
     @Override
     public long queryInterrupts() {
-        return CpuStat.getInterrupts();
+        return CpuStat.parseInterrupts(procStat.get());
     }
 
 }

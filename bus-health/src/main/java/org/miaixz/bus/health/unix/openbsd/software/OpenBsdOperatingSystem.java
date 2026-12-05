@@ -46,6 +46,16 @@ import org.miaixz.bus.logger.Logger;
 public class OpenBsdOperatingSystem extends AbstractOperatingSystem {
 
     /**
+     * Queries the packages installed on this operating system.
+     *
+     * @return the installed applications
+     */
+    @Override
+    protected List<ApplicationInfo> queryInstalledApps() {
+        return OpenBsdInstalledApps.queryInstalledApps();
+    }
+
+    /**
      * The PS_COMMAND_ARGS constant.
      */
     static final String PS_COMMAND_ARGS = Arrays.stream(PsKeywords.values()).map(Enum::name)
@@ -205,16 +215,16 @@ public class OpenBsdOperatingSystem extends AbstractOperatingSystem {
         List<OSProcess> procs = new ArrayList<>();
         // https://man.openbsd.org/ps#KEYWORDS
         // missing are threadCount and kernelTime which is included in cputime
-        String psCommand = "ps -awwxo " + PS_COMMAND_ARGS;
-        if (pid >= 0) {
-            psCommand += " -p " + pid;
-        }
+        String psCommand = pid < Normal._0 ? "ps -awwxo " + PS_COMMAND_ARGS
+                : "ps -wwxo " + PS_COMMAND_ARGS + " -p " + pid;
         List<String> procList = Executor.runNative(psCommand);
         if (procList.isEmpty() || procList.size() < 2) {
             return procs;
         }
 
         // remove header row
+        Map<String, Integer> counts = pid < Normal._0 ? countThreadsByPid(Executor.runNative("ps -axHo pid"))
+                : Collections.emptyMap();
         procList.remove(0);
         // Fill list
         for (String proc : procList) {
@@ -223,10 +233,23 @@ public class OpenBsdOperatingSystem extends AbstractOperatingSystem {
             if (psMap.containsKey(PsKeywords.ARGS)) {
                 procs.add(
                         new OpenBsdOSProcess(pid < 0 ? Parsing.parseIntOrDefault(psMap.get(PsKeywords.PID), 0) : pid,
-                                psMap, this));
+                                psMap, this, counts.getOrDefault(psMap.get(PsKeywords.PID), Normal._0)));
             }
         }
         return procs;
+    }
+
+    /**
+     * Counts the threads of each process from a single system-wide listing.
+     *
+     * @param rows the rows emitted by ps, including the header
+     * @return the thread counts keyed by process ID
+     */
+    static Map<String, Integer> countThreadsByPid(List<String> rows) {
+        Map<String, Integer> counts = new HashMap<>();
+        rows.stream().skip(Normal._1).map(String::trim).filter(row -> !row.isEmpty())
+                .forEach(row -> counts.merge(row, Normal._1, Integer::sum));
+        return counts;
     }
 
     /**
@@ -274,7 +297,7 @@ public class OpenBsdOperatingSystem extends AbstractOperatingSystem {
         OSProcess proc = getCurrentProcess();
         final int tid = getThreadId();
         return proc.getThreadDetails().stream().filter(t -> t.getThreadId() == tid).findFirst()
-                .orElse(new OpenBsdOSThread(proc.getProcessID(), tid));
+                .orElseGet(() -> new OpenBsdOSThread(proc.getProcessID(), tid));
     }
 
     /**

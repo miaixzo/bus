@@ -196,11 +196,18 @@ final class FreeBsdComputerSystem extends AbstractComputerSystem {
     @Override
     public Baseboard createBaseboard() {
         Map<String, String> environment = kenv.get();
-        Tuple system = manufModelSerialUuidVers.get();
-        return new UnixBaseboard(Parsing.getStringValueOrDefault(environment.get("smbios.planar.maker"), system.get(0)),
-                Parsing.getStringValueOrDefault(environment.get("smbios.planar.product"), system.get(1)),
-                Parsing.getStringValueOrDefault(environment.get("smbios.planar.serial"), system.get(2)),
-                Parsing.getStringValueOrDefault(environment.get("smbios.planar.version"), system.get(4)));
+        String manufacturer = Parsing.getStringValueOrEmpty(environment.get("smbios.planar.maker"));
+        String model = Parsing.getStringValueOrEmpty(environment.get("smbios.planar.product"));
+        String serial = Parsing.getStringValueOrEmpty(environment.get("smbios.planar.serial"));
+        String version = Parsing.getStringValueOrEmpty(environment.get("smbios.planar.version"));
+        if (manufacturer.isEmpty() || model.isEmpty() || serial.isEmpty() || version.isEmpty()) {
+            Tuple system = manufModelSerialUuidVers.get();
+            return new UnixBaseboard(Parsing.getStringValueOrDefault(manufacturer, system.get(Normal._0)),
+                    Parsing.getStringValueOrDefault(model, system.get(Normal._1)),
+                    Parsing.getStringValueOrDefault(serial, system.get(Normal._2)),
+                    Parsing.getStringValueOrDefault(version, system.get(Normal._4)));
+        }
+        return new UnixBaseboard(manufacturer, model, serial, version);
     }
 
 }

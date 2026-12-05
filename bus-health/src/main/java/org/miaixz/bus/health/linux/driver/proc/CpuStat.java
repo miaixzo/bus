@@ -49,12 +49,21 @@ public class CpuStat {
      * @return Array of CPU ticks
      */
     public static long[] getSystemCpuLoadTicks() {
+        return parseSystemCpuLoadTicks(Builder.readLines(ProcPath.STAT, 1));
+    }
+
+    /**
+     * Parses the system tick counters from the first proc stat row.
+     *
+     * @param procStat The proc stat lines.
+     * @return The system CPU ticks.
+     */
+    public static long[] parseSystemCpuLoadTicks(List<String> procStat) {
         long[] ticks = new long[CentralProcessor.TickType.values().length];
         // /proc/stat expected format
         // first line is overall user,nice,system,idle,iowait,irq, etc.
         // cpu 3357 0 4313 1362393 ...
         String tickStr;
-        List<String> procStat = Builder.readLines(ProcPath.STAT, 1);
         if (procStat.isEmpty()) {
             return ticks;
         }
@@ -84,13 +93,26 @@ public class CpuStat {
      * @return Array of CPU ticks for each processor
      */
     public static long[][] getProcessorCpuLoadTicks(int logicalProcessorCount) {
+        return parseProcessorCpuLoadTicks(Builder.readFile(ProcPath.STAT), logicalProcessorCount);
+    }
+
+    /**
+     * Parses per-processor tick counters from proc stat.
+     *
+     * @param procStat              The proc stat lines.
+     * @param logicalProcessorCount The maximum number of processor rows.
+     * @return The per-processor CPU ticks.
+     */
+    public static long[][] parseProcessorCpuLoadTicks(List<String> procStat, int logicalProcessorCount) {
         long[][] ticks = new long[logicalProcessorCount][CentralProcessor.TickType.values().length];
+        if (logicalProcessorCount == 0) {
+            return ticks;
+        }
         // /proc/stat expected format
         // first line is overall user,nice,system,idle, etc.
         // cpu 3357 0 4313 1362393 ...
         // per-processor subsequent lines for cpu0, cpu1, etc.
         int cpu = 0;
-        List<String> procStat = Builder.readFile(ProcPath.STAT);
         for (String stat : procStat) {
             if (stat.startsWith("cpu") && !stat.startsWith("cpu ")) {
                 // Split the line. Note the first (0) element is "cpu" so
@@ -121,7 +143,16 @@ public class CpuStat {
      * @return The number of context switches if available, -1 otherwise
      */
     public static long getContextSwitches() {
-        List<String> procStat = Builder.readFile(ProcPath.STAT);
+        return parseContextSwitches(Builder.readFile(ProcPath.STAT));
+    }
+
+    /**
+     * Parses the context-switch count from proc stat.
+     *
+     * @param procStat The proc stat lines.
+     * @return The context-switch count, or zero if unavailable.
+     */
+    public static long parseContextSwitches(List<String> procStat) {
         for (String stat : procStat) {
             if (stat.startsWith("ctxt ")) {
                 String[] ctxtArr = Pattern.SPACES_PATTERN.split(stat);
@@ -139,11 +170,20 @@ public class CpuStat {
      * @return The number of interrupts if available, -1 otherwise
      */
     public static long getInterrupts() {
-        List<String> procStat = Builder.readFile(ProcPath.STAT);
+        return parseInterrupts(Builder.readFile(ProcPath.STAT));
+    }
+
+    /**
+     * Parses the interrupt count from proc stat.
+     *
+     * @param procStat The proc stat lines.
+     * @return The interrupt count, or zero if unavailable.
+     */
+    public static long parseInterrupts(List<String> procStat) {
         for (String stat : procStat) {
             if (stat.startsWith("intr ")) {
                 String[] intrArr = Pattern.SPACES_PATTERN.split(stat);
-                if (intrArr.length > 2) {
+                if (intrArr.length >= 2) {
                     return Parsing.parseLongOrDefault(intrArr[1], 0);
                 }
             }

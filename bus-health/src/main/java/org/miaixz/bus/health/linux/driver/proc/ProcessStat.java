@@ -179,7 +179,7 @@ public class ProcessStat {
     public static List<Integer> getThreadIds(int pid) {
         File[] threads = listNumericFiles(String.format(Locale.ROOT, ProcPath.TASK_PATH, pid));
         return Arrays.stream(threads).map(thread -> Parsing.parseIntOrDefault(thread.getName(), 0))
-                .filter(threadId -> threadId != pid).collect(Collectors.toList());
+                .collect(Collectors.toList());
     }
 
     /**

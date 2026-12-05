@@ -693,7 +693,7 @@ public class FreeBsdOSProcess extends AbstractOSProcess {
      */
     @Override
     public List<OSThread> getThreadDetails() {
-        String psCommand = "ps -awwxo " + PS_THREAD_COLUMNS + " -H";
+        String psCommand = (getProcessID() < Normal._0 ? "ps -awwxo " : "ps -wwxo ") + PS_THREAD_COLUMNS + " -H";
         if (getProcessID() >= 0) {
             psCommand += " -p " + getProcessID();
         }
@@ -741,7 +741,7 @@ public class FreeBsdOSProcess extends AbstractOSProcess {
      */
     @Override
     public boolean updateAttributes() {
-        String psCommand = "ps -awwxo " + FreeBsdOperatingSystem.PS_COMMAND_ARGS + " -p " + getProcessID();
+        String psCommand = "ps -wwxo " + FreeBsdOperatingSystem.PS_COMMAND_ARGS + " -p " + getProcessID();
         List<String> procList = Executor.runNative(psCommand);
         if (procList.size() > 1) {
             // skip header row

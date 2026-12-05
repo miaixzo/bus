@@ -20,6 +20,7 @@
 package org.miaixz.bus.health.unix.aix.hardware;
 
 import java.net.NetworkInterface;
+import java.net.SocketException;
 import java.util.List;
 
 import com.sun.jna.Native;
@@ -39,6 +40,32 @@ import org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatNetInterface;
  */
 @ThreadSafe
 public class AixNetworkIF extends AbstractNetworkIF {
+
+    /** The interface type reported by perfstat. */
+    private volatile int ifType;
+
+    /** The interface state from the kernel flags. */
+    private volatile IfOperStatus ifOperStatus = IfOperStatus.UNKNOWN;
+
+    /**
+     * Returns the interface type.
+     *
+     * @return the type reported by perfstat
+     */
+    @Override
+    public int getIfType() {
+        return ifType;
+    }
+
+    /**
+     * Returns the interface operational status.
+     *
+     * @return the state observed during the latest refresh
+     */
+    @Override
+    public IfOperStatus getIfOperStatus() {
+        return ifOperStatus;
+    }
 
     /**
      * The netstats value.
@@ -242,6 +269,12 @@ public class AixNetworkIF extends AbstractNetworkIF {
                 this.collisions = stat.collisions;
                 this.inDrops = stat.if_iqdrops;
                 this.speed = stat.bitrate;
+                this.ifType = Byte.toUnsignedInt(stat.type);
+                try {
+                    this.ifOperStatus = queryNetworkInterface().isUp() ? IfOperStatus.UP : IfOperStatus.DOWN;
+                } catch (SocketException e) {
+                    this.ifOperStatus = IfOperStatus.UNKNOWN;
+                }
                 this.timeStamp = now;
                 return true;
             }

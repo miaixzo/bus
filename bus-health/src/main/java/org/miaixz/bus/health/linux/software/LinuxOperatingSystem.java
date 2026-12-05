@@ -203,12 +203,6 @@ public class LinuxOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * The installedAppsSupplier value.
-     */
-    private final SupplierX<List<ApplicationInfo>> installedAppsSupplier = Memoizer
-            .memoize(LinuxInstalledApps::queryInstalledApps, Memoizer.installedAppsExpiration());
-
-    /**
      * The cgroupInfoSupplier value.
      */
     private final SupplierX<CgroupInfo> cgroupInfoSupplier = Memoizer.memoize(LinuxCgroupInfo::new);
@@ -983,8 +977,8 @@ public class LinuxOperatingSystem extends AbstractOperatingSystem {
      * @return the get installed applications result
      */
     @Override
-    public List<ApplicationInfo> getInstalledApplications() {
-        return installedAppsSupplier.get();
+    protected List<ApplicationInfo> queryInstalledApps() {
+        return LinuxInstalledApps.queryInstalledApps();
     }
 
     /**

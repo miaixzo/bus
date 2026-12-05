@@ -348,6 +348,10 @@ public class LinuxHWDiskStore extends AbstractHWDiskStore {
                                         // `store` should still point to the parent HWDiskStore this partition is
                                         // attached to. If not, it's an error, so skip.
                                         String name = device.getDevnode();
+                                        String mountPoint = mountsMap.get(name);
+                                        if (mountPoint == null) {
+                                            mountPoint = getDependentNamesFromHoldersDirectory(device.getSyspath());
+                                        }
                                         store.partitionList.add(
                                                 new HWPartition(name, device.getSysname(),
                                                         device.getPropertyValue(ID_FS_TYPE) == null ? PARTITION
@@ -360,10 +364,7 @@ public class LinuxHWDiskStore extends AbstractHWDiskStore {
                                                                 * SECTORSIZE,
                                                         Parsing.parseIntOrDefault(device.getPropertyValue(MAJOR), 0),
                                                         Parsing.parseIntOrDefault(device.getPropertyValue(MINOR), 0),
-                                                        mountsMap.getOrDefault(
-                                                                name,
-                                                                getDependentNamesFromHoldersDirectory(
-                                                                        device.getSyspath()))));
+                                                        mountPoint));
                                     }
                                 }
                             }
@@ -435,12 +436,14 @@ public class LinuxHWDiskStore extends AbstractHWDiskStore {
                         majorMinor[Normal._0],
                         majorMinor[Normal._1]);
             } else {
-                String model = Parsing.getStringValueOrDefault(
-                        udev.get(ID_MODEL),
-                        Builder.getStringFromFile(syspath + "device/model").trim());
-                String serial = Parsing.getStringValueOrDefault(
-                        udev.get(ID_SERIAL_SHORT),
-                        Builder.getStringFromFile(syspath + "device/serial").trim());
+                String model = udev.get(ID_MODEL);
+                if (model == null || model.isEmpty()) {
+                    model = Builder.getStringFromFile(syspath + "device/model").trim();
+                }
+                String serial = udev.get(ID_SERIAL_SHORT);
+                if (serial == null || serial.isEmpty()) {
+                    serial = Builder.getStringFromFile(syspath + "device/serial").trim();
+                }
                 store = new LinuxHWDiskStore(devnode, Parsing.getStringValueOrUnknown(model),
                         Parsing.getStringValueOrUnknown(serial), size, detectDiskType(syspath));
             }
@@ -466,15 +469,16 @@ public class LinuxHWDiskStore extends AbstractHWDiskStore {
                     String partDevnode = DevPath.NODE_ROOT + toDevName(partName);
                     long partSize = Parsing.parseLongOrDefault(Builder.getStringFromFile(partPath + SIZE).trim(), 0L)
                             * SECTORSIZE;
+                    String mountPoint = mountsMap.get(partDevnode);
+                    if (mountPoint == null) {
+                        mountPoint = getDependentNamesFromHoldersDirectory(partPath);
+                    }
                     store.partitionList.add(
                             new HWPartition(partDevnode, partName,
                                     Parsing.getStringValueOrDefault(partUdev.get(ID_FS_TYPE), PARTITION),
                                     Parsing.getStringValueOrEmpty(partUdev.get(ID_FS_UUID)),
                                     Parsing.getStringValueOrEmpty(partUdev.get(ID_FS_LABEL)), partSize,
-                                    partMajorMinor[Normal._0], partMajorMinor[Normal._1],
-                                    mountsMap.getOrDefault(
-                                            partDevnode,
-                                            getDependentNamesFromHoldersDirectory(partPath))));
+                                    partMajorMinor[Normal._0], partMajorMinor[Normal._1], mountPoint));
                 }
             }
             store.partitionList = Collections.unmodifiableList(store.partitionList);
@@ -927,9 +931,17 @@ public class LinuxHWDiskStore extends AbstractHWDiskStore {
      */
     @Override
     public synchronized boolean updateAttributes() {
-        // If this returns non-empty (the same store, but updated) then we were
-        // successful in the update
-        return !getDisks(this).isEmpty();
+        String name = getName();
+        if (!name.startsWith(DevPath.NODE_ROOT)) {
+            return !getDisks(this).isEmpty();
+        }
+        String device = toSysfsName(name.substring(DevPath.NODE_ROOT.length()));
+        String stat = Builder.getStringFromFile(SysPath.BLOCK + device + Symbol.SLASH + STAT).trim();
+        if (stat.isEmpty()) {
+            return false;
+        }
+        computeDiskStats(this, stat);
+        return true;
     }
 
     /**

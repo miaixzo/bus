@@ -19,10 +19,12 @@
 */
 package org.miaixz.bus.health.unix.solaris.hardware;
 
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.miaixz.bus.core.center.function.SupplierX;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.core.lang.tuple.Pair;
 import org.miaixz.bus.health.Executor;
@@ -114,15 +116,26 @@ final class SolarisVirtualMemory extends AbstractVirtualMemory {
      * @return the query swap info result
      */
     private static Pair<Long, Long> querySwapInfo() {
+        return parseSwapInfo(Executor.runNative("swap -lk"));
+    }
+
+    /**
+     * Sums the used and total space of all swap areas.
+     *
+     * @param lines the output from {@code swap -lk}
+     * @return used and total swap space, in bytes
+     */
+    static Pair<Long, Long> parseSwapInfo(List<String> lines) {
         long swapTotal = 0L;
-        long swapUsed = 0L;
-        String swap = Executor.getAnswerAt("swap -lk", 1);
-        Matcher m = SWAP_INFO.matcher(swap);
-        if (m.matches()) {
-            swapTotal = Parsing.parseLongOrDefault(m.group(1), 0L) << 10;
-            swapUsed = swapTotal - (Parsing.parseLongOrDefault(m.group(2), 0L) << 10);
+        long swapFree = 0L;
+        for (String line : lines) {
+            Matcher m = SWAP_INFO.matcher(line);
+            if (m.matches()) {
+                swapTotal += Parsing.parseLongOrDefault(m.group(Normal._1), 0L) << Normal._10;
+                swapFree += Parsing.parseLongOrDefault(m.group(Normal._2), 0L) << Normal._10;
+            }
         }
-        return Pair.of(swapUsed, swapTotal);
+        return Pair.of(swapTotal - swapFree, swapTotal);
     }
 
     /**

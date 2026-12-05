@@ -22,6 +22,7 @@ package org.miaixz.bus.health.linux.driver;
 import java.util.List;
 
 import org.miaixz.bus.core.center.regex.Pattern;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.core.lang.tuple.Pair;
@@ -88,7 +89,8 @@ public class Dmidecode {
         String marker = "UUID:";
         for (String checkLine : lines) {
             if (checkLine.contains(marker)) {
-                return Parsing.getTextAfterString(checkLine, marker).trim();
+                String uuid = Parsing.getTextAfterString(checkLine, marker).trim();
+                return Parsing.parseUuidOrDefault(uuid, Normal.EMPTY).isEmpty() ? null : uuid;
             }
         }
         return null;

@@ -21,6 +21,7 @@ package org.miaixz.bus.health;
 
 import java.io.Serial;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 
 import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
@@ -153,6 +154,38 @@ public class Memoizer {
      */
     public static <T> SupplierX<T> memoize(SupplierX<T> original) {
         return memoize(original, -1L);
+    }
+
+    /**
+     * Retains a valid result indefinitely; an invalid result is retried after the specified interval.
+     *
+     * @param <T>        The result type.
+     * @param original   The supplier to memoize.
+     * @param valid      The test for a result to retain indefinitely.
+     * @param retryNanos The cache lifetime in nanoseconds before a retry.
+     * @return The memoized supplier.
+     */
+    public static <T> SupplierX<T> memoizeOnceValid(SupplierX<T> original, Predicate<T> valid, long retryNanos) {
+        SupplierX<T> retrying = memoize(original, retryNanos);
+        return new SupplierX<>() {
+
+            /** The first valid result, once available. */
+            private volatile T retained;
+
+            /** {@inheritDoc} */
+            @Override
+            public T getting() {
+                T value = retained;
+                if (value == null) {
+                    value = retrying.get();
+                    if (valid.test(value)) {
+                        retained = value;
+                    }
+                }
+                return value;
+            }
+
+        };
     }
 
 }

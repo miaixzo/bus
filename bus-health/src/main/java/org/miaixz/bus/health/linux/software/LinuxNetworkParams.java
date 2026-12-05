@@ -20,7 +20,6 @@
 package org.miaixz.bus.health.linux.software;
 
 import java.net.InetAddress;
-import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -102,25 +101,19 @@ final class LinuxNetworkParams extends AbstractNetworkParams {
     }
 
     /**
-     * Returns the domain name.
+     * Resolves the canonical name with the native resolver.
      *
-     * @return the get domain name result
+     * @param localAddress The resolved local address, or {@code null}.
+     * @return The canonical name, or an empty string if unavailable.
      */
     @Override
-    public String getDomainName() {
+    protected String queryCanonicalName(InetAddress localAddress) {
+        if (localAddress == null) {
+            return Normal.EMPTY;
+        }
         try (CLibrary.Addrinfo hint = new CLibrary.Addrinfo()) {
             hint.ai_flags = CLibrary.AI_CANONNAME;
-            String hostname;
-            try {
-                hostname = InetAddress.getLocalHost().getHostName();
-            } catch (UnknownHostException e) {
-                Logger.warn(
-                        false,
-                        "Health",
-                        "Unknown host exception when getting address of local host: {}",
-                        e.getClass().getSimpleName());
-                return Normal.EMPTY;
-            }
+            String hostname = localAddress.getHostName();
             try (ByRef.CloseablePointerByReference ptr = new ByRef.CloseablePointerByReference()) {
                 int res = LIBC.getaddrinfo(hostname, null, hint, ptr);
                 if (res != 0) {

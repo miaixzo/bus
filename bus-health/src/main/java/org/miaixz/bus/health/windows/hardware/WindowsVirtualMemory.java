@@ -21,21 +21,16 @@ package org.miaixz.bus.health.windows.hardware;
 
 import java.util.Map;
 
-import com.sun.jna.platform.win32.Kernel32;
-import com.sun.jna.platform.win32.Psapi;
-
 import org.miaixz.bus.core.center.function.SupplierX;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.core.lang.tuple.Pair;
-import org.miaixz.bus.core.lang.tuple.Triplet;
 import org.miaixz.bus.health.Memoizer;
 import org.miaixz.bus.health.builtin.hardware.common.AbstractVirtualMemory;
-import org.miaixz.bus.health.builtin.jna.Struct;
 import org.miaixz.bus.health.windows.driver.perfmon.MemoryInformation;
 import org.miaixz.bus.health.windows.driver.perfmon.MemoryInformation.PageSwapProperty;
 import org.miaixz.bus.health.windows.driver.perfmon.PagingFile;
 import org.miaixz.bus.health.windows.driver.perfmon.PagingFile.PagingPercentProperty;
-import org.miaixz.bus.logger.Logger;
 
 /**
  * Memory obtained from WMI
@@ -55,12 +50,6 @@ final class WindowsVirtualMemory extends AbstractVirtualMemory {
      */
     private final SupplierX<Long> used = Memoizer
             .memoize(WindowsVirtualMemory::querySwapUsed, Memoizer.defaultExpiration());
-
-    /**
-     * The totalVmaxVused value.
-     */
-    private final SupplierX<Triplet<Long, Long, Long>> totalVmaxVused = Memoizer
-            .memoize(WindowsVirtualMemory::querySwapTotalVirtMaxVirtUsed, Memoizer.defaultExpiration());
 
     /**
      * The swapInOut value.
@@ -87,28 +76,6 @@ final class WindowsVirtualMemory extends AbstractVirtualMemory {
     }
 
     /**
-     * Queries the swap total virt max virt used.
-     *
-     * @return the query swap total virt max virt used result
-     */
-    private static Triplet<Long, Long, Long> querySwapTotalVirtMaxVirtUsed() {
-        try (Struct.CloseablePerformanceInformation perfInfo = new Struct.CloseablePerformanceInformation()) {
-            if (!Psapi.INSTANCE.GetPerformanceInfo(perfInfo, perfInfo.size())) {
-                Logger.error(
-                        false,
-                        "Health",
-                        "Failed to get Performance Info. Error code: {}",
-                        Kernel32.INSTANCE.GetLastError());
-                return Triplet.of(0L, 0L, 0L);
-            }
-            return Triplet.of(
-                    perfInfo.CommitLimit.longValue() - perfInfo.PhysicalTotal.longValue(),
-                    perfInfo.CommitLimit.longValue(),
-                    perfInfo.CommitTotal.longValue());
-        }
-    }
-
-    /**
      * Queries the page swaps.
      *
      * @return the query page swaps result
@@ -127,7 +94,7 @@ final class WindowsVirtualMemory extends AbstractVirtualMemory {
      */
     @Override
     public long getSwapUsed() {
-        return this.global.getPageSize() * used.get();
+        return getSwapTotal() * used.get() / Normal._100;
     }
 
     /**
@@ -137,7 +104,8 @@ final class WindowsVirtualMemory extends AbstractVirtualMemory {
      */
     @Override
     public long getSwapTotal() {
-        return this.global.getPageSize() * totalVmaxVused.get().getLeft();
+        WindowsGlobalMemory.MemorySnapshot snapshot = global.memorySnapshot();
+        return Math.max(0L, snapshot.commitLimit() - snapshot.total());
     }
 
     /**
@@ -147,7 +115,7 @@ final class WindowsVirtualMemory extends AbstractVirtualMemory {
      */
     @Override
     public long getVirtualMax() {
-        return this.global.getPageSize() * totalVmaxVused.get().getMiddle();
+        return global.memorySnapshot().commitLimit();
     }
 
     /**
@@ -157,7 +125,7 @@ final class WindowsVirtualMemory extends AbstractVirtualMemory {
      */
     @Override
     public long getVirtualInUse() {
-        return this.global.getPageSize() * totalVmaxVused.get().getRight();
+        return global.memorySnapshot().commitTotal();
     }
 
     /**

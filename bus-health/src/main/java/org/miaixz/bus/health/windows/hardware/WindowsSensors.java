@@ -19,28 +19,29 @@
 */
 package org.miaixz.bus.health.windows.hardware;
 
-import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 import com.sun.jna.platform.win32.COM.COMException;
 import com.sun.jna.platform.win32.COM.WbemcliUtil.WmiResult;
 
 import org.miaixz.bus.core.center.function.BiFunctionX;
-import org.miaixz.bus.core.center.function.BiPredicateX;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
-import org.miaixz.bus.core.xyz.StringKit;
+import org.miaixz.bus.health.Builder;
+import org.miaixz.bus.health.Memoizer;
 import org.miaixz.bus.health.builtin.hardware.common.AbstractSensors;
 import org.miaixz.bus.health.windows.WmiKit;
 import org.miaixz.bus.health.windows.WmiQueryHandler;
 import org.miaixz.bus.health.windows.driver.wmi.*;
+import org.miaixz.bus.health.windows.hardware.LhmMetrics.Reading;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Windows sensors queried from hardware-monitor WMI namespaces, the optional {@code jLibreHardwareMonitor} library, or
- * WMI.
+ * Windows sensors queried from hardware-monitor WMI namespaces, the Libre Hardware Monitor web server, or WMI.
  *
  * @author Kimi Liu
  */
@@ -51,16 +52,6 @@ final class WindowsSensors extends AbstractSensors {
      * The COM_EXCEPTION_MSG constant.
      */
     private static final String COM_EXCEPTION_MSG = "COM exception: {}";
-
-    /**
-     * The REFLECT_EXCEPTION_MSG constant.
-     */
-    private static final String REFLECT_EXCEPTION_MSG = "Reflect exception: {}";
-
-    /**
-     * The JLIBREHARDWAREMONITOR_PACKAGE constant.
-     */
-    private static final String JLIBREHARDWAREMONITOR_PACKAGE = "io.github.pandalxb.jlibrehardwaremonitor";
 
     /**
      * Open Hardware Monitor's hardware type for a processor.
@@ -82,36 +73,13 @@ final class WindowsSensors extends AbstractSensors {
      */
     private static final String FAN = "Fan";
 
+    /** Hardware type containing motherboard fan sensors in both monitor namespaces. */
+    private static final String SUPER_IO = "SuperIO";
+
     /**
      * The voltage sensor type.
      */
     private static final String VOLTAGE = "Voltage";
-
-    /**
-     * Whether the optional jLibreHardwareMonitor dependency is available.
-     */
-    private static final boolean LHM_JAR_PRESENT = isLhmJarPresent();
-
-    /**
-     * Tests whether the optional jLibreHardwareMonitor dependency is available without initializing it.
-     *
-     * @return {@code true} when the dependency is available
-     */
-    private static boolean isLhmJarPresent() {
-        try {
-            Class.forName(
-                    JLIBREHARDWAREMONITOR_PACKAGE + ".config.ComputerConfig",
-                    false,
-                    WindowsSensors.class.getClassLoader());
-            return true;
-        } catch (ClassNotFoundException e) {
-            Logger.debug(
-                    false,
-                    "Health",
-                    "jLibreHardwareMonitor is not on the class path. Sensor data will come from other sources.");
-            return false;
-        }
-    }
 
     /**
      * Returns the temperature from a hardware monitor's WMI namespace.
@@ -138,24 +106,19 @@ final class WindowsSensors extends AbstractSensors {
                 });
         if (ohmSensors != null && ohmSensors.getResultCount() > 0) {
             double sum = 0;
+            int count = 0;
             for (int i = 0; i < ohmSensors.getResultCount(); i++) {
-                sum += WmiKit.getFloat(ohmSensors, OhmSensor.ValueProperty.VALUE, i);
+                double value = WmiKit.getFloat(ohmSensors, OhmSensor.ValueProperty.VALUE, i);
+                String name = WmiKit.getString(ohmSensors, OhmSensor.ValueProperty.NAME, i);
+                if (value > Normal._0 && !name.contains("Max") && !name.contains("Average")
+                        && !name.contains("Distance")) {
+                    sum += value;
+                    count++;
+                }
             }
-            return sum / ohmSensors.getResultCount();
+            return count == Normal._0 ? Normal._0 : sum / count;
         }
         return 0;
-    }
-
-    /**
-     * Returns the temperature from the optional jLibreHardwareMonitor dependency.
-     *
-     * @return the CPU temperature, or zero if unavailable
-     */
-    private static double getTempFromLhmJar() {
-        return getAverageValueFromLhmJar(
-                "CPU",
-                TEMPERATURE,
-                (name, value) -> !name.contains("Max") && !name.contains("Average") && value > 0);
     }
 
     /**
@@ -184,25 +147,27 @@ final class WindowsSensors extends AbstractSensors {
     /**
      * Returns fan speeds from a hardware monitor's WMI namespace.
      *
-     * @param namespace   the hardware-monitor WMI namespace
-     * @param cpuTypeName the monitor-specific CPU hardware type
+     * @param namespace the hardware-monitor WMI namespace
      * @return fan speeds, or an empty array if unavailable
      */
-    private static int[] getFansFromMonitorWmi(String namespace, String cpuTypeName) {
+    private static int[] getFansFromMonitorWmi(String namespace) {
         if (HardwareMonitorDisabled.isWmiDisabled(namespace)) {
             return Normal.EMPTY_INT_ARRAY;
         }
         WmiResult<OhmSensor.ValueProperty> ohmSensors = getHardwareMonitorSensors(
                 namespace,
                 OhmHardware.HARDWARE,
-                cpuTypeName,
+                SUPER_IO,
                 FAN,
                 (h, ohmHardware) -> {
-                    String cpuIdentifier = selectOhmCpuIdentifier(ohmHardware);
-                    if (!cpuIdentifier.isEmpty()) {
-                        return OhmSensor.querySensorValue(h, namespace, cpuIdentifier, FAN);
+                    List<String> identifiers = new ArrayList<>();
+                    for (int i = Normal._0; i < ohmHardware.getResultCount(); i++) {
+                        String identifier = WmiKit.getString(ohmHardware, OhmHardware.IdentifierProperty.IDENTIFIER, i);
+                        if (!identifier.isEmpty()) {
+                            identifiers.add(identifier);
+                        }
                     }
-                    return null;
+                    return identifiers.isEmpty() ? null : OhmSensor.querySensorValue(h, namespace, identifiers, FAN);
                 });
         if (ohmSensors != null && ohmSensors.getResultCount() > 0) {
             int[] fanSpeeds = new int[ohmSensors.getResultCount()];
@@ -210,44 +175,6 @@ final class WindowsSensors extends AbstractSensors {
                 fanSpeeds[i] = (int) WmiKit.getFloat(ohmSensors, OhmSensor.ValueProperty.VALUE, i);
             }
             return fanSpeeds;
-        }
-        return Normal.EMPTY_INT_ARRAY;
-    }
-
-    /**
-     * Returns fan speeds from the optional jLibreHardwareMonitor dependency.
-     *
-     * @return fan speeds, or an empty array if unavailable
-     */
-    private static int[] getFansFromLhmJar() {
-        List<?> sensors = queryLhmJarSensors("SuperIO", FAN);
-        if (sensors == null || sensors.isEmpty()) {
-            return Normal.EMPTY_INT_ARRAY;
-        }
-
-        try {
-            // The sensor object is confirmed to contain the getValue method.
-            Class<?> sensorClass = Class.forName(JLIBREHARDWAREMONITOR_PACKAGE + ".model.Sensor");
-            Method getValueMethod = sensorClass.getMethod("getValue");
-
-            return sensors.stream().filter(sensor -> {
-                try {
-                    double value = (double) getValueMethod.invoke(sensor);
-                    return value > 0;
-                } catch (Exception e) {
-                    Logger.warn(false, "Health", REFLECT_EXCEPTION_MSG, e.getClass().getSimpleName());
-                    return false;
-                }
-            }).mapToInt(sensor -> {
-                try {
-                    return (int) (double) getValueMethod.invoke(sensor);
-                } catch (Exception e) {
-                    Logger.warn(false, "Health", REFLECT_EXCEPTION_MSG, e.getClass().getSimpleName());
-                    return 0;
-                }
-            }).toArray();
-        } catch (Exception e) {
-            Logger.warn(false, "Health", REFLECT_EXCEPTION_MSG, e.getClass().getSimpleName());
         }
         return Normal.EMPTY_INT_ARRAY;
     }
@@ -299,18 +226,6 @@ final class WindowsSensors extends AbstractSensors {
             return WmiKit.getFloat(ohmSensors, OhmSensor.ValueProperty.VALUE, 0);
         }
         return 0d;
-    }
-
-    /**
-     * Returns CPU voltage from the optional jLibreHardwareMonitor dependency.
-     *
-     * @return CPU voltage, or zero if unavailable
-     */
-    private static double getVoltsFromLhmJar() {
-        return getAverageValueFromLhmJar(
-                "SuperIO",
-                VOLTAGE,
-                (name, value) -> StringKit.toLowerCase(name).contains("vcore") && value > 0);
     }
 
     /**
@@ -397,81 +312,87 @@ final class WindowsSensors extends AbstractSensors {
         return ohmSensors;
     }
 
+    /** The last HTTP sensor sample. */
+    private List<Reading> lhmReadings = Collections.emptyList();
+
+    /** Monotonic expiration time of the sample. */
+    private long lhmExpiration;
+
+    /** Whether the HTTP source has been queried. */
+    private boolean lhmQueried;
+
     /**
-     * Returns the average value from the optional jLibreHardwareMonitor dependency.
+     * Shares one HTTP sample between temperature, fan and voltage queries.
      *
-     * @param hardwareType        the hardware type
-     * @param sensorType          the sensor type
-     * @param sensorValidFunction the sensor valid function
-     * @return the get average value from lhm result
+     * @return the readings, or an empty list if unavailable
      */
-    private static double getAverageValueFromLhmJar(
-            String hardwareType,
-            String sensorType,
-            BiPredicateX<String, Double> sensorValidFunction) {
-        List<?> sensors = queryLhmJarSensors(hardwareType, sensorType);
-        if (sensors == null || sensors.isEmpty()) {
-            return 0;
+    private synchronized List<Reading> getLhmMetrics() {
+        long ttl = Memoizer.defaultExpiration();
+        if (!lhmQueried || ttl >= Normal._0 && System.nanoTime() - lhmExpiration >= Normal._0) {
+            String url = Builder.get(Builder._WINDOWS_LHM_URL, Normal.EMPTY);
+            lhmReadings = url.isBlank() || Builder.get(Builder._WINDOWS_LHM_DISABLED, false) ? Collections.emptyList()
+                    : LhmMetrics.query(url);
+            lhmExpiration = System.nanoTime() + ttl;
+            lhmQueried = true;
         }
-
-        try {
-            // The sensor object is confirmed to contain the getName and getValue methods.
-            Class<?> sensorClass = Class.forName(JLIBREHARDWAREMONITOR_PACKAGE + ".model.Sensor");
-            Method getNameMethod = sensorClass.getMethod("getName");
-            Method getValueMethod = sensorClass.getMethod("getValue");
-
-            double sum = 0;
-            int validCount = 0;
-            for (Object sensor : sensors) {
-                String name = (String) getNameMethod.invoke(sensor);
-                double value = (double) getValueMethod.invoke(sensor);
-                if (sensorValidFunction.test(name, value)) {
-                    sum += value;
-                    validCount++;
-                }
-            }
-            return validCount > 0 ? sum / validCount : 0;
-        } catch (Exception e) {
-            Logger.warn(false, "Health", REFLECT_EXCEPTION_MSG, e.getClass().getSimpleName());
-        }
-        return 0;
+        return lhmReadings;
     }
 
     /**
-     * Returns sensors from the optional jLibreHardwareMonitor dependency.
+     * Averages the temperature readings of the first processor, using the same rule as the WMI namespaces.
      *
-     * @param hardwareType the hardware type
-     * @param sensorType   the sensor type
-     * @return the get lhm sensors result
+     * @param readings the web server's readings
+     * @return the average temperature in degrees Celsius, or 0 if there is none
      */
-    private static List<?> queryLhmJarSensors(String hardwareType, String sensorType) {
-        if (!LHM_JAR_PRESENT) {
-            return Collections.emptyList();
+    static double getCpuTemperature(List<Reading> readings) {
+        String cpu = null;
+        double sum = 0;
+        int count = 0;
+        for (Reading r : readings) {
+            if (LhmMetrics.CPU_TEMPERATURE.equals(r.getMetric())) {
+                if (cpu == null) {
+                    cpu = r.getHardwareId();
+                }
+                if (cpu.equals(r.getHardwareId()) && r.getValue() > 0d && !r.getSensorName().contains("Max")
+                        && !r.getSensorName().contains("Average")) {
+                    sum += r.getValue();
+                    count++;
+                }
+            }
         }
-        try {
-            Class<?> computerConfigClass = Class.forName(JLIBREHARDWAREMONITOR_PACKAGE + ".config.ComputerConfig");
-            Class<?> libreHardwareManagerClass = Class
-                    .forName(JLIBREHARDWAREMONITOR_PACKAGE + ".manager.LibreHardwareManager");
+        return count > 0 ? sum / count : 0;
+    }
 
-            Method computerConfigGetInstanceMethod = computerConfigClass.getMethod("getInstance");
-            Object computerConfigInstance = computerConfigGetInstanceMethod.invoke(null);
+    /**
+     * Collects the motherboard's fan readings, from every Super I/O chip, as the WMI namespaces do.
+     *
+     * @param readings the web server's readings
+     * @return the fan speeds in RPM, empty if there are none
+     */
+    static int[] getFanSpeeds(List<Reading> readings) {
+        return readings.stream().filter(r -> LhmMetrics.MOTHERBOARD_FAN.equals(r.getMetric()))
+                .mapToInt(r -> (int) r.getValue()).toArray();
+    }
 
-            Method setEnabledMethod = computerConfigClass.getMethod("setCpuEnabled", boolean.class);
-            setEnabledMethod.invoke(computerConfigInstance, true);
-            setEnabledMethod = computerConfigClass.getMethod("setMotherboardEnabled", boolean.class);
-            setEnabledMethod.invoke(computerConfigInstance, true);
-
-            Method libreHardwareManagerGetInstanceMethod = libreHardwareManagerClass
-                    .getMethod("getInstance", computerConfigClass);
-
-            Object instance = libreHardwareManagerGetInstanceMethod.invoke(null, computerConfigInstance);
-
-            Method querySensorsMethod = libreHardwareManagerClass.getMethod("querySensors", String.class, String.class);
-            return (List<?>) querySensorsMethod.invoke(instance, hardwareType, sensorType);
-        } catch (Exception e) {
-            Logger.warn(false, "Health", REFLECT_EXCEPTION_MSG, e.getClass().getSimpleName());
+    /**
+     * Reads CPU voltage, falling back to a motherboard Vcore sensor.
+     *
+     * @param readings the web server's readings
+     * @return the voltage in volts, or zero if unavailable
+     */
+    static double getCpuVoltage(List<Reading> readings) {
+        for (Reading r : readings) {
+            if (LhmMetrics.CPU_VOLTAGE.equals(r.getMetric()) && r.getValue() > 0d) {
+                return r.getValue();
+            }
         }
-        return Collections.emptyList();
+        for (Reading r : readings) {
+            if (LhmMetrics.MOTHERBOARD_VOLTAGE.equals(r.getMetric()) && r.getValue() > 0d
+                    && r.getSensorName().toLowerCase(Locale.ROOT).contains("vcore")) {
+                return r.getValue();
+            }
+        }
+        return 0d;
     }
 
     /**
@@ -495,10 +416,8 @@ final class WindowsSensors extends AbstractSensors {
             return tempC;
         }
 
-        // Fetch value from library LibreHardwareMonitorLib.dll(.NET 4.7.2 and above) or OpenHardwareMonitorLib.dll(.NET
-        // 2.0)
-        // without applications running
-        tempC = getTempFromLhmJar();
+        // Recent Libre Hardware Monitor releases publish their readings over HTTP.
+        tempC = getCpuTemperature(getLhmMetrics());
         if (tempC > 0d) {
             return tempC;
         }
@@ -520,21 +439,19 @@ final class WindowsSensors extends AbstractSensors {
     @Override
     public int[] queryFanSpeeds() {
         // Attempt to fetch value from Open Hardware Monitor if it is running
-        int[] fanSpeeds = getFansFromMonitorWmi(OhmHardware.OHM_NAMESPACE, OHM_CPU);
+        int[] fanSpeeds = getFansFromMonitorWmi(OhmHardware.OHM_NAMESPACE);
         if (fanSpeeds.length > 0) {
             return fanSpeeds;
         }
 
         // Then Libre Hardware Monitor, the maintained successor, which publishes the same schema
-        fanSpeeds = getFansFromMonitorWmi(LhmSensor.LHM_NAMESPACE, LHM_CPU);
+        fanSpeeds = getFansFromMonitorWmi(LhmSensor.LHM_NAMESPACE);
         if (fanSpeeds.length > 0) {
             return fanSpeeds;
         }
 
-        // Fetch value from library LibreHardwareMonitorLib.dll(.NET 4.7.2 and above) or OpenHardwareMonitorLib.dll(.NET
-        // 2.0)
-        // without applications running
-        fanSpeeds = getFansFromLhmJar();
+        // Recent Libre Hardware Monitor releases publish their readings over HTTP.
+        fanSpeeds = getFanSpeeds(getLhmMetrics());
         if (fanSpeeds.length > 0) {
             return fanSpeeds;
         }
@@ -568,10 +485,8 @@ final class WindowsSensors extends AbstractSensors {
             return volts;
         }
 
-        // Fetch value from library LibreHardwareMonitorLib.dll(.NET 4.7.2 and above) or OpenHardwareMonitorLib.dll(.NET
-        // 2.0)
-        // without applications running
-        volts = getVoltsFromLhmJar();
+        // Recent Libre Hardware Monitor releases publish their readings over HTTP.
+        volts = getCpuVoltage(getLhmMetrics());
         if (volts > 0d) {
             return volts;
         }

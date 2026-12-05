@@ -52,6 +52,16 @@ import org.miaixz.bus.logger.Logger;
 public class FreeBsdOperatingSystem extends AbstractOperatingSystem {
 
     /**
+     * Queries the packages installed on this operating system.
+     *
+     * @return the installed applications
+     */
+    @Override
+    protected List<ApplicationInfo> queryInstalledApps() {
+        return FreeBsdInstalledApps.queryInstalledApps();
+    }
+
+    /**
      * The PS_COMMAND_ARGS constant.
      */
     static final String PS_COMMAND_ARGS = Arrays.stream(PsKeywords.values()).map(Enum::name)
@@ -221,10 +231,8 @@ public class FreeBsdOperatingSystem extends AbstractOperatingSystem {
      * @return the get process list from ps result
      */
     private List<OSProcess> getProcessListFromPS(int pid) {
-        String psCommand = "ps -awwxo " + PS_COMMAND_ARGS;
-        if (pid >= 0) {
-            psCommand += " -p " + pid;
-        }
+        String psCommand = pid < Normal._0 ? "ps -awwxo " + PS_COMMAND_ARGS
+                : "ps -wwxo " + PS_COMMAND_ARGS + " -p " + pid;
 
         PredicateX<Map<PsKeywords, String>> hasKeywordArgs = psMap -> psMap.containsKey(PsKeywords.ARGS);
         return Executor.runNative(psCommand).stream().skip(1).parallel()
@@ -285,7 +293,7 @@ public class FreeBsdOperatingSystem extends AbstractOperatingSystem {
         OSProcess proc = getCurrentProcess();
         final int tid = getThreadId();
         return proc.getThreadDetails().stream().filter(t -> t.getThreadId() == tid).findFirst()
-                .orElse(new FreeBsdOSThread(proc.getProcessID(), tid));
+                .orElseGet(() -> new FreeBsdOSThread(proc.getProcessID(), tid));
     }
 
     /**

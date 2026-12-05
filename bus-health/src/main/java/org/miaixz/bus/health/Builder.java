@@ -395,6 +395,21 @@ public class Builder {
     public static final String _WINDOWS_LHM_DISABLED = "bus.health.windows.lhm.disabled";
 
     /**
+     * The optional Libre Hardware Monitor web-server address.
+     */
+    public static final String _WINDOWS_LHM_URL = "bus.health.windows.lhm.url";
+
+    /**
+     * Maximum runtime of an external command, in milliseconds; zero or less disables the timeout.
+     */
+    public static final String _COMMAND_TIMEOUT = "bus.health.command.timeout";
+
+    /**
+     * Maximum wait in milliseconds for each host or canonical name lookup.
+     */
+    public static final String _HOSTNAME_LOOKUP_TIMEOUT = "bus.health.os.hostname.lookup.timeout";
+
+    /**
      * Unix epoch time, used as a default when WMI DateTime queries return no value.
      */
     public static final OffsetDateTime UNIX_EPOCH = OffsetDateTime.ofInstant(Instant.EPOCH, ZoneOffset.UTC);

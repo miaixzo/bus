@@ -19,6 +19,8 @@
 */
 package org.miaixz.bus.health.unix.openbsd.software;
 
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -42,6 +44,7 @@ import org.miaixz.bus.health.builtin.software.OSProcess;
 import org.miaixz.bus.health.builtin.software.OSThread;
 import org.miaixz.bus.health.builtin.software.common.AbstractOSProcess;
 import org.miaixz.bus.health.unix.openbsd.FstatKit;
+import org.miaixz.bus.health.unix.openbsd.OpenBsdSysctlKit;
 import org.miaixz.bus.health.unix.openbsd.software.OpenBsdOperatingSystem.PsKeywords;
 import org.miaixz.bus.health.unix.shared.jna.OpenBsdLibc;
 import org.miaixz.bus.logger.Logger;
@@ -53,6 +56,9 @@ import org.miaixz.bus.logger.Logger;
  */
 @ThreadSafe
 public class OpenBsdOSProcess extends AbstractOSProcess {
+
+    /** Size of the fixed-width {@code kinfo_proc} prefix through the system time fields. */
+    private static final int KINFO_PROC_PREFIX_SIZE = 436;
 
     /**
      * The PS_THREAD_COLUMNS constant.
@@ -238,12 +244,28 @@ public class OpenBsdOSProcess extends AbstractOSProcess {
      * @param os    the os
      */
     public OpenBsdOSProcess(int pid, Map<PsKeywords, String> psMap, OpenBsdOperatingSystem os) {
+        this(pid, psMap, os, Normal._0);
+    }
+
+    /**
+     * Creates a process with a thread count from a shared snapshot, if available.
+     *
+     * @param pid   the process ID
+     * @param psMap the process fields
+     * @param os    the operating system
+     * @param count the observed thread count, or zero to query this process
+     */
+    OpenBsdOSProcess(int pid, Map<PsKeywords, String> psMap, OpenBsdOperatingSystem os, int count) {
         super(pid);
         this.os = os;
         // OpenBSD does not maintain a compatibility layer.
         // Process bitness is OS bitness
         this.bitness = Native.LONG_SIZE * 8;
-        updateThreadCount();
+        if (count > Normal._0) {
+            this.threadCount = count;
+        } else {
+            updateThreadCount();
+        }
         updateAttributes(psMap);
     }
 
@@ -587,6 +609,57 @@ public class OpenBsdOSProcess extends AbstractOSProcess {
     }
 
     /**
+     * Reads kernel and user CPU times from the native process entry.
+     *
+     * @return The two times in milliseconds, or an empty array when unavailable.
+     */
+    private long[] queryKernelUserTime() {
+        int[] mib = { OpenBsdLibc.CTL_KERN, 66, Normal._1, getProcessID(), KINFO_PROC_PREFIX_SIZE, Normal._1 };
+        try (Memory memory = new Memory(KINFO_PROC_PREFIX_SIZE);
+                ByRef.CloseableSizeTByReference size = new ByRef.CloseableSizeTByReference(KINFO_PROC_PREFIX_SIZE)) {
+            if (OpenBsdLibc.INSTANCE.sysctl(mib, mib.length, memory, size, null, size_t.ZERO) == Normal._0
+                    && size.getValue().longValue() == KINFO_PROC_PREFIX_SIZE) {
+                return parseKernelUserTime(memory.getByteArray(Normal._0, KINFO_PROC_PREFIX_SIZE), getProcessID());
+            }
+        }
+        return new long[Normal._0];
+    }
+
+    /**
+     * Parses CPU counters and verifies the entry belongs to the requested process.
+     *
+     * @param bytes The native process entry prefix.
+     * @param pid   The expected process ID.
+     * @return Kernel and user milliseconds, or an empty array for an invalid entry.
+     */
+    static long[] parseKernelUserTime(byte[] bytes, int pid) {
+        if (bytes.length < KINFO_PROC_PREFIX_SIZE) {
+            return new long[Normal._0];
+        }
+        ByteBuffer entry = ByteBuffer.wrap(bytes).order(ByteOrder.nativeOrder());
+        // Offsets from OpenBSD's sys/sysctl.h: p_pid, p_uvalid, then p_ustime and p_uutime.
+        if (entry.getInt(108) != pid || entry.getLong(400) == Normal._0) {
+            return new long[Normal._0];
+        }
+        long system = timevalMillis(entry, 428, 432);
+        long user = timevalMillis(entry, 420, 424);
+        return system == Normal._0 && user == Normal._0 ? new long[Normal._0] : new long[] { system, user };
+    }
+
+    /**
+     * Converts two unsigned native timeval fields to milliseconds.
+     *
+     * @param entry   The native process entry.
+     * @param seconds The offset of its seconds field.
+     * @param micros  The offset of its microseconds field.
+     * @return The time in milliseconds.
+     */
+    private static long timevalMillis(ByteBuffer entry, int seconds, int micros) {
+        return Integer.toUnsignedLong(entry.getInt(seconds)) * Normal._1000
+                + Integer.toUnsignedLong(entry.getInt(micros)) / Normal._1000;
+    }
+
+    /**
      * Gets user time used by the process.
      *
      * @return the user time in milliseconds
@@ -659,19 +732,14 @@ public class OpenBsdOSProcess extends AbstractOSProcess {
     @Override
     public long getAffinityMask() {
         long bitMask = 0L;
-        // Would prefer to use native cpuset_getaffinity call but variable sizing is
-        // kernel-dependent and requires C macros, so we use commandline instead.
-        String cpuset = Executor.getFirstAnswer("cpuset -gp " + getProcessID());
-        // Sample output:
-        // pid 8 mask: 0, 1
-        // cpuset: getaffinity: No such process
-        String[] split = cpuset.split(Symbol.COLON);
-        if (split.length > 1) {
-            String[] bits = split[1].split(Symbol.COMMA);
-            for (String bit : bits) {
-                int bitToSet = Parsing.parseIntOrDefault(bit.trim(), -1);
-                if (bitToSet >= 0) {
-                    bitMask |= 1L << bitToSet;
+        // OpenBSD does not bind processes to individual CPUs; offline SMT siblings may leave gaps.
+        int cpuCount = OpenBsdSysctlKit.sysctl(new int[] { OpenBsdLibc.CTL_HW, OpenBsdLibc.HW_NCPUFOUND }, Normal._0);
+        for (int cpu = Normal._0; cpu < cpuCount && cpu < Long.SIZE; cpu++) {
+            try (Memory stats = OpenBsdSysctlKit
+                    .sysctl(new int[] { OpenBsdLibc.CTL_KERN, OpenBsdLibc.KERN_CPUSTATS, cpu })) {
+                if (stats != null && stats.size() >= Long.BYTES
+                        && (stats.getLong(stats.size() - Long.BYTES) & Normal._1) != Normal._0) {
+                    bitMask |= 1L << cpu;
                 }
             }
         }
@@ -735,7 +803,7 @@ public class OpenBsdOSProcess extends AbstractOSProcess {
      */
     @Override
     public List<OSThread> getThreadDetails() {
-        String psCommand = "ps -aHwwxo " + PS_THREAD_COLUMNS;
+        String psCommand = (getProcessID() < Normal._0 ? "ps -aHwwxo " : "ps -Hwwxo ") + PS_THREAD_COLUMNS;
         if (getProcessID() >= 0) {
             psCommand += " -p " + getProcessID();
         }
@@ -756,7 +824,7 @@ public class OpenBsdOSProcess extends AbstractOSProcess {
     @Override
     public boolean updateAttributes() {
         // 'ps' does not provide threadCount or kernelTime on OpenBSD
-        String psCommand = "ps -awwxo " + OpenBsdOperatingSystem.PS_COMMAND_ARGS + " -p " + getProcessID();
+        String psCommand = "ps -wwxo " + OpenBsdOperatingSystem.PS_COMMAND_ARGS + " -p " + getProcessID();
         List<String> procList = Executor.runNative(psCommand);
         if (procList.size() > 1) {
             // skip header row
@@ -890,9 +958,14 @@ public class OpenBsdOSProcess extends AbstractOSProcess {
         long elapsedTime = Parsing.parseDHMSOrDefault(psMap.get(PsKeywords.ETIME), 0L);
         this.upTime = elapsedTime < 1L ? 1L : elapsedTime;
         this.startTime = now - this.upTime;
-        this.userTime = monotonic(this.userTime, Parsing.parseDHMSOrDefault(psMap.get(PsKeywords.CPUTIME), 0L));
-        // kernel time is included in user time
-        this.kernelTime = 0L;
+        long[] cpuTime = queryKernelUserTime();
+        if (cpuTime.length == Normal._2) {
+            this.kernelTime = monotonic(this.kernelTime, cpuTime[Normal._0]);
+            this.userTime = monotonic(this.userTime, cpuTime[Normal._1]);
+        } else {
+            long total = Parsing.parseDHMSOrDefault(psMap.get(PsKeywords.CPUTIME), Normal._0);
+            this.userTime = monotonic(this.userTime, Math.max(Normal._0, total - this.kernelTime));
+        }
         this.path = psMap.get(PsKeywords.COMM);
         this.name = this.path.substring(this.path.lastIndexOf(Symbol.C_SLASH) + 1);
         this.minorFaults = Parsing.parseLongOrDefault(psMap.get(PsKeywords.MINFLT), 0L);
@@ -908,7 +981,7 @@ public class OpenBsdOSProcess extends AbstractOSProcess {
      * Updates the thread count.
      */
     private void updateThreadCount() {
-        List<String> threadList = Executor.runNative("ps -axHo tid -p " + getProcessID());
+        List<String> threadList = Executor.runNative("ps -xHo tid -p " + getProcessID());
         int count = this.threadCount;
         if (!threadList.isEmpty()) {
             // Subtract 1 for header

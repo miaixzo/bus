@@ -25,7 +25,6 @@ import java.util.stream.Collectors;
 import org.miaixz.bus.core.center.regex.Pattern;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
-import org.miaixz.bus.core.lang.tuple.Triplet;
 import org.miaixz.bus.health.Executor;
 import org.miaixz.bus.health.Parsing;
 import org.miaixz.bus.health.builtin.hardware.HWDiskStore;
@@ -96,6 +95,19 @@ public class FreeBsdHWDiskStore extends AbstractHWDiskStore {
     }
 
     /**
+     * Creates a disk store with a known media type.
+     *
+     * @param name   the device name
+     * @param model  the device model
+     * @param serial the serial number
+     * @param size   the capacity in bytes
+     * @param type   the media type
+     */
+    private FreeBsdHWDiskStore(String name, String model, String serial, long size, String type) {
+        super(name, model, serial, size, type);
+    }
+
+    /**
      * Gets the disks on this machine
      *
      * @return a list of {@link HWDiskStore} objects representing the disks
@@ -108,7 +120,7 @@ public class FreeBsdHWDiskStore extends AbstractHWDiskStore {
         Map<String, List<HWPartition>> partitionMap = GeomPartList.queryPartitions();
 
         // Get map of disk names to disk info
-        Map<String, Triplet<String, String, Long>> diskInfoMap = GeomDiskList.queryDisks();
+        Map<String, GeomDiskList.DiskDetails> diskInfoMap = GeomDiskList.queryDiskDetails();
 
         // Get list of disks from sysctl
         List<String> devices = Arrays
@@ -120,11 +132,11 @@ public class FreeBsdHWDiskStore extends AbstractHWDiskStore {
         for (String line : iostat) {
             String[] split = Pattern.SPACES_PATTERN.split(line);
             if (split.length > 6 && devices.contains(split[0])) {
-                Triplet<String, String, Long> storeInfo = diskInfoMap.get(split[0]);
+                GeomDiskList.DiskDetails storeInfo = diskInfoMap.get(split[0]);
                 FreeBsdHWDiskStore store = (storeInfo == null)
                         ? new FreeBsdHWDiskStore(split[0], Normal.UNKNOWN, Normal.UNKNOWN, 0L)
-                        : new FreeBsdHWDiskStore(split[0], storeInfo.getLeft(), storeInfo.getMiddle(),
-                                storeInfo.getRight());
+                        : new FreeBsdHWDiskStore(split[0], storeInfo.model(), storeInfo.serial(), storeInfo.size(),
+                                storeInfo.type());
                 store.reads = (long) Parsing.parseDoubleOrDefault(split[1], 0d);
                 store.writes = (long) Parsing.parseDoubleOrDefault(split[2], 0d);
                 // In KB

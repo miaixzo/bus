@@ -22,13 +22,8 @@ package org.miaixz.bus.health.unix.aix.software;
 import static org.miaixz.bus.health.builtin.software.OSProcess.State.INVALID;
 
 import java.io.File;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.*;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import com.sun.jna.Native;
 import com.sun.jna.platform.unix.Resource;
@@ -51,7 +46,6 @@ import org.miaixz.bus.health.builtin.software.common.AbstractOSProcess;
 import org.miaixz.bus.health.unix.aix.driver.PsInfo;
 import org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatCpu;
 import org.miaixz.bus.health.unix.shared.jna.AixLibc;
-import org.miaixz.bus.logger.Logger;
 
 /**
  * OSProcess implementation
@@ -381,21 +375,7 @@ public class AixOSProcess extends AbstractOSProcess {
      */
     @Override
     public String getCurrentWorkingDirectory() {
-        try {
-            String cwdLink = "/proc/" + getProcessID() + "/cwd";
-            String cwd = new File(cwdLink).getCanonicalPath();
-            if (!cwd.equals(cwdLink)) {
-                return cwd;
-            }
-        } catch (IOException e) {
-            Logger.trace(
-                    false,
-                    "Health",
-                    "Couldn't find cwd for pid {}: {}",
-                    getProcessID(),
-                    e.getClass().getSimpleName());
-        }
-        return Normal.EMPTY;
+        return readWorkingDirectoryLink("/proc/" + getProcessID() + "/cwd");
     }
 
     /**
@@ -525,11 +505,9 @@ public class AixOSProcess extends AbstractOSProcess {
      */
     @Override
     public long getOpenFiles() {
-        try (Stream<Path> fd = Files.list(Paths.get("/proc/" + getProcessID() + "/fd"))) {
-            return fd.count();
-        } catch (IOException e) {
-            return 0L;
-        }
+        // AIX procfs does not expose its descriptor entries through the JDK directory stream.
+        String[] descriptors = new File("/proc/" + getProcessID() + "/fd").list();
+        return descriptors == null ? 0L : descriptors.length;
     }
 
     /**
@@ -580,7 +558,7 @@ public class AixOSProcess extends AbstractOSProcess {
      * @return the query bitness result
      */
     private int queryBitness() {
-        List<String> pflags = Executor.runNative("pflags " + getProcessID());
+        List<String> pflags = Executor.runNative("procflags " + getProcessID());
         for (String line : pflags) {
             if (line.contains("data model")) {
                 if (line.contains("LP32")) {
