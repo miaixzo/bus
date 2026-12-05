@@ -92,7 +92,8 @@ public class Festival extends Loops {
      * @return the matching festival, or {@code null} if not found
      */
     public static Festival fromName(String name) {
-        Matcher matcher = Pattern.compile(String.format(FestivalRegistry.REGEX, name)).matcher(FestivalRegistry.DATA);
+        Matcher matcher = Pattern.compile(String.format(FestivalRegistry.REGEX, Pattern.quote(name)))
+                .matcher(FestivalRegistry.DATA);
         return matcher.find() ? new Festival(name, matcher.group(1)) : null;
     }
 
@@ -119,7 +120,7 @@ public class Festival extends Loops {
      */
     public static List<Festival> all() {
         List<Festival> l = new ArrayList<>();
-        Matcher matcher = Pattern.compile(String.format(FestivalRegistry.REGEX, ".[^@]+"))
+        Matcher matcher = Pattern.compile(String.format(FestivalRegistry.REGEX, "[^@]+"))
                 .matcher(FestivalRegistry.DATA);
         while (matcher.find()) {
             l.add(new Festival(matcher.group(2), matcher.group(1)));
@@ -271,7 +272,11 @@ public class Festival extends Loops {
                 return null;
             }
             if (delay < 0) {
-                return lunar ? LunarDay.fromYmd(y, m, d + delay).getSolarDay() : SolarDay.fromYmd(y, m, d + delay);
+                int day = d + delay;
+                if (day > 0 && day <= lastDay) {
+                    return lunar ? LunarDay.fromYmd(y, m, day).getSolarDay() : SolarDay.fromYmd(y, m, day);
+                }
+                return null;
             }
             return lunar ? LunarDay.fromYmd(y, m, lastDay).getSolarDay().next(delay)
                     : SolarDay.fromYmd(y, m, lastDay).next(delay);

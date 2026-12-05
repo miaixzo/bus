@@ -72,19 +72,21 @@ public class JulianDay extends Loops {
      * @return a new {@code JulianDay} instance.
      */
     public static JulianDay fromYmdHms(int year, int month, int day, int hour, int minute, int second) {
+        int y = year;
+        int m = month;
         double d = day + ((second / 60D + minute) / 60 + hour) / 24;
         int n = 0;
         // Determine if the date is Gregorian
-        boolean g = year * 372 + month * 31 + (int) d >= 588829;
-        if (month <= 2) {
-            month += 12;
-            year--;
+        boolean g = y * 372 + m * 31 + (int) d >= 588829;
+        if (m <= 2) {
+            m += 12;
+            y--;
         }
         if (g) {
-            n = (int) (year * 0.01);
+            n = (int) (y * 0.01);
             n = 2 - n + (int) (n * 0.25);
         }
-        return fromJulianDay((int) (365.25 * (year + 4716)) + (int) (30.6001 * (month + 1)) + d + n - 1524.5);
+        return fromJulianDay((int) (365.25 * (y + 4716)) + (int) (30.6001 * (m + 1)) + d + n - 1524.5);
     }
 
     /**

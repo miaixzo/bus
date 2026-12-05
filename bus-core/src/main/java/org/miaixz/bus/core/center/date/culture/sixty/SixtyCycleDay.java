@@ -171,8 +171,7 @@ public class SixtyCycleDay extends Loops {
      * @return The {@link TwelveStar} instance.
      */
     public TwelveStar getTwelveStar() {
-        return TwelveStar
-                .fromIndex(day.getEarthBranch().getIndex() + (8 - getMonth().getEarthBranch().getIndex() % 6) * 2);
+        return TwelveStar.fromDay(getMonth(), day);
     }
 
     /**
@@ -203,9 +202,7 @@ public class SixtyCycleDay extends Loops {
      * @return The {@link Direction} of Jupiter.
      */
     public Direction getJupiterDirection() {
-        int index = day.getIndex();
-        return index % 12 < 6 ? Element.fromIndex(index / 12).getDirection()
-                : month.getSixtyCycleYear().getJupiterDirection();
+        return Direction.dayJupiter(month.getSixtyCycleYear().getJupiterDirection(), day);
     }
 
     /**
@@ -223,8 +220,7 @@ public class SixtyCycleDay extends Loops {
      * @return The {@link TwentyEightStar} instance.
      */
     public TwentyEightStar getTwentyEightStar() {
-        return TwentyEightStar.fromIndex(10 + 8 * solarDay.getWeek().getIndex())
-                .next(-7 * day.getEarthBranch().getIndex());
+        return TwentyEightStar.fromDay(day, solarDay.getWeek());
     }
 
     /**

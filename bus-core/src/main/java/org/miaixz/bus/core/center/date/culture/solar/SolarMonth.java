@@ -19,6 +19,7 @@
 */
 package org.miaixz.bus.core.center.date.culture.solar;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.miaixz.bus.core.center.date.culture.parts.AbstractMonth;
@@ -178,6 +179,16 @@ public class SolarMonth extends AbstractMonth {
      * @return a list of SolarDay objects in this month
      */
     public List<SolarDay> getDays() {
+        if (1582 == year && 10 == month) {
+            List<SolarDay> days = new ArrayList<>(21);
+            for (int day = 1; day <= 4; day++) {
+                days.add(SolarDay.fromYmd(year, month, day));
+            }
+            for (int day = 15; day <= 31; day++) {
+                days.add(SolarDay.fromYmd(year, month, day));
+            }
+            return days;
+        }
         return buildDays(i -> SolarDay.fromYmd(year, month, i));
     }
 

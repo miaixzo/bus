@@ -19,6 +19,8 @@
 */
 package org.miaixz.bus.core.center.date.culture;
 
+import org.miaixz.bus.core.center.date.culture.sixty.SixtyCycle;
+
 /**
  * Represents a cardinal or intercardinal direction (方位) in Chinese traditional culture. This class extends
  * {@link Samsara} to manage a cyclical list of these entities.
@@ -69,6 +71,29 @@ public class Direction extends Samsara {
      */
     public static Direction fromName(String name) {
         return new Direction(name);
+    }
+
+    /**
+     * Gets the Jupiter direction for a month's sixty cycle.
+     *
+     * @param month the month's sixty cycle
+     * @return the Jupiter direction
+     */
+    public static Direction monthJupiter(SixtyCycle month) {
+        int index = new int[] { 7, -1, 1, 3 }[month.getEarthBranch().next(-2).getIndex() % 4];
+        return index == -1 ? month.getHeavenStem().getDirection() : fromIndex(index);
+    }
+
+    /**
+     * Gets the Jupiter direction for a day's sixty cycle.
+     *
+     * @param yearJupiter the year's Jupiter direction
+     * @param day         the day's sixty cycle
+     * @return the Jupiter direction
+     */
+    public static Direction dayJupiter(Direction yearJupiter, SixtyCycle day) {
+        int index = day.getIndex();
+        return index % 12 < 6 ? Element.fromIndex(index / 12).getDirection() : yearJupiter;
     }
 
     /**

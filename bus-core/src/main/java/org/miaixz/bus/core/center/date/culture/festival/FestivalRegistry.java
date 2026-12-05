@@ -37,9 +37,9 @@ public class FestivalRegistry {
     public static final String CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTU_VWXYZabcdefghijklmnopqrstuvwxyz";
 
     /**
-     * Regex pattern for matching festival data entries.
+     * Regex pattern for matching complete festival data entries without matching name prefixes.
      */
-    public static final String REGEX = "(@[0-9A-Za-z_]{8})(%s)";
+    public static final String REGEX = "(@[0-9A-Za-z_]{8})(%s)(?=@|$)";
 
     /**
      * Full festival data string. Format: @[1] rule type[1] content[3] day offset(-31 to 31)[1] start year[3] name[n]
@@ -70,7 +70,7 @@ public class FestivalRegistry {
      * @param name festival name
      */
     public static void remove(String name) {
-        DATA = DATA.replaceAll(String.format(REGEX, name), Normal.EMPTY);
+        DATA = DATA.replaceAll(String.format(REGEX, Pattern.quote(name)), Normal.EMPTY);
     }
 
     /**
@@ -80,10 +80,9 @@ public class FestivalRegistry {
      * @param data encoded festival data with name
      */
     protected static void saveOrUpdate(String name, String data) {
-        String o = String.format(REGEX, name);
-        Matcher matcher = Pattern.compile(o).matcher(DATA);
-        if (matcher.find()) {
-            DATA = DATA.replaceAll(o, data);
+        String regex = String.format(REGEX, Pattern.quote(name));
+        if (Pattern.compile(regex).matcher(DATA).find()) {
+            DATA = DATA.replaceAll(regex, Matcher.quoteReplacement(data));
         } else {
             DATA += data;
         }

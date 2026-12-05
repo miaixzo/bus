@@ -20,6 +20,7 @@
 package org.miaixz.bus.core.center.date.culture.star.twentyeight;
 
 import org.miaixz.bus.core.center.date.culture.*;
+import org.miaixz.bus.core.center.date.culture.sixty.SixtyCycle;
 import org.miaixz.bus.core.center.date.culture.star.seven.SevenStar;
 import org.miaixz.bus.core.lang.Symbol;
 
@@ -73,6 +74,17 @@ public class TwentyEightStar extends Samsara {
      */
     public static TwentyEightStar fromName(String name) {
         return new TwentyEightStar(name);
+    }
+
+    /**
+     * Gets the mansion for a day's sixty cycle and weekday.
+     *
+     * @param day  the day's sixty cycle
+     * @param week the weekday
+     * @return the day's mansion
+     */
+    public static TwentyEightStar fromDay(SixtyCycle day, Week week) {
+        return fromIndex(10 + 8 * week.getIndex() - 7 * day.getEarthBranch().getIndex());
     }
 
     /**

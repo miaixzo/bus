@@ -91,6 +91,16 @@ public abstract class Tradition implements Culture {
     }
 
     /**
+     * Returns a hash consistent with textual equality.
+     *
+     * @return the hash of the textual representation
+     */
+    @Override
+    public int hashCode() {
+        return toString().hashCode();
+    }
+
+    /**
      * Compares this object with another based on its textual representation.
      *
      * @param o The object to compare with.

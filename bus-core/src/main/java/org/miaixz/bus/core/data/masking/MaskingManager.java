@@ -19,13 +19,15 @@
 */
 package org.miaixz.bus.core.data.masking;
 
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-
 import org.miaixz.bus.core.lang.EnumValue;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.lang.Validator;
 import org.miaixz.bus.core.xyz.StringKit;
+
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Masking manager, used to manage all masking processors. There are three ways to use it:
@@ -115,6 +117,7 @@ public class MaskingManager {
         manager.register(EnumValue.Masking.BANK_CARD.name(), manager::bankCard);
         manager.register(EnumValue.Masking.IPV4.name(), manager::ipv4);
         manager.register(EnumValue.Masking.IPV6.name(), manager::ipv6);
+        manager.register(EnumValue.Masking.MAC_ADDRESS.name(), manager::macAddress);
         manager.register(EnumValue.Masking.FIRST_MASK.name(), manager::firstMask);
         manager.register(EnumValue.Masking.CLEAR_TO_EMPTY.name(), (str) -> Normal.EMPTY);
         manager.register(EnumValue.Masking.CLEAR_TO_NULL.name(), (str) -> null);
@@ -332,6 +335,45 @@ public class MaskingManager {
      */
     public String ipv6(final CharSequence ipv6) {
         return StringKit.subBefore(ipv6, Symbol.C_COLON, false) + StringKit.repeat(Symbol.COLON + maskChar, 7);
+    }
+
+    /**
+     * Masks a MAC address, retaining the first three octets and masking the final three. Supports colon-separated,
+     * hyphen-separated, and twelve-digit hexadecimal addresses. For example, {@code 00:1A:2B:3C:4D:5E} becomes
+     * {@code 00:1A:2B:**:**:**}, and {@code 001A2B3C4D5E} becomes {@code 001A2B******}.
+     *
+     * @param macAddress The MAC address, optionally surrounded by whitespace.
+     * @return The masked address, an empty string for blank input, or the trimmed input if its format is invalid.
+     */
+    public String macAddress(final CharSequence macAddress) {
+        if (StringKit.isBlank(macAddress)) {
+            return Normal.EMPTY;
+        }
+        final String mac = StringKit.trim(macAddress);
+        char separator = Symbol.C_COLON;
+        if (!StringKit.contains(mac, separator)) {
+            separator = Symbol.C_MINUS;
+            if (!StringKit.contains(mac, separator)) {
+                return mac.length() == 12 && Validator.isHex(mac) ? mac.substring(0, 6) + StringKit.repeat(maskChar, 6)
+                        : mac;
+            }
+        }
+        final List<String> parts = StringKit.split(mac, String.valueOf(separator));
+        if (parts.size() != 6) {
+            return mac;
+        }
+        final StringBuilder result = new StringBuilder();
+        for (int i = 0; i < parts.size(); i++) {
+            final String part = parts.get(i);
+            if (part.length() != 2 || !Validator.isHex(part)) {
+                return mac;
+            }
+            if (i > 0) {
+                result.append(separator);
+            }
+            result.append(i < 3 ? part : StringKit.repeat(maskChar, 2));
+        }
+        return result.toString();
     }
 
     /**

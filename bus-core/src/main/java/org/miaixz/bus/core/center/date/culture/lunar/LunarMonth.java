@@ -256,9 +256,7 @@ public class LunarMonth extends AbstractLeapMonth {
      * @return the direction
      */
     public Direction getJupiterDirection() {
-        SixtyCycle sixtyCycle = getSixtyCycle();
-        int n = new int[] { 7, -1, 1, 3 }[sixtyCycle.getEarthBranch().next(-2).getIndex() % 4];
-        return n == -1 ? sixtyCycle.getHeavenStem().getDirection() : Direction.fromIndex(n);
+        return Direction.monthJupiter(getSixtyCycle());
     }
 
     /**

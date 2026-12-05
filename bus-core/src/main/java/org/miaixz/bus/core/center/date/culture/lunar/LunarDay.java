@@ -223,9 +223,7 @@ public class LunarDay extends AbstractDay {
      * @return the direction
      */
     public Direction getJupiterDirection() {
-        int index = getSixtyCycle().getIndex();
-        return index % 12 < 6 ? Element.fromIndex(index / 12).getDirection()
-                : LunarYear.fromYear(year).getJupiterDirection();
+        return Direction.dayJupiter(LunarYear.fromYear(year).getJupiterDirection(), getSixtyCycle());
     }
 
     /**
@@ -288,8 +286,7 @@ public class LunarDay extends AbstractDay {
      * @return the twenty-eight star mansion
      */
     public TwentyEightStar getTwentyEightStar() {
-        return TwentyEightStar.fromIndex(10 + 8 * getWeek().getIndex())
-                .next(-7 * getSixtyCycle().getEarthBranch().getIndex());
+        return TwentyEightStar.fromDay(getSixtyCycle(), getWeek());
     }
 
     /**

@@ -80,8 +80,7 @@ public class SixtyCycleHour extends Loops {
 
         SolarTerms term = solarTime.getTerm();
         int index = term.getIndex() - 3;
-        if (index < 0 && term.getJulianDay().getSolarTime()
-                .isAfter(SolarTerms.fromIndex(solarYear, 3).getJulianDay().getSolarTime())) {
+        if (index < 0 && term.getJulianDay().getSolarTime().isAfter(springSolarTime)) {
             index += 24;
         }
         SixtyCycle d = lunarDay.getSixtyCycle();
@@ -201,8 +200,7 @@ public class SixtyCycleHour extends Loops {
      * @return The {@link TwelveStar} instance.
      */
     public TwelveStar getTwelveStar() {
-        return TwelveStar
-                .fromIndex(hour.getEarthBranch().getIndex() + (8 - getDay().getEarthBranch().getIndex() % 6) * 2);
+        return TwelveStar.fromHour(getDay(), hour);
     }
 
     /**

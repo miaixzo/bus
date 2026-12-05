@@ -46,7 +46,7 @@ public abstract class AbstractMonth extends MonthParts {
      * @return the week count
      */
     public int getWeekCount(final int start) {
-        return (int) Math.ceil((indexOf(getFirstDay().getWeek().getIndex() - start, 7) + getDayCount()) / 7D);
+        return (indexOf(getFirstDay().getWeek().getIndex() - start, 7) + getDayCount() + 6) / 7;
     }
 
     /**

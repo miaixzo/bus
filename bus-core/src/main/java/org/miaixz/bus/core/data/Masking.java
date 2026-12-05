@@ -46,6 +46,7 @@ import org.miaixz.bus.core.xyz.StringKit;
  * <li>Bank Card Number</li>
  * <li>IPv4</li>
  * <li>IPv6</li>
+ * <li>MAC Address</li>
  * </ul>
  *
  * @author Kimi Liu
@@ -329,6 +330,17 @@ public class Masking {
             final int preserveRight,
             final char maskChar) {
         return new TextMaskingRule(name, pattern, preserveLeft, preserveRight, maskChar);
+    }
+
+    /**
+     * Masks a MAC address, retaining its first three octets and replacing the final three with asterisks. Supports
+     * colon-separated, hyphen-separated, and twelve-digit hexadecimal addresses.
+     *
+     * @param macAddress The MAC address, optionally surrounded by whitespace.
+     * @return The masked address, an empty string for blank input, or the trimmed input if its format is invalid.
+     */
+    public static String macAddress(final CharSequence macAddress) {
+        return MaskingManager.EMPTY.macAddress(macAddress);
     }
 
     /**

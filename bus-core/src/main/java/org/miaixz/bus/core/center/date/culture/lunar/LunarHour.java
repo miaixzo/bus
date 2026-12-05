@@ -186,9 +186,7 @@ public class LunarHour extends SecondParts {
      * @return the twelve star spirit
      */
     public TwelveStar getTwelveStar() {
-        return TwelveStar.fromIndex(
-                getSixtyCycle().getEarthBranch().getIndex()
-                        + (8 - getSixtyCycleHour().getDay().getEarthBranch().getIndex() % 6) * 2);
+        return TwelveStar.fromHour(getSixtyCycleHour().getDay(), getSixtyCycle());
     }
 
     /**

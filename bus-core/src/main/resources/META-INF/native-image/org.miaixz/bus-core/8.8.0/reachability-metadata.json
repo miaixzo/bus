@@ -2580,6 +2580,11 @@
     },
     {
       "type": "org.miaixz.bus.core.center.date.Week",
+      "fields": [
+        {
+          "name": "name"
+        }
+      ],
       "methods": [
         {
           "name": "<init>",
@@ -7807,6 +7812,12 @@
         {
           "name": "<init>",
           "parameterTypes": []
+        },
+        {
+          "name": "macAddress",
+          "parameterTypes": [
+            "java.lang.CharSequence"
+          ]
         }
       ]
     },
@@ -7987,6 +7998,12 @@
           "parameterTypes": [
             "java.util.Map",
             "char"
+          ]
+        },
+        {
+          "name": "macAddress",
+          "parameterTypes": [
+            "java.lang.CharSequence"
           ]
         }
       ]
@@ -9998,6 +10015,11 @@
     },
     {
       "type": "org.miaixz.bus.core.lang.EnumValue$Masking",
+      "fields": [
+        {
+          "name": "MAC_ADDRESS"
+        }
+      ],
       "methods": [
         {
           "name": "<init>",
@@ -10005,6 +10027,16 @@
             "java.lang.String",
             "int"
           ]
+        },
+        {
+          "name": "valueOf",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "values",
+          "parameterTypes": []
         }
       ]
     },

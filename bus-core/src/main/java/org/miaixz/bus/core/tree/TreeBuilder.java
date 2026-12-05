@@ -20,6 +20,8 @@
 package org.miaixz.bus.core.tree;
 
 import java.io.Serial;
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -312,23 +314,21 @@ public class TreeBuilder<E> implements Builder<MapTree<E>> {
             return;
         }
 
-        final Map<E, MapTree<E>> eTreeMap = MapKit.sortByValue(this.idTreeMap, false);
-        E parentId;
-        for (final MapTree<E> node : eTreeMap.values()) {
+        final Map<MapTree<E>, List<MapTree<E>>> siblings = new IdentityHashMap<>();
+        for (final MapTree<E> node : this.idTreeMap.values()) {
             if (null == node) {
                 continue;
             }
-            parentId = node.getParentId();
-            if (ObjectKit.equals(this.root.getId(), parentId)) {
-                this.root.addChildren(node);
-                continue;
-            }
-
-            final MapTree<E> parentNode = eTreeMap.get(parentId);
-            if (null != parentNode) {
-                parentNode.addChildren(node);
+            final E parentId = node.getParentId();
+            final MapTree<E> parent = ObjectKit.equals(this.root.getId(), parentId) ? this.root
+                    : this.idTreeMap.get(parentId);
+            if (parent != null) {
+                siblings.computeIfAbsent(parent, key -> new ArrayList<>()).add(node);
             }
         }
+        // Stable sorting preserves equal-weight input order; attach only after every group has sorted successfully.
+        siblings.values().forEach(children -> children.sort(null));
+        siblings.forEach((parent, children) -> children.forEach(parent::addChildren));
     }
 
     /**

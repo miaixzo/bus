@@ -403,7 +403,11 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
         /**
          * Clears the value to an empty string ("").
          */
-        CLEAR_TO_EMPTY
+        CLEAR_TO_EMPTY,
+        /**
+         * For MAC addresses, retaining the first three octets.
+         */
+        MAC_ADDRESS
 
     }
 

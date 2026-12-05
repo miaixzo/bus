@@ -148,8 +148,7 @@ public class SixtyCycleMonth extends Loops {
      * @return The {@link Direction} of Jupiter.
      */
     public Direction getJupiterDirection() {
-        int n = new int[] { 7, -1, 1, 3 }[month.getEarthBranch().next(-2).getIndex() % 4];
-        return n == -1 ? month.getHeavenStem().getDirection() : Direction.fromIndex(n);
+        return Direction.monthJupiter(month);
     }
 
     /**
