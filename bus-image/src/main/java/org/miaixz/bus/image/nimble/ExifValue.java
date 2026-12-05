@@ -38,46 +38,57 @@ public final class ExifValue {
      * TIFF type identifier for unsigned 8-bit integer components.
      */
     public static final int BYTE = 1;
+
     /**
      * TIFF type identifier for NUL-terminated ASCII text components.
      */
     public static final int ASCII = 2;
+
     /**
      * TIFF type identifier for unsigned 16-bit integer components.
      */
     public static final int SHORT = 3;
+
     /**
      * TIFF type identifier for unsigned 32-bit integer components.
      */
     public static final int LONG = 4;
+
     /**
      * TIFF type identifier for unsigned rational components.
      */
     public static final int RATIONAL = 5;
+
     /**
      * TIFF type identifier for signed 8-bit integer components.
      */
     public static final int SBYTE = 6;
+
     /**
      * TIFF type identifier for uninterpreted byte components.
      */
     public static final int UNDEFINED = 7;
+
     /**
      * TIFF type identifier for signed 16-bit integer components.
      */
     public static final int SSHORT = 8;
+
     /**
      * TIFF type identifier for signed 32-bit integer components.
      */
     public static final int SLONG = 9;
+
     /**
      * TIFF type identifier for signed rational components.
      */
     public static final int SRATIONAL = 10;
+
     /**
      * TIFF type identifier for 32-bit floating-point components.
      */
     public static final int FLOAT = 11;
+
     /**
      * TIFF type identifier for 64-bit floating-point components.
      */
@@ -92,14 +103,17 @@ public final class ExifValue {
      * TIFF component type identifier.
      */
     private final int type;
+
     /**
      * Number of TIFF components in the raw value.
      */
     private final int count;
+
     /**
      * Raw encoded bytes backing this value.
      */
     private final byte[] data;
+
     /**
      * Byte order of the TIFF block containing this value.
      */

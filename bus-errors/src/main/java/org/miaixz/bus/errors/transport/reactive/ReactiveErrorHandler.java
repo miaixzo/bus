@@ -72,10 +72,12 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
      * Compiled route policy for this listener, or null to preserve legacy handling.
      */
     private final HttpErrorPolicy policy;
+
     /**
      * Optional writer for the gateway’s existing response representation.
      */
     private final LegacyWriter legacyWriter;
+
     /**
      * Classifier and observer shared by this reactive listener.
      */
@@ -227,6 +229,7 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
 
         @java.io.Serial
         private static final long serialVersionUID = 1L;
+
         /**
          * Common media types that can be advertised without reflecting an upstream token.
          */
@@ -238,6 +241,7 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
                 "multipart/form-data",
                 "text/event-stream",
                 "*/*");
+
         /**
          * Detached protocol hints with catalogued or numeric values.
          */

@@ -161,6 +161,7 @@ public class OpenTelemetryProvider implements Provider {
      * Provider self-diagnostics implementation.
      */
     private final MetricDiagnostics diagnostics;
+
     /**
      * Reentrancy guard preventing a diagnostic metric from recursively reporting its own cardinality decision.
      */
@@ -831,10 +832,12 @@ public class OpenTelemetryProvider implements Provider {
          * OpenTelemetry counter receiving cumulative updates.
          */
         private final LongCounter counter;
+
         /**
          * Attributes attached to counter updates.
          */
         private final Attributes attributes;
+
         /**
          * Native meter providing cumulative and rolling reads.
          */
@@ -908,14 +911,17 @@ public class OpenTelemetryProvider implements Provider {
          * Registered family descriptor.
          */
         private final MetricDescriptor descriptor;
+
         /**
          * User callback invoked by the OpenTelemetry SDK.
          */
         private final ObservableCallback callback;
+
         /**
          * Lease protecting the registered family identity.
          */
         private final MetricFamilyRegistry.Lease lease;
+
         /**
          * Whether this registration has been closed.
          */
@@ -925,6 +931,7 @@ public class OpenTelemetryProvider implements Provider {
          * Attribute sets established during initialization.
          */
         private volatile Set<org.miaixz.bus.metrics.observe.tag.Attributes> seeded = Set.of();
+
         /**
          * OpenTelemetry callback handle owned by this registration.
          */
@@ -1032,18 +1039,22 @@ public class OpenTelemetryProvider implements Provider {
          * Descriptor that determines valid point shape.
          */
         private final MetricDescriptor descriptor;
+
         /**
          * Seeded resource identities, or {@code null} while seeding.
          */
         private final Set<org.miaixz.bus.metrics.observe.tag.Attributes> allowed;
+
         /**
          * OpenTelemetry destination for long values, when applicable.
          */
         private final ObservableLongMeasurement longMeasurement;
+
         /**
          * OpenTelemetry destination for double values, when applicable.
          */
         private final ObservableDoubleMeasurement doubleMeasurement;
+
         /**
          * Values observed in the current callback, indexed by attributes.
          */

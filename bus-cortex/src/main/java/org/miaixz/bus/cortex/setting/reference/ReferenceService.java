@@ -43,14 +43,17 @@ public final class ReferenceService {
      * Current relationships.
      */
     private final ReferenceStore store;
+
     /**
      * Exact published pin validation.
      */
     private final RevisionStore revisions;
+
     /**
      * Relationship-only parser.
      */
     private final ReferenceCodec codec;
+
     /**
      * Sensitive overlay protection.
      */

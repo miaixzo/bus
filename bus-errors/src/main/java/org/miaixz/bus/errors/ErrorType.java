@@ -42,58 +42,72 @@ public record ErrorType(String id) implements Serializable {
      * The caller has no visible matching route.
      */
     public static final ErrorType ROUTE_NOT_FOUND = new ErrorType("route-not-found");
+
     /**
      * The requested method is unavailable on a route visible to the caller.
      */
     public static final ErrorType METHOD_NOT_ALLOWED = new ErrorType("method-not-allowed");
+
     /**
      * The request media type or content encoding is unsupported by the receiving operation.
      */
     public static final ErrorType UNSUPPORTED_MEDIA_TYPE = new ErrorType("unsupported-media-type");
+
     /**
      * The inbound payload exceeds a configured size limit.
      */
     public static final ErrorType PAYLOAD_TOO_LARGE = new ErrorType("payload-too-large");
+
     /**
      * The request exceeds a caller or resource quota.
      */
     public static final ErrorType RATE_LIMITED = new ErrorType("rate-limited");
+
     /**
      * The gateway has insufficient capacity to admit or continue an operation.
      */
     public static final ErrorType GATEWAY_OVERLOADED = new ErrorType("gateway-overloaded");
+
     /**
      * A dependency needed to complete an operation is unavailable.
      */
     public static final ErrorType DEPENDENCY_UNAVAILABLE = new ErrorType("dependency-unavailable");
+
     /**
      * The requested representation cannot be produced.
      */
     public static final ErrorType NOT_ACCEPTABLE = new ErrorType("not-acceptable");
+
     /**
      * The caller's input failed validation.
      */
     public static final ErrorType INVALID_REQUEST = new ErrorType("invalid-request");
+
     /**
      * Authentication is missing or invalid.
      */
     public static final ErrorType UNAUTHENTICATED = new ErrorType("unauthenticated");
+
     /**
      * An authenticated caller lacks permission.
      */
     public static final ErrorType FORBIDDEN = new ErrorType("forbidden");
+
     /**
      * The operation or a required dependency exceeded a deadline.
      */
     public static final ErrorType TIMEOUT = new ErrorType("timeout");
+
     /**
      * The operation was cancelled or interrupted.
      */
     public static final ErrorType CANCELLED = new ErrorType("cancelled");
+
     /**
      * No registered classification applies.
      */
     public static final ErrorType UNKNOWN = new ErrorType("unknown");
+
     @Serial
     private static final long serialVersionUID = 1L;
 

@@ -222,6 +222,7 @@ public class Yaml {
                  * Number of scalar and collection nodes consumed for the current document.
                  */
                 private long nodes;
+
                 /**
                  * Collection nesting depth at the current parser position.
                  */

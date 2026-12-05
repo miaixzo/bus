@@ -104,22 +104,27 @@ public class NativeTimer implements Timer {
      * Counter incremented on each recording; used to throttle violation checks.
      */
     private final AtomicInteger recordsSinceLastCheck = new AtomicInteger();
+
     /**
      * One-minute rolling digest ring with one-second resolution.
      */
     private final DigestBucket[] oneMinuteBuckets = buckets();
+
     /**
      * Five-minute rolling digest ring with five-second resolution.
      */
     private final DigestBucket[] fiveMinuteBuckets = buckets();
+
     /**
      * Monotonic nanosecond source used to assign rolling buckets.
      */
     private final LongSupplier nanoClock;
+
     /**
      * Greatest clock value observed, preventing a custom clock rollback from reviving expired buckets.
      */
     private final AtomicLong lastObservedNanos = new AtomicLong(Long.MIN_VALUE);
+
     /**
      * Maximum recorded duration in nanoseconds.
      */

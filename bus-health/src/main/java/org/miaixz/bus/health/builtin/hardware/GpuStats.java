@@ -117,8 +117,11 @@ public interface GpuStats extends AutoCloseable {
      * <pre>{@code
      *
      * long dActive = curr.getActiveTicks() - prev.getActiveTicks();
+     *
      * long dIdle = curr.getIdleTicks() - prev.getIdleTicks();
+     *
      * long dTotal = dActive + dIdle;
+     *
      * double usagePercentage = dTotal > 0 ? dActive * 100.0 / dTotal : -1d;
      * }</pre>
      *

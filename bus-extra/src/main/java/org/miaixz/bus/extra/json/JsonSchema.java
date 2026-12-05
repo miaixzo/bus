@@ -73,21 +73,25 @@ public final class JsonSchema {
             "if",
             "then",
             "else");
+
     /**
      * Supported JSON value types, with integers compared without floating-point coercion.
      */
     private static final Set<String> TYPES = Set
             .of("object", "array", "string", "number", "integer", "boolean", "null");
+
     /**
      * Nonnegative integral bounds in the supported vocabulary.
      */
     private static final Set<String> COUNTS = Set
             .of("minItems", "maxItems", "minProperties", "maxProperties", "minLength", "maxLength");
+
     /**
      * Exact decimal bounds in the supported vocabulary.
      */
     private static final Set<String> NUMBERS = Set
             .of("minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf");
+
     /**
      * Fixed diagnostic output cap shared by Schema evaluation and configuration metadata consumers. Reaching this cap
      * limits returned findings without converting a failed evaluation into success. Parser and evaluation work budgets
@@ -264,14 +268,17 @@ public final class JsonSchema {
          * Immutable root used only to resolve local schema references.
          */
         private final JsonValue root;
+
         /**
          * Maximum permitted schema or instance evaluation depth.
          */
         private final int maximumDepth;
+
         /**
          * Maximum permitted tree nodes or evaluation work units.
          */
         private final long maximumSteps;
+
         /**
          * Work consumed by the current phase.
          */

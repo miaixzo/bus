@@ -70,18 +70,22 @@ public record ColorMap(String id, String name, ColorMapType type, Set<String> mo
      * Metadata key of the DICOM Color Palette SOP Instance UID the map came from or was given.
      */
     public static final String META_DICOM_UID = "dicom.sopInstanceUID"; // NON-NLS
+
     /**
      * Metadata key for a DICOM palette content label.
      */
     public static final String META_DICOM_LABEL = "dicom.contentLabel"; // NON-NLS
+
     /**
      * Metadata key for a DICOM palette content description.
      */
     public static final String META_DICOM_DESCRIPTION = "dicom.contentDescription"; // NON-NLS
+
     /**
      * Metadata key for a DICOM palette content creator.
      */
     public static final String META_DICOM_CREATOR = "dicom.contentCreator"; // NON-NLS
+
     /**
      * Stable ordering comparator for stop positions.
      */

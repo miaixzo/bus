@@ -280,22 +280,27 @@ public interface Keying<S> {
          * Key-purpose discriminator for exact source identity.
          */
         public static final int ITEM_ID = Normal._11;
+
         /**
          * Key-purpose discriminator for source management scope.
          */
         public static final int SCOPE = Normal._12;
+
         /**
          * Key-purpose discriminator for application subscription.
          */
         public static final int WATCH = Normal._13;
+
         /**
          * Key-purpose discriminator for application export.
          */
         public static final int EXPORT = Normal._15;
+
         /**
          * Key-purpose discriminator for management cache entry.
          */
         public static final int ENTRY = Normal._16;
+
         /**
          * Key-purpose discriminator for exact immutable snapshot.
          */

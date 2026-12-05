@@ -57,42 +57,52 @@ public class MP4Parser implements XPEGParser {
      * Trak.
      */
     private static final int TrackBoxType = 0x7472616b;
+
     /**
      * Mdia.
      */
     private static final int MediaBoxType = 0x6d646961;
+
     /**
      * Mdhd.
      */
     private static final int MediaHeaderBoxType = 0x6d646864;
+
     /**
      * Minf.
      */
     private static final int MediaInformationBoxType = 0x6d696e66;
+
     /**
      * Stbl.
      */
     private static final int SampleTableBoxType = 0x7374626c;
+
     /**
      * Stsd.
      */
     private static final int SampleDescriptionBoxType = 0x73747364;
+
     /**
      * Avc1.
      */
     private static final int VisualSampleEntryTypeAVC1 = 0x61766331;
+
     /**
      * AvcC.
      */
     private static final int AvcConfigurationBoxType = 0x61766343;
+
     /**
      * Hvc1.
      */
     private static final int VisualSampleEntryTypeHVC1 = 0x68766331;
+
     /**
      * HvcC.
      */
     private static final int HevcConfigurationBoxType = 0x68766343;
+
     /**
      * Stsz.
      */

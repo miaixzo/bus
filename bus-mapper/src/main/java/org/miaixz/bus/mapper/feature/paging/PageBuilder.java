@@ -49,10 +49,12 @@ import org.miaixz.bus.mapper.Order;
  *
  * // Apply sorting
  * Sort sort = Sort.by("name").ascending().and("age").descending();
+ *
  * String sortedSql = builder.applySort("SELECT * FROM users", sort);
  *
  * // Generate pagination SQL
  * Pageable pageable = Pageable.of(1, 10, sort);
+ *
  * String pageSql = builder.buildPaginationSql(sortedSql, pageable, dialect);
  * }</pre>
  *

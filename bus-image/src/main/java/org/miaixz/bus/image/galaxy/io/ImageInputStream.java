@@ -112,6 +112,7 @@ public class ImageInputStream extends FilterInputStream implements ImageInputHan
      * 64MiB.
      */
     private static final int DEF_ALLOCATE_LIMIT = 0x4000000;
+
     /**
      * The default preamble length value.
      */

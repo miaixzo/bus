@@ -63,6 +63,7 @@ public class IdentifierValidator {
          * rules.
          */
         private final Policy policy;
+
         /**
          * Storage folding flags for unquoted and quoted names, plus fully case-insensitive physical-name comparison.
          * These flags belong to this metadata read and must not be cached on shared entity mappings.

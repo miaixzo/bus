@@ -94,6 +94,7 @@ public class NeuQuant {
     protected static final int gammashift = 10; /*
                                                  * gamma = 1024
                                                  */
+
     /**
      * Gamma constant.
      */

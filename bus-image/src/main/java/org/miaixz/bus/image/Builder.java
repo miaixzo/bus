@@ -1121,6 +1121,7 @@ public class Builder {
              * Whether the memoized supplier has completed its first invocation.
              */
             boolean initialized;
+
             /**
              * Current supplier used to initialize or return the memoized result.
              */

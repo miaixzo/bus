@@ -45,6 +45,7 @@ public final class DiskHostMetrics implements MetricBinder {
      * Attribute identifying a disk device.
      */
     private static final AttributeDescriptor<String> DEVICE = AttributeDescriptor.string("system.device", true);
+
     /**
      * Attribute distinguishing read and write operations.
      */
@@ -54,6 +55,7 @@ public final class DiskHostMetrics implements MetricBinder {
      * Cached source for disk counters.
      */
     private final SnapshotCache<List<DiskSnapshot>> cache;
+
     /**
      * Registrations owned by this binder.
      */

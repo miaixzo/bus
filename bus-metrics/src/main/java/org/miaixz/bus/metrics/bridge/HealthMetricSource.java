@@ -46,10 +46,12 @@ final class HealthMetricSource implements HostMetricSource {
      * Supplies operating-system and hardware data through bus-health.
      */
     private final Collector collector;
+
     /**
      * Controls enabled dimensions and collection limits.
      */
     private final HostMetricsOptions options;
+
     /**
      * Declares the metric shapes supported by the current platform.
      */

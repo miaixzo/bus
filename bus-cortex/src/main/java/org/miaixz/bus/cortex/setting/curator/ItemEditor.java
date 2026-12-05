@@ -48,10 +48,12 @@ public final class ItemEditor {
      * Unique definition parser.
      */
     private final ItemCodec codec;
+
     /**
      * Required storage protection implementation.
      */
     private final SecretCodec secrets;
+
     /**
      * Safe view projection.
      */

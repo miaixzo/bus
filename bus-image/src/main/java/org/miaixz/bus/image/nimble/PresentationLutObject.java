@@ -469,10 +469,12 @@ public class PresentationLutObject implements PresentationStateLut {
          * DICOM SOP Class UID identifying this presentation-state type.
          */
         private final String uid;
+
         /**
          * Human-readable description of this presentation-state category.
          */
         private final String description;
+
         /**
          * Imaging region matched by this selector.
          */
@@ -796,6 +798,7 @@ public class PresentationLutObject implements PresentationStateLut {
          * Defined term identifying the superimposed blending input.
          */
         public static final String SUPERIMPOSED = "SUPERIMPOSED"; // NON-NLS
+
         /**
          * Defined term identifying the underlying blending input.
          */

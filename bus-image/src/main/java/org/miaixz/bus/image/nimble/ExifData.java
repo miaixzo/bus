@@ -57,6 +57,7 @@ public final class ExifData {
      * TIFF tag pointing to the EXIF subdirectory.
      */
     static final int EXIF_IFD_POINTER = 0x8769;
+
     /**
      * TIFF tag pointing to the GPS subdirectory.
      */
@@ -66,30 +67,37 @@ public final class ExifData {
      * Required TIFF header identifier.
      */
     private static final int TIFF_MAGIC = 42;
+
     /**
      * Size in bytes of one TIFF image file directory entry.
      */
     private static final int ENTRY_SIZE = 12;
+
     /**
      * Upper bound on entries read from an untrusted TIFF directory.
      */
     private static final int MAX_ENTRIES = 1000;
+
     /**
      * JPEG marker opening an image stream.
      */
     private static final int JPEG_SOI = 0xFFD8;
+
     /**
      * JPEG application marker carrying EXIF metadata.
      */
     private static final int JPEG_APP1 = 0xE1;
+
     /**
      * JPEG marker starting the compressed scan.
      */
     private static final int JPEG_SOS = 0xDA;
+
     /**
      * JPEG marker terminating an image stream.
      */
     private static final int JPEG_EOI = 0xD9;
+
     /**
      * EXIF signature preceding the TIFF payload in a JPEG APP1 segment.
      */
@@ -99,6 +107,7 @@ public final class ExifData {
      * Decoded TIFF and EXIF tags keyed by tag identifier.
      */
     private final Map<Integer, ExifValue> tags;
+
     /**
      * Decoded GPS subdirectory tags keyed by tag identifier.
      */

@@ -50,6 +50,7 @@ public final class MemoryHostMetrics implements MetricBinder {
      * Cached source for physical-memory values.
      */
     private final SnapshotCache<MemorySnapshot> cache;
+
     /**
      * Registrations owned by this binder.
      */

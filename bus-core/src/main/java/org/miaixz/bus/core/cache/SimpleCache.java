@@ -388,10 +388,12 @@ public class SimpleCache<K, V> implements Iterable<Map.Entry<K, V>>, Serializabl
          * Original lock, including one supplied by a subclass.
          */
         private final Lock delegate;
+
         /**
          * Whether an idle registration must restore the external delegate rather than remove it.
          */
         private final boolean injected;
+
         /**
          * Registered holders and waiters, mutated only inside atomic registry updates.
          */

@@ -43,6 +43,7 @@ public final class CacheRevisionStore implements RevisionStore {
      * Protected serialized cache only.
      */
     private final CacheX<String, Object> cache;
+
     /**
      * Authoritative entity store.
      */

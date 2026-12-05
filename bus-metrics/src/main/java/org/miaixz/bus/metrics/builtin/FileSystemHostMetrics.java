@@ -50,19 +50,23 @@ public final class FileSystemHostMetrics implements MetricBinder {
      * Attribute identifying a filesystem device.
      */
     private static final AttributeDescriptor<String> DEVICE = AttributeDescriptor.string("system.device", true);
+
     /**
      * Attribute identifying or anonymizing a mountpoint.
      */
     private static final AttributeDescriptor<String> MOUNTPOINT = AttributeDescriptor
             .string("system.filesystem.mountpoint", true);
+
     /**
      * Attribute identifying the filesystem type.
      */
     private static final AttributeDescriptor<String> TYPE = AttributeDescriptor.string("system.filesystem.type");
+
     /**
      * Attribute identifying the read-only or read-write mode.
      */
     private static final AttributeDescriptor<String> MODE = AttributeDescriptor.string("system.filesystem.mode");
+
     /**
      * Attribute distinguishing used, free, and reserved space.
      */
@@ -72,10 +76,12 @@ public final class FileSystemHostMetrics implements MetricBinder {
      * Cached source for filesystem usage snapshots.
      */
     private final SnapshotCache<List<FileSystemSnapshot>> cache;
+
     /**
      * Mountpoint exposure policy: keep, hash, or drop.
      */
     private final String mountpointMode;
+
     /**
      * Registrations owned by this binder.
      */

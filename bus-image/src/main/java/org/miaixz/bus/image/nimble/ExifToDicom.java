@@ -59,70 +59,87 @@ public final class ExifToDicom {
      * EXIF tag identifier for image description.
      */
     static final int IMAGE_DESCRIPTION = 0x010E;
+
     /**
      * EXIF tag identifier for make.
      */
     static final int MAKE = 0x010F;
+
     /**
      * EXIF tag identifier for model.
      */
     static final int MODEL = 0x0110;
+
     /**
      * EXIF tag identifier for software.
      */
     static final int SOFTWARE = 0x0131;
+
     /**
      * EXIF tag identifier for exif version.
      */
     static final int EXIF_VERSION = 0x9000;
+
     /**
      * EXIF tag identifier for date time original.
      */
     static final int DATE_TIME_ORIGINAL = 0x9003;
+
     /**
      * EXIF tag identifier for date time digitized.
      */
     static final int DATE_TIME_DIGITIZED = 0x9004;
+
     /**
      * EXIF tag identifier for offset time original.
      */
     static final int OFFSET_TIME_ORIGINAL = 0x9011;
+
     /**
      * EXIF tag identifier for offset time digitized.
      */
     static final int OFFSET_TIME_DIGITIZED = 0x9012;
+
     /**
      * EXIF tag identifier for flash.
      */
     static final int FLASH = 0x9209;
+
     /**
      * EXIF tag identifier for user comment.
      */
     static final int USER_COMMENT = 0x9286;
+
     /**
      * EXIF tag identifier for sub sec time original.
      */
     static final int SUB_SEC_TIME_ORIGINAL = 0x9291;
+
     /**
      * EXIF tag identifier for sub sec time digitized.
      */
     static final int SUB_SEC_TIME_DIGITIZED = 0x9292;
+
     /**
      * EXIF tag identifier for camera owner name.
      */
     static final int CAMERA_OWNER_NAME = 0xA430;
+
     /**
      * EXIF tag identifier for body serial number.
      */
     static final int BODY_SERIAL_NUMBER = 0xA431;
+
     /**
      * EXIF tag identifier for lens serial number.
      */
     static final int LENS_SERIAL_NUMBER = 0xA435;
+
     /**
      * EXIF tag identifier for gps time stamp.
      */
     static final int GPS_TIME_STAMP = 0x0007;
+
     /**
      * EXIF tag identifier for gps date stamp.
      */
@@ -234,22 +251,27 @@ public final class ExifToDicom {
      */
     private static final Pattern EXIF_DATE_TIME = Pattern
             .compile("(\\d{4}):(\\d{2}):(\\d{2}) (\\d{2}):(\\d{2}):(\\d{2})");
+
     /**
      * Pattern validating a GPS date stamp.
      */
     private static final Pattern EXIF_DATE = Pattern.compile("(\\d{4}):(\\d{2}):(\\d{2})");
+
     /**
      * Pattern validating an EXIF UTC offset.
      */
     private static final Pattern EXIF_OFFSET = Pattern.compile("([+-])(\\d{2}):(\\d{2})");
+
     /**
      * Pattern accepting decimal digits only.
      */
     private static final Pattern DIGITS = Pattern.compile("\\d+");
+
     /**
      * Maximum fractional-second precision supported by DICOM date-time values.
      */
     private static final int MAX_FRACTION_DIGITS = 6;
+
     /**
      * Length in bytes of the EXIF UserComment character-code prefix.
      */

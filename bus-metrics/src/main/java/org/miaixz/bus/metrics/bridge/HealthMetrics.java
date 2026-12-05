@@ -47,10 +47,12 @@ public class HealthMetrics implements MetricBinder {
      * Dependency-neutral source of immutable host snapshots.
      */
     private final HostMetricSource source;
+
     /**
      * Host categories, limits, and cache settings.
      */
     private final HostMetricsOptions options;
+
     /**
      * Successfully bound category binders in creation order.
      */
@@ -60,6 +62,7 @@ public class HealthMetrics implements MetricBinder {
      * Guards reentrant binding while categories are being installed.
      */
     private boolean binding;
+
     /**
      * Prevents rebinding even after an optional initialization failure.
      */

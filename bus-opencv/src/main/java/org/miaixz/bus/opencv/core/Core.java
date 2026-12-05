@@ -94,22 +94,27 @@ public class Core {
      * Version string of the underlying OpenCV engine; independent of the bus component version.
      */
     public static final String VERSION = getVersion();
+
     /**
      * Unversioned base name used to load the packaged native binding library.
      */
     public static final String NATIVE_LIBRARY_NAME = getNativeLibraryName();
+
     /**
      * Major version of the underlying OpenCV engine.
      */
     public static final int VERSION_MAJOR = getVersionMajorJ();
+
     /**
      * Minor version of the underlying OpenCV engine.
      */
     public static final int VERSION_MINOR = getVersionMinorJ();
+
     /**
      * Revision of the underlying OpenCV engine.
      */
     public static final int VERSION_REVISION = getVersionRevisionJ();
+
     /**
      * Status suffix of the underlying OpenCV engine version.
      */
@@ -4135,14 +4140,17 @@ public class Core {
          * Minimum value found in the source matrix.
          */
         public double minVal;
+
         /**
          * Maximum value found in the source matrix.
          */
         public double maxVal;
+
         /**
          * Location of the minimum value in the source matrix.
          */
         public Point minLoc;
+
         /**
          * Location of the maximum value in the source matrix.
          */

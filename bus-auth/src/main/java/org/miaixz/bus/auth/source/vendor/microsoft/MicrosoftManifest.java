@@ -95,14 +95,17 @@ public class MicrosoftManifest implements VendorManifest<MicrosoftOptions> {
      * The tenant template shared by the global user, directory and OIDC variants.
      */
     private static final String GLOBAL_AUTHORITY = "https://login.microsoftonline.com/{tenant}";
+
     /**
      * The corresponding template for the separate Microsoft cloud operated by 21Vianet.
      */
     private static final String CHINA_AUTHORITY = "https://login.partner.microsoftonline.cn/{tenant}";
+
     /**
      * Microsoft v2 authorization path shared by both browser profiles.
      */
     private static final String AUTHORIZE_PATH = "/oauth2/v2.0/authorize";
+
     /**
      * Microsoft v2 token path shared by all credentialed profiles.
      */
@@ -222,6 +225,7 @@ public class MicrosoftManifest implements VendorManifest<MicrosoftOptions> {
      * Registered global Entra OIDC operations.
      */
     private static final VendorManifest.Variant OIDC_GLOBAL_VARIANT = oidc(OIDC_GLOBAL, GLOBAL_AUTHORITY);
+
     /**
      * Registered 21Vianet Entra OIDC operations.
      */

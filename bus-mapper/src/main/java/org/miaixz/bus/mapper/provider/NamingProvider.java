@@ -68,11 +68,14 @@ import org.miaixz.bus.mapper.parsing.TableMeta;
  *
  * // Transform names
  * String columnName = provider.transform("userName"); // "user_name"
+ *
  * String tableName = provider.tableName(UserEntity.class);
+ *
  * String column = provider.columnName(tableMeta, fieldMeta);
  *
  * // Access underlying enumeration
  * EnumValue.Naming naming = provider.getNaming();
+ *
  * long code = provider.getCode();
  * }</pre>
  *

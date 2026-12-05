@@ -30,22 +30,27 @@ public class KeyPoint {
      * Image coordinates of the detected feature.
      */
     public Point pt;
+
     /**
      * Feature diameter in pixels.
      */
     public float size;
+
     /**
      * Feature orientation in degrees; a negative value denotes an unavailable orientation.
      */
     public float angle;
+
     /**
      * Detector response used to rank the feature.
      */
     public float response;
+
     /**
      * Image-pyramid octave in which the feature was detected.
      */
     public int octave;
+
     /**
      * Application-defined class identifier of the feature.
      */

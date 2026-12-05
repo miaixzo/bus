@@ -60,19 +60,23 @@ public class NativeProvider implements Provider {
      * Provider-local cardinality policies and observed values.
      */
     private final CardinalityGuard.Scope cardinalityGuard;
+
     /**
      * Backend-independent family identity registry.
      */
     private final MetricFamilyRegistry familyRegistry = new MetricFamilyRegistry(
             NativePrometheusTextEncoder::exportName, NativePrometheusTextEncoder::normalizeName);
+
     /**
      * Provider-owned scheduler for rate and rolling-window updates.
      */
     private final ScheduledExecutorService scheduler;
+
     /**
      * Monotonic identifier source for observable registrations.
      */
     private final AtomicLong observableSequence = new AtomicLong();
+
     /**
      * Whether this provider has released its owned resources.
      */
@@ -82,30 +86,37 @@ public class NativeProvider implements Provider {
      * Active counter series indexed by canonical family and attributes.
      */
     private final ConcurrentHashMap<String, ActiveMetric<Counter>> counters = new ConcurrentHashMap<>();
+
     /**
      * Legacy meter series indexed by their canonical key.
      */
     private final ConcurrentHashMap<String, NativeMeter> meters = new ConcurrentHashMap<>();
+
     /**
      * Legacy rate-pair series indexed by their canonical key.
      */
     private final ConcurrentHashMap<String, RatePair> ratePairs = new ConcurrentHashMap<>();
+
     /**
      * Active gauge series indexed by canonical family and attributes.
      */
     private final ConcurrentHashMap<String, ActiveMetric<Gauge>> gauges = new ConcurrentHashMap<>();
+
     /**
      * Active timer series indexed by canonical family and attributes.
      */
     private final ConcurrentHashMap<String, ActiveMetric<Timer>> timers = new ConcurrentHashMap<>();
+
     /**
      * Active histogram series indexed by canonical family and attributes.
      */
     private final ConcurrentHashMap<String, ActiveMetric<Histogram>> histograms = new ConcurrentHashMap<>();
+
     /**
      * Legacy LLM timer series indexed by their canonical key.
      */
     private final ConcurrentHashMap<String, NativeLlmTimer> llmTimers = new ConcurrentHashMap<>();
+
     /**
      * Live observable registrations indexed by their provider-local identifiers.
      */
@@ -115,22 +126,27 @@ public class NativeProvider implements Provider {
      * Legacy service-level objective tracker.
      */
     private final NativeSloTracker sloTracker = new NativeSloTracker();
+
     /**
      * Encoder used by the provider's scrape capability.
      */
     private final NativePrometheusTextEncoder textEncoder = new NativePrometheusTextEncoder();
+
     /**
      * Provider self-diagnostics implementation.
      */
     private final MetricDiagnostics diagnostics;
+
     /**
      * Reentrancy guard preventing a diagnostic metric from recursively reporting its own cardinality decision.
      */
     private final ThreadLocal<Boolean> cardinalityDiagnosticInProgress = ThreadLocal.withInitial(() -> false);
+
     /**
      * Listener that publishes cardinality decisions through provider diagnostics.
      */
     private final Consumer<CardinalityViolation> cardinalityListener;
+
     /**
      * Capabilities exposed to binders and exporters.
      */
@@ -678,6 +694,7 @@ public class NativeProvider implements Provider {
          * Canonical family descriptor.
          */
         private final MetricDescriptor descriptor;
+
         /**
          * First point observed for each unique attribute set.
          */
@@ -943,18 +960,22 @@ public class NativeProvider implements Provider {
          * Provider-local registration identifier.
          */
         private final long id;
+
         /**
          * Registered family descriptor.
          */
         private final MetricDescriptor descriptor;
+
         /**
          * User callback invoked for each collection.
          */
         private final ObservableCallback callback;
+
         /**
          * Lease protecting the registered family identity.
          */
         private final MetricFamilyRegistry.Lease familyLease;
+
         /**
          * Whether this registration has been closed.
          */
@@ -1049,10 +1070,12 @@ public class NativeProvider implements Provider {
          * Descriptor that determines valid point shape.
          */
         private final MetricDescriptor descriptor;
+
         /**
          * Seeded resource identities, or {@code null} while seeding.
          */
         private final Set<Attributes> allowedAttributes;
+
         /**
          * Collected points indexed by their unique attributes.
          */

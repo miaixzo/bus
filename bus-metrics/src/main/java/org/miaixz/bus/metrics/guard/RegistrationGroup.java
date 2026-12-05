@@ -37,10 +37,12 @@ public final class RegistrationGroup implements MetricRegistration {
      * Registrations in reverse release order.
      */
     private final Deque<MetricRegistration> registrations = new ArrayDeque<>();
+
     /**
      * Whether construction completed successfully.
      */
     private boolean committed;
+
     /**
      * Whether all owned registrations have been released.
      */

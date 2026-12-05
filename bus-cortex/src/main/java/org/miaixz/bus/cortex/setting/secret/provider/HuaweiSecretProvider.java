@@ -56,22 +56,27 @@ public final class HuaweiSecretProvider implements SecretProvider {
      * Validated fixed HTTPS root; never selected from an untrusted Secret reference.
      */
     private final URI endpoint;
+
     /**
      * Validated Huawei project identifier used in the URL and signed headers.
      */
     private final String projectId;
+
     /**
      * Connection configuration generation attached to every returned material.
      */
     private final long generation;
+
     /**
      * Fresh AK/SK source used separately for each actual HTTP attempt.
      */
     private final CloudCredentials.Source credentials;
+
     /**
      * Trusted factory of one native Fabric builder per attempt; does not own its runtime.
      */
     private final SupplierX<HttpX.Builder> http;
+
     /**
      * Clock used to produce deterministic UTC signing timestamps.
      */

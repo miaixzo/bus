@@ -220,42 +220,52 @@ public interface LinuxLibc extends LibC, CLibrary {
          * Type of login.
          */
         public short ut_type;
+
         /**
          * Process ID of login process.
          */
         public int ut_pid;
+
         /**
          * Devicename.
          */
         public byte[] ut_line = new byte[UT_LINESIZE];
+
         /**
          * Inittab ID.
          */
         public byte[] ut_id = new byte[4];
+
         /**
          * Username.
          */
         public byte[] ut_user = new byte[UT_NAMESIZE];
+
         /**
          * Hostname for remote login.
          */
         public byte[] ut_host = new byte[UT_HOSTSIZE];
+
         /**
          * Exit status of a process marked as DEAD_PROCESS.
          */
         public Exit_status ut_exit;
+
         /**
          * Session ID, used for windowing.
          */
         public int ut_session;
+
         /**
          * Time entry was made.
          */
         public Ut_Tv ut_tv;
+
         /**
          * Internet address of remote host; IPv4 address uses just ut_addr_v6[0].
          */
         public int[] ut_addr_v6 = new int[4];
+
         /**
          * Reserved for future use.
          */
@@ -285,6 +295,7 @@ public interface LinuxLibc extends LibC, CLibrary {
          * Process termination status.
          */
         public short e_termination;
+
         /**
          * Process exit status.
          */
@@ -314,6 +325,7 @@ public interface LinuxLibc extends LibC, CLibrary {
          * Seconds.
          */
         public int tv_sec;
+
         /**
          * Microseconds.
          */

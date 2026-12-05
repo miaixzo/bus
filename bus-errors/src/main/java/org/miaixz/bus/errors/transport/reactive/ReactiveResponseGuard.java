@@ -47,10 +47,12 @@ public final class ReactiveResponseGuard extends ServerHttpResponseDecorator {
      * Correlation ID assigned by the reactive server.
      */
     private final String requestId;
+
     /**
      * Error policy used for a write that bypassed the normal handlers.
      */
     private final ErrorBoundary boundary;
+
     /**
      * Whether the common boundary owns the current error response.
      */

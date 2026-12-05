@@ -32,10 +32,12 @@ public final class TransactionScope {
      * Engine transaction status retained by this scope without exposing it to business callers.
      */
     private final TransactionStatus status;
+
     /**
      * Thread that created this handle and is allowed to change the transaction state.
      */
     private final Thread owner = Thread.currentThread();
+
     /**
      * Whether the owning callback has not yet released this scope.
      */
@@ -121,6 +123,7 @@ public final class TransactionScope {
          * Engine savepoint token belonging to the enclosing transaction scope.
          */
         private final Object value;
+
         /**
          * Whether the savepoint has already been released.
          */

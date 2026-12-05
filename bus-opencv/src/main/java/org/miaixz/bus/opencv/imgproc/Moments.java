@@ -30,38 +30,47 @@ public class Moments {
      * Spatial image moment of order (0, 0).
      */
     public double m00;
+
     /**
      * Spatial image moment of order (1, 0).
      */
     public double m10;
+
     /**
      * Spatial image moment of order (0, 1).
      */
     public double m01;
+
     /**
      * Spatial image moment of order (2, 0).
      */
     public double m20;
+
     /**
      * Spatial image moment of order (1, 1).
      */
     public double m11;
+
     /**
      * Spatial image moment of order (0, 2).
      */
     public double m02;
+
     /**
      * Spatial image moment of order (3, 0).
      */
     public double m30;
+
     /**
      * Spatial image moment of order (2, 1).
      */
     public double m21;
+
     /**
      * Spatial image moment of order (1, 2).
      */
     public double m12;
+
     /**
      * Spatial image moment of order (0, 3).
      */
@@ -71,26 +80,32 @@ public class Moments {
      * Central image moment of order (2, 0).
      */
     public double mu20;
+
     /**
      * Central image moment of order (1, 1).
      */
     public double mu11;
+
     /**
      * Central image moment of order (0, 2).
      */
     public double mu02;
+
     /**
      * Central image moment of order (3, 0).
      */
     public double mu30;
+
     /**
      * Central image moment of order (2, 1).
      */
     public double mu21;
+
     /**
      * Central image moment of order (1, 2).
      */
     public double mu12;
+
     /**
      * Central image moment of order (0, 3).
      */
@@ -100,26 +115,32 @@ public class Moments {
      * Normalized central image moment of order (2, 0).
      */
     public double nu20;
+
     /**
      * Normalized central image moment of order (1, 1).
      */
     public double nu11;
+
     /**
      * Normalized central image moment of order (0, 2).
      */
     public double nu02;
+
     /**
      * Normalized central image moment of order (3, 0).
      */
     public double nu30;
+
     /**
      * Normalized central image moment of order (2, 1).
      */
     public double nu21;
+
     /**
      * Normalized central image moment of order (1, 2).
      */
     public double nu12;
+
     /**
      * Normalized central image moment of order (0, 3).
      */

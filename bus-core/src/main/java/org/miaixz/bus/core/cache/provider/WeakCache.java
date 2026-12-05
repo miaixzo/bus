@@ -380,6 +380,7 @@ public class WeakCache<K, V> extends TimedCache<K, V> {
                          * Strong lookahead pair, excluding already-cleared delegate referents.
                          */
                         private Map.Entry<Mutable<K>, V> next;
+
                         /**
                          * Last returned pair retained separately from lookahead for conditional removal.
                          */

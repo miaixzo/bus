@@ -60,19 +60,23 @@ public class CortexContributor implements EnvironmentContributor {
      * Name of the published startup snapshot.
      */
     private static final String SOURCE = "bus.cortex.config.snapshot";
+
     /**
      * Namespace of the Cortex bootstrap properties.
      */
     private static final String PREFIX = "bus.cortex.config";
+
     /**
      * Name of the filtered startup parameters retained in remote mode.
      */
     private static final String BOOTSTRAP_SOURCE = PREFIX + ".bootstrap";
+
     /**
      * Boot controls used during or immediately after Config Data processing.
      */
     private static final List<ConfigurationPropertyName> BOOT_CONTROLS = List
             .of("spring.config", "spring.profiles", "spring.main").stream().map(ConfigurationPropertyName::of).toList();
+
     /**
      * Deployment values accessed by their existing environment variable names.
      */
@@ -85,14 +89,17 @@ public class CortexContributor implements EnvironmentContributor {
             "GATEWAY_URL",
             "DISCOVERY_URL",
             "API_PREFIX");
+
     /**
      * Name of the property source created by the Bus logging namespace bridge.
      */
     private static final String LOGGING_BRIDGE = "busLoggingNamespaceBridge";
+
     /**
      * Name of Boot's process and application version metadata.
      */
     private static final String APPLICATION_INFO = "applicationInfo";
+
     /**
      * Snapshot installed by this contributor and pending completion.
      */

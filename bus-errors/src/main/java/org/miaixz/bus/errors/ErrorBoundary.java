@@ -78,6 +78,7 @@ public final class ErrorBoundary {
      * Classifies original failures and projects approved fields before observation.
      */
     private final ErrorEngine engine;
+
     /**
      * Observer attached to this boundary.
      */

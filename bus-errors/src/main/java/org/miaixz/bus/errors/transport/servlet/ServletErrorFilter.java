@@ -139,18 +139,22 @@ public final class ServletErrorFilter implements Filter {
          * Current request, shared with the fallback writer and observation.
          */
         private final HttpServletRequest request;
+
         /**
          * Whether an approved writer has selected the error response.
          */
         private boolean approved;
+
         /**
          * Whether the original body has been suppressed.
          */
         private boolean rejected;
+
         /**
          * Lazy wrapper around the container's binary writer.
          */
         private ServletOutputStream stream;
+
         /**
          * Lazy wrapper around the container's character writer.
          */

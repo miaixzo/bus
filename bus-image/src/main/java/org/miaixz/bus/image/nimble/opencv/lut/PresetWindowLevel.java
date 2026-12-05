@@ -536,18 +536,22 @@ public class PresetWindowLevel {
          * Image and frame metadata used to derive rendering values.
          */
         private final ImageAdapter adapter;
+
         /**
          * Source label appended to image and presentation-state preset names.
          */
         private final String dicomKeyWord;
+
         /**
          * Presentation-state and pixel-padding settings used to calculate dynamic ranges.
          */
         private final WlPresentation wl;
+
         /**
          * Ordered presets accumulated for the current image and frame.
          */
         private final List<PresetWindowLevel> presetList;
+
         /**
          * Image VOI module for the selected frame.
          */

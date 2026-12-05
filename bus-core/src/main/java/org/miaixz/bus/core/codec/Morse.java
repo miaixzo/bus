@@ -40,6 +40,7 @@ public class Morse {
      * Maps Unicode code points to Morse code.
      */
     private static final Map<Integer, String> ALPHABETS = new HashMap<>();
+
     /**
      * Maps Morse code to Unicode code points.
      */

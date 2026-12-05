@@ -45,14 +45,17 @@ public class StartupMetrics {
      * Total application startup duration metric.
      */
     public static final String STARTUP_DURATION = "application.startup.duration";
+
     /**
      * Application startup count metric.
      */
     public static final String STARTUP_COUNT = "application.startup.count";
+
     /**
      * Application startup-stage duration metric.
      */
     public static final String STARTUP_STAGE_DURATION = "application.startup.stage.duration";
+
     /**
      * Startup stage name attribute.
      */

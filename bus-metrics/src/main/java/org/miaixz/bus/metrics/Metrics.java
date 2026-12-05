@@ -60,6 +60,7 @@ public class Metrics {
      * Initial facade state before a provider is resolved or installed.
      */
     private static final State EMPTY = new State(Mode.EMPTY, null, null, null);
+
     /**
      * Atomically managed provider and lease ownership state.
      */

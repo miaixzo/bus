@@ -64,10 +64,12 @@ public class CortexFetcher {
      * Maximum number of HTTP requests per fetch.
      */
     private static final int ATTEMPTS = 3;
+
     /**
      * Shared request and backoff budget in nanoseconds.
      */
     private static final long BUDGET = Duration.ofSeconds(10).toNanos();
+
     /**
      * Fabric policy that leaves retries to the fetcher and disables redirects.
      */
@@ -78,14 +80,17 @@ public class CortexFetcher {
      * Configured startup configuration endpoint.
      */
     private final URI endpoint;
+
     /**
      * Application code used for authorization and response validation.
      */
     private final String app;
+
     /**
      * Bearer credential scoped to the application.
      */
     private final String credential;
+
     /**
      * Optional PEM trust file for the gateway connection.
      */

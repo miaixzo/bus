@@ -39,18 +39,22 @@ public final class SecretMaterial implements AutoCloseable {
      * Actual non-blank backend version; retained after close.
      */
     private final String resolvedVersion;
+
     /**
      * Time the backend value was fetched; retained after close.
      */
     private final Instant fetchedAt;
+
     /**
      * Known backend expiration, or null when unknown; retained after close.
      */
     private final Instant expiresAt;
+
     /**
      * Non-negative connection generation used to reject obsolete results.
      */
     private final long connectionGeneration;
+
     /**
      * Privately owned sensitive characters, null after close and excluded from ordinary field serialization.
      */

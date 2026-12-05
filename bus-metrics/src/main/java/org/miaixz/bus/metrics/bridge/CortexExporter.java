@@ -46,30 +46,37 @@ public class CortexExporter implements AutoCloseable {
      * Provider supplying structured snapshots.
      */
     private final Provider provider;
+
     /**
      * Cache-backed transport receiving serialized families.
      */
     private final CacheX<String, String> store;
+
     /**
      * Logical Cortex namespace.
      */
     private final String space;
+
     /**
      * Service identifier included in every storage key.
      */
     private final String serviceId;
+
     /**
      * Period between snapshot exports.
      */
     private final long intervalMillis;
+
     /**
      * Single daemon scheduler owned by this exporter.
      */
     private final ScheduledExecutorService scheduler;
+
     /**
      * One-shot start state.
      */
     private final AtomicBoolean started = new AtomicBoolean();
+
     /**
      * Idempotent close state.
      */

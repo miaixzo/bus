@@ -30,10 +30,12 @@ public class RotatedRect {
      * Center coordinates of the rotated rectangle.
      */
     public Point center;
+
     /**
      * Width and height of the rotated rectangle.
      */
     public Size size;
+
     /**
      * Rotation angle in degrees.
      */

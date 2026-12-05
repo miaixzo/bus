@@ -53,22 +53,27 @@ public final class VaultKvSecretProvider implements SecretProvider {
      * Validated fixed HTTPS root; never selected from an untrusted Secret reference.
      */
     private final URI endpoint;
+
     /**
      * Validated and encoded Vault KV v2 mount path.
      */
     private final String mount;
+
     /**
      * Fixed Vault namespace header, or null to omit it.
      */
     private final String namespace;
+
     /**
      * Connection configuration generation attached to every returned material.
      */
     private final long generation;
+
     /**
      * Fresh standalone-token source used separately for each actual HTTP attempt.
      */
     private final CloudCredentials.Source tokens;
+
     /**
      * Trusted factory of one native Fabric builder per attempt; does not own its runtime.
      */

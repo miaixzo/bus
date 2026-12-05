@@ -50,6 +50,7 @@ public final class ErrorEngine {
      * Ordered extension classifiers, isolated from the original operation.
      */
     private final ClassifierRegistry classifiers;
+
     /**
      * Public error definitions used to project approved diagnostic fields.
      */

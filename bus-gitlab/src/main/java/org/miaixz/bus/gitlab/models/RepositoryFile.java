@@ -42,10 +42,12 @@ public class RepositoryFile implements Serializable {
      * File name only, Ex. class.rb.
      */
     private String fileName;
+
     /**
      * Full path to file. Ex. lib/class.rb.
      */
     private String filePath;
+
     /**
      * The size value.
      */

@@ -89,18 +89,22 @@ public final class MountTable {
          * Mounted device or source.
          */
         private final String volume;
+
         /**
          * Mount-table identifier.
          */
         private final String uuid;
+
         /**
          * Mount point.
          */
         private final String path;
+
         /**
          * File-system type.
          */
         private final String type;
+
         /**
          * Mount options.
          */

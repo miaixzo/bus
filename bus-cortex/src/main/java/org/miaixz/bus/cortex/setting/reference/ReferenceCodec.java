@@ -37,6 +37,7 @@ public final class ReferenceCodec {
      * Maximum option depth.
      */
     private final int maximumDepth;
+
     /**
      * Maximum option work.
      */

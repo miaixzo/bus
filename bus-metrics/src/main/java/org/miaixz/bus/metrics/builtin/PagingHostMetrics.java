@@ -45,6 +45,7 @@ public final class PagingHostMetrics implements MetricBinder {
      * Attribute distinguishing used and free paging space.
      */
     private static final AttributeDescriptor<String> STATE = AttributeDescriptor.string("system.paging.state");
+
     /**
      * Attribute distinguishing page-in and page-out operations.
      */
@@ -54,6 +55,7 @@ public final class PagingHostMetrics implements MetricBinder {
      * Cached source for paging values.
      */
     private final SnapshotCache<PagingSnapshot> cache;
+
     /**
      * Registrations owned by this binder.
      */

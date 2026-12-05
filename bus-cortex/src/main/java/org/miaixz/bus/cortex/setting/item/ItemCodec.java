@@ -44,10 +44,12 @@ public final class ItemCodec {
      * Current supported definition metadata protocol.
      */
     public static final String FORMAT = "services-extension-v2";
+
     /**
      * Maximum parsed tree depth.
      */
     private final int maximumDepth;
+
     /**
      * Maximum work within one definition operation.
      */

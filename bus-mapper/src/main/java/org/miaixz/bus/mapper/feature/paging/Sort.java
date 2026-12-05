@@ -63,6 +63,7 @@ import org.miaixz.bus.mapper.Order;
  *
  * // Check sort properties
  * boolean sorted = sort.isSorted(); // true
+ *
  * boolean unsorted = Sort.unsorted().isSorted(); // false
  * }</pre>
  *

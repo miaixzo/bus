@@ -43,18 +43,22 @@ public final class Transactions {
      * Existing transaction manager that owns resource binding, commit, and rollback.
      */
     private final PlatformTransactionManager manager;
+
     /**
      * Participation rule applied by this configured operations instance.
      */
     private final Propagation propagation;
+
     /**
      * Isolation level requested when this instance starts a new transaction.
      */
     private final Isolation isolation;
+
     /**
      * Read-only hint applied to newly created transactions.
      */
     private final boolean readOnly;
+
     /**
      * Transaction timeout in seconds; -1 retains the transaction manager's default.
      */

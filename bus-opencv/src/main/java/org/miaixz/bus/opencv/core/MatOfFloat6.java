@@ -32,6 +32,7 @@ public class MatOfFloat6 extends Mat {
      * Required element depth of the encoded native vector.
      */
     private static final int _depth = CvType.CV_32F;
+
     /**
      * Number of channels used to encode one native vector element.
      */

@@ -43,22 +43,27 @@ public final class MetricFamilyRegistry {
      * Monitor guarding the registry's compound updates.
      */
     private final Object monitor = new Object();
+
     /**
      * Live families indexed by their backend-independent identity.
      */
     private final Map<MetricFamilyKey.Logical, Entry> logicalFamilies = new HashMap<>();
+
     /**
      * Export identities and the logical family that owns each one.
      */
     private final Map<MetricFamilyKey.Export, MetricFamilyKey.Logical> exportFamilies = new HashMap<>();
+
     /**
      * Final backend export names and the logical family owning each name.
      */
     private final Map<String, MetricFamilyKey.Logical> exportNameOwners = new HashMap<>();
+
     /**
      * Backend-specific final metric-name function.
      */
     private final Function<MetricDescriptor, String> exportName;
+
     /**
      * Backend-specific attribute-name normalizer.
      */
@@ -196,10 +201,12 @@ public final class MetricFamilyRegistry {
          * Canonical descriptor established by the first registration.
          */
         private final MetricDescriptor descriptor;
+
         /**
          * Logical and export identity pair.
          */
         private final MetricFamilyKey key;
+
         /**
          * Number of live leases for the family.
          */
@@ -227,18 +234,22 @@ public final class MetricFamilyRegistry {
          * Descriptor acquired by this lease.
          */
         private final MetricDescriptor descriptor;
+
         /**
          * Family identities acquired by this lease.
          */
         private final MetricFamilyKey key;
+
         /**
          * Whether the acquisition created a new live family.
          */
         private final boolean firstRegistration;
+
         /**
          * Registry release action.
          */
         private final RunnableX releaser;
+
         /**
          * Idempotent close state.
          */

@@ -50,10 +50,12 @@ public final class GeneralHostMetrics implements MetricBinder {
      * Cached source for system uptime and process-state counts.
      */
     private final SnapshotCache<GeneralSnapshot> cache;
+
     /**
      * Whether process-state series are enabled.
      */
     private final boolean stateCounts;
+
     /**
      * Registrations owned by this binder.
      */

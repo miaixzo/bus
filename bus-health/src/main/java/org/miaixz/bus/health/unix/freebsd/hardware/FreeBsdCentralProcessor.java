@@ -217,10 +217,12 @@ final class FreeBsdCentralProcessor extends AbstractCentralProcessor {
          * Nesting level.
          */
         private final int level;
+
         /**
          * CPUs in the group.
          */
         private final List<Integer> cpus = new ArrayList<>();
+
         /**
          * Whether the group represents hardware threads of one core.
          */

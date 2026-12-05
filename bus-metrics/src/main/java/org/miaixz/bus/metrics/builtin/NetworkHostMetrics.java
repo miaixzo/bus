@@ -46,18 +46,22 @@ public final class NetworkHostMetrics implements MetricBinder {
      */
     private static final AttributeDescriptor<String> INTERFACE = AttributeDescriptor
             .string("network.interface.name", true);
+
     /**
      * Attribute identifying a system network device.
      */
     private static final AttributeDescriptor<String> DEVICE = AttributeDescriptor.string("system.device", true);
+
     /**
      * Attribute distinguishing receive and transmit directions.
      */
     private static final AttributeDescriptor<String> DIRECTION = AttributeDescriptor.string("network.io.direction");
+
     /**
      * Attribute identifying a transport protocol.
      */
     private static final AttributeDescriptor<String> TRANSPORT = AttributeDescriptor.string("network.transport");
+
     /**
      * Attribute identifying a transport connection state.
      */
@@ -68,10 +72,12 @@ public final class NetworkHostMetrics implements MetricBinder {
      * Cached source for network counters and connection aggregates.
      */
     private final SnapshotCache<NetworkSnapshot> cache;
+
     /**
      * Whether transport connection metrics are enabled.
      */
     private final boolean connections;
+
     /**
      * Registrations owned by this binder.
      */

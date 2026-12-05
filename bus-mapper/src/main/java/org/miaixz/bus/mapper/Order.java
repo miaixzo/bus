@@ -59,7 +59,9 @@ import org.miaixz.bus.core.lang.Symbol;
  *
  * // New unified API
  * Order order = Order.descending("name");
+ *
  * String property = order.getProperty();
+ *
  * EnumValue.Sort dir = order.getDirection();
  *
  * // Chain operations

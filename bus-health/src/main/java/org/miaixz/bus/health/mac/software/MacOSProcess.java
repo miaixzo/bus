@@ -87,22 +87,27 @@ public class MacOSProcess extends AbstractOSProcess {
      * Sleeping on high priority.
      */
     private static final int SSLEEP = 1;
+
     /**
      * Sleeping on low priority.
      */
     private static final int SWAIT = 2;
+
     /**
      * Running.
      */
     private static final int SRUN = 3;
+
     /**
      * Intermediate state in process creation.
      */
     private static final int SIDL = 4;
+
     /**
      * Intermediate state in process termination.
      */
     private static final int SZOMB = 5;
+
     /**
      * Process being traced.
      */

@@ -32,6 +32,7 @@ public final class ErrorIncident {
      * Whether a handler has claimed the operation’s terminal action.
      */
     private final AtomicBoolean terminating = new AtomicBoolean();
+
     /**
      * Whether the final failure has been claimed for publication.
      */

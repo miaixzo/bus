@@ -57,6 +57,7 @@ public class JvmMetrics implements MetricBinder {
      * Registrations owned by this binder.
      */
     private RegistrationGroup registrations;
+
     /**
      * Whether the compatibility path registered non-closeable legacy gauges.
      */

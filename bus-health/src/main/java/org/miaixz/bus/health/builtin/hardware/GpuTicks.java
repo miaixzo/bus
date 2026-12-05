@@ -32,8 +32,11 @@ import org.miaixz.bus.core.lang.annotation.Immutable;
  * <pre>{@code
  *
  * long dActive = curr.getActiveTicks() - prev.getActiveTicks();
+ *
  * long dIdle = curr.getIdleTicks() - prev.getIdleTicks();
+ *
  * long dTotal = dActive + dIdle;
+ *
  * double usage = dTotal > 0 ? dActive * 100.0 / dTotal : -1d;
  * }</pre>
  *

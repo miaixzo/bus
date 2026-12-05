@@ -56,22 +56,27 @@ public final class AwsSecretProvider implements SecretProvider {
      * Cloud region included in protocol routing or signature scope.
      */
     private final String region;
+
     /**
      * Validated fixed HTTPS root; never selected from an untrusted Secret reference.
      */
     private final URI endpoint;
+
     /**
      * Connection configuration generation attached to every returned material.
      */
     private final long generation;
+
     /**
      * Fresh AK/SK source used separately for each actual HTTP attempt.
      */
     private final CloudCredentials.Source credentials;
+
     /**
      * Trusted factory of one native Fabric builder per attempt; does not own its runtime.
      */
     private final SupplierX<HttpX.Builder> http;
+
     /**
      * Clock used to produce deterministic UTC signing timestamps.
      */

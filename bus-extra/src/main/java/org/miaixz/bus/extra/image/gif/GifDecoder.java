@@ -91,86 +91,107 @@ public class GifDecoder {
      * The full image width.
      */
     protected int width;
+
     /**
      * The full image height.
      */
     protected int height;
+
     /**
      * Flag indicating if a global color table is used.
      */
     protected boolean gctFlag;
+
     /**
      * Size of the global color table.
      */
     protected int gctSize;
+
     /**
      * Number of iterations; 0 means repeat forever.
      */
     protected int loopCount = 1;
+
     /**
      * The global color table.
      */
     protected int[] gct;
+
     /**
      * The local color table.
      */
     protected int[] lct;
+
     /**
      * The active color table.
      */
     protected int[] act;
+
     /**
      * The background color index.
      */
     protected int bgIndex;
+
     /**
      * The background color.
      */
     protected int bgColor;
+
     /**
      * The previous background color.
      */
     protected int lastBgColor;
+
     /**
      * Encoded pixel-aspect-ratio value read from the logical screen descriptor.
      */
     protected int pixelAspect;
+
     /**
      * Flag indicating if a local color table is used.
      */
     protected boolean lctFlag;
+
     /**
      * Flag indicating if the image is interlaced.
      */
     protected boolean interlace;
+
     /**
      * The size of the local color table.
      */
     protected int lctSize;
+
     /**
      * The current image rectangle coordinates and dimensions.
      */
     protected int ix, iy, iw, ih;
+
     /**
      * The last image rectangle.
      */
     protected Rectangle lastRect;
+
     /**
      * The current frame image.
      */
     protected BufferedImage image;
+
     /**
      * The previous frame image.
      */
     protected BufferedImage lastImage;
+
     /**
      * The current data block.
      */
     protected byte[] block = new byte[256];
+
     /**
      * The size of the current block.
      */
     protected int blockSize = 0;
+
     /**
      * The disposal method for the last graphic control extension.
      */
@@ -185,14 +206,17 @@ public class GifDecoder {
      * Flag indicating if a transparent color is used.
      */
     protected boolean transparency = false;
+
     /**
      * The delay in milliseconds.
      */
     protected int delay = 0;
+
     /**
      * The transparent color index.
      */
     protected int transIndex;
+
     /**
      * LZW decoder working array.
      */
@@ -217,6 +241,7 @@ public class GifDecoder {
      * List of frames read from the current file.
      */
     protected ArrayList<GifFrame> frames;
+
     /**
      * The total number of frames.
      */

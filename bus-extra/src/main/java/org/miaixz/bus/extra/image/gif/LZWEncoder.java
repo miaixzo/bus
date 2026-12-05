@@ -66,22 +66,26 @@ class LZWEncoder {
      * The current number of bits per code.
      */
     int n_bits;
+
     /**
      * Maximum number of bits per LZW code.
      */
     int maxbits = BITS;
+
     /**
      * The maximum code for the current number of bits.
      * <p>
      * Maximum code, given n_bits.
      */
     int maxcode;
+
     /**
      * The maximum possible code, which should never be generated.
      * <p>
      * Should NEVER generate this code.
      */
     int maxmaxcode = 1 << BITS;
+
     /**
      * The hash table for LZW encoding.
      */
@@ -96,10 +100,12 @@ class LZWEncoder {
      * Hash table size used by the LZW encoder.
      */
     int hsize = HSIZE;
+
     /**
      * The first unused entry in the code table.
      */
     int free_ent = 0;
+
     /**
      * Flag to indicate if the table should be cleared.
      */

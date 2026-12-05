@@ -1638,6 +1638,7 @@ public class Mat extends CleanableMat {
          * Channel value at tuple position 0.
          */
         private final T _0;
+
         /**
          * Channel value at tuple position 1.
          */
@@ -1696,10 +1697,12 @@ public class Mat extends CleanableMat {
          * Channel value at tuple position 0.
          */
         private final T _0;
+
         /**
          * Channel value at tuple position 1.
          */
         private final T _1;
+
         /**
          * Channel value at tuple position 2.
          */
@@ -1769,14 +1772,17 @@ public class Mat extends CleanableMat {
          * Channel value at tuple position 0.
          */
         private final T _0;
+
         /**
          * Channel value at tuple position 1.
          */
         private final T _1;
+
         /**
          * Channel value at tuple position 2.
          */
         private final T _2;
+
         /**
          * Channel value at tuple position 3.
          */
@@ -1883,6 +1889,7 @@ public class Mat extends CleanableMat {
          * Matrix accessed by this typed element adapter.
          */
         protected final Mat mat;
+
         /**
          * Indices of the matrix element accessed by this adapter.
          */

@@ -126,26 +126,32 @@ public class PrometheusProvider implements Provider {
      * Active Bus counters indexed by canonical series identity.
      */
     private final ConcurrentHashMap<String, org.miaixz.bus.metrics.nimble.Counter> activeCounters = new ConcurrentHashMap<>();
+
     /**
      * Active Bus gauges indexed by canonical series identity.
      */
     private final ConcurrentHashMap<String, Gauge> activeGauges = new ConcurrentHashMap<>();
+
     /**
      * Active Bus timers indexed by canonical series identity.
      */
     private final ConcurrentHashMap<String, Timer> activeTimers = new ConcurrentHashMap<>();
+
     /**
      * Active Bus histograms indexed by canonical series identity.
      */
     private final ConcurrentHashMap<String, org.miaixz.bus.metrics.nimble.Histogram> activeHistograms = new ConcurrentHashMap<>();
+
     /**
      * Legacy meters indexed by canonical series identity.
      */
     private final ConcurrentHashMap<String, MeterAdapter> meters = new ConcurrentHashMap<>();
+
     /**
      * Shared rate pairs indexed by canonical series identity.
      */
     private final ConcurrentHashMap<String, RatePair> ratePairs = new ConcurrentHashMap<>();
+
     /**
      * Shared LLM timers indexed by canonical series identity.
      */
@@ -160,6 +166,7 @@ public class PrometheusProvider implements Provider {
      * Provider self-diagnostics implementation.
      */
     private final MetricDiagnostics diagnostics;
+
     /**
      * Reentrancy guard preventing a diagnostic metric from recursively reporting its own cardinality decision.
      */
@@ -898,6 +905,7 @@ public class PrometheusProvider implements Provider {
          * Counter receiving cumulative updates.
          */
         private final org.miaixz.bus.metrics.nimble.Counter counter;
+
         /**
          * Native meter providing rolling rates.
          */
@@ -969,6 +977,7 @@ public class PrometheusProvider implements Provider {
          * Canonical descriptor for this family.
          */
         private final MetricDescriptor descriptor;
+
         /**
          * Live gauge series indexed by attributes.
          */
@@ -1022,14 +1031,17 @@ public class PrometheusProvider implements Provider {
          * Registered family descriptor.
          */
         private final MetricDescriptor descriptor;
+
         /**
          * User callback invoked during collection.
          */
         private final ObservableCallback callback;
+
         /**
          * Lease protecting the registered family identity.
          */
         private final MetricFamilyRegistry.Lease lease;
+
         /**
          * Whether this collector has been closed.
          */
@@ -1123,10 +1135,12 @@ public class PrometheusProvider implements Provider {
          * Descriptor that determines valid point shape.
          */
         private final MetricDescriptor descriptor;
+
         /**
          * Seeded resource identities, or {@code null} while seeding.
          */
         private final Set<Attributes> allowed;
+
         /**
          * Values observed in the current callback, indexed by attributes.
          */

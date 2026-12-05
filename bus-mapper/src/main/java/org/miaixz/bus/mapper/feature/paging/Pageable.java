@@ -54,7 +54,9 @@ import lombok.Getter;
  *
  * // Access pagination info
  * int pageNo = pageable.getPageNo(); // 1
+ *
  * int pageSize = pageable.getPageSize(); // 10
+ *
  * long offset = pageable.getOffset(); // 0
  *
  * // Check if unpaged
@@ -62,6 +64,7 @@ import lombok.Getter;
  *
  * // Get next/previous pageable
  * Pageable next = pageable.next(); // page 2, size 10
+ *
  * Pageable previous = pageable.previous(); // throws exception (no previous)
  * }</pre>
  *

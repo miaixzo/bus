@@ -46,46 +46,57 @@ public class FreeBsdInternetProtocolStats extends AbstractInternetProtocolStats 
      * TCP statistics sysctl name.
      */
     private static final String TCPSTAT_SYSCTL = "net.inet.tcp.stats";
+
     /**
      * UDP statistics sysctl name.
      */
     private static final String UDPSTAT_SYSCTL = "net.inet.udp.stats";
+
     /**
      * Minimum size of the FreeBSD 10 through 13 TCP statistics structure.
      */
     private static final int TCPSTAT_MIN_SIZE = 880;
+
     /**
      * Maximum size of a TCP structure before FreeBSD 14 inserted {@code tcps_progdrops}.
      */
     private static final int TCPSTAT_MAX_SIZE_BEFORE_PROGDROPS = 904;
+
     /**
      * Minimum size of a TCP structure containing {@code tcps_progdrops}.
      */
     private static final int TCPSTAT_MIN_SIZE_WITH_PROGDROPS = 984;
+
     /**
      * Legacy offset of TCP packets sent.
      */
     private static final int TCPS_SNDPACK = 136;
+
     /**
      * Legacy offset of retransmitted TCP packets.
      */
     private static final int TCPS_SNDREXMITPACK = 152;
+
     /**
      * Legacy offset of TCP packets received.
      */
     private static final int TCPS_RCVPACK = 224;
+
     /**
      * Legacy offset of TCP bad-checksum packets.
      */
     private static final int TCPS_RCVBADSUM = 240;
+
     /**
      * Legacy offset of TCP bad-offset packets.
      */
     private static final int TCPS_RCVBADOFF = 248;
+
     /**
      * Legacy offset of short TCP packets.
      */
     private static final int TCPS_RCVSHORT = 264;
+
     /**
      * Minimum supported UDP statistics structure size.
      */
@@ -96,10 +107,12 @@ public class FreeBsdInternetProtocolStats extends AbstractInternetProtocolStats 
      */
     private final SupplierX<Pair<Long, Long>> established = Memoizer
             .memoize(NetStat::queryTcpnetstat, Memoizer.defaultExpiration());
+
     /**
      * Memoized IPv4 TCP statistics.
      */
     private final SupplierX<TcpStats> tcpv4 = Memoizer.memoize(this::queryTcpv4Stats, Memoizer.defaultExpiration());
+
     /**
      * Memoized IPv4 UDP statistics.
      */

@@ -44,22 +44,27 @@ public class App extends Tenant {
      * Stable application code.
      */
     private String code;
+
     /**
      * Display name.
      */
     private String name;
+
     /**
      * Icon resource address or key.
      */
     private String icon;
+
     /**
      * Application type (e.g., INTERNAL, THIRD_PARTY, MICRO_APP).
      */
     private String type;
+
     /**
      * Display sort order.
      */
     private Integer sort;
+
     /**
      * Optional application description.
      */

@@ -235,70 +235,87 @@ public interface OpenBsdLibc extends CLibrary {
          * Number of buffers allocated.
          */
         public long numbufs;
+
         /**
          * Number of pages in buffer cache.
          */
         public long numbufpages;
+
         /**
          * Number of dirty free pages.
          */
         public long numdirtypages;
+
         /**
          * Number of clean free pages.
          */
         public long numcleanpages;
+
         /**
          * Number of pending writes.
          */
         public long pendingwrites;
+
         /**
          * Number of pending reads.
          */
         public long pendingreads;
+
         /**
          * Total writes started.
          */
         public long numwrites;
+
         /**
          * Total reads started.
          */
         public long numreads;
+
         /**
          * Total reads found in cache.
          */
         public long cachehits;
+
         /**
          * Number of busy and mapped buffers.
          */
         public long busymapped;
+
         /**
          * Dma reachable pages in buffer cache.
          */
         public long dmapages;
+
         /**
          * Pages above dma region.
          */
         public long highpages;
+
         /**
          * Delayed write buffers.
          */
         public long delwribufs;
+
         /**
          * Kva slots total.
          */
         public long kvaslots;
+
         /**
          * Available kva slots.
          */
         public long kvaslots_avail;
+
         /**
          * Total flips to above DMA.
          */
         public long highflips;
+
         /**
          * Total failed flips to above DMA.
          */
         public long highflops;
+
         /**
          * Total flips from high to DMA.
          */

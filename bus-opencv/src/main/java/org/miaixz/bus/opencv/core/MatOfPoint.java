@@ -32,6 +32,7 @@ public class MatOfPoint extends Mat {
      * Required element depth of the encoded native vector.
      */
     private static final int _depth = CvType.CV_32S;
+
     /**
      * Number of channels used to encode one native vector element.
      */

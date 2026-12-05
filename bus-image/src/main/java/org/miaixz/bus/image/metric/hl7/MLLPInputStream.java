@@ -32,14 +32,17 @@ public class MLLPInputStream extends BufferedInputStream {
      * MLLP start-of-message byte ({@code 0x0b}).
      */
     private static final int SOM = 0x0b;
+
     /**
      * First end-of-message byte ({@code 0x1c}).
      */
     private static final int EOM1 = 0x1c;
+
     /**
      * Second end-of-message byte ({@code 0x0d}).
      */
     private static final int EOM2 = 0x0d;
+
     /**
      * The read buffer value.
      */

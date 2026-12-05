@@ -39,6 +39,7 @@ public final class RouteFailure extends ValidateException {
      * HTTP error status verified by the route owner.
      */
     private final HttpStatus status;
+
     /**
      * Read-only response headers validated when the route owner created this failure.
      */

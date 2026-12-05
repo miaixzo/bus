@@ -68,74 +68,92 @@ public class MicrometerProvider implements Provider {
      * Caller-owned Micrometer registry.
      */
     private final MeterRegistry registry;
+
     /**
      * Provider-local cardinality policies and observed values.
      */
     private final CardinalityGuard.Scope cardinalityGuard;
+
     /**
      * Backend-independent family identity registry.
      */
     private final MetricFamilyRegistry familyRegistry = new MetricFamilyRegistry();
+
     /**
      * Micrometer meters created and therefore removable by this adapter.
      */
     private final Set<io.micrometer.core.instrument.Meter> ownedMeters = ConcurrentHashMap.newKeySet();
+
     /**
      * Active counters indexed by canonical family and attributes.
      */
     private final ConcurrentHashMap<String, ActiveMetric<Counter>> counters = new ConcurrentHashMap<>();
+
     /**
      * Legacy meters indexed by their canonical keys.
      */
     private final ConcurrentHashMap<String, MeterAdapter> meters = new ConcurrentHashMap<>();
+
     /**
      * Shared rate pairs indexed by their canonical keys.
      */
     private final ConcurrentHashMap<String, RatePair> ratePairs = new ConcurrentHashMap<>();
+
     /**
      * Legacy and typed gauges indexed by their canonical keys.
      */
     private final ConcurrentHashMap<String, Gauge> gauges = new ConcurrentHashMap<>();
+
     /**
      * Active timers indexed by canonical family and attributes.
      */
     private final ConcurrentHashMap<String, ActiveMetric<Timer>> timers = new ConcurrentHashMap<>();
+
     /**
      * Active histograms indexed by canonical family and attributes.
      */
     private final ConcurrentHashMap<String, ActiveMetric<Histogram>> histograms = new ConcurrentHashMap<>();
+
     /**
      * Legacy LLM timers indexed by their canonical keys.
      */
     private final ConcurrentHashMap<String, LlmTimer> llmTimers = new ConcurrentHashMap<>();
+
     /**
      * Live observable callback registrations.
      */
     private final Set<ObservableRegistration> observables = ConcurrentHashMap.newKeySet();
+
     /**
      * Legacy service-level objective tracker.
      */
     private final NativeSloTracker sloTracker = new NativeSloTracker();
+
     /**
      * Whether this adapter has released its registrations.
      */
     private final AtomicBoolean closed = new AtomicBoolean();
+
     /**
      * Provider self-diagnostics implementation.
      */
     private final MetricDiagnostics diagnostics;
+
     /**
      * Reentrancy guard preventing a diagnostic metric from recursively reporting its own cardinality decision.
      */
     private final ThreadLocal<Boolean> cardinalityDiagnosticInProgress = ThreadLocal.withInitial(() -> false);
+
     /**
      * Provider-owned scheduler for legacy rate ticks.
      */
     private final ScheduledExecutorService scheduler;
+
     /**
      * Listener that publishes cardinality decisions through provider diagnostics.
      */
     private final Consumer<CardinalityViolation> cardinalityListener;
+
     /**
      * Capabilities exposed to binders and endpoints.
      */
@@ -837,6 +855,7 @@ public class MicrometerProvider implements Provider {
          * Micrometer counter receiving cumulative updates.
          */
         private final io.micrometer.core.instrument.Counter counter;
+
         /**
          * Native meter providing rolling rate reads.
          */
@@ -951,6 +970,7 @@ public class MicrometerProvider implements Provider {
          * Registered Micrometer gauge.
          */
         private final io.micrometer.core.instrument.Gauge meter;
+
         /**
          * Family identity lease released with this gauge.
          */
@@ -993,22 +1013,27 @@ public class MicrometerProvider implements Provider {
          * Registered family descriptor.
          */
         private final MetricDescriptor descriptor;
+
         /**
          * User callback invoked during refresh.
          */
         private final ObservableCallback callback;
+
         /**
          * Lease protecting the registered family identity.
          */
         private final MetricFamilyRegistry.Lease lease;
+
         /**
          * Whether this registration has been closed.
          */
         private final AtomicBoolean registrationClosed = new AtomicBoolean();
+
         /**
          * Latest values indexed by their resource attributes.
          */
         private final Map<Attributes, Double> values = new ConcurrentHashMap<>();
+
         /**
          * Micrometer meters created for the seeded resource inventory.
          */
@@ -1018,6 +1043,7 @@ public class MicrometerProvider implements Provider {
          * Attribute sets established during initialization.
          */
         private volatile Set<Attributes> seeded = Set.of();
+
         /**
          * Monotonic time of the most recent callback refresh.
          */
@@ -1126,10 +1152,12 @@ public class MicrometerProvider implements Provider {
          * Descriptor that determines valid point shape.
          */
         private final MetricDescriptor descriptor;
+
         /**
          * Seeded resource identities, or {@code null} while seeding.
          */
         private final Set<Attributes> allowed;
+
         /**
          * Collected numeric values indexed by attributes.
          */

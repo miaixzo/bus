@@ -303,12 +303,13 @@ public class TableMap<K, V> implements Map<K, V>, Iterable<Map.Entry<K, V>>, Ser
      */
     @Override
     public Iterator<Map.Entry<K, V>> iterator() {
-        return new Iterator<Map.Entry<K, V>>() {
+        return new Iterator<>() {
 
             /**
              * Iterator over the key list, advanced and removed together with the value iterator.
              */
             private final Iterator<K> keysIter = keys.iterator();
+
             /**
              * Iterator over the value list, kept at the same position as the key iterator.
              */

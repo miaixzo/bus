@@ -45,6 +45,7 @@ public final class ContainerHostMetrics implements MetricBinder {
      * Cached optional container snapshot source.
      */
     private final SnapshotCache<Optional<ContainerSnapshot>> cache;
+
     /**
      * Registrations owned by this binder.
      */

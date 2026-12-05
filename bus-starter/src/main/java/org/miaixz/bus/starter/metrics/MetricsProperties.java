@@ -48,42 +48,52 @@ public class MetricsProperties {
      * Whether metrics auto-configuration is enabled.
      */
     private final boolean enabled;
+
     /**
      * Selected provider key.
      */
     private final String provider;
+
     /**
      * Whether JVM metrics are enabled.
      */
     private final boolean jvm;
+
     /**
      * Whether HTTP request metrics are enabled.
      */
     private final boolean http;
+
     /**
      * Scrape endpoint settings.
      */
     private final Endpoint endpoint;
+
     /**
      * Spring startup metric settings.
      */
     private final Startup startup;
+
     /**
      * Metric cardinality guard settings.
      */
     private final Cardinality cardinality;
+
     /**
      * Service-level objective definitions.
      */
     private final List<SloDefinition> slo;
+
     /**
      * Native rate-window settings.
      */
     private final RateWindow rateWindow;
+
     /**
      * Cortex snapshot export settings.
      */
     private final Cortex cortex;
+
     /**
      * Host metric settings.
      */

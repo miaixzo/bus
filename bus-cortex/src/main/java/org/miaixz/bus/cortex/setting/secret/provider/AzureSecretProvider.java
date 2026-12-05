@@ -54,22 +54,27 @@ public final class AzureSecretProvider implements SecretProvider {
      * Default explicit Azure Key Vault Secrets REST API version.
      */
     public static final String DEFAULT_API_VERSION = "2025-07-01";
+
     /**
      * Validated fixed HTTPS root; never selected from an untrusted Secret reference.
      */
     private final URI endpoint;
+
     /**
      * Explicit Azure data-plane REST API version.
      */
     private final String apiVersion;
+
     /**
      * Connection configuration generation attached to every returned material.
      */
     private final long generation;
+
     /**
      * Fresh standalone-token source used separately for each actual HTTP attempt.
      */
     private final CloudCredentials.Source tokens;
+
     /**
      * Trusted factory of one native Fabric builder per attempt; does not own its runtime.
      */

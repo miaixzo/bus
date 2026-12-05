@@ -30,10 +30,12 @@ public class DMatch {
      * Index of the descriptor in the query set.
      */
     public int queryIdx;
+
     /**
      * Index of the descriptor in the training set.
      */
     public int trainIdx;
+
     /**
      * Index of the training image containing the matched descriptor.
      */

@@ -37,18 +37,22 @@ public final class ProviderLease implements AutoCloseable {
      * Identity token of the installation owner.
      */
     private final Object owner;
+
     /**
      * Provider installed by the owner.
      */
     private final Provider provider;
+
     /**
      * Opaque facade state retained until release.
      */
     private final Object previousState;
+
     /**
      * Compare-and-restore action supplied by the facade.
      */
     private final Runnable releaser;
+
     /**
      * Idempotent close state.
      */

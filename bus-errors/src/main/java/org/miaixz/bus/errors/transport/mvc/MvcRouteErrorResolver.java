@@ -46,6 +46,7 @@ public final class MvcRouteErrorResolver {
      * Route policy for the Servlet listener, or null to defer to the resolver chain.
      */
     private final HttpErrorPolicy policy;
+
     /**
      * Classifier and observer shared by this MVC listener.
      */

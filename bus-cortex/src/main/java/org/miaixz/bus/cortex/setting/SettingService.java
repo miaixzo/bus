@@ -37,10 +37,12 @@ public final class SettingService {
      * Definition preparation.
      */
     private final ItemService items;
+
     /**
      * Relationship preparation.
      */
     private final ReferenceService references;
+
     /**
      * Host joint transaction.
      */

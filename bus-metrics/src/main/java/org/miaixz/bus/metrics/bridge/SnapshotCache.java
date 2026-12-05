@@ -40,6 +40,7 @@ public final class SnapshotCache<T> {
      * Lowest supported refresh interval.
      */
     private static final long MIN_TTL_NANOS = Duration.ofMillis(100).toNanos();
+
     /**
      * Highest supported refresh interval.
      */
@@ -49,30 +50,37 @@ public final class SnapshotCache<T> {
      * Supplies a fresh immutable snapshot.
      */
     private final Supplier<T> source;
+
     /**
      * Supplies monotonic nanosecond timestamps.
      */
     private final LongSupplier clock;
+
     /**
      * Configured refresh interval in nanoseconds.
      */
     private final long ttlNanos;
+
     /**
      * Most recent successful snapshot.
      */
     private final AtomicReference<T> value = new AtomicReference<>();
+
     /**
      * Timestamp of the most recent successful refresh.
      */
     private final AtomicLong successNanos = new AtomicLong(Long.MIN_VALUE);
+
     /**
      * TTL window in which a refresh was most recently attempted.
      */
     private final AtomicLong attemptedWindow = new AtomicLong(Long.MIN_VALUE);
+
     /**
      * Ensures that only one caller performs a refresh.
      */
     private final AtomicBoolean refreshing = new AtomicBoolean();
+
     /**
      * Most recent refresh failure, cleared by a successful refresh.
      */

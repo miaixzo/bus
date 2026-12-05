@@ -59,30 +59,37 @@ public final class ItemQueryService implements Curator {
      * Formal release authority.
      */
     private final ReleaseStore releases;
+
     /**
      * Immutable published snapshots.
      */
     private final RevisionStore revisions;
+
     /**
      * Protected content handling.
      */
     private final ItemEditor editor;
+
     /**
      * Sole definition parser/renderer.
      */
     private final ItemCodec codec;
+
     /**
      * Current-process gray selector.
      */
     private final GrayRuleMatcher matcher;
+
     /**
      * Durable subscription evidence.
      */
     private final WatchStore watches;
+
     /**
      * Notification transport, not a publication authority.
      */
     private final WatchManager transport;
+
     /**
      * Invocation and current process data, independent of authentication.
      */

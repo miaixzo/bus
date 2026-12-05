@@ -122,14 +122,17 @@ public class CardinalityGuard {
          * Explicit and lazily created policies keyed by attribute name.
          */
         private final ConcurrentHashMap<String, CardinalityPolicy> policies = new ConcurrentHashMap<>();
+
         /**
          * Cumulative policy violations keyed by attribute name.
          */
         private final ConcurrentHashMap<String, AtomicLong> violationCounts = new ConcurrentHashMap<>();
+
         /**
          * Last warning timestamp keyed by attribute name.
          */
         private final ConcurrentHashMap<String, Long> lastLogTimestamps = new ConcurrentHashMap<>();
+
         /**
          * Listeners receiving immutable cardinality violation events.
          */

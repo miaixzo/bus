@@ -62,31 +62,38 @@ public final class SecretManager implements AutoCloseable {
      * Insert-only tenant connection bindings used after policy authorization.
      */
     private final Map<ConnectionKey, Binding> bindings = new ConcurrentHashMap<>();
+
     /**
      * Mandatory application authorization policy evaluated for every operation.
      */
     private final AccessPolicy policy;
+
     /**
      * Dedicated Bus memory cache of complete owned values; null disables caching. This manager owns its lifecycle.
      */
     private final MemoryCache<String, SecretMaterial> cache;
+
     /**
      * Maximum configured cache lifetime before refresh or reload.
      */
     private final Duration ttl;
+
     /**
      * Lead time before a cached value must be refreshed synchronously.
      */
     private final Duration refreshBefore;
+
     /**
      * Margin subtracted from a known backend expiration before cache admission.
      */
     private final Duration expirySafetyMargin;
+
     /**
      * Fixed resource-lock stripes; avoid retaining an unbounded lock per user-supplied reference.
      */
     private final ReentrantLock[] guards = IntStream.range(0, 64).mapToObj(index -> new ReentrantLock())
             .toArray(ReentrantLock[]::new);
+
     /**
      * Terminal manager lifecycle flag, visible across caller threads.
      */

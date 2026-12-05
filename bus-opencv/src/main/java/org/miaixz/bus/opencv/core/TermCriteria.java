@@ -30,10 +30,12 @@ public class TermCriteria {
      * The maximum number of iterations or elements to compute.
      */
     public static final int COUNT = 1;
+
     /**
      * Alias of the COUNT option code.
      */
     public static final int MAX_ITER = COUNT;
+
     /**
      * The desired accuracy or change in parameters at which the iterative algorithm stops.
      */
@@ -43,10 +45,12 @@ public class TermCriteria {
      * Combination of iteration-count and convergence-tolerance criteria.
      */
     public int type;
+
     /**
      * Maximum iteration count.
      */
     public int maxCount;
+
     /**
      * Convergence tolerance.
      */

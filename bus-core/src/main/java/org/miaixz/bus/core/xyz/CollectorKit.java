@@ -431,6 +431,7 @@ public class CollectorKit {
      * <pre>{@code
      *
      * List<T> list = Stream.of(a, b, c, d).collect(Collectors.toList());
+     *
      * R result = mapper.apply(list);
      * }</pre>
      *

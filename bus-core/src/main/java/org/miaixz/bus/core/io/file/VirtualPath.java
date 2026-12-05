@@ -435,6 +435,7 @@ public class VirtualPath implements Path {
              * Individual name elements of the virtual path.
              */
             private final List<String> parts = CharsBacker.splitTrim(path, Symbol.SLASH);
+
             /**
              * Index of the next path element to return.
              */

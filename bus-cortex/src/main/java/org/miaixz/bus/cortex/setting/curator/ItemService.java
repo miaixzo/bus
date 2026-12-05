@@ -44,10 +44,12 @@ public final class ItemService {
      * Current-state source.
      */
     private final ItemStore store;
+
     /**
      * Published recovery source only.
      */
     private final RevisionStore revisions;
+
     /**
      * Sensitive member editor.
      */

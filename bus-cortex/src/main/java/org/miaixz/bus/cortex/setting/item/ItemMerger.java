@@ -118,22 +118,27 @@ public final class ItemMerger {
          * Resolved sources.
          */
         private final List<Source> input;
+
         /**
          * Matching options.
          */
         private final List<ReferenceCodec.Options> options;
+
         /**
          * Maximum tree depth.
          */
         private final int maximumDepth;
+
         /**
          * Maximum total work.
          */
         private final long maximumSteps;
+
         /**
          * Per-path origin identities.
          */
         private final Map<String, String> origins = new TreeMap<>();
+
         /**
          * Consumed work.
          */

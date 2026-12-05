@@ -44,18 +44,22 @@ public final class HttpErrorPolicy {
      * Compiled Spring patterns for listener-relative literal prefixes.
      */
     private final List<PathPattern> prefixes;
+
     /**
      * Verified HTTP statuses eligible for the route policy.
      */
     private final Set<Integer> statuses;
+
     /**
      * Optional Cache-Control override applied to native HTTP errors.
      */
     private final String cacheControl;
+
     /**
      * Semantic path and error type rules for this listener.
      */
     private final PolicySnapshot snapshot;
+
     /**
      * Whether the policy selects native responses solely from verified numeric statuses.
      */

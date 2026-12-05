@@ -46,6 +46,7 @@ public final class CpuHostMetrics implements MetricBinder {
      */
     private static final AttributeDescriptor<Long> LOGICAL_NUMBER = AttributeDescriptor
             .longValue("cpu.logical_number", true);
+
     /**
      * Attribute identifying a CPU time mode.
      */
@@ -55,6 +56,7 @@ public final class CpuHostMetrics implements MetricBinder {
      * Cached source for CPU topology and counters.
      */
     private final SnapshotCache<CpuSnapshot> cache;
+
     /**
      * Registrations owned by this binder.
      */

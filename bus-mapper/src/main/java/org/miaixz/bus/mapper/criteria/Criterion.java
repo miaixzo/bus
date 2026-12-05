@@ -44,6 +44,7 @@ public class Criterion {
      * Standard bounded IN group size supported by Oracle as well as MySQL and PostgreSQL.
      */
     private static final int IN_GROUP_SIZE = 1000;
+
     /**
      * The condition expression, e.g., "column = ".
      */

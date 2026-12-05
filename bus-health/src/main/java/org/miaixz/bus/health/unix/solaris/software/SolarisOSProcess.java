@@ -203,10 +203,12 @@ public class SolarisOSProcess extends AbstractOSProcess {
      * Default.
      */
     private volatile long contextSwitches = 0;
+
     /**
      * Default.
      */
     private volatile long voluntaryContextSwitches = 0;
+
     /**
      * Default.
      */

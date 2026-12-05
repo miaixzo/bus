@@ -85,10 +85,12 @@ public class Expression implements Serializable, Cloneable {
      * Sentinel representing the wildcard ({@code *}) in a cron field.
      */
     protected static final int ALL_SPEC_INT = 99;
+
     /**
      * Sentinel representing an unspecified value ({@code ?}) in a cron field.
      */
     protected static final int NO_SPEC_INT = 98;
+
     /**
      * Integer wrapper for ALL_SPEC_INT.
      */

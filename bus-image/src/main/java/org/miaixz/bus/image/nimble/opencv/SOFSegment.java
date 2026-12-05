@@ -45,10 +45,12 @@ class SOFSegment {
      * Height.
      */
     private final int lines;
+
     /**
      * Width.
      */
     private final int samplesPerLine;
+
     /**
      * The components value.
      */

@@ -41,14 +41,17 @@ public final class CloudCredentials implements AutoCloseable {
      * Signing key identifier; null distinguishes standalone-token credentials.
      */
     private final String accessKeyId;
+
     /**
      * Known absolute identity expiration, or null when the source cannot determine it.
      */
     private final Instant expiresAt;
+
     /**
      * Owned signing-secret or standalone-token characters; null after close.
      */
     private transient char[] secret;
+
     /**
      * Optional immutable temporary signing-session token; its reference is released on close.
      */

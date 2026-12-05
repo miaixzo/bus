@@ -255,10 +255,12 @@ public abstract class AbstractCache<K, V> implements Cache<K, V> {
          * Original lock, including one supplied by a subclass.
          */
         private final Lock delegate;
+
         /**
          * Whether an idle registration must restore the external delegate rather than remove it.
          */
         private final boolean injected;
+
         /**
          * Registered holders and waiters, mutated only inside atomic registry updates.
          */

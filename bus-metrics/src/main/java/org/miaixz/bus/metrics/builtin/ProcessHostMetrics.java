@@ -51,15 +51,18 @@ public final class ProcessHostMetrics implements MetricBinder {
      * Attribute distinguishing user and system CPU time.
      */
     private static final AttributeDescriptor<String> CPU_MODE = AttributeDescriptor.string("cpu.mode");
+
     /**
      * Attribute distinguishing process read and write I/O.
      */
     private static final AttributeDescriptor<String> IO_DIRECTION = AttributeDescriptor.string("disk.io.direction");
+
     /**
      * Attribute distinguishing process page-fault types.
      */
     private static final AttributeDescriptor<String> FAULT_TYPE = AttributeDescriptor
             .string("system.paging.fault.type");
+
     /**
      * Attribute distinguishing voluntary and involuntary context switches.
      */
@@ -70,10 +73,12 @@ public final class ProcessHostMetrics implements MetricBinder {
      * Cached current-process snapshot source.
      */
     private final SnapshotCache<Optional<ProcessSnapshot>> cache;
+
     /**
      * Platform capability declaration used to choose supported series.
      */
     private final HostMetricCapabilities capabilities;
+
     /**
      * Registrations owned by this binder.
      */

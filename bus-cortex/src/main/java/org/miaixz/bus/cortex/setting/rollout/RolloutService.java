@@ -48,26 +48,32 @@ public final class RolloutService {
      * Workflow transaction boundary.
      */
     private final RolloutStore store;
+
     /**
      * Consistent current-state graph.
      */
     private final SettingStore settings;
+
     /**
      * Formal baseline authority.
      */
     private final ReleaseStore releases;
+
     /**
      * Exact published fixed-content reads.
      */
     private final RevisionStore revisions;
+
     /**
      * Source integrity and protected content decoding.
      */
     private final ItemEditor editor;
+
     /**
      * Unique relation parser.
      */
     private final ReferenceCodec references;
+
     /**
      * Host flow store used to validate rollout policies.
      */

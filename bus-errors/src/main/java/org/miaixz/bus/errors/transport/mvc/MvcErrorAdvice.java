@@ -63,6 +63,7 @@ public final class MvcErrorAdvice {
      * Stable label and phase for legacy MVC advice observations.
      */
     private static final ErrorContext CONTEXT = new ErrorContext("mvc", "http", ErrorContext.Phase.OPEN);
+
     /**
      * Default legacy response codes indexed by the exception signature selected by Spring.
      */

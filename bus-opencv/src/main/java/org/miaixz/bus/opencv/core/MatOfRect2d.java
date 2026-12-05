@@ -31,6 +31,7 @@ public class MatOfRect2d extends Mat {
      * Required element depth of the encoded native vector.
      */
     private static final int _depth = CvType.CV_64F;
+
     /**
      * Number of channels used to encode one native vector element.
      */
