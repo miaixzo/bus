@@ -32,6 +32,11 @@ import org.miaixz.bus.opencv.utils.Converters;
 
 /**
  * A two-dimensional subdivision used for Delaunay triangulation and Voronoi diagrams.
+ * <p>
+ * Inserted points define the subdivision used to extract triangulation edges and Voronoi facets. Vertex and edge
+ * identifiers belong to that native subdivision; the wrapper retains its native state until cleanup.
+ *
+ * @author Kimi Liu
  */
 public class Subdiv2D {
 

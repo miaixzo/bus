@@ -25,7 +25,11 @@
  *
  * <p>
  * Includes matrix and geometry operations, image codecs, image transformations, perceptual hashing, native library
- * loading, and OSGi integration.
+ * loading, windowed multichannel waveform access, and the native-loader integration contract.
+ *
+ * <p>
+ * Native operations require a library matching the Java bindings and the host platform. DICOM-specific waveform parsing
+ * and transfer-syntax orchestration belong to the image component, not to this module.
  *
  * @author Kimi Liu
  */

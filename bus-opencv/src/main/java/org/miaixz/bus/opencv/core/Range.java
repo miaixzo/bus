@@ -23,6 +23,11 @@ import org.miaixz.bus.core.lang.Symbol;
 
 /**
  * A half-open integer interval whose start is inclusive and end is exclusive.
+ * <p>
+ * The represented interval includes start and excludes end. Range.all() supplies the native whole-dimension sentinel
+ * used when selecting matrix rows or columns; this Java object does not own matrix storage.
+ *
+ * @author Kimi Liu
  */
 public class Range {
 
@@ -39,7 +44,7 @@ public class Range {
     /**
      * Creates a configured Range value using the supplied values.
      *
-     * @param s channel values used to initialize or update the matrix
+     * @param s inclusive lower bound of the interval
      * @param e exclusive upper bound of the interval
      */
     public Range(int s, int e) {
@@ -57,8 +62,7 @@ public class Range {
     /**
      * Creates a configured Range value using the supplied values.
      *
-     * @param vals component values in the order used by {@code Range}; missing array entries are initialized by this
-     *             implementation
+     * @param vals interval bounds in the order start, end; null or missing entries are interpreted as zero
      */
     public Range(double[] vals) {
         set(vals);
@@ -67,8 +71,7 @@ public class Range {
     /**
      * Updates this object from the supplied values.
      *
-     * @param vals component values in the order used by {@code Range}; missing array entries are initialized by this
-     *             implementation
+     * @param vals interval bounds in the order start, end; null or missing entries are interpreted as zero
      */
     public void set(double[] vals) {
         if (vals != null) {
@@ -84,16 +87,16 @@ public class Range {
     /**
      * Returns the number of positions in this half-open interval.
      *
-     * @return end minus start
+     * @return zero for an empty interval; otherwise end minus start
      */
     public int size() {
         return empty() ? 0 : end - start;
     }
 
     /**
-     * Reports whether this object has no usable contents.
+     * Tests whether the interval contains no integer positions.
      *
-     * @return true if no usable contents are present; false otherwise
+     * @return true when end is less than or equal to start
      */
     public boolean empty() {
         return end <= start;
@@ -111,7 +114,7 @@ public class Range {
     /**
      * Returns the overlapping half-open interval of this range and the supplied range.
      *
-     * @param r1 r1 index interval
+     * @param r1 interval to intersect with this range
      * @return the overlap of the two half-open intervals
      * @throws NullPointerException if r1 is null
      */

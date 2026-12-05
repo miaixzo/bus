@@ -21,6 +21,11 @@ package org.miaixz.bus.opencv.osgi;
 
 /**
  * Initialization contract for native OpenCV library loaders.
+ * <p>
+ * Implementations define how initialization locates the native binding library and reports loading failures. This
+ * interface does not itself load libraries, extract packaged resources or manage native algorithm instances.
+ *
+ * @author Kimi Liu
  */
 public interface OpenCVInterface {
 }

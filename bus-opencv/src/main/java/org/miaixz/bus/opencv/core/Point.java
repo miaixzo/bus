@@ -23,6 +23,11 @@ import org.miaixz.bus.core.lang.Symbol;
 
 /**
  * A two-dimensional point with double-precision coordinates.
+ * <p>
+ * Coordinates are mutable and are not restricted to integer pixel positions. Arithmetic and containment helpers operate
+ * on the current values; this Java value object does not allocate native storage.
+ *
+ * @author Kimi Liu
  */
 public class Point {
 
@@ -57,8 +62,7 @@ public class Point {
     /**
      * Creates a configured Point value using the supplied values.
      *
-     * @param vals component values in the order used by {@code Point}; missing array entries are initialized by this
-     *             implementation
+     * @param vals coordinates in the order x, y; null or missing entries are interpreted as zero
      */
     public Point(double[] vals) {
         this();
@@ -68,8 +72,7 @@ public class Point {
     /**
      * Updates this object from the supplied values.
      *
-     * @param vals component values in the order used by {@code Point}; missing array entries are initialized by this
-     *             implementation
+     * @param vals coordinates in the order x, y; null or missing entries are interpreted as zero
      */
     public void set(double[] vals) {
         if (vals != null) {
@@ -93,7 +96,7 @@ public class Point {
     /**
      * Computes the dot product with the supplied vector.
      *
-     * @param p p coordinates
+     * @param p point supplying the other vector's coordinates
      * @return the two-dimensional dot product
      * @throws NullPointerException if p is null
      */
@@ -137,7 +140,7 @@ public class Point {
     /**
      * Tests whether this point lies inside the supplied rectangle.
      *
-     * @param r r region
+     * @param r rectangle whose half-open boundaries are used for containment
      * @return true if this point lies inside the rectangle
      * @throws NullPointerException if r is null
      */

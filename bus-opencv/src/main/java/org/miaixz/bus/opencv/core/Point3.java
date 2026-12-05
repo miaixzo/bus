@@ -23,6 +23,11 @@ import org.miaixz.bus.core.lang.Symbol;
 
 /**
  * A three-dimensional point with double-precision coordinates.
+ * <p>
+ * Coordinates are mutable double-precision values. Dot and cross products use those values directly, while typed
+ * matrix-vector adapters determine any conversion to integer or single-precision native coordinates.
+ *
+ * @author Kimi Liu
  */
 public class Point3 {
 
@@ -64,7 +69,7 @@ public class Point3 {
     /**
      * Creates a configured Point3 value using the supplied values.
      *
-     * @param p p coordinates
+     * @param p point supplying the other vector's coordinates
      * @throws NullPointerException if p is null
      */
     public Point3(Point p) {
@@ -76,8 +81,7 @@ public class Point3 {
     /**
      * Creates a configured Point3 value using the supplied values.
      *
-     * @param vals component values in the order used by {@code Point3}; missing array entries are initialized by this
-     *             implementation
+     * @param vals coordinates in the order x, y, z; null or missing entries are interpreted as zero
      */
     public Point3(double[] vals) {
         this();
@@ -87,8 +91,7 @@ public class Point3 {
     /**
      * Updates this object from the supplied values.
      *
-     * @param vals component values in the order used by {@code Point3}; missing array entries are initialized by this
-     *             implementation
+     * @param vals coordinates in the order x, y, z; null or missing entries are interpreted as zero
      */
     public void set(double[] vals) {
         if (vals != null) {
@@ -114,7 +117,7 @@ public class Point3 {
     /**
      * Computes the dot product with the supplied vector.
      *
-     * @param p p coordinates
+     * @param p point supplying the other vector's coordinates
      * @return the three-dimensional dot product
      * @throws NullPointerException if p is null
      */
@@ -125,7 +128,7 @@ public class Point3 {
     /**
      * Computes the cross product with the supplied vector.
      *
-     * @param p p coordinates
+     * @param p point supplying the other vector's coordinates
      * @return the three-dimensional cross-product vector
      * @throws NullPointerException if p is null
      */

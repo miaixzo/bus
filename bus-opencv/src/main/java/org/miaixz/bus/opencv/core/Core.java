@@ -26,6 +26,12 @@ import org.miaixz.bus.opencv.utils.Converters;
 
 /**
  * Matrix arithmetic, numerical operations, type constants, and runtime information for the underlying OpenCV engine.
+ * <p>
+ * Static operations consume native matrix handles and generally write into caller-supplied output matrices. Version
+ * constants describe these OpenCV bindings, not the bus framework version; native operations require a matching library
+ * to have been loaded.
+ *
+ * @author Kimi Liu
  */
 public class Core {
 
@@ -1041,7 +1047,7 @@ public class Core {
      * Performs per-element division of two arrays or a scalar by an array.
      *
      * @param src1  first input array
-     * @param src2  second input array of the same size and type as src1
+     * @param src2  per-channel scalar operand broadcast across the first input matrix
      * @param dst   output array of the same size and type as src2
      * @param scale scalar factor
      * @param dtype optional depth of the output array; if -1, dst will have depth src2.depth(), but in case of an
@@ -1056,7 +1062,7 @@ public class Core {
      * Performs per-element division of two arrays or a scalar by an array.
      *
      * @param src1  first input array
-     * @param src2  second input array of the same size and type as src1
+     * @param src2  per-channel scalar operand broadcast across the first input matrix
      * @param dst   output array of the same size and type as src2
      * @param scale scalar factor
      * @throws NullPointerException if src1, src2, dst is null
@@ -1069,7 +1075,7 @@ public class Core {
      * Performs per-element division of two arrays or a scalar by an array.
      *
      * @param src1 first input array
-     * @param src2 second input array of the same size and type as src1
+     * @param src2 per-channel scalar operand broadcast across the first input matrix
      * @param dst  output array of the same size and type as src2
      * @throws NullPointerException if src1, src2, dst is null
      */
@@ -2323,7 +2329,7 @@ public class Core {
      * Calculates per-element minimum of two arrays or an array and a scalar.
      *
      * @param src1 first input array
-     * @param src2 second input array of the same size and type as src1
+     * @param src2 per-channel scalar operand broadcast across the first input matrix
      * @param dst  output array of the same size and type as src1
      * @throws NullPointerException if src1, src2, dst is null
      */
@@ -2335,7 +2341,7 @@ public class Core {
      * Calculates per-element maximum of two arrays or an array and a scalar.
      *
      * @param src1 first input array
-     * @param src2 second input array of the same size and type as src1
+     * @param src2 per-channel scalar operand broadcast across the first input matrix
      * @param dst  output array of the same size and type as src1
      * @throws NullPointerException if src1, src2, dst is null
      */
@@ -4133,6 +4139,11 @@ public class Core {
 
     /**
      * Minimum and maximum values together with their locations in a matrix.
+     * <p>
+     * Populated by minMaxLoc(). Point x coordinates identify columns and y coordinates identify rows. This result
+     * contains Java values and does not retain the input matrix's native storage.
+     *
+     * @author Kimi Liu
      */
     public static class MinMaxLocResult {
 
@@ -7152,10 +7163,14 @@ public class Core {
      * Native implementation of {@link org.miaixz.bus.opencv.core.Core#divide(Mat,Scalar,Mat,double,int)}.
      *
      * @param src1_nativeObj native matrix or object handle for {@code src1}; first input array
-     * @param src2_val0      {@code src2.val[0]} component of second input array of the same size and type as src1
-     * @param src2_val1      {@code src2.val[1]} component of second input array of the same size and type as src1
-     * @param src2_val2      {@code src2.val[2]} component of second input array of the same size and type as src1
-     * @param src2_val3      {@code src2.val[3]} component of second input array of the same size and type as src1
+     * @param src2_val0      {@code src2.val[0]} component of per-channel scalar operand broadcast across the first
+     *                       input matrix
+     * @param src2_val1      {@code src2.val[1]} component of per-channel scalar operand broadcast across the first
+     *                       input matrix
+     * @param src2_val2      {@code src2.val[2]} component of per-channel scalar operand broadcast across the first
+     *                       input matrix
+     * @param src2_val3      {@code src2.val[3]} component of per-channel scalar operand broadcast across the first
+     *                       input matrix
      * @param dst_nativeObj  native matrix or object handle for {@code dst}; output array of the same size and type as
      *                       src2
      * @param scale          scalar factor
@@ -7176,10 +7191,14 @@ public class Core {
      * Native implementation of {@link org.miaixz.bus.opencv.core.Core#divide(Mat,Scalar,Mat,double)}.
      *
      * @param src1_nativeObj native matrix or object handle for {@code src1}; first input array
-     * @param src2_val0      {@code src2.val[0]} component of second input array of the same size and type as src1
-     * @param src2_val1      {@code src2.val[1]} component of second input array of the same size and type as src1
-     * @param src2_val2      {@code src2.val[2]} component of second input array of the same size and type as src1
-     * @param src2_val3      {@code src2.val[3]} component of second input array of the same size and type as src1
+     * @param src2_val0      {@code src2.val[0]} component of per-channel scalar operand broadcast across the first
+     *                       input matrix
+     * @param src2_val1      {@code src2.val[1]} component of per-channel scalar operand broadcast across the first
+     *                       input matrix
+     * @param src2_val2      {@code src2.val[2]} component of per-channel scalar operand broadcast across the first
+     *                       input matrix
+     * @param src2_val3      {@code src2.val[3]} component of per-channel scalar operand broadcast across the first
+     *                       input matrix
      * @param dst_nativeObj  native matrix or object handle for {@code dst}; output array of the same size and type as
      *                       src2
      * @param scale          scalar factor
@@ -7197,10 +7216,14 @@ public class Core {
      * Native implementation of {@link org.miaixz.bus.opencv.core.Core#divide(Mat,Scalar,Mat)}.
      *
      * @param src1_nativeObj native matrix or object handle for {@code src1}; first input array
-     * @param src2_val0      {@code src2.val[0]} component of second input array of the same size and type as src1
-     * @param src2_val1      {@code src2.val[1]} component of second input array of the same size and type as src1
-     * @param src2_val2      {@code src2.val[2]} component of second input array of the same size and type as src1
-     * @param src2_val3      {@code src2.val[3]} component of second input array of the same size and type as src1
+     * @param src2_val0      {@code src2.val[0]} component of per-channel scalar operand broadcast across the first
+     *                       input matrix
+     * @param src2_val1      {@code src2.val[1]} component of per-channel scalar operand broadcast across the first
+     *                       input matrix
+     * @param src2_val2      {@code src2.val[2]} component of per-channel scalar operand broadcast across the first
+     *                       input matrix
+     * @param src2_val3      {@code src2.val[3]} component of per-channel scalar operand broadcast across the first
+     *                       input matrix
      * @param dst_nativeObj  native matrix or object handle for {@code dst}; output array of the same size and type as
      *                       src2
      */
@@ -7261,10 +7284,14 @@ public class Core {
      * Native implementation of {@link org.miaixz.bus.opencv.core.Core#min(Mat,Scalar,Mat)}.
      *
      * @param src1_nativeObj native matrix or object handle for {@code src1}; first input array
-     * @param src2_val0      {@code src2.val[0]} component of second input array of the same size and type as src1
-     * @param src2_val1      {@code src2.val[1]} component of second input array of the same size and type as src1
-     * @param src2_val2      {@code src2.val[2]} component of second input array of the same size and type as src1
-     * @param src2_val3      {@code src2.val[3]} component of second input array of the same size and type as src1
+     * @param src2_val0      {@code src2.val[0]} component of per-channel scalar operand broadcast across the first
+     *                       input matrix
+     * @param src2_val1      {@code src2.val[1]} component of per-channel scalar operand broadcast across the first
+     *                       input matrix
+     * @param src2_val2      {@code src2.val[2]} component of per-channel scalar operand broadcast across the first
+     *                       input matrix
+     * @param src2_val3      {@code src2.val[3]} component of per-channel scalar operand broadcast across the first
+     *                       input matrix
      * @param dst_nativeObj  native matrix or object handle for {@code dst}; output array of the same size and type as
      *                       src1
      */
@@ -7280,10 +7307,14 @@ public class Core {
      * Native implementation of {@link org.miaixz.bus.opencv.core.Core#max(Mat,Scalar,Mat)}.
      *
      * @param src1_nativeObj native matrix or object handle for {@code src1}; first input array
-     * @param src2_val0      {@code src2.val[0]} component of second input array of the same size and type as src1
-     * @param src2_val1      {@code src2.val[1]} component of second input array of the same size and type as src1
-     * @param src2_val2      {@code src2.val[2]} component of second input array of the same size and type as src1
-     * @param src2_val3      {@code src2.val[3]} component of second input array of the same size and type as src1
+     * @param src2_val0      {@code src2.val[0]} component of per-channel scalar operand broadcast across the first
+     *                       input matrix
+     * @param src2_val1      {@code src2.val[1]} component of per-channel scalar operand broadcast across the first
+     *                       input matrix
+     * @param src2_val2      {@code src2.val[2]} component of per-channel scalar operand broadcast across the first
+     *                       input matrix
+     * @param src2_val3      {@code src2.val[3]} component of per-channel scalar operand broadcast across the first
+     *                       input matrix
      * @param dst_nativeObj  native matrix or object handle for {@code dst}; output array of the same size and type as
      *                       src1
      */

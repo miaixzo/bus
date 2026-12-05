@@ -25,6 +25,11 @@ import org.miaixz.bus.opencv.core.Size;
 
 /**
  * Contrast-limited adaptive histogram equalization for improving local image contrast.
+ * <p>
+ * The clip limit and tile-grid size control local histogram equalization. apply() writes the adjusted image into the
+ * supplied destination, while collectGarbage() releases internal working buffers without replacing the wrapper.
+ *
+ * @author Kimi Liu
  */
 public class CLAHE extends Algorithm {
 

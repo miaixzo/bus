@@ -21,6 +21,11 @@ package org.miaixz.bus.opencv.core;
 
 /**
  * A native timer that accumulates elapsed ticks across measured intervals.
+ * <p>
+ * Calls to start() and stop() accumulate elapsed intervals until reset(). Unit-specific getters convert the accumulated
+ * native tick count; the wrapper registers its native timer handle for automatic cleanup.
+ *
+ * @author Kimi Liu
  */
 public class TickMeter {
 

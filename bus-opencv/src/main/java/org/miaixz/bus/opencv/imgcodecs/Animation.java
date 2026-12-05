@@ -29,6 +29,12 @@ import org.miaixz.bus.opencv.utils.Converters;
 
 /**
  * Native animation data containing image frames and their timing information.
+ * <p>
+ * Frame matrices and per-frame durations describe the animation passed to image codecs. Accessors bridge between Java
+ * collections and native storage; returned Mat wrappers remain subject to their own native-data lifecycle. The
+ * animation handle itself is registered with the shared cleaner.
+ *
+ * @author Kimi Liu
  */
 public class Animation {
 

@@ -21,6 +21,11 @@ package org.miaixz.bus.opencv.geometry;
 
 /**
  * A native edge record used by minimum-spanning-tree operations.
+ * <p>
+ * Source and target identify graph vertices, and weight stores the native edge cost. Getter and setter calls access the
+ * owned native record, whose binding handle is registered with the shared cleaner.
+ *
+ * @author Kimi Liu
  */
 public class MSTEdge {
 

@@ -31,6 +31,12 @@ import org.miaixz.bus.opencv.utils.Converters;
 /**
  * Image encoding, decoding, metadata, and DICOM pixel-frame codec utilities. DICOM entry points retain the accepted 5.0
  * compatibility behavior.
+ * <p>
+ * Static bindings read and write encoded images, animations, metadata and DICOM pixel frames. Available formats depend
+ * on the packaged native build; allocating a Java wrapper does not add an encoder or decoder to that build. Callers
+ * must release returned matrices when their image data is no longer needed.
+ *
+ * @author Kimi Liu
  */
 public class Imgcodecs {
 

@@ -23,6 +23,11 @@ import org.miaixz.bus.core.lang.Symbol;
 
 /**
  * A rotated rectangle represented by its center, dimensions, and rotation angle.
+ * <p>
+ * The center and dimensions are mutable Java values, and the angle is measured in degrees. Vertex and
+ * bounding-rectangle helpers derive their results from the current fields without allocating native image storage.
+ *
+ * @author Kimi Liu
  */
 public class RotatedRect {
 
@@ -53,10 +58,9 @@ public class RotatedRect {
     /**
      * Creates a configured RotatedRect value using the supplied values.
      *
-     * @param c c coordinates
-     * @param s channel values used to initialize or update the matrix
-     * @param a component values in the order used by {@code RotatedRect}; missing array entries are initialized by this
-     *          implementation
+     * @param c center point, copied into this rectangle
+     * @param s width and height, copied into this rectangle
+     * @param a rotation angle in degrees
      * @throws NullPointerException if c, s is null
      */
     public RotatedRect(Point c, Size s, double a) {
@@ -68,8 +72,8 @@ public class RotatedRect {
     /**
      * Creates a configured RotatedRect value using the supplied values.
      *
-     * @param vals component values in the order used by {@code RotatedRect}; missing array entries are initialized by
-     *             this implementation
+     * @param vals center, dimensions and angle in the order center.x, center.y, width, height, angle; null or missing
+     *             entries are interpreted as zero
      */
     public RotatedRect(double[] vals) {
         this();
@@ -79,8 +83,8 @@ public class RotatedRect {
     /**
      * Updates this object from the supplied values.
      *
-     * @param vals component values in the order used by {@code RotatedRect}; missing array entries are initialized by
-     *             this implementation
+     * @param vals center, dimensions and angle in the order center.x, center.y, width, height, angle; null or missing
+     *             entries are interpreted as zero
      */
     public void set(double[] vals) {
         if (vals != null) {

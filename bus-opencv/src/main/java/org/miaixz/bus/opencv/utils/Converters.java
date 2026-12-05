@@ -42,6 +42,12 @@ import org.miaixz.bus.opencv.core.Size;
 
 /**
  * Conversions between native matrix encodings and Java arrays, lists, points, matches, and other value objects.
+ * <p>
+ * Each conversion method documents the matrix depth, channel grouping and ownership expected by its native vector
+ * encoding. Returned native matrices require release() when no longer needed; converting Java lists does not transfer
+ * ownership of the input collection.
+ *
+ * @author Kimi Liu
  */
 public class Converters {
 

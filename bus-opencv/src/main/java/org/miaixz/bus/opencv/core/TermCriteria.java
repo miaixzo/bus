@@ -23,6 +23,11 @@ import org.miaixz.bus.core.lang.Symbol;
 
 /**
  * Termination criteria based on an iteration limit, an accuracy threshold, or both.
+ * <p>
+ * The type field combines COUNT and EPS flags. maxCount and epsilon supply the corresponding limits; validation and the
+ * interpretation of convergence are defined by the iterative algorithm receiving this object.
+ *
+ * @author Kimi Liu
  */
 public class TermCriteria {
 
@@ -79,8 +84,8 @@ public class TermCriteria {
     /**
      * Creates a configured TermCriteria value using the supplied values.
      *
-     * @param vals component values in the order used by {@code TermCriteria}; missing array entries are initialized by
-     *             this implementation
+     * @param vals termination settings in the order type, maxCount, epsilon; null or missing entries are interpreted as
+     *             zero
      */
     public TermCriteria(double[] vals) {
         set(vals);
@@ -89,8 +94,8 @@ public class TermCriteria {
     /**
      * Updates this object from the supplied values.
      *
-     * @param vals component values in the order used by {@code TermCriteria}; missing array entries are initialized by
-     *             this implementation
+     * @param vals termination settings in the order type, maxCount, epsilon; null or missing entries are interpreted as
+     *             zero
      */
     public void set(double[] vals) {
         if (vals != null) {

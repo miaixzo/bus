@@ -22,6 +22,11 @@ package org.miaixz.bus.opencv.core;
 /**
  * Base class for native algorithm implementations exposed through the Java API. State management and serialization
  * behavior depend on the concrete algorithm.
+ * <p>
+ * The wrapper owns its native binding handle through the shared matrix cleaner. Concrete algorithms define which state
+ * can be cleared or saved; callers must load the matching native library before using JNI operations.
+ *
+ * @author Kimi Liu
  */
 public class Algorithm {
 
@@ -70,7 +75,7 @@ public class Algorithm {
     }
 
     /**
-     * Returns true if the Algorithm is empty (e.g. in the very beginning or after unsuccessful read.
+     * Tests whether the native algorithm is empty, for example before successful initialization or after a failed read.
      *
      * @return true if no usable contents are present; false otherwise
      */
@@ -81,7 +86,7 @@ public class Algorithm {
     /**
      * Serializes the algorithm state to a file. The concrete native algorithm must support serialization.
      *
-     * @param filename path of the input or output file
+     * @param filename destination file to receive the serialized algorithm state
      */
     public void save(String filename) {
         save_0(nativeObj, filename);
@@ -115,7 +120,7 @@ public class Algorithm {
      * Native implementation of {@link org.miaixz.bus.opencv.core.Algorithm#save(String)}.
      *
      * @param nativeObj native binding handle of this {@code Algorithm} instance
-     * @param filename  path of the input or output file
+     * @param filename  destination file to receive the serialized algorithm state
      */
     private static native void save_0(long nativeObj, String filename);
 

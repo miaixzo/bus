@@ -23,6 +23,11 @@ import org.miaixz.bus.core.lang.Symbol;
 
 /**
  * An axis-aligned rectangle with double-precision coordinates and dimensions.
+ * <p>
+ * The top-left corner is included and the right and bottom boundaries are excluded by contains(). Double coordinates
+ * retain fractional positions; this mutable Java value does not allocate native storage.
+ *
+ * @author Kimi Liu
  */
 public class Rect2d {
 
@@ -51,7 +56,7 @@ public class Rect2d {
      *
      * @param x      horizontal coordinate
      * @param y      vertical coordinate
-     * @param width  width in pixels or the output line-width estimates
+     * @param width  width in the same coordinate units as the other dimensions
      * @param height height of the size or rectangle
      */
     public Rect2d(double x, double y, double width, double height) {
@@ -71,8 +76,8 @@ public class Rect2d {
     /**
      * Creates a configured Rect2d value using the supplied values.
      *
-     * @param p1 p1 coordinates
-     * @param p2 p2 coordinates
+     * @param p1 one corner of the rectangle
+     * @param p2 opposite corner used to determine the bounds
      * @throws NullPointerException if p1, p2 is null
      */
     public Rect2d(Point p1, Point p2) {
@@ -85,8 +90,8 @@ public class Rect2d {
     /**
      * Creates a configured Rect2d value using the supplied values.
      *
-     * @param p p coordinates
-     * @param s channel values used to initialize or update the matrix
+     * @param p top-left corner of the rectangle
+     * @param s width and height of the rectangle
      * @throws NullPointerException if p, s is null
      */
     public Rect2d(Point p, Size s) {
@@ -96,8 +101,8 @@ public class Rect2d {
     /**
      * Creates a configured Rect2d value using the supplied values.
      *
-     * @param vals component values in the order used by {@code Rect2d}; missing array entries are initialized by this
-     *             implementation
+     * @param vals coordinates and dimensions in the order x, y, width, height; null or missing entries are interpreted
+     *             as zero
      */
     public Rect2d(double[] vals) {
         set(vals);
@@ -106,8 +111,8 @@ public class Rect2d {
     /**
      * Updates this object from the supplied values.
      *
-     * @param vals component values in the order used by {@code Rect2d}; missing array entries are initialized by this
-     *             implementation
+     * @param vals coordinates and dimensions in the order x, y, width, height; null or missing entries are interpreted
+     *             as zero
      */
     public void set(double[] vals) {
         if (vals != null) {
@@ -180,7 +185,7 @@ public class Rect2d {
     /**
      * Tests whether the supplied point lies within this region.
      *
-     * @param p p coordinates
+     * @param p point to test against this rectangle's half-open boundaries
      * @return true if the point lies within the inclusive top/left and exclusive bottom/right rectangle bounds
      * @throws NullPointerException if p is null
      */

@@ -37,6 +37,12 @@ import org.miaixz.bus.opencv.utils.Converters;
 
 /**
  * Image filtering, color conversion, morphology, drawing, feature detection, and shape-analysis operations.
+ * <p>
+ * Static methods operate on native matrices, with output depth, channel layout, border rules and in-place constraints
+ * specified per operation. Matrix views can share storage, so callers must coordinate overlapping writes and release
+ * native data when it is no longer needed.
+ *
+ * @author Kimi Liu
  */
 public class Imgproc {
 

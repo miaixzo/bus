@@ -21,6 +21,11 @@ package org.miaixz.bus.opencv.geometry;
 
 /**
  * Configuration for robust model estimation with the USAC framework.
+ * <p>
+ * Native getters and setters configure sampling, scoring, local optimization and termination options. The
+ * robust-estimation operation determines which combinations are valid; the wrapper owns a cleaner-managed handle.
+ *
+ * @author Kimi Liu
  */
 public class UsacParams {
 

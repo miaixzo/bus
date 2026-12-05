@@ -23,6 +23,12 @@ import org.miaixz.bus.core.lang.Symbol;
 
 /**
  * Spatial, central, and normalized central moments of an image or contour.
+ * <p>
+ * Constructors and set(double[]) derive central and normalized moments from the supplied spatial moments. The fields
+ * are mutable Java values; modifying a spatial field directly does not automatically recompute the derived fields, so
+ * use a constructor or set(double[]) when a complete state update is required.
+ *
+ * @author Kimi Liu
  */
 public class Moments {
 
@@ -185,8 +191,8 @@ public class Moments {
     /**
      * Creates a configured Moments value using the supplied values.
      *
-     * @param vals component values in the order used by {@code Moments}; missing array entries are initialized by this
-     *             implementation
+     * @param vals spatial moments in the order m00, m10, m01, m20, m11, m02, m30, m21, m12, m03; null or missing
+     *             entries are interpreted as zero
      */
     public Moments(double[] vals) {
         set(vals);
@@ -195,8 +201,8 @@ public class Moments {
     /**
      * Updates this object from the supplied values.
      *
-     * @param vals component values in the order used by {@code Moments}; missing array entries are initialized by this
-     *             implementation
+     * @param vals spatial moments in the order m00, m10, m01, m20, m11, m02, m30, m21, m12, m03; null or missing
+     *             entries are interpreted as zero
      */
     public void set(double[] vals) {
         if (vals != null) {

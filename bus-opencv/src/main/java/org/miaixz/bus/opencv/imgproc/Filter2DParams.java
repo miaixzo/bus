@@ -21,6 +21,12 @@ package org.miaixz.bus.opencv.imgproc;
 
 /**
  * Native parameters for two-dimensional image filtering.
+ * <p>
+ * Anchor coordinates, destination depth, border extrapolation, scale and additive shift are stored in a native
+ * parameter object. These settings are interpreted by the filtering operation; the wrapper owns a cleaner-managed
+ * native binding handle.
+ *
+ * @author Kimi Liu
  */
 public class Filter2DParams {
 
@@ -162,7 +168,7 @@ public class Filter2DParams {
     /**
      * Sets additive offset applied after scaling.
      *
-     * @param shift number of fractional bits in integer drawing coordinates
+     * @param shift additive offset applied after the multiplicative scale
      */
     public void set_shift(double shift) {
         set_shift_0(nativeObj, shift);
@@ -260,7 +266,7 @@ public class Filter2DParams {
      * Native implementation of {@link org.miaixz.bus.opencv.imgproc.Filter2DParams#set_shift(double)}.
      *
      * @param nativeObj native binding handle of this {@code Filter2DParams} instance
-     * @param shift     number of fractional bits in integer drawing coordinates
+     * @param shift     additive offset applied after the multiplicative scale
      */
     private static native void set_shift_0(long nativeObj, double shift);
 

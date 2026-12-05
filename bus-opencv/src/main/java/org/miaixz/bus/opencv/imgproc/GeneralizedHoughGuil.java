@@ -21,6 +21,11 @@ package org.miaixz.bus.opencv.imgproc;
 
 /**
  * Generalized Hough detector using the Guil template representation.
+ * <p>
+ * The Guil detector exposes position, angle and scale voting controls in addition to the shared template interface.
+ * Detection results use the inherited GeneralizedHough matrix conventions and native-handle lifecycle.
+ *
+ * @author Kimi Liu
  */
 public class GeneralizedHoughGuil extends GeneralizedHough {
 

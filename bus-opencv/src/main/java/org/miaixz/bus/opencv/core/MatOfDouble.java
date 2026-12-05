@@ -24,6 +24,12 @@ import java.util.List;
 
 /**
  * A native matrix representation of a vector of double-precision values, with Java array and list conversion helpers.
+ * <p>
+ * Each vector element is encoded with {@code CV_64F} depth and 1 matrix channel. Array and list conversion methods copy
+ * component values, while constructors wrapping a Mat may share its native storage. Release the matrix data when it is
+ * no longer needed.
+ *
+ * @author Kimi Liu
  */
 public class MatOfDouble extends Mat {
 

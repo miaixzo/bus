@@ -23,6 +23,11 @@ import java.lang.ref.Cleaner;
 
 /**
  * Base class that associates a native matrix handle with automatic cleanup.
+ * <p>
+ * The cleanup action deletes the owned native matrix header after this wrapper becomes unreachable. A handle must not
+ * be registered with multiple owning wrappers. Matrix data can be released earlier through Mat.release().
+ *
+ * @author Kimi Liu
  */
 public abstract class CleanableMat {
 

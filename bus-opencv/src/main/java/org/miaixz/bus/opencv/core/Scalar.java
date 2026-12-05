@@ -23,6 +23,11 @@ import org.miaixz.bus.core.lang.Symbol;
 
 /**
  * A four-component scalar used for channel values, colors, and matrix initialization.
+ * <p>
+ * Up to four channel values are stored in the public val array; unused constructor components are set to zero. Color
+ * interpretation depends on the receiving operation, such as BGR ordering for many image-processing APIs.
+ *
+ * @author Kimi Liu
  */
 public class Scalar {
 
@@ -76,8 +81,8 @@ public class Scalar {
     /**
      * Creates a configured Scalar value using the supplied values.
      *
-     * @param vals component values in the order used by {@code Scalar}; missing array entries are initialized by this
-     *             implementation
+     * @param vals channel values in the order channel 0, channel 1, channel 2, channel 3; null or missing entries are
+     *             interpreted as zero
      */
     public Scalar(double[] vals) {
         if (vals != null && vals.length == 4)
@@ -91,8 +96,8 @@ public class Scalar {
     /**
      * Updates this object from the supplied values.
      *
-     * @param vals component values in the order used by {@code Scalar}; missing array entries are initialized by this
-     *             implementation
+     * @param vals channel values in the order channel 0, channel 1, channel 2, channel 3; null or missing entries are
+     *             interpreted as zero
      */
     public void set(double[] vals) {
         if (vals != null) {
@@ -107,7 +112,7 @@ public class Scalar {
     /**
      * Creates a scalar with all four channel values equal to v.
      *
-     * @param v value assigned to or compared with this object
+     * @param v value assigned to each of the four scalar components
      * @return a scalar with all four components equal to v
      */
     public static Scalar all(double v) {
@@ -126,7 +131,7 @@ public class Scalar {
     /**
      * Returns the component-wise product with the supplied scalar values.
      *
-     * @param it    it channel values
+     * @param it    scalar supplying the corresponding channel values
      * @param scale multiplicative scale applied by the operation
      * @return the component-wise scaled scalar product
      * @throws NullPointerException if it is null
@@ -139,7 +144,7 @@ public class Scalar {
     /**
      * Returns the component-wise product with the supplied scalar values.
      *
-     * @param it it channel values
+     * @param it scalar supplying the corresponding channel values
      * @return the component-wise scaled scalar product
      */
     public Scalar mul(Scalar it) {

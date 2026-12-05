@@ -37,6 +37,12 @@ import org.miaixz.bus.opencv.utils.Converters;
 
 /**
  * Geometric transformations, camera calibration, robust model estimation, and optimization utilities.
+ * <p>
+ * The static bindings expose native geometry algorithms through matrix and value-object arguments. Input layouts,
+ * output ownership and model-specific options are documented by each operation; native calls require the matching
+ * OpenCV library.
+ *
+ * @author Kimi Liu
  */
 public class Geometry {
 

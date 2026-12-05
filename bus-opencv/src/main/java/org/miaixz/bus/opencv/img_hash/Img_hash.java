@@ -23,6 +23,11 @@ import org.miaixz.bus.opencv.core.Mat;
 
 /**
  * Factory methods and utility functions for perceptual image hashing.
+ * <p>
+ * Static hashing operations write their encoded hash into a caller-supplied matrix. Hash representation and comparison
+ * semantics are algorithm-specific; the corresponding object-oriented wrappers derive from ImgHashBase.
+ *
+ * @author Kimi Liu
  */
 public class Img_hash {
 
@@ -46,7 +51,7 @@ public class Img_hash {
     /**
      * Calculates img_hash::AverageHash in one call.
      *
-     * @param inputArr  input image want to compute hash value, type should be CV_8UC4, CV_8UC3 or CV_8UC1
+     * @param inputArr  input image whose hash is computed, type should be CV_8UC4, CV_8UC3 or CV_8UC1
      * @param outputArr Hash value of input, it will contain 16 hex decimal number, return type is CV_8U
      * @throws NullPointerException if inputArr, outputArr is null
      */
@@ -58,7 +63,7 @@ public class Img_hash {
      * Computes color moment hash of the input, the algorithm is come from the paper "Perceptual Hashing for Color
      * Images Using Invariant Moments".
      *
-     * @param inputArr  input image want to compute hash value, type should be CV_8UC4, CV_8UC3 or CV_8UC1
+     * @param inputArr  input image whose hash is computed, type should be CV_8UC4, CV_8UC3 or CV_8UC1
      * @param outputArr 42 hash values with type CV_64F(double)
      * @throws NullPointerException if inputArr, outputArr is null
      */
@@ -69,7 +74,7 @@ public class Img_hash {
     /**
      * Computes radial variance hash of the input image.
      *
-     * @param inputArr       input image want to compute hash value, type should be CV_8UC4, CV_8UC3, CV_8UC1
+     * @param inputArr       input image whose hash is computed, type should be CV_8UC4, CV_8UC3, CV_8UC1
      * @param outputArr      Hash value of input
      * @param sigma          Gaussian kernel standard deviation
      * @param numOfAngleLine The number of angles to consider
@@ -82,7 +87,7 @@ public class Img_hash {
     /**
      * Computes radial variance hash of the input image.
      *
-     * @param inputArr  input image want to compute hash value, type should be CV_8UC4, CV_8UC3, CV_8UC1
+     * @param inputArr  input image whose hash is computed, type should be CV_8UC4, CV_8UC3, CV_8UC1
      * @param outputArr Hash value of input
      * @param sigma     Gaussian kernel standard deviation
      * @throws NullPointerException if inputArr, outputArr is null
@@ -94,7 +99,7 @@ public class Img_hash {
     /**
      * Computes radial variance hash of the input image.
      *
-     * @param inputArr  input image want to compute hash value, type should be CV_8UC4, CV_8UC3, CV_8UC1
+     * @param inputArr  input image whose hash is computed, type should be CV_8UC4, CV_8UC3, CV_8UC1
      * @param outputArr Hash value of input
      * @throws NullPointerException if inputArr, outputArr is null
      */
@@ -105,7 +110,7 @@ public class Img_hash {
     /**
      * Computes pHash value of the input image.
      *
-     * @param inputArr  input image want to compute hash value, type should be CV_8UC4, CV_8UC3, CV_8UC1
+     * @param inputArr  input image whose hash is computed, type should be CV_8UC4, CV_8UC3, CV_8UC1
      * @param outputArr Hash value of input, it will contain 8 uchar value
      * @throws NullPointerException if inputArr, outputArr is null
      */
@@ -116,7 +121,7 @@ public class Img_hash {
     /**
      * Computes average hash value of the input image.
      *
-     * @param inputArr  input image want to compute hash value, type should be CV_8UC4, CV_8UC3, CV_8UC1
+     * @param inputArr  input image whose hash is computed, type should be CV_8UC4, CV_8UC3, CV_8UC1
      * @param outputArr Hash value of input, it will contain 16 hex decimal number, return type is CV_8U
      * @param alpha     int scale factor for marr wavelet (default=2)
      * @param scale     int level of scale factor (default = 1)
@@ -129,7 +134,7 @@ public class Img_hash {
     /**
      * Computes average hash value of the input image.
      *
-     * @param inputArr  input image want to compute hash value, type should be CV_8UC4, CV_8UC3, CV_8UC1
+     * @param inputArr  input image whose hash is computed, type should be CV_8UC4, CV_8UC3, CV_8UC1
      * @param outputArr Hash value of input, it will contain 16 hex decimal number, return type is CV_8U
      * @param alpha     int scale factor for marr wavelet (default=2)
      * @throws NullPointerException if inputArr, outputArr is null
@@ -141,7 +146,7 @@ public class Img_hash {
     /**
      * Computes average hash value of the input image.
      *
-     * @param inputArr  input image want to compute hash value, type should be CV_8UC4, CV_8UC3, CV_8UC1
+     * @param inputArr  input image whose hash is computed, type should be CV_8UC4, CV_8UC3, CV_8UC1
      * @param outputArr Hash value of input, it will contain 16 hex decimal number, return type is CV_8U
      * @throws NullPointerException if inputArr, outputArr is null
      */
@@ -152,7 +157,7 @@ public class Img_hash {
     /**
      * Computes block mean hash of the input image.
      *
-     * @param inputArr  input image want to compute hash value, type should be CV_8UC4, CV_8UC3 or CV_8UC1
+     * @param inputArr  input image whose hash is computed, type should be CV_8UC4, CV_8UC3 or CV_8UC1
      * @param outputArr Hash value of input, it will contain 16 hex decimal number, return type is CV_8U
      * @param mode      block-mean hashing mode, selected by the BLOCK_MEAN_HASH_MODE constants
      * @throws NullPointerException if inputArr, outputArr is null
@@ -164,7 +169,7 @@ public class Img_hash {
     /**
      * Computes block mean hash of the input image.
      *
-     * @param inputArr  input image want to compute hash value, type should be CV_8UC4, CV_8UC3 or CV_8UC1
+     * @param inputArr  input image whose hash is computed, type should be CV_8UC4, CV_8UC3 or CV_8UC1
      * @param outputArr Hash value of input, it will contain 16 hex decimal number, return type is CV_8U
      * @throws NullPointerException if inputArr, outputArr is null
      */

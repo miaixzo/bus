@@ -21,6 +21,12 @@ package org.miaixz.bus.opencv.img_hash;
 
 /**
  * An image hash algorithm based on thresholding a reduced image by its average intensity.
+ * <p>
+ * Use create() to obtain a native algorithm instance, then the inherited compute() and compare() methods to generate or
+ * compare hashes. Hash parameters and comparison metrics are algorithm-specific; Algorithm registers the native binding
+ * handle for cleanup.
+ *
+ * @author Kimi Liu
  */
 public class AverageHash extends ImgHashBase {
 
@@ -45,7 +51,7 @@ public class AverageHash extends ImgHashBase {
     }
 
     /**
-     * Creates a configured AverageHash instance using the supplied options.
+     * Creates a native AverageHash image-hash algorithm.
      *
      * @return a new {@code AverageHash} wrapper configured with the selected options
      */

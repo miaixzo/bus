@@ -23,6 +23,11 @@ import org.miaixz.bus.core.lang.Symbol;
 
 /**
  * A correspondence between query and training descriptors, including its matching distance.
+ * <p>
+ * Query and training indices identify the matched descriptors; the image index identifies the training image. Distance
+ * interpretation is determined by the matcher and descriptor representation, not by this value object.
+ *
+ * @author Kimi Liu
  */
 public class DMatch {
 

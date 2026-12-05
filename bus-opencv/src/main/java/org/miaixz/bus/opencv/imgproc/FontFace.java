@@ -24,6 +24,11 @@ import org.miaixz.bus.opencv.core.MatOfInt;
 
 /**
  * A native font face used by text measurement and rendering operations.
+ * <p>
+ * A face is loaded from a font file or an available built-in slot, then used for native text measurement and rendering.
+ * Slot availability depends on the native build. The wrapper registers its font handle for cleanup.
+ *
+ * @author Kimi Liu
  */
 public class FontFace {
 

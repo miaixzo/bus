@@ -25,6 +25,11 @@ import org.miaixz.bus.opencv.core.Size;
 
 /**
  * Detects line segments and estimates their widths, precision, and false-alarm scores.
+ * <p>
+ * Detection accepts a single-channel image and can report segment endpoints plus optional quality estimates.
+ * Coordinates are relative to the supplied image or matrix view. Algorithm cleanup manages the native detector handle.
+ *
+ * @author Kimi Liu
  */
 public class LineSegmentDetector extends Algorithm {
 

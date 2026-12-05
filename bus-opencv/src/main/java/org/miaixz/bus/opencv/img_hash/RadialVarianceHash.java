@@ -21,6 +21,12 @@ package org.miaixz.bus.opencv.img_hash;
 
 /**
  * An image hash algorithm based on radial intensity variance.
+ * <p>
+ * Use create() to obtain a native algorithm instance, then the inherited compute() and compare() methods to generate or
+ * compare hashes. Hash parameters and comparison metrics are algorithm-specific; Algorithm registers the native binding
+ * handle for cleanup.
+ *
+ * @author Kimi Liu
  */
 public class RadialVarianceHash extends ImgHashBase {
 
@@ -45,7 +51,7 @@ public class RadialVarianceHash extends ImgHashBase {
     }
 
     /**
-     * Creates a configured RadialVarianceHash instance using the supplied options.
+     * Creates a native RadialVarianceHash image-hash algorithm.
      *
      * @param sigma          Gaussian smoothing standard deviation used by radial-variance hashing
      * @param numOfAngleLine number of angular projection lines used by radial-variance hashing
@@ -56,7 +62,7 @@ public class RadialVarianceHash extends ImgHashBase {
     }
 
     /**
-     * Creates a configured RadialVarianceHash instance using the supplied options.
+     * Creates a native RadialVarianceHash image-hash algorithm.
      *
      * @param sigma Gaussian smoothing standard deviation used by radial-variance hashing
      * @return a new {@code RadialVarianceHash} wrapper configured with the selected options
@@ -66,7 +72,7 @@ public class RadialVarianceHash extends ImgHashBase {
     }
 
     /**
-     * Creates a configured RadialVarianceHash instance using the supplied options.
+     * Creates a native RadialVarianceHash image-hash algorithm.
      *
      * @return a new {@code RadialVarianceHash} wrapper configured with the selected options
      */

@@ -21,6 +21,11 @@ package org.miaixz.bus.opencv.core;
 
 /**
  * Native parameters that configure matrix reduction operations.
+ * <p>
+ * Destination depth, dimension selection and NaN handling are stored in a native parameter object. The wrapper
+ * registers its handle for cleanup; the reduction operation determines which combinations are supported.
+ *
+ * @author Kimi Liu
  */
 public class ReduceParams {
 

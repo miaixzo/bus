@@ -23,8 +23,14 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * A native matrix representation of a vector of three-dimensional floating-point points, with Java array and list
- * conversion helpers.
+ * A native matrix representation of a vector of three-dimensional integer points, with Java array and list conversion
+ * helpers.
+ * <p>
+ * Each vector element is encoded with {@code CV_32S} depth and 3 matrix channels. Array and list conversion methods
+ * copy component values, while constructors wrapping a Mat may share its native storage. Release the matrix data when
+ * it is no longer needed.
+ *
+ * @author Kimi Liu
  */
 public class MatOfPoint3 extends Mat {
 

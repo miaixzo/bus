@@ -21,6 +21,12 @@ package org.miaixz.bus.opencv.img_hash;
 
 /**
  * An image hash algorithm based on a Marr-Hildreth image representation.
+ * <p>
+ * Use create() to obtain a native algorithm instance, then the inherited compute() and compare() methods to generate or
+ * compare hashes. Hash parameters and comparison metrics are algorithm-specific; Algorithm registers the native binding
+ * handle for cleanup.
+ *
+ * @author Kimi Liu
  */
 public class MarrHildrethHash extends ImgHashBase {
 
@@ -73,7 +79,7 @@ public class MarrHildrethHash extends ImgHashBase {
     }
 
     /**
-     * Creates a configured MarrHildrethHash instance using the supplied options.
+     * Creates a native MarrHildrethHash image-hash algorithm.
      *
      * @param alpha int scale factor for marr wavelet (default=2)
      * @param scale int level of scale factor (default = 1)
@@ -84,7 +90,7 @@ public class MarrHildrethHash extends ImgHashBase {
     }
 
     /**
-     * Creates a configured MarrHildrethHash instance using the supplied options.
+     * Creates a native MarrHildrethHash image-hash algorithm.
      *
      * @param alpha int scale factor for marr wavelet (default=2)
      * @return a new {@code MarrHildrethHash} wrapper configured with the selected options
@@ -94,7 +100,7 @@ public class MarrHildrethHash extends ImgHashBase {
     }
 
     /**
-     * Creates a configured MarrHildrethHash instance using the supplied options.
+     * Creates a native MarrHildrethHash image-hash algorithm.
      *
      * @return a new {@code MarrHildrethHash} wrapper configured with the selected options
      */

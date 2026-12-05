@@ -25,6 +25,11 @@ import org.miaixz.bus.opencv.core.Point;
 
 /**
  * Base class for detecting template shapes with the generalized Hough transform.
+ * <p>
+ * A template establishes the reference shape, and detect() searches input images for compatible instances. Concrete
+ * Ballard and Guil detectors provide their own voting parameters; Algorithm manages their native handles.
+ *
+ * @author Kimi Liu
  */
 public class GeneralizedHough extends Algorithm {
 

@@ -27,6 +27,12 @@ import org.miaixz.bus.core.lang.Symbol;
 /**
  * A multidimensional matrix backed by native storage. Matrix views may share pixel storage; release a wrapper when it
  * is no longer needed. A Java wrapper does not make concurrent modifications to shared storage safe.
+ * <p>
+ * Submatrices and header-copy constructors may share reference-counted native data. Use release() to relinquish a
+ * matrix header's data reference; the inherited cleaner later deletes the native header itself. Constructors over a
+ * direct ByteBuffer do not take ownership of that buffer, which must remain valid while the matrix uses it.
+ *
+ * @author Kimi Liu
  */
 public class Mat extends CleanableMat {
 
@@ -1550,7 +1556,7 @@ public class Mat extends CleanableMat {
     /**
      * Creates a typed accessor for the matrix element at the specified indices.
      *
-     * @param <T>   type of values represented by this declaration
+     * @param <T>   boxed Java type used for matrix channel values
      * @param clazz boxed or primitive class selecting byte, short, int, float, or double element access
      * @param row   zero-based row index
      * @param col   zero-based column index
@@ -1576,7 +1582,7 @@ public class Mat extends CleanableMat {
     /**
      * Creates a typed accessor for the matrix element at the specified indices.
      *
-     * @param <T>   type of values represented by this declaration
+     * @param <T>   boxed Java type used for matrix channel values
      * @param clazz boxed or primitive class selecting byte, short, int, float, or double element access
      * @param idx   zero-based indices of the matrix element
      * @return a typed accessor bound to the supplied matrix indices
@@ -1600,8 +1606,13 @@ public class Mat extends CleanableMat {
 
     /**
      * A 2-component tuple containing channel values of the same element type.
+     * <p>
+     * Components are retained by reference and exposed through typed accessors. Constructing a tuple does not read,
+     * write or allocate a native matrix.
      *
-     * @param <T> type of values represented by this declaration
+     * @param <T> type of each tuple component
+     *
+     * @author Kimi Liu
      */
     public static class Tuple2<T> {
 
@@ -1648,8 +1659,13 @@ public class Mat extends CleanableMat {
 
     /**
      * A 3-component tuple containing channel values of the same element type.
+     * <p>
+     * Components are retained by reference and exposed through typed accessors. Constructing a tuple does not read,
+     * write or allocate a native matrix.
      *
-     * @param <T> type of values represented by this declaration
+     * @param <T> type of each tuple component
+     *
+     * @author Kimi Liu
      */
     public static class Tuple3<T> {
 
@@ -1712,8 +1728,13 @@ public class Mat extends CleanableMat {
 
     /**
      * A 4-component tuple containing channel values of the same element type.
+     * <p>
+     * Components are retained by reference and exposed through typed accessors. Constructing a tuple does not read,
+     * write or allocate a native matrix.
      *
-     * @param <T> type of values represented by this declaration
+     * @param <T> type of each tuple component
+     *
+     * @author Kimi Liu
      */
     public static class Tuple4<T> {
 
@@ -1792,8 +1813,13 @@ public class Mat extends CleanableMat {
 
     /**
      * Typed access to a matrix element and its channel values.
+     * <p>
+     * Adapters retain the matrix and selected indices rather than a snapshot of its values. The selected Java type and
+     * tuple width must match the matrix depth and intended channel layout; an adapter does not convert either.
      *
-     * @param <T> type of values represented by this declaration
+     * @param <T> boxed Java type used to read and write channel values
+     *
+     * @author Kimi Liu
      */
     public interface Atable<T> {
 
@@ -1807,7 +1833,7 @@ public class Mat extends CleanableMat {
         /**
          * Writes 1 channel value at the selected matrix element.
          *
-         * @param v value assigned to or compared with this object
+         * @param v channel value or tuple to write at the selected matrix element
          */
         void setV(T v);
 
@@ -1821,7 +1847,7 @@ public class Mat extends CleanableMat {
         /**
          * Writes 2 channel values at the selected matrix element.
          *
-         * @param v value assigned to or compared with this object
+         * @param v channel value or tuple to write at the selected matrix element
          */
         void setV2c(Tuple2<T> v);
 
@@ -1835,7 +1861,7 @@ public class Mat extends CleanableMat {
         /**
          * Writes 3 channel values at the selected matrix element.
          *
-         * @param v value assigned to or compared with this object
+         * @param v channel value or tuple to write at the selected matrix element
          */
         void setV3c(Tuple3<T> v);
 
@@ -1849,7 +1875,7 @@ public class Mat extends CleanableMat {
         /**
          * Writes 4 channel values at the selected matrix element.
          *
-         * @param v value assigned to or compared with this object
+         * @param v channel value or tuple to write at the selected matrix element
          */
         void setV4c(Tuple4<T> v);
 
@@ -1857,6 +1883,11 @@ public class Mat extends CleanableMat {
 
     /**
      * Shared matrix and index state for typed element-access adapters.
+     * <p>
+     * The adapter keeps its matrix reachable but does not own a separate native header. Accesses use the stored indices
+     * against the matrix's current storage.
+     *
+     * @author Kimi Liu
      */
     private static class AtableBase {
 
@@ -1899,6 +1930,8 @@ public class Mat extends CleanableMat {
 
     /**
      * Typed matrix element access using boxed byte channel values.
+     *
+     * @author Kimi Liu
      */
     private static class AtableByte extends AtableBase implements Atable<Byte> {
 
@@ -1938,7 +1971,7 @@ public class Mat extends CleanableMat {
         /**
          * Writes 1 channel value at the selected matrix element.
          *
-         * @param v value assigned to or compared with this object
+         * @param v channel value or tuple to write at the selected matrix element
          */
         @Override
         public void setV(Byte v) {
@@ -1961,7 +1994,7 @@ public class Mat extends CleanableMat {
         /**
          * Writes 2 channel values at the selected matrix element.
          *
-         * @param v value assigned to or compared with this object
+         * @param v channel value or tuple to write at the selected matrix element
          * @throws NullPointerException if v is null
          */
         @Override
@@ -1985,7 +2018,7 @@ public class Mat extends CleanableMat {
         /**
          * Writes 3 channel values at the selected matrix element.
          *
-         * @param v value assigned to or compared with this object
+         * @param v channel value or tuple to write at the selected matrix element
          * @throws NullPointerException if v is null
          */
         @Override
@@ -2009,7 +2042,7 @@ public class Mat extends CleanableMat {
         /**
          * Writes 4 channel values at the selected matrix element.
          *
-         * @param v value assigned to or compared with this object
+         * @param v channel value or tuple to write at the selected matrix element
          * @throws NullPointerException if v is null
          */
         @Override
@@ -2022,6 +2055,8 @@ public class Mat extends CleanableMat {
 
     /**
      * Typed matrix element access using boxed double channel values.
+     *
+     * @author Kimi Liu
      */
     private static class AtableDouble extends AtableBase implements Atable<Double> {
 
@@ -2061,7 +2096,7 @@ public class Mat extends CleanableMat {
         /**
          * Writes 1 channel value at the selected matrix element.
          *
-         * @param v value assigned to or compared with this object
+         * @param v channel value or tuple to write at the selected matrix element
          */
         @Override
         public void setV(Double v) {
@@ -2084,7 +2119,7 @@ public class Mat extends CleanableMat {
         /**
          * Writes 2 channel values at the selected matrix element.
          *
-         * @param v value assigned to or compared with this object
+         * @param v channel value or tuple to write at the selected matrix element
          * @throws NullPointerException if v is null
          */
         @Override
@@ -2108,7 +2143,7 @@ public class Mat extends CleanableMat {
         /**
          * Writes 3 channel values at the selected matrix element.
          *
-         * @param v value assigned to or compared with this object
+         * @param v channel value or tuple to write at the selected matrix element
          * @throws NullPointerException if v is null
          */
         @Override
@@ -2132,7 +2167,7 @@ public class Mat extends CleanableMat {
         /**
          * Writes 4 channel values at the selected matrix element.
          *
-         * @param v value assigned to or compared with this object
+         * @param v channel value or tuple to write at the selected matrix element
          * @throws NullPointerException if v is null
          */
         @Override
@@ -2145,6 +2180,8 @@ public class Mat extends CleanableMat {
 
     /**
      * Typed matrix element access using boxed float channel values.
+     *
+     * @author Kimi Liu
      */
     private static class AtableFloat extends AtableBase implements Atable<Float> {
 
@@ -2184,7 +2221,7 @@ public class Mat extends CleanableMat {
         /**
          * Writes 1 channel value at the selected matrix element.
          *
-         * @param v value assigned to or compared with this object
+         * @param v channel value or tuple to write at the selected matrix element
          */
         @Override
         public void setV(Float v) {
@@ -2207,7 +2244,7 @@ public class Mat extends CleanableMat {
         /**
          * Writes 2 channel values at the selected matrix element.
          *
-         * @param v value assigned to or compared with this object
+         * @param v channel value or tuple to write at the selected matrix element
          * @throws NullPointerException if v is null
          */
         @Override
@@ -2231,7 +2268,7 @@ public class Mat extends CleanableMat {
         /**
          * Writes 3 channel values at the selected matrix element.
          *
-         * @param v value assigned to or compared with this object
+         * @param v channel value or tuple to write at the selected matrix element
          * @throws NullPointerException if v is null
          */
         @Override
@@ -2255,7 +2292,7 @@ public class Mat extends CleanableMat {
         /**
          * Writes 4 channel values at the selected matrix element.
          *
-         * @param v value assigned to or compared with this object
+         * @param v channel value or tuple to write at the selected matrix element
          * @throws NullPointerException if v is null
          */
         @Override
@@ -2268,6 +2305,8 @@ public class Mat extends CleanableMat {
 
     /**
      * Typed matrix element access using boxed integer channel values.
+     *
+     * @author Kimi Liu
      */
     private static class AtableInteger extends AtableBase implements Atable<Integer> {
 
@@ -2307,7 +2346,7 @@ public class Mat extends CleanableMat {
         /**
          * Writes 1 channel value at the selected matrix element.
          *
-         * @param v value assigned to or compared with this object
+         * @param v channel value or tuple to write at the selected matrix element
          */
         @Override
         public void setV(Integer v) {
@@ -2330,7 +2369,7 @@ public class Mat extends CleanableMat {
         /**
          * Writes 2 channel values at the selected matrix element.
          *
-         * @param v value assigned to or compared with this object
+         * @param v channel value or tuple to write at the selected matrix element
          * @throws NullPointerException if v is null
          */
         @Override
@@ -2354,7 +2393,7 @@ public class Mat extends CleanableMat {
         /**
          * Writes 3 channel values at the selected matrix element.
          *
-         * @param v value assigned to or compared with this object
+         * @param v channel value or tuple to write at the selected matrix element
          * @throws NullPointerException if v is null
          */
         @Override
@@ -2378,7 +2417,7 @@ public class Mat extends CleanableMat {
         /**
          * Writes 4 channel values at the selected matrix element.
          *
-         * @param v value assigned to or compared with this object
+         * @param v channel value or tuple to write at the selected matrix element
          * @throws NullPointerException if v is null
          */
         @Override
@@ -2391,6 +2430,8 @@ public class Mat extends CleanableMat {
 
     /**
      * Typed matrix element access using boxed short channel values.
+     *
+     * @author Kimi Liu
      */
     private static class AtableShort extends AtableBase implements Atable<Short> {
 
@@ -2430,7 +2471,7 @@ public class Mat extends CleanableMat {
         /**
          * Writes 1 channel value at the selected matrix element.
          *
-         * @param v value assigned to or compared with this object
+         * @param v channel value or tuple to write at the selected matrix element
          */
         @Override
         public void setV(Short v) {
@@ -2453,7 +2494,7 @@ public class Mat extends CleanableMat {
         /**
          * Writes 2 channel values at the selected matrix element.
          *
-         * @param v value assigned to or compared with this object
+         * @param v channel value or tuple to write at the selected matrix element
          * @throws NullPointerException if v is null
          */
         @Override
@@ -2477,7 +2518,7 @@ public class Mat extends CleanableMat {
         /**
          * Writes 3 channel values at the selected matrix element.
          *
-         * @param v value assigned to or compared with this object
+         * @param v channel value or tuple to write at the selected matrix element
          * @throws NullPointerException if v is null
          */
         @Override
@@ -2501,7 +2542,7 @@ public class Mat extends CleanableMat {
         /**
          * Writes 4 channel values at the selected matrix element.
          *
-         * @param v value assigned to or compared with this object
+         * @param v channel value or tuple to write at the selected matrix element
          * @throws NullPointerException if v is null
          */
         @Override
@@ -3352,7 +3393,7 @@ public class Mat extends CleanableMat {
      * @param self  native binding handle of this {@code Mat} instance
      * @param row   zero-based row index
      * @param col   zero-based column index
-     * @param count number of entries in {@code data}
+     * @param count number of scalar array entries to transfer
      * @param data  source array of channel values to write
      * @return the number of channel values written after native numeric conversion
      */
@@ -3363,7 +3404,7 @@ public class Mat extends CleanableMat {
      *
      * @param self  native binding handle of this {@code Mat} instance
      * @param idx   zero-based indices of the matrix element
-     * @param count number of entries in {@code data}
+     * @param count number of scalar array entries to transfer
      * @param data  source array of channel values to write
      * @return the number of channel values written after native numeric conversion
      */
@@ -3375,7 +3416,7 @@ public class Mat extends CleanableMat {
      * @param self  native binding handle of this {@code Mat} instance
      * @param row   zero-based row index
      * @param col   zero-based column index
-     * @param count number of entries in {@code data}
+     * @param count number of scalar array entries to transfer
      * @param data  source array of channel values to write
      * @return the number of bytes transferred, which can be smaller than the array capacity
      */
@@ -3386,7 +3427,7 @@ public class Mat extends CleanableMat {
      *
      * @param self  native binding handle of this {@code Mat} instance
      * @param idx   zero-based indices of the matrix element
-     * @param count number of entries in {@code data}
+     * @param count number of scalar array entries to transfer
      * @param data  source array of channel values to write
      * @return the number of bytes transferred, which can be smaller than the array capacity
      */
@@ -3398,7 +3439,7 @@ public class Mat extends CleanableMat {
      * @param self  native binding handle of this {@code Mat} instance
      * @param row   zero-based row index
      * @param col   zero-based column index
-     * @param count number of entries in {@code data}
+     * @param count number of scalar array entries to transfer
      * @param data  source array of channel values to write
      * @return the number of bytes transferred, which can be smaller than the array capacity
      */
@@ -3409,7 +3450,7 @@ public class Mat extends CleanableMat {
      *
      * @param self  native binding handle of this {@code Mat} instance
      * @param idx   zero-based indices of the matrix element
-     * @param count number of entries in {@code data}
+     * @param count number of scalar array entries to transfer
      * @param data  source array of channel values to write
      * @return the number of bytes transferred, which can be smaller than the array capacity
      */
@@ -3421,7 +3462,7 @@ public class Mat extends CleanableMat {
      * @param self  native binding handle of this {@code Mat} instance
      * @param row   zero-based row index
      * @param col   zero-based column index
-     * @param count number of entries in {@code data}
+     * @param count number of scalar array entries to transfer
      * @param data  source array of channel values to write
      * @return the number of bytes transferred, which can be smaller than the array capacity
      */
@@ -3432,7 +3473,7 @@ public class Mat extends CleanableMat {
      *
      * @param self  native binding handle of this {@code Mat} instance
      * @param idx   zero-based indices of the matrix element
-     * @param count number of entries in {@code data}
+     * @param count number of scalar array entries to transfer
      * @param data  source array of channel values to write
      * @return the number of bytes transferred, which can be smaller than the array capacity
      */
@@ -3444,7 +3485,7 @@ public class Mat extends CleanableMat {
      * @param self  native binding handle of this {@code Mat} instance
      * @param row   zero-based row index
      * @param col   zero-based column index
-     * @param count number of entries in {@code data}
+     * @param count number of scalar array entries to transfer
      * @param data  source array of channel values to write
      * @return the number of bytes transferred, which can be smaller than the array capacity
      */
@@ -3455,7 +3496,7 @@ public class Mat extends CleanableMat {
      *
      * @param self  native binding handle of this {@code Mat} instance
      * @param idx   zero-based indices of the matrix element
-     * @param count number of entries in {@code data}
+     * @param count number of scalar array entries to transfer
      * @param data  source array of channel values to write
      * @return the number of bytes transferred, which can be smaller than the array capacity
      */
@@ -3492,7 +3533,7 @@ public class Mat extends CleanableMat {
      * @param self  native binding handle of this {@code Mat} instance
      * @param row   zero-based row index
      * @param col   zero-based column index
-     * @param count number of entries in {@code data}
+     * @param count number of scalar array entries to transfer
      * @param vals  destination array receiving the channel values read
      * @return the number of bytes transferred, which can be smaller than the array capacity
      */
@@ -3503,7 +3544,7 @@ public class Mat extends CleanableMat {
      *
      * @param self  native binding handle of this {@code Mat} instance
      * @param idx   zero-based indices of the matrix element
-     * @param count number of entries in {@code data}
+     * @param count number of scalar array entries to transfer
      * @param vals  destination array receiving the channel values read
      * @return the number of bytes transferred, which can be smaller than the array capacity
      */
@@ -3515,7 +3556,7 @@ public class Mat extends CleanableMat {
      * @param self  native binding handle of this {@code Mat} instance
      * @param row   zero-based row index
      * @param col   zero-based column index
-     * @param count number of entries in {@code data}
+     * @param count number of scalar array entries to transfer
      * @param vals  destination array receiving the channel values read
      * @return the number of bytes transferred, which can be smaller than the array capacity
      */
@@ -3526,7 +3567,7 @@ public class Mat extends CleanableMat {
      *
      * @param self  native binding handle of this {@code Mat} instance
      * @param idx   zero-based indices of the matrix element
-     * @param count number of entries in {@code data}
+     * @param count number of scalar array entries to transfer
      * @param vals  destination array receiving the channel values read
      * @return the number of bytes transferred, which can be smaller than the array capacity
      */
@@ -3538,7 +3579,7 @@ public class Mat extends CleanableMat {
      * @param self  native binding handle of this {@code Mat} instance
      * @param row   zero-based row index
      * @param col   zero-based column index
-     * @param count number of entries in {@code data}
+     * @param count number of scalar array entries to transfer
      * @param vals  destination array receiving the channel values read
      * @return the number of bytes transferred, which can be smaller than the array capacity
      */
@@ -3549,7 +3590,7 @@ public class Mat extends CleanableMat {
      *
      * @param self  native binding handle of this {@code Mat} instance
      * @param idx   zero-based indices of the matrix element
-     * @param count number of entries in {@code data}
+     * @param count number of scalar array entries to transfer
      * @param vals  destination array receiving the channel values read
      * @return the number of bytes transferred, which can be smaller than the array capacity
      */
@@ -3561,7 +3602,7 @@ public class Mat extends CleanableMat {
      * @param self  native binding handle of this {@code Mat} instance
      * @param row   zero-based row index
      * @param col   zero-based column index
-     * @param count number of entries in {@code data}
+     * @param count number of scalar array entries to transfer
      * @param vals  destination array receiving the channel values read
      * @return the number of bytes transferred, which can be smaller than the array capacity
      */
@@ -3572,7 +3613,7 @@ public class Mat extends CleanableMat {
      *
      * @param self  native binding handle of this {@code Mat} instance
      * @param idx   zero-based indices of the matrix element
-     * @param count number of entries in {@code data}
+     * @param count number of scalar array entries to transfer
      * @param vals  destination array receiving the channel values read
      * @return the number of bytes transferred, which can be smaller than the array capacity
      */
@@ -3584,7 +3625,7 @@ public class Mat extends CleanableMat {
      * @param self  native binding handle of this {@code Mat} instance
      * @param row   zero-based row index
      * @param col   zero-based column index
-     * @param count number of entries in {@code data}
+     * @param count number of scalar array entries to transfer
      * @param vals  destination array receiving the channel values read
      * @return the number of bytes transferred, which can be smaller than the array capacity
      */
@@ -3595,7 +3636,7 @@ public class Mat extends CleanableMat {
      *
      * @param self  native binding handle of this {@code Mat} instance
      * @param idx   zero-based indices of the matrix element
-     * @param count number of entries in {@code data}
+     * @param count number of scalar array entries to transfer
      * @param vals  destination array receiving the channel values read
      * @return the number of bytes transferred, which can be smaller than the array capacity
      */

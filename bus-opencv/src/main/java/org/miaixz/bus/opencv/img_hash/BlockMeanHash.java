@@ -23,6 +23,12 @@ import org.miaixz.bus.opencv.core.MatOfDouble;
 
 /**
  * An image hash algorithm based on intensity means in image blocks.
+ * <p>
+ * Use create() to obtain a native algorithm instance, then the inherited compute() and compare() methods to generate or
+ * compare hashes. Hash parameters and comparison metrics are algorithm-specific; Algorithm registers the native binding
+ * handle for cleanup.
+ *
+ * @author Kimi Liu
  */
 public class BlockMeanHash extends ImgHashBase {
 
@@ -65,7 +71,7 @@ public class BlockMeanHash extends ImgHashBase {
     }
 
     /**
-     * Creates a configured BlockMeanHash instance using the supplied options.
+     * Creates a native BlockMeanHash image-hash algorithm.
      *
      * @param mode block-mean hashing mode, selected by the BLOCK_MEAN_HASH_MODE constants
      * @return a new {@code BlockMeanHash} wrapper configured with the selected options
@@ -75,7 +81,7 @@ public class BlockMeanHash extends ImgHashBase {
     }
 
     /**
-     * Creates a configured BlockMeanHash instance using the supplied options.
+     * Creates a native BlockMeanHash image-hash algorithm.
      *
      * @return a new {@code BlockMeanHash} wrapper configured with the selected options
      */

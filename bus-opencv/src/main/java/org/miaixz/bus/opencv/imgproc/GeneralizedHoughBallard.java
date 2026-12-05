@@ -21,6 +21,12 @@ package org.miaixz.bus.opencv.imgproc;
 
 /**
  * Generalized Hough detector using the Ballard template representation.
+ * <p>
+ * Template-edge orientation and position drive the Ballard voting scheme. Detection inputs, output matrices and common
+ * template settings are inherited from GeneralizedHough; this wrapper owns the native detector through Algorithm
+ * cleanup.
+ *
+ * @author Kimi Liu
  */
 public class GeneralizedHoughBallard extends GeneralizedHough {
 

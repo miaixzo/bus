@@ -21,6 +21,11 @@ package org.miaixz.bus.opencv.core;
 
 /**
  * A width and height pair represented by double-precision values.
+ * <p>
+ * Width and height are mutable values, not an allocation of image or matrix storage. Consumers decide whether the
+ * dimensions must be positive and whether fractional values are meaningful.
+ *
+ * @author Kimi Liu
  */
 public class Size {
 
@@ -37,7 +42,7 @@ public class Size {
     /**
      * Creates a configured Size value using the supplied values.
      *
-     * @param width  width in pixels or the output line-width estimates
+     * @param width  width in the same coordinate units as the other dimensions
      * @param height height of the size or rectangle
      */
     public Size(double width, double height) {
@@ -55,7 +60,7 @@ public class Size {
     /**
      * Creates a configured Size value using the supplied values.
      *
-     * @param p p coordinates
+     * @param p point whose x and y values supply width and height
      * @throws NullPointerException if p is null
      */
     public Size(Point p) {
@@ -66,8 +71,7 @@ public class Size {
     /**
      * Creates a configured Size value using the supplied values.
      *
-     * @param vals component values in the order used by {@code Size}; missing array entries are initialized by this
-     *             implementation
+     * @param vals dimensions in the order width, height; null or missing entries are interpreted as zero
      */
     public Size(double[] vals) {
         set(vals);
@@ -76,8 +80,7 @@ public class Size {
     /**
      * Updates this object from the supplied values.
      *
-     * @param vals component values in the order used by {@code Size}; missing array entries are initialized by this
-     *             implementation
+     * @param vals dimensions in the order width, height; null or missing entries are interpreted as zero
      */
     public void set(double[] vals) {
         if (vals != null) {
