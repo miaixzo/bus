@@ -19,15 +19,15 @@
 */
 package org.miaixz.bus.core.data.masking;
 
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
 import org.miaixz.bus.core.lang.EnumValue;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.Validator;
 import org.miaixz.bus.core.xyz.StringKit;
-
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Masking manager, used to manage all masking processors. There are three ways to use it:
