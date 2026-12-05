@@ -189,7 +189,7 @@ public class PartParser {
                 }
             }
             if (step > 0) {
-                final int maxValue = part.getMax();
+                final int maxValue = getRangeMax(minValue);
                 if (minValue > maxValue) {
                     throw new CrontabException("Invalid value {} > {}", minValue, maxValue);
                 }
@@ -210,7 +210,7 @@ public class PartParser {
         if (size == 1) { // A single value, possibly with a step (e.g., "20/2")
             final int v1 = parseNumber(value, true);
             if (step > 0) {
-                MathKit.appendRange(v1, part.getMax(), step, results);
+                MathKit.appendRange(v1, getRangeMax(v1), step, results);
             } else {
                 results.add(v1);
             }
@@ -224,7 +224,7 @@ public class PartParser {
             if (v1 <= v2) { // Normal range, e.g., 2-5
                 MathKit.appendRange(v1, v2, step, results);
             } else { // Reversed range, e.g., 5-2 (means from 5 to max, and from min to 2)
-                MathKit.appendRange(v1, part.getMax(), step, results);
+                MathKit.appendRange(v1, getRangeMax(v1), step, results);
                 MathKit.appendRange(part.getMin(), v2, step, results);
             }
         } else {
@@ -290,6 +290,18 @@ public class PartParser {
         }
 
         throw new CrontabException("Invalid alias value: [{}]", name);
+    }
+
+    /**
+     * Gets the upper bound for a step or reversed range expanded to the end of a field. The day-of-month value 32
+     * represents the last-day marker and is excluded unless the start value explicitly selects it.
+     *
+     * @param startValue The starting value, including 32 for an explicit last-day expression.
+     * @return The upper bound for expansion.
+     */
+    private int getRangeMax(final int startValue) {
+        final int maxValue = part.getMax();
+        return Part.DAY_OF_MONTH == this.part && startValue < maxValue ? maxValue - 1 : maxValue;
     }
 
 }

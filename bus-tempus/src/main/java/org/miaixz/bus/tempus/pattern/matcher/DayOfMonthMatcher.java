@@ -37,6 +37,11 @@ public class DayOfMonthMatcher extends BoolArrayMatcher {
     private static final long serialVersionUID = 2558312662383L;
 
     /**
+     * Sentinel used by the parser for an explicitly requested last day of the month.
+     */
+    private static final int LAST_DAY = 32;
+
+    /**
      * Constructs a new DayOfMonthMatcher.
      *
      * @param intValueList A list of integer values for the days to match.
@@ -66,7 +71,7 @@ public class DayOfMonthMatcher extends BoolArrayMatcher {
      */
     public boolean match(final int value, final int month, final boolean isLeapYear) {
         return (super.test(value) // Matches a specific day defined in the list
-                // Or matches the last day of the month if 'L' (represented by 31) was specified.
+                // Or matches the last day of the month if 'L' (represented by 32) was specified.
                 || matchLastDay(value, getLastDay(month, isLeapYear)));
     }
 
@@ -83,12 +88,9 @@ public class DayOfMonthMatcher extends BoolArrayMatcher {
         final int minValue = getMinValue(month, isLeapYear);
         if (value > minValue) {
             final boolean[] bValues = this.bValues;
-            while (value < bValues.length) {
-                if (bValues[value]) {
-                    if (31 == value) {
-                        // If the value is 31 (representing 'L'), return the actual last day of the month.
-                        return getLastDay(month, isLeapYear);
-                    }
+            final int lastDay = getLastDay(month, isLeapYear);
+            while (value <= lastDay && value < bValues.length) {
+                if (bValues[value] || (value == lastDay && test(LAST_DAY))) {
                     return value;
                 }
                 value++;
@@ -112,8 +114,8 @@ public class DayOfMonthMatcher extends BoolArrayMatcher {
      */
     public int getMinValue(final int month, final boolean isLeapYear) {
         final int minValue = super.getMinValue();
-        if (31 == minValue) {
-            // If the user specified 'L' (represented by 31), the minimum value is the last day of the month.
+        if (LAST_DAY == minValue) {
+            // If the user specified 'L', the minimum value is the actual last day of the month.
             return getLastDay(month, isLeapYear);
         }
         return minValue;
@@ -121,7 +123,7 @@ public class DayOfMonthMatcher extends BoolArrayMatcher {
 
     /**
      * Checks if the value matches the last day of the month. This is true if the expression included 'L' (represented
-     * by 31) and the value is the actual last day of the given month.
+     * by 32) and the value is the actual last day of the given month.
      *
      * @param value   The day value to check.
      * @param lastDay The actual last day of the current month.
@@ -129,7 +131,7 @@ public class DayOfMonthMatcher extends BoolArrayMatcher {
      */
     private boolean matchLastDay(final int value, final int lastDay) {
         // The value > 27 is an optimization.
-        return value > 27 && test(31) && value == lastDay;
+        return value > 27 && test(LAST_DAY) && value == lastDay;
     }
 
 }
