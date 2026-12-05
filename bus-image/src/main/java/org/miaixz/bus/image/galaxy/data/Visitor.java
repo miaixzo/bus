@@ -20,7 +20,7 @@
 package org.miaixz.bus.image.galaxy.data;
 
 /**
- * Defines the Visitor contract.
+ * Callback for visiting a dataset attribute with its tag, VR and stored value; the result controls traversal.
  *
  * @author Kimi Liu
  */

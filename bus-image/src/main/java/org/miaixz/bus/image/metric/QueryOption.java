@@ -24,7 +24,7 @@ import java.util.EnumSet;
 import org.miaixz.bus.image.metric.pdu.ExtendedNegotiation;
 
 /**
- * Defines the QueryOption values.
+ * Query/retrieve capabilities encoded in SOP Class extended negotiation information.
  *
  * @author Kimi Liu
  */

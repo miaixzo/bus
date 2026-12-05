@@ -23,7 +23,7 @@ import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.image.metric.net.ApplicationEntity;
 
 /**
- * Defines the IApplicationEntityCache contract.
+ * Lookup and expiration controls for an AE-title-indexed application-entity cache.
  *
  * @author Kimi Liu
  */

@@ -24,7 +24,7 @@ import org.miaixz.bus.core.lang.exception.NotFoundException;
 import org.miaixz.bus.image.Device;
 
 /**
- * Represents the DeviceCache type.
+ * Caches device configurations retrieved by device name.
  *
  * @author Kimi Liu
  */

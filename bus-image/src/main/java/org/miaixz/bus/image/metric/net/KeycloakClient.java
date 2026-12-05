@@ -23,7 +23,7 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.image.Device;
 
 /**
- * Represents the KeycloakClient type.
+ * Device-associated Keycloak client settings, including endpoint, credentials, grant type and TLS options.
  *
  * @author Kimi Liu
  */
@@ -330,7 +330,7 @@ public class KeycloakClient {
     }
 
     /**
-     * Defines the GrantType values.
+     * OAuth grant types supported by the configured Keycloak client credentials.
      *
      * @author Kimi Liu
      */

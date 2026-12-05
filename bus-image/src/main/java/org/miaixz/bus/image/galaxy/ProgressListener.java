@@ -20,7 +20,7 @@
 package org.miaixz.bus.image.galaxy;
 
 /**
- * Defines the ProgressListener contract.
+ * Receives progress notifications for an image operation.
  *
  * @author Kimi Liu
  */

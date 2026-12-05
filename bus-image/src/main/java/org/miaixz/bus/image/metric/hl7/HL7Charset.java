@@ -28,7 +28,7 @@ import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Normal;
 
 /**
- * Represents the HL7Charset type.
+ * Maps HL7 character-set identifiers to Java charset names and DICOM character-set codes.
  *
  * @author Kimi Liu
  */

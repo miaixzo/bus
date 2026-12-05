@@ -34,7 +34,7 @@ import org.miaixz.bus.image.galaxy.io.ImageInputStream;
 import org.miaixz.bus.image.galaxy.io.RAFInputStreamAdapter;
 
 /**
- * Represents the ImageDirReader type.
+ * Random-access reader for DICOMDIR file-set metadata and its linked directory-record hierarchy.
  *
  * @author Kimi Liu
  */

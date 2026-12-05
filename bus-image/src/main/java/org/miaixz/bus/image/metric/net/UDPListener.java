@@ -27,7 +27,7 @@ import org.miaixz.bus.image.metric.Connection;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the UDPListener type.
+ * Receives datagrams on a bound UDP socket and forwards them to a protocol handler.
  *
  * @author Kimi Liu
  */

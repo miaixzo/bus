@@ -26,7 +26,7 @@ import org.miaixz.bus.image.Tag;
 import org.miaixz.bus.image.galaxy.data.Attributes;
 
 /**
- * Represents the PaletteColorModel type.
+ * Color model backed by DICOM palette lookup tables, supporting shared and per-channel table offsets.
  *
  * @author Kimi Liu
  */
@@ -312,7 +312,7 @@ public class PaletteColorModel extends ColorModel {
     }
 
     /**
-     * Represents the LUT type.
+     * Palette lookup abstraction mapping a stored pixel value to red, green, blue and alpha components.
      *
      * @author Kimi Liu
      */
@@ -404,7 +404,7 @@ public class PaletteColorModel extends ColorModel {
         abstract int getRGB(int pixel);
 
         /**
-         * Represents the Packed type.
+         * Palette lookup using packed RGB entries with a shared pixel-value offset.
          *
          * @author Kimi Liu
          */
@@ -508,7 +508,7 @@ public class PaletteColorModel extends ColorModel {
         }
 
         /**
-         * Represents the PerColor type.
+         * Palette lookup using separate red, green and blue tables with independent offsets.
          *
          * @author Kimi Liu
          */

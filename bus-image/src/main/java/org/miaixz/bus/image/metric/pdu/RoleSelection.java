@@ -23,7 +23,7 @@ import org.miaixz.bus.image.Builder;
 import org.miaixz.bus.image.UID;
 
 /**
- * Represents the RoleSelection type.
+ * SCU/SCP role-selection negotiation item for a specific SOP Class.
  *
  * @author Kimi Liu
  */

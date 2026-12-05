@@ -30,7 +30,7 @@ import org.miaixz.bus.image.metric.Commands;
 import org.miaixz.bus.image.metric.pdu.PresentationContext;
 
 /**
- * Represents the BasicCEchoSCP type.
+ * Verification service provider that handles C-ECHO requests and constructs their responses.
  *
  * @author Kimi Liu
  */

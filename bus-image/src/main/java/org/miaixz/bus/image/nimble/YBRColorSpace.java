@@ -23,7 +23,7 @@ import java.awt.color.ColorSpace;
 import java.io.Serial;
 
 /**
- * Represents the YBRColorSpace type.
+ * Java color-space adapter for full-range or partial-range YBR components and RGB/CIEXYZ conversions.
  *
  * @author Kimi Liu
  */

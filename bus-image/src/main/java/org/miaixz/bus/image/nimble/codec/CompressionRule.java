@@ -28,7 +28,8 @@ import org.miaixz.bus.image.metric.Property;
 import org.miaixz.bus.image.nimble.Photometric;
 
 /**
- * Represents the CompressionRule type.
+ * Image-compression selection rule combining source-image and peer conditions with a target syntax and writer
+ * parameters.
  *
  * @author Kimi Liu
  */
@@ -183,7 +184,7 @@ public class CompressionRule implements Comparable<CompressionRule>, Serializabl
     }
 
     /**
-     * Represents the Condition type.
+     * Ordered matching criteria for compression rules, including pixel layout, bit depth, peer and SOP Class.
      *
      * @author Kimi Liu
      */

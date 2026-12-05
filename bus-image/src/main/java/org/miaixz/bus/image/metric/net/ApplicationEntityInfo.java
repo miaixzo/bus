@@ -28,7 +28,7 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.image.metric.Connection;
 
 /**
- * Represents the ApplicationEntityInfo type.
+ * Discoverable AE metadata, including title aliases, connections, supported roles and installation state.
  *
  * @author Kimi Liu
  */

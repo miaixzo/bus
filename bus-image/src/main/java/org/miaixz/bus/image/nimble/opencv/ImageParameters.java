@@ -20,7 +20,7 @@
 package org.miaixz.bus.image.nimble.opencv;
 
 /**
- * Represents the ImageParameters type.
+ * Decoded image-layout metadata, including dimensions, sample depth, color format, byte order and JPEG header fields.
  *
  * @author Kimi Liu
  */

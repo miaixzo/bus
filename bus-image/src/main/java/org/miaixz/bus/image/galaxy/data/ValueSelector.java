@@ -24,7 +24,7 @@ import java.io.Serializable;
 import java.util.Objects;
 
 /**
- * Represents the ValueSelector type.
+ * Selects an indexed value at a nested DICOM attribute path, retaining private-creator and sequence-item information.
  *
  * @author Kimi Liu
  */

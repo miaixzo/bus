@@ -29,7 +29,7 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.image.metric.hl7.HL7Segment;
 
 /**
- * Represents the UnparsedHL7Message type.
+ * Retains raw HL7 message bytes and lazily parses the header and supported hexadecimal escapes.
  *
  * @author Kimi Liu
  */

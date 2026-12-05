@@ -28,7 +28,7 @@ import org.xml.sax.SAXException;
 import org.miaixz.bus.image.galaxy.data.Attributes;
 
 /**
- * Represents the SAXTransformer type.
+ * Connects DICOM attribute readers and SAX writers to XSLT transformation handlers.
  *
  * @author Kimi Liu
  */
@@ -190,7 +190,7 @@ public abstract class SAXTransformer {
     }
 
     /**
-     * Defines the SetupTransformer contract.
+     * Configures a transformer before processing a dataset, for example by supplying stylesheet parameters.
      *
      * @author Kimi Liu
      */

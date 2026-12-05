@@ -54,14 +54,13 @@ import org.miaixz.bus.image.nimble.stream.SegmentedInputImageStream;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Reads header and image data from a DICOM object. Supports compressed and uncompressed images from a DicomMetaData
- * object, an InputStream/DicomInputStream or an ImageInputStream. For ImageInputStream, the access supports random/out
- * of order reading from the input for everything except deflated streams. For InputStream type data, only sequential
- * access to images is supported, including deflated. For DicomMetaData, random access is fully supported, and can have
- * been read from a deflated stream. Objects without pixel data are also supported, although only the metadata can be
- * read from them (mostly for the use case that it is unknown whether or not there is pixel data). Tag values after the
- * pixel data are not read up-front for performance reasons/ability to actually read them up front. Call the relevant
- * methods below to read that data.
+ * Reads DICOM metadata and compressed or native pixel frames through the Java ImageIO API.
+ * <p>
+ * Accepts {@link ImageioMetaData}, an {@link InputStream} (including the DICOM-specific {@link ImageInputStream}), or a
+ * {@link javax.imageio.stream.ImageInputStream}. Stream inputs provide sequential frame access; seekable image inputs
+ * support random access except where deflation requires sequential decoding. Metadata-backed inputs use the pixel
+ * values or bulk-data references held by the supplied dataset. Datasets without pixel data still expose metadata.
+ * Attributes following pixel data are deferred until explicitly requested.
  *
  * @author Kimi Liu
  */

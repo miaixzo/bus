@@ -37,7 +37,7 @@ import org.miaixz.bus.opencv.core.Core;
 import org.miaixz.bus.opencv.core.Core.MinMaxLocResult;
 
 /**
- * Represents the ImageDescriptor type.
+ * DICOM image metadata used for decoding and rendering, including frame-specific modality/VOI LUTs and overlays.
  *
  * @author Kimi Liu
  */

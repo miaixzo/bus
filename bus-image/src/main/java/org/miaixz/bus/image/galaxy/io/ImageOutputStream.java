@@ -31,7 +31,7 @@ import org.miaixz.bus.image.galaxy.CountingOutputStream;
 import org.miaixz.bus.image.galaxy.data.*;
 
 /**
- * Represents the ImageOutputStream type.
+ * Writes DICOM commands, file metadata and datasets using the selected transfer syntax and encoding options.
  *
  * @author Kimi Liu
  */

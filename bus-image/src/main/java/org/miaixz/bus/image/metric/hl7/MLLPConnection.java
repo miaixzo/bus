@@ -28,7 +28,7 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the MLLPConnection type.
+ * Exchanges framed HL7 messages over a socket using MLLP release 1 or release 2 acknowledgments.
  *
  * @author Kimi Liu
  */

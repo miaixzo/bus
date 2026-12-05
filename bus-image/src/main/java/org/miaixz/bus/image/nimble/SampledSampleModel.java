@@ -24,7 +24,7 @@ import java.awt.image.DataBufferByte;
 import java.awt.image.SampleModel;
 
 /**
- * Represents the SampledSampleModel type.
+ * Sample model that locates luminance and shared chrominance samples in subsampled YBR image data.
  *
  * @author Kimi Liu
  */

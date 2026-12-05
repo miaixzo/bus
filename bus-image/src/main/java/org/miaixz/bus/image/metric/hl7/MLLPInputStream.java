@@ -22,7 +22,7 @@ package org.miaixz.bus.image.metric.hl7;
 import java.io.*;
 
 /**
- * Represents the MLLPInputStream type.
+ * Reads MLLP-framed messages and exposes each message body without its transport delimiters.
  *
  * @author Kimi Liu
  */

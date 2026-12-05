@@ -37,7 +37,7 @@ import org.miaixz.bus.image.nimble.opencv.LookupTableCV;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the VoiLutModule type.
+ * DICOM VOI transformation choices, including window/level pairs, explanatory text, LUT sequences and function names.
  *
  * @author Kimi Liu
  */

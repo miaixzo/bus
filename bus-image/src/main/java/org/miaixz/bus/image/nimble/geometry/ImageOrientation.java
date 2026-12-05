@@ -277,7 +277,7 @@ public class ImageOrientation {
     }
 
     /**
-     * Defines the ColorPairType values.
+     * Anatomical orientation color-pair categories used when displaying image-plane relationships.
      *
      * @author Kimi Liu
      */

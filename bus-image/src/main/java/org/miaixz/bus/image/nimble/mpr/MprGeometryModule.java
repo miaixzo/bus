@@ -219,7 +219,7 @@ public class MprGeometryModule extends DicomModule {
     }
 
     /**
-     * Defines the MprThicknessType values.
+     * Distinguishes a thin reconstructed plane from a slab-thickness MPR representation.
      *
      * @author Kimi Liu
      */

@@ -22,7 +22,7 @@ package org.miaixz.bus.image.nimble;
 import java.awt.image.*;
 
 /**
- * Represents the LookupTable type.
+ * Base pixel-value lookup table with input range, output precision and table-composition operations.
  *
  * @author Kimi Liu
  */

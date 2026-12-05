@@ -22,7 +22,7 @@ package org.miaixz.bus.image.metric;
 import org.miaixz.bus.image.metric.pdu.AAssociateRJ;
 
 /**
- * Defines the AssociationMonitor contract.
+ * Observes association establishment, acceptance, rejection and connection failures.
  *
  * @author Kimi Liu
  */

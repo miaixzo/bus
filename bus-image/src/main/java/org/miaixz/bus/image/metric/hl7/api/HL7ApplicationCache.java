@@ -24,7 +24,7 @@ import org.miaixz.bus.image.metric.api.ConfigurationCache;
 import org.miaixz.bus.image.metric.hl7.net.HL7Application;
 
 /**
- * Represents the HL7ApplicationCache type.
+ * Caches configured HL7 applications by application/facility identity.
  *
  * @author Kimi Liu
  */

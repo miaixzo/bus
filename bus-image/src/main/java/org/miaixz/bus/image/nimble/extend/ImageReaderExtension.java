@@ -25,7 +25,7 @@ import org.miaixz.bus.image.metric.net.DeviceExtension;
 import org.miaixz.bus.image.nimble.codec.ImageReaderFactory;
 
 /**
- * Represents the ImageReaderExtension type.
+ * Device configuration extension carrying an image-reader factory and its reconfiguration behavior.
  *
  * @author Kimi Liu
  */

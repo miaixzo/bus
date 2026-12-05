@@ -26,7 +26,7 @@ import org.miaixz.bus.image.galaxy.data.Attributes;
 import org.miaixz.bus.image.galaxy.data.VR;
 
 /**
- * Represents the Commands type.
+ * Constructs DIMSE command datasets and response commands for DICOM message services.
  *
  * @author Kimi Liu
  */

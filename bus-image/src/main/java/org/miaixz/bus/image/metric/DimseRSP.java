@@ -24,7 +24,7 @@ import java.io.IOException;
 import org.miaixz.bus.image.galaxy.data.Attributes;
 
 /**
- * Defines the DimseRSP contract.
+ * An iterator over DIMSE response commands and optional datasets, with support for cancellation.
  *
  * @author Kimi Liu
  */

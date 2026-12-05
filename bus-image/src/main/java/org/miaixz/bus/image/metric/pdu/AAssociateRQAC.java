@@ -30,7 +30,7 @@ import org.miaixz.bus.image.galaxy.data.Implementation;
 import org.miaixz.bus.image.metric.Connection;
 
 /**
- * Represents the AAssociateRQAC type.
+ * Common negotiation fields and presentation-context collections shared by association requests and accept responses.
  *
  * @author Kimi Liu
  */

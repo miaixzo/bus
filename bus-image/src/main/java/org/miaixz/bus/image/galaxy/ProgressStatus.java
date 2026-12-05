@@ -20,7 +20,7 @@
 package org.miaixz.bus.image.galaxy;
 
 /**
- * Defines the ProgressStatus values.
+ * Outcome categories reported by image operations: failure, warning or successful completion.
  *
  * @author Kimi Liu
  */

@@ -33,7 +33,7 @@ import org.miaixz.bus.image.nimble.codec.XPEGParser;
 import org.miaixz.bus.image.nimble.codec.mp4.MP4FileType;
 
 /**
- * Represents the JPEGParser type.
+ * Parses JPEG-family and JPEG 2000 headers from a seekable channel to derive DICOM image encoding metadata.
  *
  * @author Kimi Liu
  */
@@ -308,7 +308,7 @@ public class JPEGParser implements XPEGParser {
     }
 
     /**
-     * Defines the Params contract.
+     * Image dimensions, sample layout and transfer-syntax metadata extracted from a JPEG-family code stream.
      *
      * @author Kimi Liu
      */
@@ -374,7 +374,7 @@ public class JPEGParser implements XPEGParser {
     }
 
     /**
-     * Represents the Segment type.
+     * A JPEG marker and the number of bytes in its segment content.
      *
      * @author Kimi Liu
      */
@@ -404,7 +404,7 @@ public class JPEGParser implements XPEGParser {
     }
 
     /**
-     * Represents the JPEGParams type.
+     * JPEG frame/scan parameters used to determine sample layout, photometric interpretation and transfer syntax.
      *
      * @author Kimi Liu
      */
@@ -593,7 +593,7 @@ public class JPEGParser implements XPEGParser {
     }
 
     /**
-     * Represents the JPEG2000Params type.
+     * JPEG 2000 size and coding parameters, including tiling, progression order and reversible/irreversible coding.
      *
      * @author Kimi Liu
      */

@@ -29,7 +29,7 @@ import org.miaixz.bus.image.nimble.stream.BytesWithImageDescriptor;
 import org.miaixz.bus.image.nimble.stream.ImageFileInputStream;
 
 /**
- * Represents the ImageReaderSpi type.
+ * ImageIO service-provider descriptor that recognizes DICOM inputs and creates the DICOM image reader.
  *
  * @author Kimi Liu
  */

@@ -571,7 +571,7 @@ public class ImageAnalyzer {
     }
 
     /**
-     * Represents the MaskData record.
+     * Source image and optional mask used together during pixel-statistics calculations.
      *
      * @param srcImg the src img.
      * @param mask   the mask.
@@ -582,7 +582,7 @@ public class ImageAnalyzer {
     }
 
     /**
-     * Represents the Range record.
+     * Integer lower and upper bounds used by image-analysis operations.
      *
      * @param min the min.
      * @param max the max.

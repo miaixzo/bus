@@ -43,7 +43,7 @@ import org.miaixz.bus.image.metric.net.PDVType;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the PDUEncoder type.
+ * Encodes association negotiation, release, abort and DIMSE presentation-data PDUs to an association's output stream.
  *
  * @author Kimi Liu
  */

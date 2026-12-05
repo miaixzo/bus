@@ -28,10 +28,7 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.StringKit;
 
 /**
- * Provides DICOM processing details.
- * <p>
- * Gets the related value.
- * </p>
+ * Serializable name/value property supporting textual value parsing, typed lookup and reflective setter application.
  *
  * @author Kimi Liu
  */

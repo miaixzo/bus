@@ -26,7 +26,8 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.image.metric.pdu.ExtendedNegotiation;
 
 /**
- * Represents the StorageOptions type.
+ * Storage-service capabilities exchanged in SOP Class extended negotiation, including signature support and element
+ * coercion.
  *
  * @author Kimi Liu
  */
@@ -188,7 +189,7 @@ public class StorageOptions implements Serializable {
     }
 
     /**
-     * Defines the LevelOfSupport values.
+     * Levels of Storage SCP conformance reported during extended negotiation, including an unspecified value.
      *
      * @author Kimi Liu
      */
@@ -234,7 +235,7 @@ public class StorageOptions implements Serializable {
     }
 
     /**
-     * Defines the DigitalSignatureSupport values.
+     * Negotiated levels of digital-signature support for stored instances.
      *
      * @author Kimi Liu
      */
@@ -280,7 +281,7 @@ public class StorageOptions implements Serializable {
     }
 
     /**
-     * Defines the ElementCoercion values.
+     * Indicates whether the Storage SCP may coerce data elements, or leaves the capability unspecified.
      *
      * @author Kimi Liu
      */

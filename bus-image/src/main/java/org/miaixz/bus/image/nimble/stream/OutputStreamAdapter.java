@@ -25,7 +25,7 @@ import java.io.OutputStream;
 import javax.imageio.stream.ImageOutputStreamImpl;
 
 /**
- * Represents the OutputStreamAdapter type.
+ * Adapts a sequential output stream to image-output operations while rejecting reads.
  *
  * @author Kimi Liu
  */

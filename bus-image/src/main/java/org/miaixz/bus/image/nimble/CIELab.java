@@ -25,7 +25,7 @@ import java.util.Objects;
 import org.miaixz.bus.image.nimble.opencv.lut.colormap.InterpolationSpace;
 
 /**
- * Represents the CIELab type.
+ * Conversions between RGB colors and the scaled unsigned CIELab values used by DICOM color attributes.
  *
  * @author Kimi Liu
  */

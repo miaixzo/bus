@@ -29,7 +29,7 @@ import org.miaixz.bus.image.UID;
 import org.miaixz.bus.image.galaxy.data.Attributes;
 
 /**
- * Defines the Photometric values.
+ * DICOM photometric interpretations with color-model, sampling-layout and compression-mapping behavior.
  *
  * @author Kimi Liu
  */

@@ -26,7 +26,7 @@ import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.core.lang.exception.NotFoundException;
 
 /**
- * Represents the ConfigurationCache type.
+ * Caches configuration lookups by key and refreshes entries after their configured stale timeout.
  *
  * @param <C> the configuration type
  * @param <T> the cached value type
@@ -118,7 +118,7 @@ public abstract class ConfigurationCache<C, T> {
     protected abstract T find(C conf, String key) throws InternalException;
 
     /**
-     * Represents the CacheEntry type.
+     * A cached configuration value and the timestamp at which it was fetched.
      *
      * @param <T> the t type.
      * @author Kimi Liu

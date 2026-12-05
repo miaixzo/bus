@@ -26,7 +26,7 @@ import org.miaixz.bus.image.Device;
 import org.miaixz.bus.image.metric.Connection;
 
 /**
- * Represents the DeviceExtension type.
+ * Base for device-owned configuration extensions, connection-use checks and reconfiguration hooks.
  *
  * @author Kimi Liu
  */

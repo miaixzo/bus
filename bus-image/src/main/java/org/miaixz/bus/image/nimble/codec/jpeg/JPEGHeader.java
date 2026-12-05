@@ -26,7 +26,7 @@ import org.miaixz.bus.image.galaxy.data.Attributes;
 import org.miaixz.bus.image.galaxy.data.VR;
 
 /**
- * Represents the JPEGHeader type.
+ * Indexes JPEG marker offsets in encoded bytes and derives image attributes and transfer-syntax information.
  *
  * @author Kimi Liu
  */

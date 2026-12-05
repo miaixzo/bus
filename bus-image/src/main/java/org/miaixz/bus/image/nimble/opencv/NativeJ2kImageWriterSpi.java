@@ -29,7 +29,7 @@ import javax.imageio.stream.ImageOutputStream;
 import org.miaixz.bus.core.Version;
 
 /**
- * Represents the NativeJ2kImageWriterSpi type.
+ * ImageIO service provider advertising supported input types and the native JPEG 2000 writer.
  *
  * @author Kimi Liu
  */

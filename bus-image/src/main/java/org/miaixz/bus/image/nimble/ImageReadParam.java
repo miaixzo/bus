@@ -31,7 +31,7 @@ import org.miaixz.bus.image.Builder;
 import org.miaixz.bus.image.nimble.opencv.lut.LutShape;
 
 /**
- * Represents the ImageReadParam type.
+ * DICOM image-reading and rendering parameters for windowing, LUTs, padding, overlays and presentation states.
  *
  * @author Kimi Liu
  */

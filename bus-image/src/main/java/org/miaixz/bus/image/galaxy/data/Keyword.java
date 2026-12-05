@@ -22,7 +22,7 @@ package org.miaixz.bus.image.galaxy.data;
 import org.miaixz.bus.core.lang.Normal;
 
 /**
- * Represents the Keyword type.
+ * Maps standard DICOM tag numbers to their defined keyword names.
  *
  * @author Kimi Liu
  */

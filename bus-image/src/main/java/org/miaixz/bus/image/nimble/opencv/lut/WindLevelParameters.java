@@ -26,7 +26,7 @@ import org.miaixz.bus.image.nimble.ImageReadParam;
 import org.miaixz.bus.image.nimble.PresentationLutObject;
 
 /**
- * Represents the WindLevelParameters type.
+ * Resolved rendering parameters for window/level, pixel padding, output precision, LUT shape and presentation state.
  *
  * @author Kimi Liu
  */

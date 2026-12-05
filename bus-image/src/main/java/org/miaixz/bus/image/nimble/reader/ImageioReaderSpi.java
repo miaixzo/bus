@@ -31,7 +31,7 @@ import javax.imageio.stream.ImageInputStream;
 import org.miaixz.bus.image.galaxy.data.Implementation;
 
 /**
- * Represents the ImageioReaderSpi type.
+ * ImageIO service provider that registers and creates the Java ImageIO DICOM reader.
  *
  * @author Kimi Liu
  */

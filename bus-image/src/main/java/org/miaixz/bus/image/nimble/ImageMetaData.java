@@ -32,7 +32,7 @@ import org.miaixz.bus.image.galaxy.io.ImageInputStream;
 import org.miaixz.bus.image.nimble.stream.ImageDescriptor;
 
 /**
- * Represents the ImageMetaData type.
+ * Read-only ImageIO metadata exposing a DICOM dataset, file metadata, image descriptor and transfer syntax.
  *
  * @author Kimi Liu
  */

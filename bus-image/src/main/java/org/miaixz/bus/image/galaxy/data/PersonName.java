@@ -28,7 +28,7 @@ import org.miaixz.bus.image.Builder;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the PersonName type.
+ * Parses, edits and formats DICOM person names using component groups and caret-separated name components.
  *
  * @author Kimi Liu
  */
@@ -363,7 +363,7 @@ public class PersonName {
     }
 
     /**
-     * Defines the Component values.
+     * The family, given, middle, prefix and suffix components within one DICOM person-name group.
      *
      * @author Kimi Liu
      */
@@ -392,7 +392,7 @@ public class PersonName {
     }
 
     /**
-     * Defines the Group values.
+     * Alphabetic, ideographic and phonetic representations of a DICOM person name.
      *
      * @author Kimi Liu
      */

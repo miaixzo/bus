@@ -26,7 +26,7 @@ import org.miaixz.bus.image.galaxy.io.ImageOutputStream;
 import org.miaixz.bus.image.metric.net.PDVOutputStream;
 
 /**
- * Represents the DataWriterAdapter type.
+ * Adapts an attribute dataset to the DIMSE data-writer contract.
  *
  * @author Kimi Liu
  */

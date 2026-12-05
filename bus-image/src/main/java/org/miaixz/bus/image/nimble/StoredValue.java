@@ -141,7 +141,7 @@ public abstract class StoredValue {
     }
 
     /**
-     * Represents the Unsigned type.
+     * Interprets stored pixel bits as an unsigned integer and exposes the corresponding value range.
      *
      * @author Kimi Liu
      */
@@ -195,7 +195,7 @@ public abstract class StoredValue {
     }
 
     /**
-     * Represents the Signed type.
+     * Interprets stored pixel bits using sign extension and exposes the corresponding signed value range.
      *
      * @author Kimi Liu
      */

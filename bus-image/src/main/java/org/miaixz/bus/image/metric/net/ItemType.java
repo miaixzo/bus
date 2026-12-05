@@ -20,7 +20,7 @@
 package org.miaixz.bus.image.metric.net;
 
 /**
- * Represents the ItemType type.
+ * DICOM association-negotiation item and sub-item type codes used by the PDU encoder and decoder.
  *
  * @author Kimi Liu
  */

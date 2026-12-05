@@ -29,7 +29,7 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.image.Tag;
 
 /**
- * Represents the Code type.
+ * DICOM coded concept containing a code value, coding scheme, meaning and optional context-group qualifiers.
  *
  * @author Kimi Liu
  */
@@ -448,7 +448,7 @@ public class Code implements Serializable {
     }
 
     /**
-     * Represents the Key type.
+     * Equality and hash-code view of the enclosing code for use as a collection key.
      *
      * @author Kimi Liu
      */

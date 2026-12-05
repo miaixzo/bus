@@ -35,7 +35,7 @@ import org.miaixz.bus.image.metric.json.JSONWriter;
 import org.miaixz.bus.image.metric.json.JsonConfigurationExtension;
 
 /**
- * Represents the JsonHL7Configuration type.
+ * JSON configuration extension for HL7 device settings and application definitions.
  *
  * @author Kimi Liu
  */

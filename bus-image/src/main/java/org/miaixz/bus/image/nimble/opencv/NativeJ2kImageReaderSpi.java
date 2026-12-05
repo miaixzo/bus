@@ -29,7 +29,7 @@ import javax.imageio.stream.ImageInputStream;
 import org.miaixz.bus.core.Version;
 
 /**
- * Represents the NativeJ2kImageReaderSpi type.
+ * ImageIO service provider for detecting JPEG 2000 inputs and creating the native image reader.
  *
  * @author Kimi Liu
  */

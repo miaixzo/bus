@@ -20,10 +20,7 @@
 package org.miaixz.bus.image.nimble;
 
 /**
- * Provides DICOM processing details.
- * <p>
- * Provides DICOM processing details.
- * </p>
+ * Byte-backed pixel lookup table with output-bit adjustment, inversion and table-composition support.
  *
  * @author Kimi Liu
  */

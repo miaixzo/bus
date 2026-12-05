@@ -30,7 +30,7 @@ import org.miaixz.bus.image.metric.net.ApplicationEntity;
 import org.miaixz.bus.image.metric.net.ApplicationEntityInfo;
 
 /**
- * Defines the DicomConfiguration contract.
+ * Persistence and discovery contract for DICOM devices, application entities, web applications and registered names.
  *
  * @author Kimi Liu
  */
@@ -269,7 +269,7 @@ public interface DicomConfiguration extends Closeable {
     <T> T getDicomConfigurationExtension(Class<T> clazz);
 
     /**
-     * Defines the Option values.
+     * Options controlling registration, preservation of existing data and the detail of reported configuration changes.
      *
      * @author Kimi Liu
      */

@@ -20,7 +20,7 @@
 package org.miaixz.bus.image.galaxy.data;
 
 /**
- * Represents the MergeAttributesCoercion type.
+ * Merges configured attributes into a dataset, records modified values and delegates to an optional next coercion.
  *
  * @author Kimi Liu
  */

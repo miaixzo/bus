@@ -23,7 +23,7 @@ import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.image.metric.hl7.net.HL7Application;
 
 /**
- * Defines the IHL7ApplicationCache contract.
+ * Lookup and expiration controls for cached HL7 application configurations.
  *
  * @author Kimi Liu
  */

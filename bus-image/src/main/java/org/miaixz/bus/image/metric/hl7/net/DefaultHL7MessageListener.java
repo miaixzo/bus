@@ -26,7 +26,7 @@ import org.miaixz.bus.image.metric.hl7.HL7Exception;
 import org.miaixz.bus.image.metric.hl7.HL7Message;
 
 /**
- * Represents the DefaultHL7MessageListener type.
+ * Basic HL7 message listener that constructs an acknowledgment response for received messages.
  *
  * @author Kimi Liu
  */

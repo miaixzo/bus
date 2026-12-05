@@ -31,7 +31,7 @@ import org.miaixz.bus.image.metric.net.PDVInputStream;
 import org.miaixz.bus.image.metric.pdu.PresentationContext;
 
 /**
- * Represents the BasicCStoreSCP type.
+ * C-STORE service-provider base with a streaming storage hook and response construction.
  *
  * @author Kimi Liu
  */

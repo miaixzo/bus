@@ -20,7 +20,7 @@
 package org.miaixz.bus.image.nimble.opencv;
 
 /**
- * Represents the SOFSegment type.
+ * JPEG frame-header metadata used by the native reader to determine precision, dimensions, components and JFIF status.
  *
  * @author Kimi Liu
  */

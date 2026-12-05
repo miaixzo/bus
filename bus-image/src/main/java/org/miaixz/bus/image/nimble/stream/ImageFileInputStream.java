@@ -29,7 +29,7 @@ import org.miaixz.bus.image.galaxy.io.ImageInputStream;
 import org.miaixz.bus.image.nimble.ImageMetaData;
 
 /**
- * Represents the ImageFileInputStream type.
+ * File-backed image input retaining its source path and exposing DICOM metadata and the image descriptor.
  *
  * @author Kimi Liu
  */

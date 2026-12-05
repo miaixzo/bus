@@ -29,7 +29,7 @@ import org.miaixz.bus.image.metric.Commands;
 import org.miaixz.bus.image.metric.pdu.PresentationContext;
 
 /**
- * Represents the BasicCGetSCP type.
+ * C-GET service-provider base that creates a retrieve task for the requested matching instances.
  *
  * @author Kimi Liu
  */

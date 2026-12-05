@@ -23,7 +23,7 @@ import java.io.Serial;
 import java.io.Serializable;
 
 /**
- * Represents the HL7ApplicationExtension type.
+ * Attachable HL7 application configuration with access to its owner and a reconfiguration hook.
  *
  * @author Kimi Liu
  */

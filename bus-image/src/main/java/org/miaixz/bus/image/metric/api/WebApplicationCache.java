@@ -24,7 +24,7 @@ import org.miaixz.bus.core.lang.exception.NotFoundException;
 import org.miaixz.bus.image.metric.WebApplication;
 
 /**
- * Represents the WebApplicationCache type.
+ * Caches web applications retrieved from a DICOM configuration by name.
  *
  * @author Kimi Liu
  */

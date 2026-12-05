@@ -27,7 +27,7 @@ import java.util.Iterator;
 import java.util.List;
 
 /**
- * Represents the CompressionRules type.
+ * Maintains ordered compression rules and selects the rule matching an image descriptor and peer AE title.
  *
  * @author Kimi Liu
  */

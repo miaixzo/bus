@@ -25,7 +25,7 @@ import org.miaixz.bus.image.metric.Connection;
 import org.miaixz.bus.image.metric.hl7.HL7Exception;
 
 /**
- * Defines the HL7ConnectionMonitor contract.
+ * Observes incoming and outgoing HL7 messages, processing results and transport failures.
  *
  * @author Kimi Liu
  */

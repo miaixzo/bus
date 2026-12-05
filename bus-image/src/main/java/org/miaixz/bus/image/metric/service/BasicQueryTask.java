@@ -31,7 +31,7 @@ import org.miaixz.bus.image.metric.Commands;
 import org.miaixz.bus.image.metric.pdu.PresentationContext;
 
 /**
- * Represents the BasicQueryTask type.
+ * Runs a C-FIND query, emits pending and final responses, and tracks cancellation and unsupported optional keys.
  *
  * @author Kimi Liu
  */

@@ -39,7 +39,8 @@ import org.miaixz.bus.image.metric.pdu.*;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Provides DICOM processing details. Provides DICOM processing details.
+ * A DICOM application entity with AE titles, network connections and SCU/SCP transfer capabilities. Manages association
+ * initiation and acceptance rules, user identity, configuration extensions and negotiation settings.
  *
  * @author Kimi Liu
  */

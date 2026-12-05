@@ -24,7 +24,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 
 /**
- * Represents the MLLPOutputStream type.
+ * Writes message bytes with MLLP start-of-block and end-of-message framing.
  *
  * @author Kimi Liu
  */

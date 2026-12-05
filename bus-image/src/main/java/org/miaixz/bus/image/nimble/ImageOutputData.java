@@ -43,7 +43,7 @@ import org.miaixz.bus.opencv.core.MatOfInt;
 import org.miaixz.bus.opencv.imgcodecs.Imgcodecs;
 
 /**
- * Represents the ImageOutputData type.
+ * Supplies output image frames with their descriptor and adapts DICOM pixel attributes and transfer syntax to the data.
  *
  * @author Kimi Liu
  */

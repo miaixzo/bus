@@ -24,7 +24,7 @@ import java.net.DatagramPacket;
 import org.miaixz.bus.image.metric.Connection;
 
 /**
- * Defines the UDPProtocolHandler contract.
+ * Processes a datagram received by a configured UDP connection.
  *
  * @author Kimi Liu
  */

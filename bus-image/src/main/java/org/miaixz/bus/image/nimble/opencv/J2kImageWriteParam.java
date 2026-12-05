@@ -24,7 +24,7 @@ import java.util.Locale;
 import javax.imageio.ImageWriteParam;
 
 /**
- * Represents the J2kImageWriteParam type.
+ * JPEG 2000 ImageIO write parameters with lossless/lossy selection and a compression-ratio setting.
  *
  * @author Kimi Liu
  */

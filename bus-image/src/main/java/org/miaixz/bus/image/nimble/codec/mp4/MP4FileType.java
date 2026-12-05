@@ -24,7 +24,7 @@ import java.nio.ByteBuffer;
 import org.miaixz.bus.core.lang.Symbol;
 
 /**
- * Represents the MP4FileType type.
+ * MP4 file-type box metadata containing the major brand, minor version and compatible brands.
  *
  * @author Kimi Liu
  */

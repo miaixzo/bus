@@ -25,7 +25,7 @@ import java.io.IOException;
 import org.miaixz.bus.image.metric.hl7.MLLPConnection;
 
 /**
- * Represents the HL7Connection type.
+ * Application-aware wrapper for exchanging HL7 messages over an MLLP connection and notifying a monitor.
  *
  * @author Kimi Liu
  */

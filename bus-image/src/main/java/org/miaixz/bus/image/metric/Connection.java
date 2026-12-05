@@ -1740,7 +1740,7 @@ public class Connection implements Serializable {
     }
 
     /**
-     * Defines the Protocol values.
+     * Supported application protocols and their TCP, HL7 and syslog transport classifications.
      *
      * @author Kimi Liu
      */
@@ -1801,7 +1801,7 @@ public class Connection implements Serializable {
     }
 
     /**
-     * Defines the EndpointIdentificationAlgorithm values.
+     * TLS peer-name verification algorithms supported for HTTPS and LDAP connections.
      *
      * @author Kimi Liu
      */
@@ -1818,7 +1818,7 @@ public class Connection implements Serializable {
     }
 
     /**
-     * Represents the HTTPResponse type.
+     * Textual HTTP response received from a socket during connection setup.
      *
      * @author Kimi Liu
      */

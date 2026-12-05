@@ -24,7 +24,8 @@ import org.miaixz.bus.opencv.core.*;
 import org.miaixz.bus.opencv.imgproc.Imgproc;
 
 /**
- * Not an API. This class is under development and can be changed or removed at any moment.
+ * Experimental tiled blur processor that copies padded source tiles, applies a 7-by-7 blur and copies tile interiors
+ * into the destination image. This is not a stable API and may change or be removed.
  *
  * @author Kimi Liu
  */

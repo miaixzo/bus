@@ -20,7 +20,7 @@
 package org.miaixz.bus.image.metric.hl7.net;
 
 /**
- * Represents the DefaultHL7Service type.
+ * A default HL7 message listener associated with a configured set of message types.
  *
  * @author Kimi Liu
  */

@@ -394,7 +394,7 @@ public enum Unit {
     }
 
     /**
-     * Defines the UnitSystem values.
+     * Measurement-unit families used to group metric, imperial and digital units.
      *
      * @author Kimi Liu
      */

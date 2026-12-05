@@ -28,7 +28,7 @@ import org.miaixz.bus.image.UID;
 import org.miaixz.bus.image.metric.pdu.CommonExtended;
 
 /**
- * Represents the RelatedSOPClasses type.
+ * Loads related SOP Class mappings used to construct common extended negotiation items.
  *
  * @author Kimi Liu
  */

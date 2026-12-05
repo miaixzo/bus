@@ -25,7 +25,7 @@ import org.miaixz.bus.image.Tag;
 import org.miaixz.bus.image.galaxy.data.Attributes;
 
 /**
- * Represents the PixelAspectRatio type.
+ * Resolves pixel spacing and aspect ratio from image or presentation-state attributes for calibrated measurements.
  *
  * @author Kimi Liu
  */

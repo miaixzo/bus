@@ -43,7 +43,7 @@ import org.miaixz.bus.image.nimble.stream.ImageDescriptor;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the PresetWindowLevel type.
+ * Named window/level and LUT-shape preset, with collection helpers for image-specific and modality defaults.
  *
  * @author Kimi Liu
  */

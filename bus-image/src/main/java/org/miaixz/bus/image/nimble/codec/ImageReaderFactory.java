@@ -39,7 +39,7 @@ import org.miaixz.bus.image.nimble.codec.jpeg.PatchJPEGLS;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the ImageReaderFactory type.
+ * Maps DICOM transfer syntaxes to configured ImageIO readers, reader properties and optional JPEG-LS patches.
  *
  * @author Kimi Liu
  */
@@ -297,7 +297,7 @@ public class ImageReaderFactory implements Serializable {
     }
 
     /**
-     * Represents the ImageReaderParam type.
+     * Reader format, provider class, codec properties and JPEG-LS patch selection for one transfer syntax.
      *
      * @author Kimi Liu
      */

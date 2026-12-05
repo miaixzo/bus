@@ -23,7 +23,7 @@ import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.image.Device;
 
 /**
- * Defines the IDeviceCache contract.
+ * Lookup and expiration controls for a device-name-indexed configuration cache.
  *
  * @author Kimi Liu
  */

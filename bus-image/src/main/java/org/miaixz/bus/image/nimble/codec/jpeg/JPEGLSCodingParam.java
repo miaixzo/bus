@@ -22,7 +22,7 @@ package org.miaixz.bus.image.nimble.codec.jpeg;
 import org.miaixz.bus.core.lang.Symbol;
 
 /**
- * Represents the JPEGLSCodingParam type.
+ * JPEG-LS coding thresholds and reset parameters, with default-parameter calculation and preset-segment serialization.
  *
  * @author Kimi Liu
  */

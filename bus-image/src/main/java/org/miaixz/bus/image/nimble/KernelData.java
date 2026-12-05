@@ -309,7 +309,7 @@ public class KernelData {
     }
 
     /**
-     * Defines the KernelType values.
+     * Predefined convolution-kernel categories for smoothing, sharpening, edge detection and related image filters.
      *
      * @author Kimi Liu
      */

@@ -29,7 +29,7 @@ import org.miaixz.bus.image.galaxy.io.ImageEncodingOptions;
 import org.miaixz.bus.image.galaxy.io.ImageOutputStream;
 
 /**
- * Represents the Sequence type.
+ * A list of nested DICOM datasets that maintains parent relationships and enforces read-only state.
  *
  * @author Kimi Liu
  */

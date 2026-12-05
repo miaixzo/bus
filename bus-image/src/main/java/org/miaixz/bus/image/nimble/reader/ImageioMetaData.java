@@ -27,7 +27,7 @@ import org.miaixz.bus.image.Tag;
 import org.miaixz.bus.image.galaxy.data.Attributes;
 
 /**
- * Represents the ImageioMetaData type.
+ * ImageIO metadata wrapper exposing DICOM file metadata, dataset attributes and transfer-syntax byte order.
  *
  * @author Kimi Liu
  */

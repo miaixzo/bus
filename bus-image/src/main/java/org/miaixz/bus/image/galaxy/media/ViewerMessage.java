@@ -172,7 +172,7 @@ public record ViewerMessage(String title, String message, Level level) {
     }
 
     /**
-     * Defines the Level values.
+     * Viewer-message severity levels with display names, XML values and problem-status classification.
      *
      * @author Kimi Liu
      */

@@ -26,7 +26,7 @@ import org.miaixz.bus.image.UID;
 import org.miaixz.bus.image.metric.TransferCapability;
 
 /**
- * Represents the NoRolesException type.
+ * Signals that an association did not negotiate the requested SCU or SCP role for a SOP Class.
  *
  * @author Kimi Liu
  */

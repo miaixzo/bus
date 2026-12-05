@@ -32,7 +32,7 @@ import javax.imageio.stream.ImageOutputStream;
 import org.miaixz.bus.core.lang.Normal;
 
 /**
- * Represents the NativeJPEGImageWriterSpi type.
+ * ImageIO service provider advertising supported input types and the native JPEG writer.
  *
  * @author Kimi Liu
  */

@@ -33,7 +33,7 @@ import org.miaixz.bus.image.nimble.stream.SegmentedInputImageStream;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the PatchJPEGLSInputStream type.
+ * Seekable image-input view that applies a JPEG-LS coding-parameter patch while preserving descriptor access.
  *
  * @author Kimi Liu
  */

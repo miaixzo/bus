@@ -22,7 +22,7 @@ package org.miaixz.bus.image.galaxy.data;
 import java.util.Objects;
 
 /**
- * Represents the NullifyAttributesCoercion type.
+ * Clears the values of configured DICOM tags and participates in an optional attribute-coercion chain.
  *
  * @author Kimi Liu
  */

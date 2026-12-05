@@ -29,7 +29,7 @@ import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.image.galaxy.data.Implementation;
 
 /**
- * Represents the RLEImageioReaderSpi type.
+ * ImageIO service provider that identifies DICOM RLE input and creates its decoder.
  *
  * @author Kimi Liu
  */

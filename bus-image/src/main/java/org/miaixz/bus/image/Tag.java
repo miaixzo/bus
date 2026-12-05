@@ -26434,7 +26434,7 @@ public class Tag {
     }
 
     /**
-     * Defines the Type values.
+     * Classifies a DICOM tag as standard, private data, or a private creator reservation.
      *
      * @author Kimi Liu
      */

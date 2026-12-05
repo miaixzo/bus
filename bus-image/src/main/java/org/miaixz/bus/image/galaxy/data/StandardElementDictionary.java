@@ -22,7 +22,7 @@ package org.miaixz.bus.image.galaxy.data;
 import org.miaixz.bus.image.Tag;
 
 /**
- * Represents the StandardElementDictionary type.
+ * Built-in standard DICOM tag dictionary providing VRs, keywords and related date/time tag mappings.
  *
  * @author Kimi Liu
  */

@@ -30,7 +30,7 @@ import org.miaixz.bus.opencv.core.MatOfInt;
 import org.miaixz.bus.opencv.imgcodecs.Imgcodecs;
 
 /**
- * Represents the NativeJ2kImageWriter type.
+ * ImageIO writer that converts images and write parameters for native JPEG 2000 encoding.
  *
  * @author Kimi Liu
  */

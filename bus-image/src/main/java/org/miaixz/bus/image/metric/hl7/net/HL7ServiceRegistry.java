@@ -30,7 +30,7 @@ import org.miaixz.bus.image.metric.Connection;
 import org.miaixz.bus.image.metric.hl7.HL7Exception;
 
 /**
- * Represents the HL7ServiceRegistry type.
+ * Routes HL7 messages to services registered for their message type.
  *
  * @author Kimi Liu
  */

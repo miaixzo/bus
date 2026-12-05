@@ -46,7 +46,7 @@ import org.miaixz.bus.image.metric.hl7.net.HL7DeviceExtension;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the LdapHL7Configuration type.
+ * LDAP configuration extension that stores, discovers and merges HL7 applications and their registered names.
  *
  * @author Kimi Liu
  */

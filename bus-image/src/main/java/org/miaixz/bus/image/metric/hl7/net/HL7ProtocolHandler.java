@@ -32,7 +32,7 @@ import org.miaixz.bus.image.metric.net.TCPProtocolHandler;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Defines the HL7ProtocolHandler values.
+ * TCP protocol handler that accepts HL7 connections and schedules message reception.
  *
  * @author Kimi Liu
  */
@@ -55,7 +55,7 @@ public enum HL7ProtocolHandler implements TCPProtocolHandler {
     }
 
     /**
-     * Represents the HL7Receiver type.
+     * Receives MLLP messages on an accepted socket and dispatches them through the device's HL7 configuration.
      *
      * @author Kimi Liu
      */

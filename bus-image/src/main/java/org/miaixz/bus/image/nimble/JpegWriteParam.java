@@ -25,7 +25,7 @@ import org.miaixz.bus.image.UID;
 import org.miaixz.bus.image.nimble.codec.TransferSyntaxType;
 
 /**
- * Represents the JpegWriteParam type.
+ * Codec write settings derived from a DICOM transfer syntax, including JPEG-family and JPEG XL compression options.
  *
  * @author Kimi Liu
  */

@@ -26,7 +26,7 @@ import java.io.OutputStream;
 import org.miaixz.bus.image.galaxy.data.Attributes;
 
 /**
- * Represents the PDVInputStream type.
+ * Input stream for DIMSE presentation-data values, with dataset decoding and bounded copy helpers.
  *
  * @author Kimi Liu
  */

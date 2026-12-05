@@ -26,7 +26,7 @@ import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 
 /**
- * Represents the AAssociateRJ type.
+ * DICOM association-rejection exception carrying the result, rejecting source and diagnostic reason.
  *
  * @author Kimi Liu
  */

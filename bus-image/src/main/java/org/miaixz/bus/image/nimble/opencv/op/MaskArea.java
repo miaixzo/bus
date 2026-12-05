@@ -30,7 +30,7 @@ import org.miaixz.bus.opencv.core.*;
 import org.miaixz.bus.opencv.imgproc.Imgproc;
 
 /**
- * Represents the MaskArea type.
+ * Shapes and fill color describing an image mask, with a drawing helper for OpenCV images.
  *
  * @author Kimi Liu
  */

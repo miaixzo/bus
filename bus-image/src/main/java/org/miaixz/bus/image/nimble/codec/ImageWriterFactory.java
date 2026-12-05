@@ -39,7 +39,7 @@ import org.miaixz.bus.image.nimble.codec.jpeg.PatchJPEGLS;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the ImageWriterFactory type.
+ * Maps DICOM transfer syntaxes to configured ImageIO writers, writer properties and optional JPEG-LS patches.
  *
  * @author Kimi Liu
  */
@@ -300,7 +300,7 @@ public class ImageWriterFactory implements Serializable {
     }
 
     /**
-     * Represents the ImageWriterParam type.
+     * Writer format, provider class, codec properties and JPEG-LS patch selection for one transfer syntax.
      *
      * @author Kimi Liu
      */

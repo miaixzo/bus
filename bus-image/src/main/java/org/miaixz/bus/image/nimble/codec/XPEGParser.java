@@ -25,7 +25,8 @@ import org.miaixz.bus.image.galaxy.data.Attributes;
 import org.miaixz.bus.image.nimble.codec.mp4.MP4FileType;
 
 /**
- * Defines the XPEGParser contract.
+ * Extracts DICOM metadata, code-stream locations and transfer-syntax identifiers from compressed image or video
+ * streams.
  *
  * @author Kimi Liu
  */

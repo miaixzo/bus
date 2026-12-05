@@ -27,7 +27,7 @@ import java.util.Objects;
 import org.miaixz.bus.core.lang.Symbol;
 
 /**
- * Represents the DateRange type.
+ * Start and end bounds for a date/time range, with containment and range-validation helpers.
  *
  * @author Kimi Liu
  */

@@ -25,7 +25,7 @@ import org.miaixz.bus.image.Builder;
 import org.miaixz.bus.image.UID;
 
 /**
- * Represents the RemapUIDsAttributesCoercion type.
+ * Replaces UID-valued attributes using a configured mapping and delegates to an optional next coercion.
  *
  * @author Kimi Liu
  */

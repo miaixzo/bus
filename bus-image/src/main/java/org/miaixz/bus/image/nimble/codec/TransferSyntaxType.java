@@ -25,7 +25,7 @@ import org.miaixz.bus.image.galaxy.data.Attributes;
 import org.miaixz.bus.image.galaxy.data.VR;
 
 /**
- * Defines the TransferSyntaxType values.
+ * Classifies transfer syntaxes and exposes pixel/waveform encapsulation behavior and codec sample-layout limits.
  *
  * @author Kimi Liu
  */

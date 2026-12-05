@@ -29,7 +29,7 @@ import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.core.xyz.ResourceKit;
 
 /**
- * Represents the ResourceManager type.
+ * Loads initial JNDI environment properties and caches class-loader-specific resource properties.
  *
  * @author Kimi Liu
  */

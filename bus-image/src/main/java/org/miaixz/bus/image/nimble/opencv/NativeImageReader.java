@@ -46,7 +46,7 @@ import org.miaixz.bus.opencv.core.MatOfDouble;
 import org.miaixz.bus.opencv.imgcodecs.Imgcodecs;
 
 /**
- * Represents the NativeImageReader type.
+ * ImageIO reader base that decodes through OpenCV and constructs compatible Java image types and rasters.
  *
  * @author Kimi Liu
  */

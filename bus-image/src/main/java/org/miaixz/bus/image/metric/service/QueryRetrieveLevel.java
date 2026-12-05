@@ -27,7 +27,7 @@ import org.miaixz.bus.image.galaxy.data.VR;
 import org.miaixz.bus.image.galaxy.data.ValidationResult;
 
 /**
- * Defines the QueryRetrieveLevel values.
+ * Query/retrieve hierarchy levels and their IOD-based query-key and retrieve-key validation rules.
  *
  * @author Kimi Liu
  */

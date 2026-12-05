@@ -24,7 +24,7 @@ import java.util.Date;
 import java.util.TimeZone;
 
 /**
- * Defines the SequenceValueType values.
+ * Implements value conversion and encoding behavior for DICOM sequence values rather than scalar attributes.
  *
  * @author Kimi Liu
  */

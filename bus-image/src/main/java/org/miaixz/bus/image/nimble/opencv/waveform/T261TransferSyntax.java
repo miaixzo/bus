@@ -22,7 +22,7 @@ package org.miaixz.bus.image.nimble.opencv.waveform;
 import org.miaixz.bus.image.UID;
 
 /**
- * Identifies the draft lossless and lossy T.261 waveform transfer syntaxes.
+ * Identifies the supported lossless and lossy T.261 waveform transfer-syntax UIDs.
  *
  * @author Kimi Liu
  */
@@ -32,6 +32,7 @@ public final class T261TransferSyntax {
      * Prevents construction of the waveform transfer syntax utility.
      */
     private T261TransferSyntax() {
+        // No initialization required.
     }
 
     /**

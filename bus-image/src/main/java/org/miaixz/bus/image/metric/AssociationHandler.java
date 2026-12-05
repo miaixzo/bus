@@ -29,7 +29,7 @@ import org.miaixz.bus.image.metric.net.IdentityNegotiator;
 import org.miaixz.bus.image.metric.pdu.*;
 
 /**
- * Represents the AssociationHandler type.
+ * Negotiates incoming DICOM association requests, including presentation contexts and user identity.
  *
  * @author Kimi Liu
  */

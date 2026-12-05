@@ -23,7 +23,7 @@ import java.awt.color.ColorSpace;
 import java.io.Serial;
 
 /**
- * Represents the CIELabColorSpace type.
+ * Java color-space implementation for converting CIELab components to and from RGB and CIEXYZ values.
  *
  * @author Kimi Liu
  */
@@ -188,7 +188,7 @@ public class CIELabColorSpace extends ColorSpace {
     }
 
     /**
-     * Represents the LazyHolder type.
+     * Lazily initializes the shared CIELab color-space instance.
      *
      * @author Kimi Liu
      */

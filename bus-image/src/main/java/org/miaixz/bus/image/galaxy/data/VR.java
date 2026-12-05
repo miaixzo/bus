@@ -674,7 +674,7 @@ public enum VR {
     }
 
     /**
-     * Represents the Holder type.
+     * Mutable reference to a value representation for callers that need an output parameter.
      *
      * @author Kimi Liu
      */

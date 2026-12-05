@@ -25,7 +25,7 @@ import java.util.NoSuchElementException;
 import javax.imageio.spi.ImageReaderWriterSpi;
 
 /**
- * Represents the FormatNameFilterIterator type.
+ * Filters image I/O service-provider iteration to a requested format name.
  *
  * @param <T> the t type.
  * @author Kimi Liu

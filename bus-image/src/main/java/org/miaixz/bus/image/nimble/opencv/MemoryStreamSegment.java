@@ -24,7 +24,7 @@ import java.nio.ByteBuffer;
 import org.miaixz.bus.image.nimble.codec.ImageDescriptor;
 
 /**
- * Represents the MemoryStreamSegment type.
+ * Memory-backed encoded-image data paired with the descriptor required by the native codec.
  *
  * @author Kimi Liu
  */

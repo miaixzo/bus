@@ -35,7 +35,7 @@ import org.miaixz.bus.image.metric.net.ApplicationEntityInfo;
 import org.miaixz.bus.image.metric.net.KeycloakClient;
 
 /**
- * Represents the JsonConfiguration type.
+ * Serializes and loads device, application-entity and web-application configurations with extension support.
  *
  * @author Kimi Liu
  */

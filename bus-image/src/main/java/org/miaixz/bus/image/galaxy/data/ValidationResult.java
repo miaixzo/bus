@@ -28,7 +28,7 @@ import org.miaixz.bus.image.IOD;
 import org.miaixz.bus.image.Tag;
 
 /**
- * Represents the ValidationResult type.
+ * Collects IOD validation failures, including missing attributes, invalid values and nested sequence-item results.
  *
  * @author Kimi Liu
  */
@@ -454,7 +454,7 @@ public class ValidationResult {
     }
 
     /**
-     * Defines the Invalid values.
+     * Categories of IOD violations involving VR, multiplicity, value content, sequence items or coded values.
      *
      * @author Kimi Liu
      */
@@ -487,7 +487,7 @@ public class ValidationResult {
     }
 
     /**
-     * Represents the InvalidAttributeValue type.
+     * An invalid data-element value together with its reason and any nested item validation details.
      *
      * @author Kimi Liu
      */

@@ -23,7 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Represents the ItemPointerVisitor type.
+ * Tracks the current sequence-item path as a dataset traversal enters and leaves nested items.
  *
  * @author Kimi Liu
  */

@@ -1841,7 +1841,7 @@ public class ImageInputStream extends FilterInputStream implements ImageInputHan
     }
 
     /**
-     * Defines the IncludeBulkData values.
+     * Controls whether bulk values are omitted, read into memory or represented by URI-backed bulk-data references.
      *
      * @author Kimi Liu
      */

@@ -30,7 +30,7 @@ import org.miaixz.bus.image.galaxy.data.VR;
 import org.miaixz.bus.image.galaxy.data.ValidationResult;
 
 /**
- * Represents the ImageServiceException type.
+ * DIMSE service failure carrying response status, error attributes and an optional response dataset.
  *
  * @author Kimi Liu
  */

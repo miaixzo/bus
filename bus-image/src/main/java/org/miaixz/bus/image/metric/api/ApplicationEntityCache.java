@@ -24,7 +24,7 @@ import org.miaixz.bus.core.lang.exception.NotFoundException;
 import org.miaixz.bus.image.metric.net.ApplicationEntity;
 
 /**
- * Represents the ApplicationEntityCache type.
+ * Caches application entities retrieved from a DICOM configuration by AE title.
  *
  * @author Kimi Liu
  */

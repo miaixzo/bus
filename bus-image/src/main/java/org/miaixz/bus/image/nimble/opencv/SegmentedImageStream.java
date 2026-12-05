@@ -24,7 +24,7 @@ import java.io.File;
 import org.miaixz.bus.image.nimble.codec.ImageDescriptor;
 
 /**
- * Represents the SegmentedImageStream type.
+ * File location, segment offsets and lengths, and descriptor for a segmented encoded image.
  *
  * @author Kimi Liu
  */

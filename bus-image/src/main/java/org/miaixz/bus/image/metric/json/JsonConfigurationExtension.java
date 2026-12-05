@@ -24,7 +24,7 @@ import org.miaixz.bus.image.Device;
 import org.miaixz.bus.image.metric.net.ApplicationEntity;
 
 /**
- * Represents the JsonConfigurationExtension type.
+ * Hooks for writing and loading additional device or application-entity settings in JSON configurations.
  *
  * @author Kimi Liu
  */

@@ -20,7 +20,7 @@
 package org.miaixz.bus.image.metric.hl7.net;
 
 /**
- * Defines the HL7Service contract.
+ * An HL7 message listener that declares the message types it handles.
  *
  * @author Kimi Liu
  */

@@ -27,7 +27,7 @@ import org.miaixz.bus.image.metric.json.JSONReader;
 import org.miaixz.bus.image.metric.json.JSONWriter;
 
 /**
- * Defines the JsonHL7ConfigurationExtension contract.
+ * Hooks for writing and loading additional HL7 application settings in JSON.
  *
  * @author Kimi Liu
  */

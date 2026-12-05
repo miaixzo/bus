@@ -28,7 +28,7 @@ import javax.naming.directory.*;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the ReconnectDirContext type.
+ * Directory-context wrapper that can reconnect and retry LDAP operations after a connection is closed.
  *
  * @author Kimi Liu
  */

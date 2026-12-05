@@ -25,7 +25,7 @@ import org.miaixz.bus.image.metric.pdu.IdentityAC;
 import org.miaixz.bus.image.metric.pdu.IdentityRQ;
 
 /**
- * Defines the IdentityNegotiator contract.
+ * Validates an association's user-identity request and produces an optional identity response.
  *
  * @author Kimi Liu
  */

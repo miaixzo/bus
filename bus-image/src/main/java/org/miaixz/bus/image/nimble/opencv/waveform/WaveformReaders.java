@@ -47,7 +47,6 @@ import org.miaixz.bus.opencv.waveform.WaveformReader;
 public final class WaveformReaders {
 
     static {
-
         OpenCVNativeLoader.loader();
     }
 
@@ -55,6 +54,7 @@ public final class WaveformReaders {
      * Prevents construction of the waveform reader factory.
      */
     private WaveformReaders() {
+        // No initialization required.
     }
 
     /**

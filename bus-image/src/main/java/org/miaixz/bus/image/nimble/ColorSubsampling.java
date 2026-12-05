@@ -20,7 +20,7 @@
 package org.miaixz.bus.image.nimble;
 
 /**
- * Defines the ColorSubsampling values.
+ * YBR chroma-subsampling layouts with frame-size and component-offset calculations.
  *
  * @author Kimi Liu
  */

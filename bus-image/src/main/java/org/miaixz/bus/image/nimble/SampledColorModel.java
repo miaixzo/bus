@@ -27,7 +27,7 @@ import java.awt.image.Raster;
 import java.awt.image.SampleModel;
 
 /**
- * Represents the SampledColorModel type.
+ * Java color model for subsampled YBR pixels using a compatible sampled raster layout.
  *
  * @author Kimi Liu
  */

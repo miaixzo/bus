@@ -25,7 +25,7 @@ import java.util.Hashtable;
 import javax.naming.Context;
 
 /**
- * Represents the LdapEnv type.
+ * JNDI environment settings for an LDAP provider URL, bind distinguished name and credentials.
  *
  * @author Kimi Liu
  */

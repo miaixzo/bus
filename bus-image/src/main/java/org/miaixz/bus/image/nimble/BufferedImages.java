@@ -38,7 +38,7 @@ import org.miaixz.bus.image.galaxy.data.Attributes;
 import org.miaixz.bus.image.galaxy.data.VR;
 
 /**
- * Represents the BufferedImages type.
+ * Java2D image conversions and helpers for constructing DICOM Image Pixel attributes and merging frame metadata.
  *
  * @author Kimi Liu
  */

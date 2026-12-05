@@ -24,7 +24,7 @@ import java.util.Date;
 import java.util.TimeZone;
 
 /**
- * Defines the ValueType contract.
+ * Conversions between stored DICOM values and typed Java representations, including byte order and character sets.
  *
  * @author Kimi Liu
  */

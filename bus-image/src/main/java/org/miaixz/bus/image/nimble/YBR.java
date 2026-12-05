@@ -20,7 +20,7 @@
 package org.miaixz.bus.image.nimble;
 
 /**
- * Defines the YBR values.
+ * Full-range and partial-range YBR color conversions to and from RGB.
  *
  * @author Kimi Liu
  */

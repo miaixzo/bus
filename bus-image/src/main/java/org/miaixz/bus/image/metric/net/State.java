@@ -28,7 +28,7 @@ import org.miaixz.bus.image.metric.pdu.AAssociateRJ;
 import org.miaixz.bus.image.metric.pdu.AAssociateRQ;
 
 /**
- * Defines the State values.
+ * DICOM association state-machine states and their handling of negotiation, data transfer, release and abort events.
  *
  * @author Kimi Liu
  */

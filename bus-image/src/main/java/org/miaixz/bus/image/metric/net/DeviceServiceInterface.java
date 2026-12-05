@@ -22,7 +22,7 @@ package org.miaixz.bus.image.metric.net;
 import org.miaixz.bus.image.Device;
 
 /**
- * Defines the DeviceServiceInterface contract.
+ * Lifecycle contract for a device-backed service that can be started, stopped and queried for running state.
  *
  * @author Kimi Liu
  */

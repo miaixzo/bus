@@ -27,7 +27,7 @@ import java.awt.image.ComponentColorModel;
 import org.miaixz.bus.image.galaxy.data.Attributes;
 
 /**
- * Represents the ColorModelFactory type.
+ * Creates Java color models for DICOM monochrome, palette, RGB and subsampled YBR pixel layouts.
  *
  * @author Kimi Liu
  */

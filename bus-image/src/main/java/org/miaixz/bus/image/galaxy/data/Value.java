@@ -26,7 +26,7 @@ import org.miaixz.bus.image.galaxy.io.ImageEncodingOptions;
 import org.miaixz.bus.image.galaxy.io.ImageOutputStream;
 
 /**
- * Defines the Value contract.
+ * A DICOM value that can report its encoded length, produce bytes and write itself using a specified VR.
  *
  * @author Kimi Liu
  */

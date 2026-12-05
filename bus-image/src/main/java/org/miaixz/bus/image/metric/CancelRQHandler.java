@@ -20,7 +20,7 @@
 package org.miaixz.bus.image.metric;
 
 /**
- * Defines the CancelRQHandler contract.
+ * Handles a cancellation request for an outstanding DIMSE operation.
  *
  * @author Kimi Liu
  */

@@ -25,7 +25,7 @@ import java.util.concurrent.TimeUnit;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the Timeout type.
+ * Schedules an association timeout and supports cancelling the pending expiration task.
  *
  * @author Kimi Liu
  */

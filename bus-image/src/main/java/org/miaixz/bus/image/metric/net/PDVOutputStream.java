@@ -24,7 +24,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 
 /**
- * Represents the PDVOutputStream type.
+ * Output stream for DIMSE presentation-data values, with helpers for copying encoded input data.
  *
  * @author Kimi Liu
  */

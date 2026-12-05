@@ -24,7 +24,7 @@ import org.miaixz.bus.image.Builder;
 import org.miaixz.bus.image.UID;
 
 /**
- * Represents the ExtendedNegotiation type.
+ * SOP Class extended negotiation item carrying service-specific application information bytes.
  *
  * @author Kimi Liu
  */

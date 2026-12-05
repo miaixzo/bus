@@ -26,7 +26,7 @@ import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 
 /**
- * Represents the ConfigurationChanges type.
+ * Collects configuration object changes and optionally records detailed attribute-level differences.
  *
  * @author Kimi Liu
  */
@@ -179,7 +179,7 @@ public class ConfigurationChanges {
     }
 
     /**
-     * Defines the ChangeType values.
+     * Creation, update and deletion operations recorded for configuration objects.
      *
      * @author Kimi Liu
      */
@@ -200,7 +200,7 @@ public class ConfigurationChanges {
     }
 
     /**
-     * Represents the ModifiedAttribute type.
+     * Added and removed values recorded for one modified configuration attribute.
      *
      * @author Kimi Liu
      */
@@ -293,7 +293,7 @@ public class ConfigurationChanges {
     }
 
     /**
-     * Represents the ModifiedObject type.
+     * A changed configuration object identified by its distinguished name, operation and attribute differences.
      *
      * @author Kimi Liu
      */

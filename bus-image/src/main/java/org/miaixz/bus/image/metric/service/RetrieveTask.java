@@ -22,7 +22,7 @@ package org.miaixz.bus.image.metric.service;
 import org.miaixz.bus.image.metric.CancelRQHandler;
 
 /**
- * Defines the RetrieveTask contract.
+ * Executable DICOM retrieve operation supplied by a retrieve-service implementation.
  *
  * @author Kimi Liu
  */

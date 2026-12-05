@@ -33,7 +33,7 @@ import org.miaixz.bus.opencv.core.MatOfInt;
 import org.miaixz.bus.opencv.imgcodecs.Imgcodecs;
 
 /**
- * Represents the NativeJPEGImageWriter type.
+ * ImageIO writer that validates sample layout, selects codec color space and configures native JPEG encoding.
  *
  * @author Kimi Liu
  */

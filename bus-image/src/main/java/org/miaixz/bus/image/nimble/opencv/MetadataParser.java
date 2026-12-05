@@ -28,7 +28,7 @@ import org.miaixz.bus.opencv.core.Mat;
 import org.miaixz.bus.opencv.core.MatOfInt;
 
 /**
- * Represents the MetadataParser type.
+ * Parses OpenCV EXIF metadata matrices into readable tag descriptions.
  *
  * @author Kimi Liu
  */

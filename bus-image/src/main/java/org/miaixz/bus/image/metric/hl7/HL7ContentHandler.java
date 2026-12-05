@@ -29,7 +29,7 @@ import org.xml.sax.helpers.DefaultHandler;
 import org.miaixz.bus.core.lang.Symbol;
 
 /**
- * Represents the HL7ContentHandler type.
+ * Serializes SAX HL7 XML events into delimited HL7 text with the message's configured escaping rules.
  *
  * @author Kimi Liu
  */

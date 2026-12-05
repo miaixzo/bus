@@ -25,7 +25,7 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.image.Builder;
 
 /**
- * Represents the IdentityRQ type.
+ * User-identity negotiation request containing the identity type, response requirement and credential fields.
  *
  * @author Kimi Liu
  */

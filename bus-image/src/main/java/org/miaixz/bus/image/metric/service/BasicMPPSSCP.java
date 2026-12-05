@@ -30,7 +30,7 @@ import org.miaixz.bus.image.metric.Commands;
 import org.miaixz.bus.image.metric.pdu.PresentationContext;
 
 /**
- * Represents the BasicMPPSSCP type.
+ * MPPS service-provider base that dispatches N-CREATE and N-SET requests to overridable handlers.
  *
  * @author Kimi Liu
  */

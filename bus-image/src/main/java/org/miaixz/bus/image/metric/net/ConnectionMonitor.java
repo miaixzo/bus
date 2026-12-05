@@ -24,7 +24,7 @@ import java.net.Socket;
 import org.miaixz.bus.image.metric.Connection;
 
 /**
- * Defines the ConnectionMonitor contract.
+ * Observes socket establishment, acceptance, rejection and connection failures.
  *
  * @author Kimi Liu
  */

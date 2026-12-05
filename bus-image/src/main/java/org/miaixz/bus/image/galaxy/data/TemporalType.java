@@ -27,7 +27,7 @@ import java.util.TimeZone;
 import org.miaixz.bus.image.Format;
 
 /**
- * Defines the TemporalType values.
+ * Parsing and formatting strategies for DICOM date, date-time and time value representations.
  *
  * @author Kimi Liu
  */

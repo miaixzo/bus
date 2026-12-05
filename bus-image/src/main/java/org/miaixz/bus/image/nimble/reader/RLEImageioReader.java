@@ -36,7 +36,7 @@ import org.miaixz.bus.core.xyz.ByteKit;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the RLEImageioReader type.
+ * ImageIO decoder for DICOM run-length-encoded pixel frames, reconstructing the requested raster bands and samples.
  *
  * @author Kimi Liu
  */

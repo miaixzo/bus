@@ -33,7 +33,7 @@ import org.miaixz.bus.image.nimble.codec.XPEGParser;
 import org.miaixz.bus.image.nimble.codec.mp4.MP4FileType;
 
 /**
- * Represents the MPEG2Parser type.
+ * Parses MPEG-2 stream headers to derive DICOM image/video attributes and transfer-syntax information.
  *
  * @author Kimi Liu
  */

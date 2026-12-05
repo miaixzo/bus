@@ -25,7 +25,7 @@ import org.miaixz.bus.image.metric.net.DeviceExtension;
 import org.miaixz.bus.image.nimble.codec.ImageWriterFactory;
 
 /**
- * Represents the ImageWriterExtension type.
+ * Device configuration extension carrying an image-writer factory and its reconfiguration behavior.
  *
  * @author Kimi Liu
  */

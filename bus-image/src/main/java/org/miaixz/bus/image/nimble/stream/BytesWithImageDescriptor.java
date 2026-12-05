@@ -26,7 +26,7 @@ import org.miaixz.bus.image.galaxy.data.Attributes;
 import org.miaixz.bus.image.galaxy.data.VR;
 
 /**
- * Defines the BytesWithImageDescriptor contract.
+ * Provides encoded frame bytes together with transfer-syntax, pixel-type and palette metadata.
  *
  * @author Kimi Liu
  */

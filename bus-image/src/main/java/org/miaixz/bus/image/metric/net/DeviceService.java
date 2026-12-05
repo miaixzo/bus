@@ -26,7 +26,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import org.miaixz.bus.image.Device;
 
 /**
- * Represents the DeviceService type.
+ * Manages a device's network bindings together with its execution and scheduling services.
  *
  * @author Kimi Liu
  */

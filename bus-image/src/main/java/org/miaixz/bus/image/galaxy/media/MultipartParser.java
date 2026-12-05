@@ -26,7 +26,7 @@ import java.io.InputStream;
 import org.miaixz.bus.core.lang.Symbol;
 
 /**
- * Represents the MultipartParser type.
+ * Parses MIME multipart boundaries and presents each body part to a handler.
  *
  * @author Kimi Liu
  */
@@ -105,7 +105,7 @@ public class MultipartParser {
     }
 
     /**
-     * Defines the Handler contract.
+     * Consumes a numbered MIME body part through its boundary-limited input stream.
      *
      * @author Kimi Liu
      */

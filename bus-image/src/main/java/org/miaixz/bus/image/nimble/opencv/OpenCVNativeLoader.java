@@ -29,7 +29,8 @@ import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.opencv.core.Core;
 
 /**
- * Provides DICOM processing details.
+ * Lazily loads and initializes the platform's shared OpenCV JNI library for bus-image. Tries the configured library
+ * path before extracting the packaged platform resource, and guards repeated initialization.
  *
  * @author Kimi Liu
  */
@@ -48,14 +49,20 @@ public class OpenCVNativeLoader extends org.miaixz.bus.opencv.osgi.OpenCVNativeL
     }
 
     /**
-     * Loads the er.
+     * Ensures that the shared native OpenCV binding is initialized for this class loader.
+     *
+     * @throws UnsatisfiedLinkError if no usable native binding can be loaded
      */
     public static void loader() {
         new OpenCVNativeLoader().init();
     }
 
     /**
-     * Executes the init operation.
+     * Accepts an already loaded binding or loads it from the library path, falling back to a packaged platform
+     * resource. Successful initialization is cached; repeated calls return without loading the library again.
+     *
+     * @throws UnsatisfiedLinkError          if library-path and packaged-resource loading fail
+     * @throws UnsupportedOperationException if packaged fallback does not support the current operating system or CPU
      */
     public void init() {
         if (loaded) {

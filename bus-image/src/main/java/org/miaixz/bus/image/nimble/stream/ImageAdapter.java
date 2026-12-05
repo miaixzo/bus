@@ -43,7 +43,7 @@ import org.miaixz.bus.image.nimble.opencv.PlanarImage;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the ImageAdapter type.
+ * Bridges DICOM datasets, encoded frames and rendered images when writing files or building network data writers.
  *
  * @author Kimi Liu
  */
@@ -480,7 +480,7 @@ public class ImageAdapter {
     }
 
     /**
-     * Represents the AdaptTransferSyntax type.
+     * Tracks original, requested and selected transfer syntaxes together with image-compression settings.
      *
      * @author Kimi Liu
      */

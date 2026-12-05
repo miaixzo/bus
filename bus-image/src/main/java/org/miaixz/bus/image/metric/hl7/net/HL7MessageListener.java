@@ -25,7 +25,7 @@ import org.miaixz.bus.image.metric.Connection;
 import org.miaixz.bus.image.metric.hl7.HL7Exception;
 
 /**
- * Defines the HL7MessageListener contract.
+ * Processes a received HL7 message in its application and connection context and returns a response.
  *
  * @author Kimi Liu
  */

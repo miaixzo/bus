@@ -22,7 +22,7 @@ package org.miaixz.bus.image.galaxy.data;
 import org.miaixz.bus.core.lang.Normal;
 
 /**
- * Provides DICOM processing details.
+ * Implementation class UID and version name used in DICOM file metadata and association negotiation.
  *
  * @author Kimi Liu
  */

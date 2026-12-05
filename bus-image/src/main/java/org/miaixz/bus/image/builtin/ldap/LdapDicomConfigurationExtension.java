@@ -32,7 +32,7 @@ import org.miaixz.bus.image.metric.api.ConfigurationChanges;
 import org.miaixz.bus.image.metric.net.ApplicationEntity;
 
 /**
- * Represents the LdapDicomConfigurationExtension type.
+ * Extension hooks for storing, loading and merging additional device and application-entity attributes in LDAP.
  *
  * @author Kimi Liu
  */

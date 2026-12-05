@@ -27,7 +27,7 @@ import org.miaixz.bus.image.galaxy.data.Attributes;
 import org.miaixz.bus.image.metric.pdu.PresentationContext;
 
 /**
- * Represents the DimseRSPHandler type.
+ * Handles responses for one DIMSE message ID and manages its timeout and cancellation state.
  *
  * @author Kimi Liu
  */

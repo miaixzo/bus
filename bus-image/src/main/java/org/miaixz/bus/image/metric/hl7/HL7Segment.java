@@ -34,7 +34,7 @@ import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 
 /**
- * Represents the HL7Segment type.
+ * An HL7 segment with configurable separators, indexed fields and message-header parsing helpers.
  *
  * @author Kimi Liu
  */

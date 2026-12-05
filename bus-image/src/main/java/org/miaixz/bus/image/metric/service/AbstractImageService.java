@@ -29,7 +29,7 @@ import org.miaixz.bus.image.metric.pdu.PresentationContext;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the AbstractImageService type.
+ * DIMSE service base that declares handled SOP Classes and adapts request streams to attribute datasets.
  *
  * @author Kimi Liu
  */

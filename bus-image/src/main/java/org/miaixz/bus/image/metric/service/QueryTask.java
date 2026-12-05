@@ -22,7 +22,7 @@ package org.miaixz.bus.image.metric.service;
 import org.miaixz.bus.image.metric.CancelRQHandler;
 
 /**
- * Defines the QueryTask contract.
+ * Executable DICOM query operation supplied by a query-service implementation.
  *
  * @author Kimi Liu
  */

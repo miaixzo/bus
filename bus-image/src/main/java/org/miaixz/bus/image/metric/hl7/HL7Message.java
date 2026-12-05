@@ -28,7 +28,7 @@ import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 
 /**
- * Represents the HL7Message type.
+ * An ordered collection of HL7 segments with message parsing, encoding and acknowledgment-building helpers.
  *
  * @author Kimi Liu
  */

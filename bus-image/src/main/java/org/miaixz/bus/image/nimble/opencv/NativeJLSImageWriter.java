@@ -32,7 +32,7 @@ import org.miaixz.bus.opencv.core.MatOfInt;
 import org.miaixz.bus.opencv.imgcodecs.Imgcodecs;
 
 /**
- * Represents the NativeJLSImageWriter type.
+ * ImageIO writer that validates sample layout and configures native JPEG-LS encoding.
  *
  * @author Kimi Liu
  */

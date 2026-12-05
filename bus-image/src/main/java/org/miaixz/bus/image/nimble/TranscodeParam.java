@@ -31,7 +31,7 @@ import org.miaixz.bus.image.nimble.opencv.waveform.T261Parameters.SignalType;
 import org.miaixz.bus.image.nimble.opencv.waveform.T261TransferSyntax;
 
 /**
- * Represents the TranscodeParam type.
+ * Configuration for DICOM/image transcoding, including rendering, masks, output encoding and waveform codec parameters.
  *
  * @author Kimi Liu
  */

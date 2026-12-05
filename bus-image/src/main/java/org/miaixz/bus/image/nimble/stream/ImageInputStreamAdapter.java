@@ -25,7 +25,7 @@ import java.io.InputStream;
 import javax.imageio.stream.ImageInputStream;
 
 /**
- * Represents the ImageInputStreamAdapter type.
+ * Exposes an image input stream through input-stream reads, skips and seek-backed mark/reset operations.
  *
  * @author Kimi Liu
  */

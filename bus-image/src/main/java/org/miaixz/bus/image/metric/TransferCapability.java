@@ -363,7 +363,7 @@ public class TransferCapability implements Serializable {
     }
 
     /**
-     * Defines the Role values.
+     * The service-class-user and service-class-provider roles of a negotiated SOP Class capability.
      *
      * @author Kimi Liu
      */

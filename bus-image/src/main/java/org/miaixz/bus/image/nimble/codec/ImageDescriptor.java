@@ -25,7 +25,7 @@ import org.miaixz.bus.image.nimble.Overlays;
 import org.miaixz.bus.image.nimble.Photometric;
 
 /**
- * Represents the ImageDescriptor type.
+ * Pixel-module metadata needed by codecs, including dimensions, sample layout, bit depth, frame count and overlays.
  *
  * @author Kimi Liu
  */

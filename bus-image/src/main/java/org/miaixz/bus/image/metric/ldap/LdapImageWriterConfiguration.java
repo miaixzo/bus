@@ -41,7 +41,7 @@ import org.miaixz.bus.image.nimble.codec.ImageWriterFactory.ImageWriterParam;
 import org.miaixz.bus.image.nimble.extend.ImageWriterExtension;
 
 /**
- * Represents the LdapImageWriterConfiguration type.
+ * LDAP configuration extension for device-specific image-writer factories and their parameters.
  *
  * @author Kimi Liu
  */

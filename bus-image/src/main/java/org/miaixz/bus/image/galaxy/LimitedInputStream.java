@@ -25,7 +25,7 @@ import java.io.InputStream;
 import java.util.Objects;
 
 /**
- * Represents the LimitedInputStream type.
+ * Restricts reads and skips to a configured byte limit while optionally closing the underlying input stream.
  *
  * @author Kimi Liu
  */

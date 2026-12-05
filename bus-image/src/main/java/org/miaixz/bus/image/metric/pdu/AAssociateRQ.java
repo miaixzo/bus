@@ -22,7 +22,7 @@ package org.miaixz.bus.image.metric.pdu;
 import org.miaixz.bus.core.lang.Normal;
 
 /**
- * Represents the AAssociateRQ type.
+ * An A-ASSOCIATE-RQ message containing proposed presentation contexts and user-identity negotiation.
  *
  * @author Kimi Liu
  */

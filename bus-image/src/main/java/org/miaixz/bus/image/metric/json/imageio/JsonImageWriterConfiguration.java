@@ -32,7 +32,7 @@ import org.miaixz.bus.image.nimble.codec.ImageWriterFactory;
 import org.miaixz.bus.image.nimble.extend.ImageWriterExtension;
 
 /**
- * Represents the JsonImageWriterConfiguration type.
+ * JSON configuration extension for device-specific image-writer factories and their parameters.
  *
  * @author Kimi Liu
  */

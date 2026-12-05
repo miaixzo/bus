@@ -31,7 +31,7 @@ import org.miaixz.bus.image.Tag;
 import org.miaixz.bus.image.galaxy.data.*;
 
 /**
- * Represents the SAXWriter type.
+ * Emits DICOM datasets as SAX NativeDicomModel events, optionally including keywords and namespace declarations.
  *
  * @author Kimi Liu
  */

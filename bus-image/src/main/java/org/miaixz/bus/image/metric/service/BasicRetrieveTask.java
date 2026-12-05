@@ -42,7 +42,7 @@ import org.miaixz.bus.image.metric.pdu.PresentationContext;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the BasicRetrieveTask type.
+ * Runs C-GET or C-MOVE retrieval, tracks C-STORE suboperation outcomes and emits retrieve-status responses.
  *
  * @param <T> the t type.
  * @author Kimi Liu
@@ -506,7 +506,7 @@ public class BasicRetrieveTask<T extends InstanceLocator> implements RetrieveTas
     }
 
     /**
-     * Represents the CStoreRSPHandler type.
+     * Updates the parent retrieve task when one instance's C-STORE operation responds or its association closes.
      *
      * @author Kimi Liu
      */

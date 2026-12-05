@@ -32,7 +32,7 @@ import org.miaixz.bus.image.nimble.codec.ImageReaderFactory;
 import org.miaixz.bus.image.nimble.extend.ImageReaderExtension;
 
 /**
- * Represents the JsonImageReaderConfiguration type.
+ * JSON configuration extension for device-specific image-reader factories and their parameters.
  *
  * @author Kimi Liu
  */

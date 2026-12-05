@@ -26,7 +26,7 @@ import java.util.Objects;
 import org.miaixz.bus.core.lang.Symbol;
 
 /**
- * Represents the ExtendSegmentedInputImageStream record.
+ * File path, segment positions and lengths, and image metadata describing segmented encoded image input.
  *
  * @param path             the path.
  * @param segmentPositions the segment positions.

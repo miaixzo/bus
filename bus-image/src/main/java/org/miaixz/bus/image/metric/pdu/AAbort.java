@@ -26,7 +26,7 @@ import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 
 /**
- * Represents the AAbort type.
+ * DICOM A-ABORT source and reason codes represented as an association-abort exception.
  *
  * @author Kimi Liu
  */

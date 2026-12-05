@@ -20,7 +20,7 @@
 package org.miaixz.bus.image.nimble.codec.jpeg;
 
 /**
- * Represents the JPEG type.
+ * JPEG and JPEG 2000 marker constants and helpers for identifying marker categories.
  *
  * @author Kimi Liu
  */

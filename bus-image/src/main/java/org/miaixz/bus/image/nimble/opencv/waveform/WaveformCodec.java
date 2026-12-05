@@ -80,6 +80,7 @@ public final class WaveformCodec {
      * Prevents construction of the native waveform binding utility.
      */
     private WaveformCodec() {
+        // No initialization required.
     }
 
     /**

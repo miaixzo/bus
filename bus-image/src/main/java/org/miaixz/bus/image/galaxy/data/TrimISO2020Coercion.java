@@ -23,7 +23,7 @@ import org.miaixz.bus.image.Tag;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the TrimISO2020Coercion type.
+ * Removes unnecessary ISO 2022 character-set declarations and delegates to an optional next coercion.
  *
  * @author Kimi Liu
  */

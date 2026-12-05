@@ -20,7 +20,7 @@
 package org.miaixz.bus.image.metric;
 
 /**
- * Defines the AssociationListener contract.
+ * Receives notification when a DICOM association closes.
  *
  * @author Kimi Liu
  */

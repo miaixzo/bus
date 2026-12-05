@@ -24,7 +24,7 @@ import java.util.Locale;
 import javax.imageio.ImageWriteParam;
 
 /**
- * Represents the JPEGLSImageWriteParam type.
+ * JPEG-LS ImageIO write parameters, including the near-lossless error bound.
  *
  * @author Kimi Liu
  */

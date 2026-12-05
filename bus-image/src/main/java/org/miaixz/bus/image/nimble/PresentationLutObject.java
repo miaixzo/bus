@@ -48,7 +48,8 @@ import org.miaixz.bus.image.nimble.stream.ImageDescriptor;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the PresentationLutObject type.
+ * Interprets DICOM presentation-state attributes, including modality/VOI LUTs, overlays, palette color and blending
+ * layers.
  *
  * @author Kimi Liu
  */

@@ -20,7 +20,7 @@
 package org.miaixz.bus.image.metric.pdu;
 
 /**
- * Represents the PDUType type.
+ * DICOM Upper Layer PDU type codes for association negotiation, data transfer, release and abort.
  *
  * @author Kimi Liu
  */

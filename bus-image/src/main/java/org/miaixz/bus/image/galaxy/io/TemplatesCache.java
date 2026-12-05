@@ -26,7 +26,7 @@ import javax.xml.transform.TransformerConfigurationException;
 import javax.xml.transform.stream.StreamSource;
 
 /**
- * Represents the TemplatesCache type.
+ * Caches compiled XSLT templates by URI and exposes a configurable shared default cache.
  *
  * @author Kimi Liu
  */

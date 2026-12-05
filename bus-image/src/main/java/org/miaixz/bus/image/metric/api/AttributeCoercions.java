@@ -30,7 +30,7 @@ import org.miaixz.bus.image.Dimse;
 import org.miaixz.bus.image.metric.TransferCapability;
 
 /**
- * Represents the AttributeCoercions type.
+ * Maintains ordered attribute-coercion rules and selects the rule matching a DIMSE operation and peer.
  *
  * @author Kimi Liu
  */

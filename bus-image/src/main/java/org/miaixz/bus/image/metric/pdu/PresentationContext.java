@@ -23,7 +23,7 @@ import org.miaixz.bus.image.Builder;
 import org.miaixz.bus.image.UID;
 
 /**
- * Represents the PresentationContext type.
+ * A proposed or negotiated presentation context containing its ID, result, abstract syntax and transfer syntaxes.
  *
  * @author Kimi Liu
  */

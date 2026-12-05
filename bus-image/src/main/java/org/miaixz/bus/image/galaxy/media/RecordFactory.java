@@ -39,7 +39,7 @@ import org.miaixz.bus.image.galaxy.io.ContentHandlerAdapter;
 import org.miaixz.bus.image.galaxy.io.SAXParserFactoryHolder;
 
 /**
- * Represents the RecordFactory type.
+ * Builds DICOM directory records using configurable record keys, SOP Class mappings and private record definitions.
  *
  * @author Kimi Liu
  */

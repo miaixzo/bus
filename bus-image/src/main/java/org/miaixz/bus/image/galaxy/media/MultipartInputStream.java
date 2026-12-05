@@ -33,7 +33,7 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.StringKit;
 
 /**
- * Represents the MultipartInputStream type.
+ * Boundary-aware multipart input stream with part-header parsing and buffered mark/reset support.
  *
  * @author Kimi Liu
  */
@@ -377,7 +377,7 @@ public class MultipartInputStream extends FilterInputStream {
     }
 
     /**
-     * Represents the Field type.
+     * Growable byte accumulator used while reading a MIME header field.
      *
      * @author Kimi Liu
      */

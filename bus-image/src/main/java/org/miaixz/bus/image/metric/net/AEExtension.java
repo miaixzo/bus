@@ -23,7 +23,7 @@ import java.io.Serial;
 import java.io.Serializable;
 
 /**
- * Represents the AEExtension type.
+ * Attachable application-entity configuration with owner access and a reconfiguration hook.
  *
  * @author Kimi Liu
  */

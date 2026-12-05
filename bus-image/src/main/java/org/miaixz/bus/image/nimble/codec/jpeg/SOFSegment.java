@@ -23,7 +23,7 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.ByteKit;
 
 /**
- * Represents the SOFSegment type.
+ * Byte-backed view of a JPEG Start of Frame segment, exposing dimensions, precision and component sampling factors.
  *
  * @author Kimi Liu
  */

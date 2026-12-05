@@ -23,7 +23,7 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.image.Builder;
 
 /**
- * Represents the IdentityAC type.
+ * User-identity negotiation acknowledgment carrying the server's response bytes.
  *
  * @author Kimi Liu
  */

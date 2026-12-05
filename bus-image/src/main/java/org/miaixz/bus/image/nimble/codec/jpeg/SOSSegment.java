@@ -23,7 +23,7 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.ByteKit;
 
 /**
- * Represents the SOSSegment type.
+ * Byte-backed view of a JPEG Start of Scan segment, exposing component selectors and scan/coding parameters.
  *
  * @author Kimi Liu
  */

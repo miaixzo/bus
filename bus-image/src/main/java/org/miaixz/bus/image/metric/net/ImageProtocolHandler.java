@@ -26,7 +26,7 @@ import org.miaixz.bus.image.metric.Association;
 import org.miaixz.bus.image.metric.Connection;
 
 /**
- * Defines the ImageProtocolHandler values.
+ * TCP protocol handler that starts DICOM association processing for an accepted socket.
  *
  * @author Kimi Liu
  */

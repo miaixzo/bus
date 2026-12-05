@@ -26,7 +26,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 
 /**
- * Represents the InstanceLocator type.
+ * Identifies a retrievable SOP instance by class, instance UID, transfer syntax and storage URI.
  *
  * @author Kimi Liu
  */

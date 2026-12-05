@@ -27,7 +27,7 @@ import org.miaixz.bus.image.metric.net.PDVInputStream;
 import org.miaixz.bus.image.metric.pdu.PresentationContext;
 
 /**
- * Defines the DimseRQHandler contract.
+ * Handles incoming DIMSE requests and association-close notifications.
  *
  * @author Kimi Liu
  */

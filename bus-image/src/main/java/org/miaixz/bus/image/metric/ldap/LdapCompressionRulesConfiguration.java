@@ -36,7 +36,7 @@ import org.miaixz.bus.image.nimble.codec.CompressionRule;
 import org.miaixz.bus.image.nimble.codec.CompressionRules;
 
 /**
- * Represents the LdapCompressionRulesConfiguration type.
+ * Persists, loads and merges image compression rules stored beneath an LDAP configuration entry.
  *
  * @author Kimi Liu
  */

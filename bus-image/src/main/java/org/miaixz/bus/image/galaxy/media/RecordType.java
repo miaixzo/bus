@@ -22,7 +22,7 @@ package org.miaixz.bus.image.galaxy.media;
 import org.miaixz.bus.core.lang.Symbol;
 
 /**
- * Defines the RecordType values.
+ * Standard DICOM directory-record categories and their record-type names.
  *
  * @author Kimi Liu
  */

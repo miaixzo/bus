@@ -41,7 +41,7 @@ import org.miaixz.bus.opencv.core.CvType;
 import org.miaixz.bus.opencv.imgproc.Imgproc;
 
 /**
- * Represents the RGBImageVoiLut type.
+ * Builds and applies palette, VOI and rescale lookup tables and provides RGB conversion helpers.
  *
  * @author Kimi Liu
  */

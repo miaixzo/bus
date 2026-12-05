@@ -27,7 +27,7 @@ import org.miaixz.bus.image.galaxy.data.Attributes;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the FutureDimseRSP type.
+ * Buffers asynchronous DIMSE responses behind a blocking response iterator, with cancellation and capacity limits.
  *
  * @author Kimi Liu
  */
@@ -205,7 +205,7 @@ public class FutureDimseRSP extends DimseRSPHandler implements DimseRSP {
     }
 
     /**
-     * Represents the Entry type.
+     * One command/dataset pair in the linked queue of received DIMSE responses.
      *
      * @author Kimi Liu
      */

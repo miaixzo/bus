@@ -36,7 +36,9 @@ import org.miaixz.bus.image.galaxy.SafeBuffer;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Decodes the related value. Provides DICOM processing details.
+ * Encodes and decodes DICOM text using the declared character-set identifiers and configured Java charset mappings.
+ * Supports the default repertoire, UTF-8 and ISO 2022 code extension, including delimiter-aware character-set
+ * switching.
  *
  * @author Kimi Liu
  */
@@ -995,7 +997,7 @@ public class SpecificCharacterSet {
     }
 
     /**
-     * Provides DICOM processing details.
+     * DICOM ISO 2022 codec that switches character repertoires through escape sequences and resets at delimiters.
      *
      * @author Kimi Liu
      */

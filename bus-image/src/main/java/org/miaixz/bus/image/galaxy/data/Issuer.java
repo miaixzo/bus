@@ -28,7 +28,7 @@ import org.miaixz.bus.image.Builder;
 import org.miaixz.bus.image.Tag;
 
 /**
- * Represents the Issuer type.
+ * Local and universal assigning-authority identifiers used to qualify DICOM identifiers and HL7 values.
  *
  * @author Kimi Liu
  */

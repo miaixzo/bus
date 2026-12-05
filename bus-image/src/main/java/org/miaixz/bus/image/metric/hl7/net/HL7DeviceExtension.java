@@ -31,7 +31,7 @@ import org.miaixz.bus.image.metric.hl7.HL7Exception;
 import org.miaixz.bus.image.metric.net.DeviceExtension;
 
 /**
- * Represents the HL7DeviceExtension type.
+ * Device-owned registry of HL7 applications with shared message-listener and connection-monitor configuration.
  *
  * @author Kimi Liu
  */

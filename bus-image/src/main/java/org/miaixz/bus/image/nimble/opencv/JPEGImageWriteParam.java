@@ -26,7 +26,7 @@ import javax.imageio.ImageWriteParam;
 import org.miaixz.bus.core.lang.Symbol;
 
 /**
- * Represents the JPEGImageWriteParam type.
+ * JPEG ImageIO write parameters for compression mode, lossless prediction and point transform.
  *
  * @author Kimi Liu
  */

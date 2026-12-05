@@ -493,7 +493,7 @@ public class WebApplication {
     }
 
     /**
-     * Defines the ServiceClass values.
+     * Service categories advertised by a configured web application, including DICOMweb and related endpoints.
      *
      * @author Kimi Liu
      */

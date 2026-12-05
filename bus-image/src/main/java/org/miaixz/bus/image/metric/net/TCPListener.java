@@ -34,7 +34,7 @@ import org.miaixz.bus.image.metric.Connection;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the TCPListener type.
+ * Accepts incoming TCP connections, optionally using TLS, and delegates sockets to a protocol handler.
  *
  * @author Kimi Liu
  */

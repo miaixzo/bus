@@ -40,7 +40,7 @@ import org.miaixz.bus.image.metric.pdu.*;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the Association type.
+ * Manages one DICOM association, including negotiation, PDU exchange, DIMSE operations, timeouts and release.
  *
  * @author Kimi Liu
  */

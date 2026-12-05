@@ -28,7 +28,7 @@ import java.util.Arrays;
 import javax.imageio.stream.MemoryCacheImageOutputStream;
 
 /**
- * Represents the CacheImageOutputStream type.
+ * Cached image output that retains encoded bytes and an image descriptor while allowing its destination to be changed.
  *
  * @author Kimi Liu
  */
@@ -115,7 +115,7 @@ final class CacheImageOutputStream extends MemoryCacheImageOutputStream implemen
     }
 
     /**
-     * Represents the ExtFilterOutputStream type.
+     * Output-stream wrapper whose destination can be replaced while retaining the surrounding image cache.
      *
      * @author Kimi Liu
      */

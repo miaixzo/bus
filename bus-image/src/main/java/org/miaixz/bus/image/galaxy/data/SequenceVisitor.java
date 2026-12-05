@@ -20,7 +20,7 @@
 package org.miaixz.bus.image.galaxy.data;
 
 /**
- * Defines the SequenceVisitor contract.
+ * Receives callbacks when traversal enters or leaves DICOM sequences and their items.
  *
  * @author Kimi Liu
  */

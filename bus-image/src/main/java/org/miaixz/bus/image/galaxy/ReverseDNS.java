@@ -24,7 +24,7 @@ import java.net.InetAddress;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the ReverseDNS type.
+ * Resolves host names from network addresses, with an option to disable reverse DNS lookups.
  *
  * @author Kimi Liu
  */

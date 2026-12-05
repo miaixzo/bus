@@ -43,7 +43,7 @@ import org.miaixz.bus.image.nimble.codec.jpeg.PatchJPEGLSOutputStream;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the Compressor type.
+ * Compresses DICOM pixel frames, updates dataset encoding attributes and optionally verifies decoded pixel error.
  *
  * @author Kimi Liu
  */
@@ -528,7 +528,7 @@ public class Compressor extends Decompressor implements Closeable {
     }
 
     /**
-     * Represents the CacheOutputStream type.
+     * Retargetable output stream used to route a cached compressed frame to its current destination.
      *
      * @author Kimi Liu
      */
@@ -553,7 +553,7 @@ public class Compressor extends Decompressor implements Closeable {
     }
 
     /**
-     * Represents the FlushlessMemoryCacheImageOutputStream type.
+     * Memory-cache output that retains encoded frame bytes and ignores flush requests during compression.
      *
      * @author Kimi Liu
      */
@@ -618,7 +618,7 @@ public class Compressor extends Decompressor implements Closeable {
     }
 
     /**
-     * Represents the CompressedFrame type.
+     * Lazy compressed pixel-frame value that caches encoded bytes and can write itself as a DICOM fragment.
      *
      * @author Kimi Liu
      */

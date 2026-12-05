@@ -24,7 +24,7 @@ import javax.imageio.ImageReadParam;
 import org.miaixz.bus.image.galaxy.data.Attributes;
 
 /**
- * Represents the ImageioReadParam type.
+ * Java ImageIO DICOM rendering options for windowing, VOI LUT selection, overlays and presentation state.
  *
  * @author Kimi Liu
  */

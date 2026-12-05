@@ -20,7 +20,7 @@
 package org.miaixz.bus.image.galaxy.data;
 
 /**
- * Represents the TypeOfPatientID type.
+ * Defined terms identifying textual, RFID and barcode patient identifiers.
  *
  * @author Kimi Liu
  */

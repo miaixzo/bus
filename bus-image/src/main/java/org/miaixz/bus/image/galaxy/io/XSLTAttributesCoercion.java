@@ -26,7 +26,7 @@ import org.miaixz.bus.image.galaxy.data.AttributesCoercion;
 import org.miaixz.bus.image.galaxy.data.UpdatePolicy;
 
 /**
- * Represents the XSLTAttributesCoercion type.
+ * Transforms DICOM attributes using configured XSLT templates and participates in an optional coercion chain.
  *
  * @author Kimi Liu
  */

@@ -31,7 +31,7 @@ import org.miaixz.bus.image.galaxy.data.VR;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Defines the QueryRetrieveLevel2 values.
+ * Query/retrieve hierarchy levels with unique-key metadata and identifier-validation helpers.
  *
  * @author Kimi Liu
  */

@@ -51,7 +51,8 @@ import org.miaixz.bus.opencv.core.MatOfInt;
 import org.miaixz.bus.opencv.imgcodecs.Imgcodecs;
 
 /**
- * Represents the Transcoder type.
+ * Converts DICOM files to image formats or other DICOM transfer syntaxes using the requested rendering and codec
+ * options.
  *
  * @author Kimi Liu
  */
@@ -393,7 +394,7 @@ public class Transcoder {
     }
 
     /**
-     * Defines the Format values.
+     * Output image formats with their file extensions and supported integer/floating-point pixel depths.
      *
      * @author Kimi Liu
      */

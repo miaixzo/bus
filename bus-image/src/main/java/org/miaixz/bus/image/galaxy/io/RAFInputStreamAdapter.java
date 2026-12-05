@@ -24,7 +24,7 @@ import java.io.InputStream;
 import java.io.RandomAccessFile;
 
 /**
- * Represents the RAFInputStreamAdapter type.
+ * Adapts a random-access file to input-stream reads, skips and seek-backed mark/reset operations.
  *
  * @author Kimi Liu
  */

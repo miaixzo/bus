@@ -28,7 +28,7 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.image.metric.Connection;
 
 /**
- * Represents the HL7ApplicationInfo type.
+ * Discoverable HL7 application metadata, including names, connections, device identity and installation state.
  *
  * @author Kimi Liu
  */

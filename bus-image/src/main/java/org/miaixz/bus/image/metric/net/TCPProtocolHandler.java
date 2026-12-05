@@ -25,7 +25,7 @@ import java.net.Socket;
 import org.miaixz.bus.image.metric.Connection;
 
 /**
- * Defines the TCPProtocolHandler contract.
+ * Handles a socket accepted by a configured TCP connection.
  *
  * @author Kimi Liu
  */

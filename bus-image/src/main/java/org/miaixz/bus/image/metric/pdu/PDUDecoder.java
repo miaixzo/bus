@@ -45,7 +45,7 @@ import org.miaixz.bus.image.metric.net.PDVType;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the PDUDecoder type.
+ * Decodes DICOM association PDUs and presentation-data fragments while validating lengths and expected fragment types.
  *
  * @author Kimi Liu
  */

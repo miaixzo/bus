@@ -26,7 +26,7 @@ import java.util.Objects;
 import org.miaixz.bus.core.lang.Symbol;
 
 /**
- * Represents the ItemPointer type.
+ * One step in a nested DICOM sequence path, identifying the sequence tag, optional private creator and item index.
  *
  * @author Kimi Liu
  */

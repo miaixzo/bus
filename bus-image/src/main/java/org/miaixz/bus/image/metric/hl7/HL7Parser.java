@@ -32,7 +32,7 @@ import org.xml.sax.helpers.AttributesImpl;
 import org.miaixz.bus.core.lang.Normal;
 
 /**
- * Represents the HL7Parser type.
+ * Parses delimited HL7 text into SAX events using the separators declared by the message header.
  *
  * @author Kimi Liu
  */

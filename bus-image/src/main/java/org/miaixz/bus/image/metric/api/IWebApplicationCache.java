@@ -23,7 +23,7 @@ import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.image.metric.WebApplication;
 
 /**
- * Defines the IWebApplicationCache contract.
+ * Lookup and expiration controls for a web-application configuration cache.
  *
  * @author Kimi Liu
  */

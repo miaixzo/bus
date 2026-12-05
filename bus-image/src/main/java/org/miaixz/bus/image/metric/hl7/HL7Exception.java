@@ -25,7 +25,7 @@ import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 
 /**
- * Represents the HL7Exception type.
+ * HL7 processing failure carrying an acknowledgment code and an optional structured ERR segment.
  *
  * @author Kimi Liu
  */

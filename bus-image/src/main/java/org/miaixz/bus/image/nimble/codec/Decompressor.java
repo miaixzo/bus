@@ -43,7 +43,7 @@ import org.miaixz.bus.image.nimble.stream.SegmentedInputImageStream;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the Decompressor type.
+ * Decodes encapsulated DICOM pixel frames and writes native pixel values with the appropriate sample layout.
  *
  * @author Kimi Liu
  */

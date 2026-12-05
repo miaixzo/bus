@@ -41,7 +41,7 @@ import org.miaixz.bus.image.nimble.codec.ImageReaderFactory.ImageReaderParam;
 import org.miaixz.bus.image.nimble.extend.ImageReaderExtension;
 
 /**
- * Represents the LdapImageReaderConfiguration type.
+ * LDAP configuration extension for device-specific image-reader factories and their parameters.
  *
  * @author Kimi Liu
  */

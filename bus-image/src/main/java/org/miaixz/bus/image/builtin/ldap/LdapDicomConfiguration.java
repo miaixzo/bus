@@ -49,7 +49,8 @@ import org.miaixz.bus.image.metric.net.KeycloakClient;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the LdapDicomConfiguration type.
+ * LDAP-backed storage and lookup of DICOM devices, application entities and web applications. Supports configuration
+ * extensions, change tracking and certificate storage.
  *
  * @author Kimi Liu
  */

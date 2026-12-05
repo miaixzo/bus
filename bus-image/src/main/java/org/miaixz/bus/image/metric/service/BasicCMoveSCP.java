@@ -29,7 +29,7 @@ import org.miaixz.bus.image.metric.Commands;
 import org.miaixz.bus.image.metric.pdu.PresentationContext;
 
 /**
- * Represents the BasicCMoveSCP type.
+ * C-MOVE service-provider base that creates a retrieve task for the requested destination and matching instances.
  *
  * @author Kimi Liu
  */

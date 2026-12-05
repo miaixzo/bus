@@ -31,7 +31,7 @@ import org.miaixz.bus.image.nimble.opencv.LookupTableCV;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the ModalityLutModule type.
+ * DICOM modality transformation defined by a lookup-table sequence or rescale slope, intercept and type.
  *
  * @author Kimi Liu
  */

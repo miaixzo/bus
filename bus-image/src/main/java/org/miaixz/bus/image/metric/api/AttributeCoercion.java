@@ -31,7 +31,8 @@ import org.miaixz.bus.image.UID;
 import org.miaixz.bus.image.metric.TransferCapability;
 
 /**
- * Compares related values. Provides DICOM processing details.
+ * Selectable attribute-coercion configuration combining an identifying name, matching conditions and transformation
+ * URI.
  *
  * @author Kimi Liu
  */
@@ -221,7 +222,7 @@ public class AttributeCoercion implements Serializable, Comparable<AttributeCoer
     }
 
     /**
-     * Provides DICOM processing details.
+     * Weighted matching criteria for a coercion rule, including SOP Class, DIMSE operation, transfer role and AE title.
      *
      * @author Kimi Liu
      */

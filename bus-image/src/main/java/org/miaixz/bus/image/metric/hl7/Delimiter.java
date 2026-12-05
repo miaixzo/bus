@@ -20,7 +20,7 @@
 package org.miaixz.bus.image.metric.hl7;
 
 /**
- * Defines the Delimiter values.
+ * HL7 field, component, repetition, escape and subcomponent delimiters and their XML attribute names.
  *
  * @author Kimi Liu
  */

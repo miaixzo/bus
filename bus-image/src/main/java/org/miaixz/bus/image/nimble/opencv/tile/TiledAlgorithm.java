@@ -24,7 +24,9 @@ import org.miaixz.bus.opencv.core.Mat;
 import org.miaixz.bus.opencv.core.Rect;
 
 /**
- * Not an API. This class is under development and can be changed or removed at any moment.
+ * Experimental traversal scaffold for copying padded image tiles into and out of processing buffers. The per-tile
+ * operation is not implemented, so this class does not currently provide a working processing algorithm. This is not a
+ * stable API and may change or be removed.
  *
  * @author Kimi Liu
  */

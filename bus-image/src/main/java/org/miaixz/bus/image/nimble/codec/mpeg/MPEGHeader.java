@@ -25,7 +25,7 @@ import org.miaixz.bus.image.galaxy.data.Attributes;
 import org.miaixz.bus.image.galaxy.data.VR;
 
 /**
- * Represents the MPEGHeader type.
+ * Reads MPEG sequence-header fields and translates dimensions, aspect ratio and timing into DICOM attributes.
  *
  * @author Kimi Liu
  */

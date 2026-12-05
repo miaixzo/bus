@@ -20,7 +20,7 @@
 package org.miaixz.bus.image.metric;
 
 /**
- * Represents the Compatible type.
+ * A pair of local and remote network connections selected for compatible communication.
  *
  * @author Kimi Liu
  */

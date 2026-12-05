@@ -34,7 +34,7 @@ import org.miaixz.bus.image.galaxy.data.Attributes;
 import org.miaixz.bus.image.galaxy.data.Sequence;
 
 /**
- * Represents the ICCProfile type.
+ * Finds embedded ICC profiles and supplies frame-aware color spaces for DICOM images.
  *
  * @author Kimi Liu
  */
@@ -107,7 +107,7 @@ public class ICCProfile {
     }
 
     /**
-     * Defines the Option values.
+     * Color-management modes controlling profile adjustment and conversion to a selected RGB color space.
      *
      * @author Kimi Liu
      */
@@ -254,7 +254,7 @@ public class ICCProfile {
     }
 
     /**
-     * Defines the ColorSpaceFactory contract.
+     * Resolves the applicable color space for a requested image frame.
      *
      * @author Kimi Liu
      */

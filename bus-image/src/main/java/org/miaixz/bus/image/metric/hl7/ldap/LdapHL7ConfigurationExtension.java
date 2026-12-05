@@ -31,7 +31,7 @@ import org.miaixz.bus.image.metric.api.ConfigurationChanges;
 import org.miaixz.bus.image.metric.hl7.net.HL7Application;
 
 /**
- * Represents the LdapHL7ConfigurationExtension type.
+ * Hooks for persisting additional HL7 application attributes and child objects in LDAP.
  *
  * @author Kimi Liu
  */

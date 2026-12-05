@@ -23,7 +23,7 @@ import org.miaixz.bus.image.Builder;
 import org.miaixz.bus.image.UID;
 
 /**
- * Represents the CommonExtended type.
+ * SOP Class common extended negotiation item containing the service class and related general SOP Classes.
  *
  * @author Kimi Liu
  */

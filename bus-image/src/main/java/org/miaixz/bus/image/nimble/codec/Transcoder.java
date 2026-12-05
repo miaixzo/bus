@@ -46,7 +46,7 @@ import org.miaixz.bus.image.nimble.stream.EncapsulatedPixelDataImageInputStream;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the Transcoder type.
+ * Streams DICOM datasets through transfer-syntax conversion, including pixel/waveform codecs and bulk-data handling.
  *
  * @author Kimi Liu
  */
@@ -1631,7 +1631,7 @@ public class Transcoder implements Closeable {
     }
 
     /**
-     * Defines the Handler contract.
+     * Creates the destination output stream after a transcoder has obtained the dataset being written.
      *
      * @author Kimi Liu
      */

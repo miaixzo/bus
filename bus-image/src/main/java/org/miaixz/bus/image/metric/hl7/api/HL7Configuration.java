@@ -24,7 +24,7 @@ import org.miaixz.bus.image.metric.hl7.net.HL7Application;
 import org.miaixz.bus.image.metric.hl7.net.HL7ApplicationInfo;
 
 /**
- * Defines the HL7Configuration contract.
+ * Registration, lookup and discovery contract for configured HL7 applications.
  *
  * @author Kimi Liu
  */

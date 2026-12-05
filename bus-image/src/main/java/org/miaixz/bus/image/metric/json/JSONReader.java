@@ -40,7 +40,7 @@ import org.miaixz.bus.image.galaxy.data.PersonName.Group;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the JSONReader type.
+ * Streaming reader for DICOM JSON datasets, bulk-data references and configuration values.
  *
  * @author Kimi Liu
  */
@@ -736,7 +736,7 @@ public class JSONReader {
     }
 
     /**
-     * Defines the Callback contract.
+     * Receives a parsed DICOM dataset and its associated file metadata from a JSON stream.
      *
      * @author Kimi Liu
      */
@@ -753,7 +753,7 @@ public class JSONReader {
     }
 
     /**
-     * Represents the Element type.
+     * Temporary parsed JSON attribute content used to construct scalar, sequence, fragment or bulk-data values.
      *
      * @author Kimi Liu
      */

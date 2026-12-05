@@ -31,7 +31,7 @@ import org.miaixz.bus.image.nimble.codec.ImageDescriptor;
 import org.miaixz.bus.image.nimble.codec.TransferSyntaxType;
 
 /**
- * Represents the EncapsulatedPixelDataImageInputStream type.
+ * Reads encapsulated DICOM pixel fragments as frame-oriented input using offset-table and transfer-syntax information.
  *
  * @author Kimi Liu
  */

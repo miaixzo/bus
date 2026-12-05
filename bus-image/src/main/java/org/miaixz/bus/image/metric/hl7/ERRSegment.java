@@ -24,7 +24,7 @@ import java.io.Serial;
 import org.miaixz.bus.core.lang.Symbol;
 
 /**
- * Represents the ERRSegment type.
+ * HL7 ERR segment containing error locations, standardized error codes and diagnostic information.
  *
  * @author Kimi Liu
  */
