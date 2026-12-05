@@ -1,6 +1,18 @@
 {
   "reflection": [
     {
+      "type": "java.lang.Exception",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.opencv.core.Algorithm",
       "methods": [
         {
@@ -27567,6 +27579,315 @@
       ],
       "fields": [],
       "jniAccessible": true
+    },
+    {
+      "type": "org.miaixz.bus.opencv.waveform.NativeWaveformReader",
+      "fields": [
+        {
+          "name": "byteOrder"
+        },
+        {
+          "name": "channels"
+        },
+        {
+          "name": "closed"
+        },
+        {
+          "name": "frameBytes"
+        },
+        {
+          "name": "interpretation"
+        },
+        {
+          "name": "length"
+        },
+        {
+          "name": "samplingFrequency"
+        },
+        {
+          "name": "source"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.waveform.NativeWaveformReader$ByteSource",
+            "int",
+            "org.miaixz.bus.opencv.waveform.WaveformSampleInterpretation",
+            "boolean",
+            "double"
+          ]
+        },
+        {
+          "name": "channels",
+          "parameterTypes": []
+        },
+        {
+          "name": "close",
+          "parameterTypes": []
+        },
+        {
+          "name": "interpretation",
+          "parameterTypes": []
+        },
+        {
+          "name": "length",
+          "parameterTypes": []
+        },
+        {
+          "name": "ofFile",
+          "parameterTypes": [
+            "java.nio.file.Path",
+            "long",
+            "long",
+            "int",
+            "org.miaixz.bus.opencv.waveform.WaveformSampleInterpretation",
+            "boolean",
+            "double"
+          ]
+        },
+        {
+          "name": "ofMemory",
+          "parameterTypes": [
+            "java.nio.ByteBuffer",
+            "int",
+            "org.miaixz.bus.opencv.waveform.WaveformSampleInterpretation",
+            "boolean",
+            "double"
+          ]
+        },
+        {
+          "name": "preferredWindow",
+          "parameterTypes": []
+        },
+        {
+          "name": "read",
+          "parameterTypes": [
+            "long",
+            "int"
+          ]
+        },
+        {
+          "name": "samplingFrequency",
+          "parameterTypes": []
+        },
+        {
+          "name": "type",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.opencv.waveform.NativeWaveformReader$1",
+      "fields": [],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.nio.ByteBuffer"
+          ]
+        },
+        {
+          "name": "close",
+          "parameterTypes": []
+        },
+        {
+          "name": "size",
+          "parameterTypes": []
+        },
+        {
+          "name": "slice",
+          "parameterTypes": [
+            "long",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.opencv.waveform.NativeWaveformReader$ByteSource",
+      "fields": [],
+      "methods": [
+        {
+          "name": "close",
+          "parameterTypes": []
+        },
+        {
+          "name": "size",
+          "parameterTypes": []
+        },
+        {
+          "name": "slice",
+          "parameterTypes": [
+            "long",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.opencv.waveform.NativeWaveformReader$FileByteSource",
+      "fields": [
+        {
+          "name": "channel"
+        },
+        {
+          "name": "file"
+        },
+        {
+          "name": "length"
+        },
+        {
+          "name": "offset"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.nio.file.Path",
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "close",
+          "parameterTypes": []
+        },
+        {
+          "name": "size",
+          "parameterTypes": []
+        },
+        {
+          "name": "slice",
+          "parameterTypes": [
+            "long",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.opencv.waveform.WaveformReader",
+      "fields": [],
+      "methods": [
+        {
+          "name": "channels",
+          "parameterTypes": []
+        },
+        {
+          "name": "close",
+          "parameterTypes": []
+        },
+        {
+          "name": "length",
+          "parameterTypes": []
+        },
+        {
+          "name": "preferredWindow",
+          "parameterTypes": []
+        },
+        {
+          "name": "read",
+          "parameterTypes": [
+            "long",
+            "int"
+          ]
+        },
+        {
+          "name": "readChannel",
+          "parameterTypes": [
+            "long",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "samplingFrequency",
+          "parameterTypes": []
+        },
+        {
+          "name": "type",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.opencv.waveform.WaveformSampleInterpretation",
+      "fields": [
+        {
+          "name": "SB"
+        },
+        {
+          "name": "SL"
+        },
+        {
+          "name": "SS"
+        },
+        {
+          "name": "UB"
+        },
+        {
+          "name": "UL"
+        },
+        {
+          "name": "US"
+        },
+        {
+          "name": "bitsAllocated"
+        },
+        {
+          "name": "cvType"
+        },
+        {
+          "name": "signed"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int",
+            "int",
+            "boolean",
+            "int"
+          ]
+        },
+        {
+          "name": "bitsAllocated",
+          "parameterTypes": []
+        },
+        {
+          "name": "bytesPerSample",
+          "parameterTypes": []
+        },
+        {
+          "name": "cvType",
+          "parameterTypes": []
+        },
+        {
+          "name": "fromDicom",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "isSigned",
+          "parameterTypes": []
+        },
+        {
+          "name": "valueOf",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "values",
+          "parameterTypes": []
+        }
+      ]
     }
   ],
   "resources": [

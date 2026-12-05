@@ -40,5 +40,6 @@ module bus.opencv {
     exports org.miaixz.bus.opencv.imgproc;
     exports org.miaixz.bus.opencv.osgi;
     exports org.miaixz.bus.opencv.utils;
+    exports org.miaixz.bus.opencv.waveform;
 
 }
