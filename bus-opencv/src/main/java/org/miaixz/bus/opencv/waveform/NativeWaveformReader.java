@@ -44,50 +44,36 @@ import org.miaixz.bus.opencv.core.Mat;
 public final class NativeWaveformReader implements WaveformReader {
 
     /**
-     * Byte-addressable storage backing an uncompressed waveform recording.
-     *
-     * @author Kimi Liu
+     * Memory view or owned file channel supplying interleaved sample bytes.
      */
-    private interface ByteSource extends AutoCloseable {
-
-        /**
-         * Returns a view of the requested region relative to this source.
-         *
-         * @param offset zero-based byte offset within the source
-         * @param length number of bytes in the view
-         * @return a buffer positioned at the start of the requested region
-         * @throws UncheckedIOException if a file-backed region cannot be mapped
-         */
-        ByteBuffer slice(long offset, int length);
-
-        /**
-         * Returns the size of the region exposed by this source.
-         *
-         * @return the number of available bytes
-         */
-        long size();
-
-        /** Releases any resources owned by this byte source. */
-        @Override
-        void close();
-
-    }
-
-    /** Memory view or owned file channel supplying interleaved sample bytes. */
     private final ByteSource source;
-    /** Number of scalar sample values stored at each sampling instant. */
+    /**
+     * Number of scalar sample values stored at each sampling instant.
+     */
     private final int channels;
-    /** Integer representation used to decode each channel's sample value. */
+    /**
+     * Integer representation used to decode each channel's sample value.
+     */
     private final WaveformSampleInterpretation interpretation;
-    /** Byte order of multibyte integer sample values in the source. */
+    /**
+     * Byte order of multibyte integer sample values in the source.
+     */
     private final ByteOrder byteOrder;
-    /** Sampling instants per second; negative constructor inputs are clamped to zero. */
+    /**
+     * Sampling instants per second; negative constructor inputs are clamped to zero.
+     */
     private final double samplingFrequency;
-    /** Number of complete multichannel sample frames in the source region. */
+    /**
+     * Number of complete multichannel sample frames in the source region.
+     */
     private final long length;
-    /** Number of bytes occupied by all channels at one sampling instant. */
+    /**
+     * Number of bytes occupied by all channels at one sampling instant.
+     */
     private final int frameBytes;
-    /** Whether source cleanup has been requested and subsequent reads must be rejected. */
+    /**
+     * Whether source cleanup has been requested and subsequent reads must be rejected.
+     */
     private boolean closed;
 
     /**
@@ -162,7 +148,9 @@ public final class NativeWaveformReader implements WaveformReader {
                 return view.remaining();
             }
 
-            /** Leaves the caller-owned buffer and its storage unchanged. */
+            /**
+             * Leaves the caller-owned buffer and its storage unchanged.
+             */
             @Override
             public void close() {
 
@@ -212,19 +200,59 @@ public final class NativeWaveformReader implements WaveformReader {
     }
 
     /**
+     * Byte-addressable storage backing an uncompressed waveform recording.
+     *
+     * @author Kimi Liu
+     */
+    private interface ByteSource extends AutoCloseable {
+
+        /**
+         * Returns a view of the requested region relative to this source.
+         *
+         * @param offset zero-based byte offset within the source
+         * @param length number of bytes in the view
+         * @return a buffer positioned at the start of the requested region
+         * @throws UncheckedIOException if a file-backed region cannot be mapped
+         */
+        ByteBuffer slice(long offset, int length);
+
+        /**
+         * Returns the size of the region exposed by this source.
+         *
+         * @return the number of available bytes
+         */
+        long size();
+
+        /**
+         * Releases any resources owned by this byte source.
+         */
+        @Override
+        void close();
+
+    }
+
+    /**
      * Read-only file channel restricted to a validated waveform region.
      *
      * @author Kimi Liu
      */
     private static final class FileByteSource implements ByteSource {
 
-        /** Source path included in file-access error messages. */
+        /**
+         * Source path included in file-access error messages.
+         */
         private final Path file;
-        /** Absolute file offset at which the exposed waveform region begins. */
+        /**
+         * Absolute file offset at which the exposed waveform region begins.
+         */
         private final long offset;
-        /** Number of bytes in the validated waveform region. */
+        /**
+         * Number of bytes in the validated waveform region.
+         */
         private final long length;
-        /** Read-only channel owned and closed by this source. */
+        /**
+         * Read-only channel owned and closed by this source.
+         */
         private final FileChannel channel;
 
         /**

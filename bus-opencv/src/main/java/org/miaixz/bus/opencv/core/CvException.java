@@ -31,7 +31,6 @@ import org.miaixz.bus.core.lang.Symbol;
  */
 public class CvException extends RuntimeException {
 
-    /** Serialization version identifying this exception's persisted form. */
     private static final long serialVersionUID = 2538650000001L;
 
     /**

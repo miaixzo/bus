@@ -32,29 +32,47 @@ import org.miaixz.bus.opencv.core.CvType;
  */
 public enum WaveformSampleInterpretation {
 
-    /** Signed 8-bit integer samples. */
+    /**
+     * Signed 8-bit integer samples.
+     */
     SB(8, true, CvType.CV_8S),
 
-    /** Unsigned 8-bit integer samples. */
+    /**
+     * Unsigned 8-bit integer samples.
+     */
     UB(8, false, CvType.CV_8U),
 
-    /** Signed 16-bit integer samples. */
+    /**
+     * Signed 16-bit integer samples.
+     */
     SS(16, true, CvType.CV_16S),
 
-    /** Unsigned 16-bit integer samples. */
+    /**
+     * Unsigned 16-bit integer samples.
+     */
     US(16, false, CvType.CV_16U),
 
-    /** Signed 32-bit integer samples. */
+    /**
+     * Signed 32-bit integer samples.
+     */
     SL(32, true, CvType.CV_32S),
 
-    /** Unsigned 32-bit integer samples retained as raw bits in a signed 32-bit matrix. */
+    /**
+     * Unsigned 32-bit integer samples retained as raw bits in a signed 32-bit matrix.
+     */
     UL(32, false, CvType.CV_32S);
 
-    /** Number of allocated bits in one channel's sample value. */
+    /**
+     * Number of allocated bits in one channel's sample value.
+     */
     private final int bitsAllocated;
-    /** Whether sample values use a signed integer representation. */
+    /**
+     * Whether sample values use a signed integer representation.
+     */
     private final boolean signed;
-    /** Single-channel OpenCV type used to retain the sample bits. */
+    /**
+     * Single-channel OpenCV type used to retain the sample bits.
+     */
     private final int cvType;
 
     /**
