@@ -61,6 +61,11 @@ import org.miaixz.bus.logger.Logger;
 public class StoreSCP {
 
     /**
+     * The numeric UID syntax permitted in received instance filenames.
+     */
+    private static final Pattern UID_PATTERN = Pattern.compile("^[0-2]((\\.0)|(\\.[1-9][0-9]*))*$");
+
+    /**
      * The main device for this SCP.
      */
     public final Device device = new Device("storescp");
@@ -120,9 +125,9 @@ public class StoreSCP {
                 rsp.setInt(Tag.Status, VR.US, status);
 
                 String cuid = rq.getString(Tag.AffectedSOPClassUID);
-                String iuid = rq.getString(Tag.AffectedSOPInstanceUID);
+                String iuid = validateUID(rq.getString(Tag.AffectedSOPInstanceUID));
                 String tsuid = pc.getTransferSyntax();
-                File file = new File(storageDir, File.separator + iuid);
+                File file = new File(storageDir, iuid);
                 try {
                     Attributes fmi = as.createFileMetaInformation(iuid, cuid, tsuid);
                     storeTo(as, fmi, data, file);
@@ -162,6 +167,19 @@ public class StoreSCP {
         }
 
     };
+
+    /**
+     * Validates an affected instance UID before it can be used as a storage path.
+     *
+     * @param iuid the received instance UID
+     * @return the validated UID
+     * @throws ImageServiceException if the UID is missing or invalid
+     */
+    private static String validateUID(String iuid) throws ImageServiceException {
+        if (iuid == null || !UID_PATTERN.matcher(iuid).matches())
+            throw new ImageServiceException(Status.ProcessingFailure, "Invalid Affected SOP Instance UID: " + iuid);
+        return iuid;
+    }
 
     /**
      * A handler for post-processing of received files.

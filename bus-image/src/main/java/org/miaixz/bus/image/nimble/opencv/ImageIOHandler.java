@@ -89,7 +89,8 @@ public class ImageIOHandler {
     }
 
     /**
-     * Reads an image from file with exception propagation.
+     * Reads an image from file with exception propagation, preserving its channel count and sample depth rather than
+     * using the native decoder's default color conversion.
      *
      * @param path the image file path to read
      * @param tags optional metadata tag list
@@ -101,14 +102,20 @@ public class ImageIOHandler {
         validateReadablePath(path);
 
         if (tags == null) {
-            return handleImageConversion(path, Imgcodecs.imread(path.toAbsolutePath().toString()));
+            return handleImageConversion(
+                    path,
+                    Imgcodecs.imread(path.toAbsolutePath().toString(), Imgcodecs.IMREAD_UNCHANGED));
         }
         MatOfInt metadataTypes = new MatOfInt();
         List<Mat> metadataList = new ArrayList<>();
         try {
             var image = handleImageConversion(
                     path,
-                    Imgcodecs.imreadWithMetadata(path.toAbsolutePath().toString(), metadataTypes, metadataList));
+                    Imgcodecs.imreadWithMetadata(
+                            path.toAbsolutePath().toString(),
+                            metadataTypes,
+                            metadataList,
+                            Imgcodecs.IMREAD_UNCHANGED));
             try {
                 List<String> exifTags = MetadataParser.parseExifParseMetadata(metadataList, metadataTypes);
                 tags.clear();
@@ -337,15 +344,19 @@ public class ImageIOHandler {
     }
 
     /**
-     * Executes the convert for png if needed operation.
+     * Selects a PNG-compatible matrix depth, preserving unsigned byte and unsigned short inputs and converting boolean
+     * samples to eight-bit zero and one values.
      *
      * @param source the source.
-     * @return the operation result.
+     * @return the source or a converted matrix that the caller must release when distinct from the source
      */
     private static Mat convertForPngIfNeeded(Mat source) {
         var depth = CvType.depth(source.type());
         if (depth == CvType.CV_8U || depth == CvType.CV_16U) {
             return source;
+        }
+        if (depth == CvType.CV_Bool) {
+            return ImageConversion.boolToByteDepth(source);
         }
         var dstImg = new Mat();
         source.convertTo(dstImg, CvType.CV_16UC(source.channels()));

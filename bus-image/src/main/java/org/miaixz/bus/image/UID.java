@@ -2229,7 +2229,15 @@ public enum UID {
     /**
      * Private PMOD Multi-frame Image Storage.
      */
-    PrivatePMODMultiFrameImageStorage("2.16.840.1.114033.5.1.4.1.1.130", "Private PMOD Multi-frame Image Storage");
+    PrivatePMODMultiFrameImageStorage("2.16.840.1.114033.5.1.4.1.1.130", "Private PMOD Multi-frame Image Storage"),
+    /**
+     * Draft T.261 lossless waveform transfer syntax; the upstream UID is not yet assigned.
+     */
+    T261Lossless("UID_TS1_lossless", "T.261 Transfer Syntax for Lossless Waveform Compression"),
+    /**
+     * Draft T.261 lossy waveform transfer syntax; the upstream UID is not yet assigned.
+     */
+    T261Lossy("UID_TS2_lossy", "T.261 Transfer Syntax for Lossy Waveform Compression");
 
     /**
      * Regular expression pattern for validating UID format.

@@ -1961,6 +1961,11 @@ public class Builder {
                 type = MediaType.VIDEO_MP4_TYPE;
                 break;
 
+            case UID.T261Lossless:
+            case UID.T261Lossy:
+                type = new MediaType("application", "mp4");
+                break;
+
             default:
                 throw new IllegalArgumentException("ts: " + ts);
         }
@@ -2013,6 +2018,11 @@ public class Builder {
                     case "quicktime":
                         return UID.MPEG4HP41.uid;
                 }
+                break;
+
+            case "application":
+                if ("mp4".equals(subtype))
+                    return UID.T261Lossless.uid;
         }
         return UID.ExplicitVRLittleEndian.uid;
     }

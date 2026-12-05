@@ -84,6 +84,10 @@ public enum TransferSyntaxType {
      */
     DEFLATED(false, false, true, 16, 0),
     /**
+     * T.261 encapsulates waveform data rather than pixel data and supports up to 24 stored bits.
+     */
+    T261(false, false, true, 24, 0, true),
+    /**
      * Constant for the unknown value.
      */
     UNKNOWN(false, false, true, 16, 0);
@@ -114,6 +118,11 @@ public enum TransferSyntaxType {
     private final int planarConfiguration;
 
     /**
+     * Whether waveform data is encapsulated.
+     */
+    private final boolean waveformDataEncapsulated;
+
+    /**
      * Creates a new instance.
      *
      * @param pixeldataEncapsulated      the pixeldata encapsulated.
@@ -124,11 +133,28 @@ public enum TransferSyntaxType {
      */
     TransferSyntaxType(boolean pixeldataEncapsulated, boolean frameSpanMultipleFragments, boolean encodeSigned,
             int maxBitsStored, int planarConfiguration) {
+        this(pixeldataEncapsulated, frameSpanMultipleFragments, encodeSigned, maxBitsStored, planarConfiguration,
+                false);
+    }
+
+    /**
+     * Creates a transfer syntax with an explicit waveform encapsulation flag.
+     *
+     * @param pixeldataEncapsulated      whether pixel data is encapsulated
+     * @param frameSpanMultipleFragments whether frames may span fragments
+     * @param encodeSigned               whether signed samples can be encoded
+     * @param maxBitsStored              the maximum stored bits
+     * @param planarConfiguration        the planar configuration
+     * @param waveformDataEncapsulated   whether waveform data is encapsulated
+     */
+    TransferSyntaxType(boolean pixeldataEncapsulated, boolean frameSpanMultipleFragments, boolean encodeSigned,
+            int maxBitsStored, int planarConfiguration, boolean waveformDataEncapsulated) {
         this.pixeldataEncapsulated = pixeldataEncapsulated;
         this.frameSpanMultipleFragments = frameSpanMultipleFragments;
         this.encodeSigned = encodeSigned;
         this.maxBitsStored = maxBitsStored;
         this.planarConfiguration = planarConfiguration;
+        this.waveformDataEncapsulated = waveformDataEncapsulated;
     }
 
     /**
@@ -208,6 +234,10 @@ public enum TransferSyntaxType {
             case UID.RLELossless:
                 return RLE;
 
+            case UID.T261Lossless:
+            case UID.T261Lossy:
+                return T261;
+
             default:
                 return UNKNOWN;
         }
@@ -247,6 +277,7 @@ public enum TransferSyntaxType {
             case UID.MPEG4HP42STEREOF:
             case UID.HEVCMP51:
             case UID.HEVCM10P51:
+            case UID.T261Lossy:
                 return true;
 
             default:
@@ -286,6 +317,15 @@ public enum TransferSyntaxType {
      */
     public boolean isPixeldataEncapsulated() {
         return pixeldataEncapsulated;
+    }
+
+    /**
+     * Determines whether this transfer syntax encapsulates waveform data.
+     *
+     * @return true if waveform data is encapsulated
+     */
+    public boolean isWaveformDataEncapsulated() {
+        return waveformDataEncapsulated;
     }
 
     /**

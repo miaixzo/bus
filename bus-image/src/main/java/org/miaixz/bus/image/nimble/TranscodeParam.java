@@ -27,6 +27,8 @@ import java.util.OptionalInt;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.image.Builder;
 import org.miaixz.bus.image.nimble.opencv.op.MaskArea;
+import org.miaixz.bus.image.nimble.opencv.waveform.T261Parameters.SignalType;
+import org.miaixz.bus.image.nimble.opencv.waveform.T261TransferSyntax;
 
 /**
  * Represents the TranscodeParam type.
@@ -76,6 +78,26 @@ public class TranscodeParam {
     private Boolean preserveRawImage;
 
     /**
+     * Quantization step used for lossy waveform output.
+     */
+    private double waveformStepSize;
+
+    /**
+     * Signal prediction preset used by the waveform encoder.
+     */
+    private SignalType waveformSignalType = SignalType.ECG;
+
+    /**
+     * Sample rows per waveform frame sequence, or zero for the codec default.
+     */
+    private int waveformIntraPeriod;
+
+    /**
+     * T.261 waveform profile level, or zero for the codec default.
+     */
+    private int waveformProfileLevel;
+
+    /**
      * Creates a new instance.
      *
      * @param format the format.
@@ -116,7 +138,7 @@ public class TranscodeParam {
         this.readParam = readParam == null ? new ImageReadParam() : readParam;
         this.outputTsuid = dstTsuid;
         this.maskMap = new HashMap<>();
-        if (ImageOutputData.isNativeSyntax(dstTsuid)) {
+        if (ImageOutputData.isNativeSyntax(dstTsuid) || T261TransferSyntax.isT261(dstTsuid)) {
             this.writeJpegParam = null;
         } else {
             this.writeJpegParam = JpegWriteParam.buildDicomImageWriteParam(dstTsuid);
@@ -166,6 +188,78 @@ public class TranscodeParam {
      */
     public String getOutputTsuid() {
         return outputTsuid;
+    }
+
+    /**
+     * Returns the configured lossy waveform quantization step.
+     *
+     * @return lossy quantization step, or zero when unspecified
+     */
+    public double getWaveformStepSize() {
+        return waveformStepSize;
+    }
+
+    /**
+     * Selects the quantization step used for lossy waveform output.
+     *
+     * @param stepSize lossy quantization step; values above 1.0 enable lossy coding
+     */
+    public void setWaveformStepSize(double stepSize) {
+        waveformStepSize = stepSize;
+    }
+
+    /**
+     * Returns the configured waveform signal prediction preset.
+     *
+     * @return waveform signal prediction preset
+     */
+    public SignalType getWaveformSignalType() {
+        return waveformSignalType;
+    }
+
+    /**
+     * Selects the waveform signal prediction preset.
+     *
+     * @param signalType signal prediction preset for the waveform encoder
+     */
+    public void setWaveformSignalType(SignalType signalType) {
+        waveformSignalType = signalType;
+    }
+
+    /**
+     * Returns the configured sample rows per waveform frame sequence.
+     *
+     * @return frame sequence length, or zero for the codec default
+     */
+    public int getWaveformIntraPeriod() {
+        return waveformIntraPeriod;
+    }
+
+    /**
+     * Selects sample rows per waveform frame sequence, or zero for the codec default.
+     *
+     * @param intraPeriod sample rows per frame sequence, or zero for the codec default
+     */
+    public void setWaveformIntraPeriod(int intraPeriod) {
+        waveformIntraPeriod = intraPeriod;
+    }
+
+    /**
+     * Returns the configured waveform profile level.
+     *
+     * @return profile level, or zero for the codec default
+     */
+    public int getWaveformProfileLevel() {
+        return waveformProfileLevel;
+    }
+
+    /**
+     * Selects the T.261 waveform profile level, or zero for the codec default.
+     *
+     * @param profileLevel T.261 profile level from 0 through 11
+     */
+    public void setWaveformProfileLevel(int profileLevel) {
+        waveformProfileLevel = profileLevel;
     }
 
     /**

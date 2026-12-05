@@ -1857,6 +1857,11 @@ public class Tag {
     public static final int PatientSex = 1048640;
 
     /**
+     * (0010,0047) UR Sex Parameters for Clinical Use Category Reference, VM 1.
+     */
+    public static final int SexParametersForClinicalUseCategoryReference = 1048647;
+
+    /**
      * (0010,0050) SQ Patient's Insurance Plan Code Sequence
      */
     public static final int PatientInsurancePlanCodeSequence = 1048656;
@@ -3167,6 +3172,11 @@ public class Tag {
     public static final int ImageQualityIndicatorSize = 1327266;
 
     /**
+     * (0014,4106) SQ Wave Dimension Values Sequence, VM 1.
+     */
+    public static final int WaveDimensionValuesSequence = 1327366;
+
+    /**
      * DICOM Tag for LINACEnergy.
      */
     public static final int LINACEnergy = 1331202;
@@ -3335,6 +3345,11 @@ public class Tag {
      * DICOM Tag for RadiusAlongWedge.
      */
     public static final int RadiusAlongWedge = 1331487;
+
+    /**
+     * (0014,6025) ST Data Streaming Protocol, VM 1.
+     */
+    public static final int DataStreamingProtocol = 1335333;
 
     /**
      * DICOM Tag for WhitePoint.
@@ -8760,6 +8775,11 @@ public class Tag {
      * The functional group pointer value.
      */
     public static final int FunctionalGroupPointer = 2134375;
+
+    /**
+     * (0020,9168) UL Total Number of Frames in Concatenation.
+     */
+    public static final int TotalNumberOfFramesInConcatenation = 2134376;
 
     /**
      * The unassigned shared converted attributes sequence value.

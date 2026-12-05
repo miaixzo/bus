@@ -34,12 +34,15 @@ import org.miaixz.bus.image.Builder;
 import org.miaixz.bus.image.Tag;
 import org.miaixz.bus.image.galaxy.SupplierEx;
 import org.miaixz.bus.image.galaxy.data.Attributes;
+import org.miaixz.bus.image.galaxy.io.ImageInputStream;
 import org.miaixz.bus.image.galaxy.io.ImageOutputStream;
 import org.miaixz.bus.image.metric.Editable;
 import org.miaixz.bus.image.nimble.opencv.ImageCV;
 import org.miaixz.bus.image.nimble.opencv.ImageIOHandler;
 import org.miaixz.bus.image.nimble.opencv.PlanarImage;
 import org.miaixz.bus.image.nimble.opencv.op.MaskArea;
+import org.miaixz.bus.image.nimble.opencv.waveform.T261TransferSyntax;
+import org.miaixz.bus.image.nimble.opencv.waveform.WaveformTranscoder;
 import org.miaixz.bus.image.nimble.stream.ImageDescriptor;
 import org.miaixz.bus.image.nimble.stream.ImageFileInputStream;
 import org.miaixz.bus.logger.Logger;
@@ -132,7 +135,7 @@ public class Transcoder {
     }
 
     /**
-     * Convert a DICOM image to another DICOM image with a specific transfer syntax
+     * Converts a DICOM image or waveform file to the requested transfer syntax.
      *
      * @param srcPath the path to a single source DICOM file; it must exist and be a regular file, not a directory
      * @param dstPath the path of the destination image or the path of a directory in which the source image filename
@@ -156,7 +159,8 @@ public class Transcoder {
     }
 
     /**
-     * Convert a DICOM image to another DICOM image with a specific transfer syntax
+     * Converts a DICOM image or waveform dataset to the requested transfer syntax. Waveform-only datasets use the
+     * waveform pipeline even when both transfer syntaxes are native; their sample data does not require Pixel Data.
      *
      * @param srcPath      the path to a single source DICOM file; it must exist and be a regular file, not a directory
      * @param outputStream the output stream where the transcoded data will be written
@@ -164,6 +168,28 @@ public class Transcoder {
      * @throws IOException if an I/O error occurs
      */
     public static void dcm2dcm(Path srcPath, OutputStream outputStream, TranscodeParam params) throws IOException {
+        String sourceSyntax;
+        boolean waveformOnly;
+        try (ImageInputStream input = new ImageInputStream(srcPath.toFile())) {
+            input.setIncludeBulkData(ImageInputStream.IncludeBulkData.NO);
+            input.readFileMetaInformation();
+            sourceSyntax = input.getTransferSyntax();
+            Attributes header = input.readDatasetUntilPixelData();
+            waveformOnly = header.contains(Tag.WaveformSequence) && input.tag() != Tag.PixelData;
+        }
+        if (waveformOnly || T261TransferSyntax.isT261(sourceSyntax)
+                || T261TransferSyntax.isT261(params.getOutputTsuid())) {
+            try (WaveformTranscoder transcoder = new WaveformTranscoder(srcPath.toFile())) {
+                transcoder.setDestinationTransferSyntax(params.getOutputTsuid());
+                transcoder.setStepSize(params.getWaveformStepSize());
+                transcoder.setSignalType(params.getWaveformSignalType());
+                transcoder.setIntraPeriod(params.getWaveformIntraPeriod());
+                transcoder.setProfileLevel(params.getWaveformProfileLevel());
+                transcoder.setCloseOutputStream(false);
+                transcoder.transcode(outputStream);
+            }
+            return;
+        }
         ImageReader reader = new ImageReader(IMAGE_READER_SPI);
         reader.setInput(new ImageFileInputStream(srcPath), false, false);
 

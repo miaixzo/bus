@@ -554,7 +554,8 @@ public class StoreSCU implements AutoCloseable {
     }
 
     /**
-     * Sends a single DICOM object.
+     * Sends a single DICOM object. Unmodified binary datasets are streamed after skipping the complete configured File
+     * Meta Information offset, including any additional skips required by the input stream.
      *
      * @param f         The file to send.
      * @param fmiEndPos The position in the file where the File Meta Information ends.
@@ -582,7 +583,7 @@ public class StoreSCU implements AutoCloseable {
         }
         if (noChange) {
             try (InputStream in = new FileInputStream(f)) {
-                in.skip(fmiEndPos);
+                in.skipNBytes(fmiEndPos);
                 dataWriter = new InputStreamDataWriter(in);
                 as.cstore(
                         cuid,

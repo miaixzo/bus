@@ -126,7 +126,7 @@ public class ImageConversion {
      */
     public static int convertToDataType(int cvType) {
         return switch (CvType.depth(cvType)) {
-            case CvType.CV_8U, CvType.CV_8S -> DataBuffer.TYPE_BYTE;
+            case CvType.CV_8U, CvType.CV_8S, CvType.CV_Bool -> DataBuffer.TYPE_BYTE;
             case CvType.CV_16U -> DataBuffer.TYPE_USHORT;
             case CvType.CV_16S -> DataBuffer.TYPE_SHORT;
             case CvType.CV_32S -> DataBuffer.TYPE_INT;
@@ -134,6 +134,28 @@ public class ImageConversion {
             case CvType.CV_64F -> DataBuffer.TYPE_DOUBLE;
             default -> throw new UnsupportedOperationException("Unsupported CvType value: " + cvType);
         };
+    }
+
+    /**
+     * Copies a boolean matrix to unsigned byte depth so its zero and one samples can be read through the Java bindings.
+     * Other depths and null are returned unchanged. The caller owns and must release the result only when it differs
+     * from the input; the input is never modified or released.
+     *
+     * @param matrix source matrix, or null
+     * @return an unsigned byte copy for boolean depth, otherwise the supplied matrix
+     */
+    public static Mat boolToByteDepth(Mat matrix) {
+        if (matrix == null || CvType.depth(matrix.type()) != CvType.CV_Bool) {
+            return matrix;
+        }
+        Mat converted = new Mat();
+        try {
+            matrix.convertTo(converted, CvType.CV_8UC(matrix.channels()));
+            return converted;
+        } catch (RuntimeException | Error failure) {
+            converted.release();
+            throw failure;
+        }
     }
 
     /**
@@ -333,7 +355,14 @@ public class ImageConversion {
     private static void populateRasterFromMat(Mat matrix, WritableRaster raster) {
         DataBuffer buf = raster.getDataBuffer();
         if (buf instanceof DataBufferByte buffer) {
-            matrix.get(0, 0, buffer.getData());
+            Mat bytes = boolToByteDepth(matrix);
+            try {
+                bytes.get(0, 0, buffer.getData());
+            } finally {
+                if (bytes != matrix) {
+                    bytes.release();
+                }
+            }
         } else if (buf instanceof DataBufferUShort buffer) {
             matrix.get(0, 0, buffer.getData());
         } else if (buf instanceof DataBufferShort buffer) {

@@ -492,6 +492,7 @@ public class StandardElementDictionary extends ElementDictionary {
                 case 1327239:
                 case 1327249:
                 case 1327258:
+                case 1327366:
                 case 1572882:
                 case 1572884:
                 case 1572902:
@@ -1706,6 +1707,7 @@ public class StandardElementDictionary extends ElementDictionary {
                 case 2134103:
                 case 2134312:
                 case 2134359:
+                case 2134376:
                 case 2134568:
                 case 2233648:
                 case 2233922:
@@ -3934,6 +3936,7 @@ public class StandardElementDictionary extends ElementDictionary {
                 case 525321:
                 case 525323:
                 case 528784:
+                case 1048647:
                 case 2654176:
                 case 4210803:
                 case 4251664:
@@ -4469,6 +4472,7 @@ public class StandardElementDictionary extends ElementDictionary {
                 case 1327196:
                 case 1327218:
                 case 1327259:
+                case 1335333:
                 case 1572922:
                 case 1609856:
                 case 1610117:

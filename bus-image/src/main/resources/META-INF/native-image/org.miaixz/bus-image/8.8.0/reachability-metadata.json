@@ -87,12 +87,29 @@
       "jniAccessible": true
     },
     {
+      "type": "java.lang.Boolean",
+      "serializable": true
+    },
+    {
       "type": "java.lang.Double",
+      "serializable": true
+    },
+    {
+      "type": "java.lang.Integer",
       "serializable": true
     },
     {
       "type": "java.lang.Number",
       "serializable": true
+    },
+    {
+      "type": "java.lang.Object",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
     },
     {
       "type": "java.lang.String",
@@ -6460,6 +6477,9 @@
           "name": "PatientSex"
         },
         {
+          "name": "SexParametersForClinicalUseCategoryReference"
+        },
+        {
           "name": "PatientInsurancePlanCodeSequence"
         },
         {
@@ -7246,6 +7266,9 @@
           "name": "ImageQualityIndicatorSize"
         },
         {
+          "name": "WaveDimensionValuesSequence"
+        },
+        {
           "name": "LINACEnergy"
         },
         {
@@ -7346,6 +7369,9 @@
         },
         {
           "name": "RadiusAlongWedge"
+        },
+        {
+          "name": "DataStreamingProtocol"
         },
         {
           "name": "WhitePoint"
@@ -10601,6 +10627,9 @@
         },
         {
           "name": "FunctionalGroupPointer"
+        },
+        {
+          "name": "TotalNumberOfFramesInConcatenation"
         },
         {
           "name": "UnassignedSharedConvertedAttributesSequence"
@@ -22417,6 +22446,12 @@
         },
         {
           "name": "SurfaceSegmentationStorage"
+        },
+        {
+          "name": "T261Lossless"
+        },
+        {
+          "name": "T261Lossy"
         },
         {
           "name": "TextSRStorageTrial"
@@ -95664,6 +95699,18 @@
         },
         {
           "name": "writeJpegParam"
+        },
+        {
+          "name": "waveformIntraPeriod"
+        },
+        {
+          "name": "waveformProfileLevel"
+        },
+        {
+          "name": "waveformSignalType"
+        },
+        {
+          "name": "waveformStepSize"
         }
       ],
       "methods": [
@@ -95760,6 +95807,46 @@
           "name": "setPreserveRawImage",
           "parameterTypes": [
             "java.lang.Boolean"
+          ]
+        },
+        {
+          "name": "getWaveformIntraPeriod",
+          "parameterTypes": []
+        },
+        {
+          "name": "getWaveformProfileLevel",
+          "parameterTypes": []
+        },
+        {
+          "name": "getWaveformSignalType",
+          "parameterTypes": []
+        },
+        {
+          "name": "getWaveformStepSize",
+          "parameterTypes": []
+        },
+        {
+          "name": "setWaveformIntraPeriod",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "setWaveformProfileLevel",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "setWaveformStepSize",
+          "parameterTypes": [
+            "double"
+          ]
+        },
+        {
+          "name": "setWaveformSignalType",
+          "parameterTypes": [
+            "org.miaixz.bus.image.nimble.opencv.waveform.T261Parameters$SignalType"
           ]
         }
       ]
@@ -97748,7 +97835,13 @@
           "name": "RLE"
         },
         {
+          "name": "T261"
+        },
+        {
           "name": "UNKNOWN"
+        },
+        {
+          "name": "waveformDataEncapsulated"
         }
       ],
       "methods": [
@@ -97762,6 +97855,19 @@
             "boolean",
             "int",
             "int"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int",
+            "boolean",
+            "boolean",
+            "boolean",
+            "int",
+            "int",
+            "boolean"
           ]
         },
         {
@@ -97796,6 +97902,10 @@
         },
         {
           "name": "isPixeldataEncapsulated",
+          "parameterTypes": []
+        },
+        {
+          "name": "isWaveformDataEncapsulated",
           "parameterTypes": []
         },
         {
@@ -101612,6 +101722,12 @@
           ]
         },
         {
+          "name": "boolToByteDepth",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat"
+          ]
+        },
+        {
           "name": "toMat",
           "parameterTypes": [
             "java.awt.image.RenderedImage"
@@ -101809,12 +101925,17 @@
             "int",
             "byte[]"
           ]
+        }
+      ],
+      "fields": [
+        {
+          "name": "BANDED_RGB_OFFSETS"
         },
         {
-          "name": "lambda$isTightlyPacked$0",
-          "parameterTypes": [
-            "int"
-          ]
+          "name": "BGR_OFFSETS"
+        },
+        {
+          "name": "RGB_OFFSETS"
         }
       ]
     },
@@ -101978,6 +102099,17 @@
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.Mat"
           ]
+        }
+      ],
+      "fields": [
+        {
+          "name": "NULL_SOURCE_IMAGE_ERROR"
+        },
+        {
+          "name": "PNG_COMPRESSION_LEVEL"
+        },
+        {
+          "name": "THUMBNAIL_JPEG_QUALITY"
         }
       ]
     },
@@ -102579,6 +102711,9 @@
         },
         {
           "name": "forceReadingUnsigned"
+        },
+        {
+          "name": "NULL_DATA_ARRAY_MESSAGE"
         }
       ],
       "methods": [
@@ -103530,6 +103665,10 @@
         },
         {
           "name": "loader",
+          "parameterTypes": []
+        },
+        {
+          "name": "nativeResourcePrefix",
           "parameterTypes": []
         }
       ],
@@ -113159,6 +113298,9 @@
       "type": "org.miaixz.bus.image.plugin.StoreSCP",
       "fields": [
         {
+          "name": "UID_PATTERN"
+        },
+        {
           "name": "device"
         },
         {
@@ -113294,6 +113436,12 @@
             "org.miaixz.bus.image.galaxy.data.Attributes",
             "org.miaixz.bus.image.metric.net.PDVInputStream",
             "java.io.File"
+          ]
+        },
+        {
+          "name": "validateUID",
+          "parameterTypes": [
+            "java.lang.String"
           ]
         }
       ]
@@ -114703,6 +114851,1237 @@
           "name": "parseXML",
           "parameterTypes": [
             "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.image.nimble.opencv.waveform.EncodedWaveform",
+      "fields": [
+        {
+          "name": "OWNER_ONLY"
+        },
+        {
+          "name": "file"
+        },
+        {
+          "name": "items"
+        },
+        {
+          "name": "samples"
+        },
+        {
+          "name": "value"
+        },
+        {
+          "name": "vr"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.io.File",
+            "org.miaixz.bus.image.galaxy.data.VR",
+            "java.lang.Object",
+            "int",
+            "long"
+          ]
+        },
+        {
+          "name": "close",
+          "parameterTypes": []
+        },
+        {
+          "name": "closeAll",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "createSpoolFile",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String",
+            "java.io.File"
+          ]
+        },
+        {
+          "name": "decodeNative",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.waveform.WaveformReader",
+            "org.miaixz.bus.image.nimble.opencv.waveform.WaveformDescriptor",
+            "java.io.File"
+          ]
+        },
+        {
+          "name": "fragmentsOf",
+          "parameterTypes": [
+            "java.io.File",
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "getFile",
+          "parameterTypes": []
+        },
+        {
+          "name": "getItems",
+          "parameterTypes": []
+        },
+        {
+          "name": "getSamples",
+          "parameterTypes": []
+        },
+        {
+          "name": "getVR",
+          "parameterTypes": []
+        },
+        {
+          "name": "getValue",
+          "parameterTypes": []
+        },
+        {
+          "name": "setTo",
+          "parameterTypes": [
+            "org.miaixz.bus.image.galaxy.data.Attributes"
+          ]
+        },
+        {
+          "name": "toLittleEndian",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "int"
+          ]
+        },
+        {
+          "name": "encodeT261",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.waveform.WaveformReader",
+            "org.miaixz.bus.image.nimble.opencv.waveform.T261Parameters",
+            "java.io.File"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.image.nimble.opencv.waveform.EncodedWaveform$1",
+      "fields": [],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.io.OutputStream",
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "accept",
+          "parameterTypes": [
+            "byte[]"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.image.nimble.opencv.waveform.T261TransferSyntax",
+      "fields": [],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "isLossy",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "isT261",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "lossless",
+          "parameterTypes": []
+        },
+        {
+          "name": "lossy",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.image.nimble.opencv.waveform.WaveformDescriptor",
+      "fields": [
+        {
+          "name": "T261_MAX_BITS_STORED"
+        },
+        {
+          "name": "bitsAllocated"
+        },
+        {
+          "name": "bitsStored"
+        },
+        {
+          "name": "channels"
+        },
+        {
+          "name": "interpretation"
+        },
+        {
+          "name": "label"
+        },
+        {
+          "name": "numberOfSamples"
+        },
+        {
+          "name": "samplingFrequency"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int",
+            "long",
+            "double",
+            "int",
+            "int",
+            "org.miaixz.bus.opencv.waveform.WaveformSampleInterpretation",
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "getBitsAllocated",
+          "parameterTypes": []
+        },
+        {
+          "name": "getBitsStored",
+          "parameterTypes": []
+        },
+        {
+          "name": "getChannels",
+          "parameterTypes": []
+        },
+        {
+          "name": "getInterpretation",
+          "parameterTypes": []
+        },
+        {
+          "name": "getLabel",
+          "parameterTypes": []
+        },
+        {
+          "name": "getNativeLength",
+          "parameterTypes": []
+        },
+        {
+          "name": "getNumberOfSamples",
+          "parameterTypes": []
+        },
+        {
+          "name": "getSamplingFrequency",
+          "parameterTypes": []
+        },
+        {
+          "name": "maxBitsStored",
+          "parameterTypes": [
+            "org.miaixz.bus.image.galaxy.data.Sequence"
+          ]
+        },
+        {
+          "name": "of",
+          "parameterTypes": [
+            "org.miaixz.bus.image.galaxy.data.Attributes"
+          ]
+        },
+        {
+          "name": "parseDS",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.image.nimble.opencv.waveform.WaveformReaders",
+      "fields": [],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "bulkItems",
+          "parameterTypes": [
+            "org.miaixz.bus.image.galaxy.data.Fragments"
+          ]
+        },
+        {
+          "name": "concatenate",
+          "parameterTypes": [
+            "org.miaixz.bus.image.galaxy.data.Fragments"
+          ]
+        },
+        {
+          "name": "open",
+          "parameterTypes": [
+            "org.miaixz.bus.image.galaxy.data.Attributes",
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "open",
+          "parameterTypes": [
+            "org.miaixz.bus.image.galaxy.data.Attributes",
+            "org.miaixz.bus.image.nimble.opencv.waveform.WaveformDescriptor",
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "openNative",
+          "parameterTypes": [
+            "java.lang.Object",
+            "org.miaixz.bus.image.nimble.opencv.waveform.WaveformDescriptor",
+            "boolean"
+          ]
+        },
+        {
+          "name": "openT261",
+          "parameterTypes": [
+            "java.lang.Object",
+            "org.miaixz.bus.image.nimble.opencv.waveform.WaveformDescriptor"
+          ]
+        },
+        {
+          "name": "pathOf",
+          "parameterTypes": [
+            "org.miaixz.bus.image.galaxy.data.BulkData"
+          ]
+        },
+        {
+          "name": "readAll",
+          "parameterTypes": [
+            "org.miaixz.bus.image.galaxy.data.BulkData"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.image.nimble.opencv.waveform.WaveformTranscoder",
+      "fields": [
+        {
+          "name": "closeInputStream"
+        },
+        {
+          "name": "closeOutputStream"
+        },
+        {
+          "name": "deleteBulkDataFiles"
+        },
+        {
+          "name": "destTransferSyntax"
+        },
+        {
+          "name": "dis"
+        },
+        {
+          "name": "encOpts"
+        },
+        {
+          "name": "includeFileMetaInformation"
+        },
+        {
+          "name": "intraPeriod"
+        },
+        {
+          "name": "profileLevel"
+        },
+        {
+          "name": "retainFileMetaInformation"
+        },
+        {
+          "name": "signalType"
+        },
+        {
+          "name": "srcTransferSyntax"
+        },
+        {
+          "name": "stepSize"
+        },
+        {
+          "name": "tmpDir"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.io.File"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.image.galaxy.io.ImageInputStream"
+          ]
+        },
+        {
+          "name": "checkStepSize",
+          "parameterTypes": []
+        },
+        {
+          "name": "close",
+          "parameterTypes": []
+        },
+        {
+          "name": "getDestinationTransferSyntax",
+          "parameterTypes": []
+        },
+        {
+          "name": "getSourceTransferSyntax",
+          "parameterTypes": []
+        },
+        {
+          "name": "isWaveformTranscoding",
+          "parameterTypes": []
+        },
+        {
+          "name": "setCloseInputStream",
+          "parameterTypes": [
+            "boolean"
+          ]
+        },
+        {
+          "name": "setCloseOutputStream",
+          "parameterTypes": [
+            "boolean"
+          ]
+        },
+        {
+          "name": "setDeleteBulkDataFiles",
+          "parameterTypes": [
+            "boolean"
+          ]
+        },
+        {
+          "name": "setDestinationTransferSyntax",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "setEncodingOptions",
+          "parameterTypes": [
+            "org.miaixz.bus.image.galaxy.io.ImageEncodingOptions"
+          ]
+        },
+        {
+          "name": "setIncludeFileMetaInformation",
+          "parameterTypes": [
+            "boolean"
+          ]
+        },
+        {
+          "name": "setIntraPeriod",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "setProfileLevel",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "setRetainFileMetaInformation",
+          "parameterTypes": [
+            "boolean"
+          ]
+        },
+        {
+          "name": "setStepSize",
+          "parameterTypes": [
+            "double"
+          ]
+        },
+        {
+          "name": "setTemporaryDirectory",
+          "parameterTypes": [
+            "java.io.File"
+          ]
+        },
+        {
+          "name": "t261Parameters",
+          "parameterTypes": [
+            "org.miaixz.bus.image.nimble.opencv.waveform.WaveformDescriptor"
+          ]
+        },
+        {
+          "name": "transcode",
+          "parameterTypes": [
+            "java.io.File"
+          ]
+        },
+        {
+          "name": "transcode",
+          "parameterTypes": [
+            "java.io.OutputStream"
+          ]
+        },
+        {
+          "name": "transcode",
+          "parameterTypes": [
+            "org.miaixz.bus.image.galaxy.data.Attributes",
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "setSignalType",
+          "parameterTypes": [
+            "org.miaixz.bus.image.nimble.opencv.waveform.T261Parameters$SignalType"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.image.nimble.opencv.waveform.DicomWaveformReader",
+      "fields": [
+        {
+          "name": "nativeObj"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "DicomWaveformReader_0",
+          "parameterTypes": []
+        },
+        {
+          "name": "__fromPtr__",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "bitDepth",
+          "parameterTypes": []
+        },
+        {
+          "name": "bitDepth_0",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "channels",
+          "parameterTypes": []
+        },
+        {
+          "name": "channels_0",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "close",
+          "parameterTypes": []
+        },
+        {
+          "name": "close_0",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "delete",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "frameSequenceLength",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "frameSequenceLength_0",
+          "parameterTypes": [
+            "long",
+            "int"
+          ]
+        },
+        {
+          "name": "frameSequenceStart",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "frameSequenceStart_0",
+          "parameterTypes": [
+            "long",
+            "int"
+          ]
+        },
+        {
+          "name": "getNativeObjAddr",
+          "parameterTypes": []
+        },
+        {
+          "name": "isOpened",
+          "parameterTypes": []
+        },
+        {
+          "name": "isOpened_0",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "numFrameSequences",
+          "parameterTypes": []
+        },
+        {
+          "name": "numFrameSequences_0",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "numSamples",
+          "parameterTypes": []
+        },
+        {
+          "name": "numSamples_0",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "open",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat"
+          ]
+        },
+        {
+          "name": "openFile",
+          "parameterTypes": [
+            "java.lang.String",
+            "org.miaixz.bus.opencv.core.MatOfDouble",
+            "org.miaixz.bus.opencv.core.MatOfDouble"
+          ]
+        },
+        {
+          "name": "openFile_0",
+          "parameterTypes": [
+            "long",
+            "java.lang.String",
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "open_0",
+          "parameterTypes": [
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "read",
+          "parameterTypes": [
+            "long",
+            "int",
+            "org.miaixz.bus.opencv.core.Mat"
+          ]
+        },
+        {
+          "name": "read_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int",
+            "long"
+          ]
+        },
+        {
+          "name": "samplingFrequency",
+          "parameterTypes": []
+        },
+        {
+          "name": "samplingFrequency_0",
+          "parameterTypes": [
+            "long"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.image.nimble.opencv.waveform.DicomWaveformWriter",
+      "fields": [
+        {
+          "name": "nativeObj"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "DicomWaveformWriter_0",
+          "parameterTypes": []
+        },
+        {
+          "name": "__fromPtr__",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "close",
+          "parameterTypes": []
+        },
+        {
+          "name": "close_0",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "delete",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "finish",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat"
+          ]
+        },
+        {
+          "name": "finish_0",
+          "parameterTypes": [
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "frameSequenceLength",
+          "parameterTypes": []
+        },
+        {
+          "name": "frameSequenceLength_0",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "getNativeObjAddr",
+          "parameterTypes": []
+        },
+        {
+          "name": "isOpened",
+          "parameterTypes": []
+        },
+        {
+          "name": "isOpened_0",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "nextItem",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat"
+          ]
+        },
+        {
+          "name": "nextItem_0",
+          "parameterTypes": [
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "open",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.MatOfInt"
+          ]
+        },
+        {
+          "name": "open_0",
+          "parameterTypes": [
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "samplesPending",
+          "parameterTypes": []
+        },
+        {
+          "name": "samplesPending_0",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "samplesWritten",
+          "parameterTypes": []
+        },
+        {
+          "name": "samplesWritten_0",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "write",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat"
+          ]
+        },
+        {
+          "name": "write_0",
+          "parameterTypes": [
+            "long",
+            "long"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.image.nimble.opencv.waveform.T261Parameters",
+      "fields": [
+        {
+          "name": "bitsAllocated"
+        },
+        {
+          "name": "bitsStored"
+        },
+        {
+          "name": "channels"
+        },
+        {
+          "name": "intraPeriod"
+        },
+        {
+          "name": "lossless"
+        },
+        {
+          "name": "profileLevel"
+        },
+        {
+          "name": "samplingFrequency"
+        },
+        {
+          "name": "signalType"
+        },
+        {
+          "name": "stepSize"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int",
+            "int",
+            "int",
+            "double",
+            "boolean",
+            "double",
+            "org.miaixz.bus.image.nimble.opencv.waveform.T261Parameters$SignalType",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "bitsAllocated",
+          "parameterTypes": []
+        },
+        {
+          "name": "bitsStored",
+          "parameterTypes": []
+        },
+        {
+          "name": "channels",
+          "parameterTypes": []
+        },
+        {
+          "name": "equals",
+          "parameterTypes": [
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "hashCode",
+          "parameterTypes": []
+        },
+        {
+          "name": "intraPeriod",
+          "parameterTypes": []
+        },
+        {
+          "name": "lossless",
+          "parameterTypes": [
+            "int",
+            "int",
+            "int",
+            "double"
+          ]
+        },
+        {
+          "name": "lossless",
+          "parameterTypes": []
+        },
+        {
+          "name": "lossy",
+          "parameterTypes": [
+            "int",
+            "int",
+            "int",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "profileLevel",
+          "parameterTypes": []
+        },
+        {
+          "name": "samplingFrequency",
+          "parameterTypes": []
+        },
+        {
+          "name": "signalType",
+          "parameterTypes": []
+        },
+        {
+          "name": "stepSize",
+          "parameterTypes": []
+        },
+        {
+          "name": "toMatOfInt",
+          "parameterTypes": []
+        },
+        {
+          "name": "toString",
+          "parameterTypes": []
+        },
+        {
+          "name": "withIntraPeriod",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "withSignalType",
+          "parameterTypes": [
+            "org.miaixz.bus.image.nimble.opencv.waveform.T261Parameters$SignalType"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.image.nimble.opencv.waveform.T261Parameters$SignalType",
+      "fields": [
+        {
+          "name": "ECG"
+        },
+        {
+          "name": "EEG"
+        },
+        {
+          "name": "EMG"
+        },
+        {
+          "name": "code"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "code",
+          "parameterTypes": []
+        },
+        {
+          "name": "valueOf",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "values",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.image.nimble.opencv.waveform.T261WaveformReader",
+      "fields": [
+        {
+          "name": "closed"
+        },
+        {
+          "name": "preferredWindow"
+        },
+        {
+          "name": "reader"
+        },
+        {
+          "name": "samplingFrequency"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.image.nimble.opencv.waveform.DicomWaveformReader",
+            "double"
+          ]
+        },
+        {
+          "name": "bitDepth",
+          "parameterTypes": []
+        },
+        {
+          "name": "channels",
+          "parameterTypes": []
+        },
+        {
+          "name": "close",
+          "parameterTypes": []
+        },
+        {
+          "name": "frameSequenceLength",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "frameSequenceStart",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "frameSequences",
+          "parameterTypes": []
+        },
+        {
+          "name": "length",
+          "parameterTypes": []
+        },
+        {
+          "name": "ofFile",
+          "parameterTypes": [
+            "java.nio.file.Path",
+            "long[]",
+            "long[]",
+            "double"
+          ]
+        },
+        {
+          "name": "ofMemory",
+          "parameterTypes": [
+            "byte[]",
+            "double"
+          ]
+        },
+        {
+          "name": "preferredWindow",
+          "parameterTypes": []
+        },
+        {
+          "name": "read",
+          "parameterTypes": [
+            "long",
+            "int"
+          ]
+        },
+        {
+          "name": "samplingFrequency",
+          "parameterTypes": []
+        },
+        {
+          "name": "type",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.image.nimble.opencv.waveform.T261WaveformWriter",
+      "fields": [
+        {
+          "name": "finished"
+        },
+        {
+          "name": "parameters"
+        },
+        {
+          "name": "writer"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.image.nimble.opencv.waveform.T261Parameters"
+          ]
+        },
+        {
+          "name": "checkNotFinished",
+          "parameterTypes": []
+        },
+        {
+          "name": "close",
+          "parameterTypes": []
+        },
+        {
+          "name": "encode",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.waveform.WaveformReader",
+            "org.miaixz.bus.image.nimble.opencv.waveform.T261Parameters",
+            "java.util.function.Consumer"
+          ]
+        },
+        {
+          "name": "finish",
+          "parameterTypes": []
+        },
+        {
+          "name": "frameSequenceLength",
+          "parameterTypes": []
+        },
+        {
+          "name": "nextItem",
+          "parameterTypes": []
+        },
+        {
+          "name": "parameters",
+          "parameterTypes": []
+        },
+        {
+          "name": "samplesPending",
+          "parameterTypes": []
+        },
+        {
+          "name": "samplesWritten",
+          "parameterTypes": []
+        },
+        {
+          "name": "toBytes",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat"
+          ]
+        },
+        {
+          "name": "write",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.image.nimble.opencv.waveform.WaveformCodec",
+      "fields": [
+        {
+          "name": "DICOM_WF_PARAM_BITS_ALLOCATED"
+        },
+        {
+          "name": "DICOM_WF_PARAM_BITS_STORED"
+        },
+        {
+          "name": "DICOM_WF_PARAM_CHANNELS"
+        },
+        {
+          "name": "DICOM_WF_PARAM_INTRA_PERIOD"
+        },
+        {
+          "name": "DICOM_WF_PARAM_LOSSLESS"
+        },
+        {
+          "name": "DICOM_WF_PARAM_NUM_SAMPLES"
+        },
+        {
+          "name": "DICOM_WF_PARAM_PROFILE_LEVEL"
+        },
+        {
+          "name": "DICOM_WF_PARAM_SAMPLING_FREQUENCY"
+        },
+        {
+          "name": "DICOM_WF_PARAM_SIGNAL_TYPE"
+        },
+        {
+          "name": "DICOM_WF_PARAM_START_SAMPLE"
+        },
+        {
+          "name": "DICOM_WF_PARAM_STEP_SIZE"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "dicomWaveformRead",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.MatOfInt"
+          ]
+        },
+        {
+          "name": "dicomWaveformRead_0",
+          "parameterTypes": [
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "dicomWaveformWrite",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.MatOfInt"
+          ]
+        },
+        {
+          "name": "dicomWaveformWrite_0",
+          "parameterTypes": [
+            "long",
+            "long"
           ]
         }
       ]

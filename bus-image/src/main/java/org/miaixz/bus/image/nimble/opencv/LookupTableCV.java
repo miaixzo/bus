@@ -203,7 +203,8 @@ public class LookupTableCV {
     }
 
     /**
-     * Extracts source data from a Mat.
+     * Copies integer matrix samples into a primitive array, converting boolean depth to readable zero and one bytes.
+     * Temporary byte-depth matrices are released without changing the source matrix.
      *
      * @param src  the source Mat.
      * @param size the element count.
@@ -211,9 +212,16 @@ public class LookupTableCV {
      */
     private static Object extractSourceData(Mat src, int size) {
         int depth = CvType.depth(src.type());
-        if (depth == CvType.CV_8U || depth == CvType.CV_8S) {
+        if (depth == CvType.CV_8U || depth == CvType.CV_8S || depth == CvType.CV_Bool) {
             byte[] byteData = new byte[size];
-            src.get(0, 0, byteData);
+            Mat bytes = ImageConversion.boolToByteDepth(src);
+            try {
+                bytes.get(0, 0, byteData);
+            } finally {
+                if (bytes != src) {
+                    bytes.release();
+                }
+            }
             return byteData;
         }
         if (depth == CvType.CV_16U || depth == CvType.CV_16S) {

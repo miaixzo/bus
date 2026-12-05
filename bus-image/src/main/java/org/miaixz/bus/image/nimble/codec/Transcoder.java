@@ -639,7 +639,12 @@ public class Transcoder implements Closeable {
     public void setDestinationTransferSyntax(String tsuid) {
         if (tsuid.equals(destTransferSyntax))
             return;
-        this.destTransferSyntaxType = TransferSyntaxType.forUID(tsuid);
+        TransferSyntaxType tstype = TransferSyntaxType.forUID(tsuid);
+        if (srcTransferSyntaxType.isWaveformDataEncapsulated() || tstype.isWaveformDataEncapsulated())
+            throw new UnsupportedOperationException(
+                    "Transcoding of encapsulated Waveform Data from " + srcTransferSyntax + " to " + tsuid
+                            + " requires org.miaixz.bus.image.nimble.opencv.waveform.WaveformTranscoder");
+        this.destTransferSyntaxType = tstype;
         this.lossyCompression = TransferSyntaxType.isLossyCompression(tsuid);
         this.destTransferSyntax = tsuid;
 

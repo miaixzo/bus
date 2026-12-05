@@ -1169,6 +1169,9 @@ public class Keyword {
                 case 1048640:
                     return "PatientSex";
 
+                case 1048647:
+                    return "SexParametersForClinicalUseCategoryReference";
+
                 case 1048656:
                     return "PatientInsurancePlanCodeSequence";
 
@@ -1955,6 +1958,9 @@ public class Keyword {
                 case 1327266:
                     return "ImageQualityIndicatorSize";
 
+                case 1327366:
+                    return "WaveDimensionValuesSequence";
+
                 case 1331202:
                     return "LINACEnergy";
 
@@ -2056,6 +2062,9 @@ public class Keyword {
 
                 case 1331487:
                     return "RadiusAlongWedge";
+
+                case 1335333:
+                    return "DataStreamingProtocol";
 
                 case 1441793:
                     return "WhitePoint";
@@ -5311,6 +5320,9 @@ public class Keyword {
 
                 case 2134375:
                     return "FunctionalGroupPointer";
+
+                case 2134376:
+                    return "TotalNumberOfFramesInConcatenation";
 
                 case 2134384:
                     return "UnassignedSharedConvertedAttributesSequence";
