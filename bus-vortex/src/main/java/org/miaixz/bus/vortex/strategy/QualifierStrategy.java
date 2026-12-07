@@ -178,7 +178,7 @@ public class QualifierStrategy extends AbstractStrategy {
     }
 
     /**
-     * Resolves one registry asset and evaluates service identity before exposing the lookup result.
+     * Resolves one route for forwarding and evaluates service identity against the resulting asset.
      *
      * @param exchange sanitized request exchange
      * @param route    requested asset identity
@@ -202,14 +202,15 @@ public class QualifierStrategy extends AbstractStrategy {
     }
 
     /**
-     * Resolves a route asset from the runtime registry.
+     * Resolves a route from the runtime registry and binds its upstream for forwarding.
      *
      * @param exchange current gateway exchange
      * @param route    structured route key
-     * @return matching route, or {@code null} when no route is available
+     * @return route for forwarding, or {@code null} when no route matches
+     * @throws ResponseStatusException if the matched route has an instance pool with no eligible upstream
      */
     protected AssetsRegistry.RouteMatch findRoute(ServerWebExchange exchange, Keying.RegistrySpec route) {
-        return registry.get(route);
+        return registry.resolve(route);
     }
 
     /**

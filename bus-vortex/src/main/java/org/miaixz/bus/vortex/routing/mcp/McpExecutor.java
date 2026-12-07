@@ -314,6 +314,8 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
             String targetUrl = joinPath(routeBaseUrl, rawRemainingPath);
             String rawQuery = buildForwardQuery(request);
             return UrlKit.toURI(StringKit.isBlank(rawQuery) ? targetUrl : targetUrl + Symbol.QUESTION_MARK + rawQuery);
+        } catch (ServiceRoutes.InstanceUnavailableException unavailable) {
+            throw unavailable;
         } catch (RuntimeException ex) {
             return null;
         }

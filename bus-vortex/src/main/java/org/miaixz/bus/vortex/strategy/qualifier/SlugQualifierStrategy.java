@@ -84,7 +84,7 @@ public class SlugQualifierStrategy extends QualifierStrategy {
     }
 
     /**
-     * Resolves and qualifies a public slug asset.
+     * Matches the public slug path and binds its upstream before applying route qualification.
      *
      * @param exchange current exchange
      * @param chain    remaining strategy chain
@@ -94,7 +94,7 @@ public class SlugQualifierStrategy extends QualifierStrategy {
     public Mono<Void> apply(ServerWebExchange exchange, Chain chain) {
         return Mono.deferContextual(contextView -> {
             final Context context = contextView.get(Context.class);
-            SlugRouteMatcher.Match match = this.matcher.match(exchange);
+            SlugRouteMatcher.Match match = this.matcher.resolve(exchange);
             validateIdentity(exchange, match == null ? null : match.assets());
             if (match == null) {
                 return Mono.error(new ValidateException(ErrorCode._100800));

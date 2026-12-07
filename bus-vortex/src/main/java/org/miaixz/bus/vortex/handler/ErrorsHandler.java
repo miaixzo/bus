@@ -23,10 +23,14 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.SuperBuilder;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.WebExceptionHandler;
 
 import org.miaixz.bus.core.lang.Charset;
+import org.miaixz.bus.core.xyz.ExceptionKit;
+import org.miaixz.bus.cortex.registry.ServiceRoutes;
 import org.miaixz.bus.errors.ErrorBoundary;
 import org.miaixz.bus.errors.transport.http.HttpErrorPolicy;
 import org.miaixz.bus.errors.transport.reactive.ReactiveErrorHandler;
@@ -74,7 +78,7 @@ public class ErrorsHandler implements WebExceptionHandler {
     }
 
     /**
-     * Handles the failure through the shared reactive boundary.
+     * Handles the failure through the shared reactive boundary. An expired upstream binding is service unavailability.
      *
      * @param exchange current exchange
      * @param failure  original failure
@@ -82,6 +86,12 @@ public class ErrorsHandler implements WebExceptionHandler {
      */
     @Override
     public Mono<Void> handle(ServerWebExchange exchange, Throwable failure) {
+        if (ExceptionKit.getThrowableList(failure).stream()
+                .anyMatch(ServiceRoutes.InstanceUnavailableException.class::isInstance)) {
+            return this.delegate.handle(
+                    exchange,
+                    new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "No ready service instance", failure));
+        }
         return this.delegate.handle(exchange, failure);
     }
 

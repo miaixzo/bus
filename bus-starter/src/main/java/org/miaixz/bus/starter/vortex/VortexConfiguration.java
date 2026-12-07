@@ -91,6 +91,7 @@ import org.miaixz.bus.vortex.handler.VortexHandler;
 import org.miaixz.bus.vortex.magic.Delegate;
 import org.miaixz.bus.vortex.magic.ErrorCode;
 import org.miaixz.bus.vortex.magic.Principal;
+import org.miaixz.bus.vortex.provider.AudienceResolver;
 import org.miaixz.bus.vortex.provider.AuthorizeProvider;
 import org.miaixz.bus.vortex.registry.AssetsRegistry;
 import org.miaixz.bus.vortex.registry.LimiterRegistry;
@@ -797,7 +798,7 @@ public class VortexConfiguration {
      * Wires the shared gateway identity adapter, including application admission for resolved assets when supplied.
      *
      * @param identity         shared identity evaluator
-     * @param registry         runtime directory of applications and assets
+     * @param audienceResolver optional lookup of the outbound token audience for an application identifier
      * @param requiresIdentity optional application policy for assets requiring service identity
      * @param admission        optional application policy called before business authorization with a nullable caller
      * @param environment      deployment route configuration
@@ -807,11 +808,12 @@ public class VortexConfiguration {
     @ConditionalOnMissingBean(IdentityGuard.class)
     public IdentityGuard vortexIdentityGuard(
             GuardEvaluator identity,
-            AssetsRegistry registry,
+            ObjectProvider<AudienceResolver> audienceResolver,
             ObjectProvider<PredicateX<Assets>> requiresIdentity,
             ObjectProvider<BiConsumerX<Assets, GuardEvaluator.Verified>> admission,
             Environment environment) {
-        return new IdentityGuard(identity, registry::code, requiresIdentity.getIfAvailable(() -> asset -> false),
+        return new IdentityGuard(identity, audienceResolver.getIfAvailable(() -> appId -> null)::resolve,
+                requiresIdentity.getIfAvailable(() -> asset -> false),
                 admission.getIfAvailable(() -> (asset, caller) -> {
                 }), environment.getProperty(RegistryEndpoint.PATH_PROPERTY));
     }

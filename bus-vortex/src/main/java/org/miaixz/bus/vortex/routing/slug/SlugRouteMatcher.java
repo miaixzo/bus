@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.springframework.http.HttpMethod;
 import org.springframework.web.reactive.function.server.ServerRequest;
@@ -191,12 +192,33 @@ public class SlugRouteMatcher {
     }
 
     /**
-     * Matches a WebFlux exchange to one public slug route.
+     * Matches a WebFlux exchange to one stored public slug route definition.
      *
      * @param exchange current server exchange
      * @return route match, or {@code null} when no slug route matches
      */
     public Match match(ServerWebExchange exchange) {
+        return match(exchange, false);
+    }
+
+    /**
+     * Matches a WebFlux exchange and binds its upstream using the same registry view.
+     *
+     * @param exchange current server exchange
+     * @return route for forwarding, or {@code null} on a miss
+     */
+    public Match resolve(ServerWebExchange exchange) {
+        return match(exchange, true);
+    }
+
+    /**
+     * Reads the request coordinates for path matching or forwarding.
+     *
+     * @param exchange current server exchange
+     * @param forward  whether a confirmed match needs an upstream
+     * @return matched slug route, or {@code null} on a miss
+     */
+    private Match match(ServerWebExchange exchange, boolean forward) {
         if (slugMethod == null || exchange == null) {
             return null;
         }
@@ -204,7 +226,10 @@ public class SlugRouteMatcher {
         if (StringKit.isBlank(appId)) {
             appId = exchange.getRequest().getHeaders().getFirst(Args.APP_ID);
         }
-        return match(exchange.getRequest().getPath().value(), spec(appId, exchange.getRequest().getMethod().name()));
+        return match(
+                exchange.getRequest().getPath().value(),
+                spec(appId, exchange.getRequest().getMethod().name()),
+                forward);
     }
 
     /**
@@ -228,12 +253,33 @@ public class SlugRouteMatcher {
     }
 
     /**
-     * Matches a functional server request to one public slug route.
+     * Matches a functional server request to one stored public slug route definition.
      *
      * @param request current server request
      * @return route match, or {@code null} when no slug route matches
      */
     public Match match(ServerRequest request) {
+        return match(request, false);
+    }
+
+    /**
+     * Matches a functional server request and binds its upstream using the same registry view.
+     *
+     * @param request current server request
+     * @return route for forwarding, or {@code null} on a miss
+     */
+    public Match resolve(ServerRequest request) {
+        return match(request, true);
+    }
+
+    /**
+     * Reads the functional request coordinates for path matching or forwarding.
+     *
+     * @param request current server request
+     * @param forward whether a confirmed match needs an upstream
+     * @return matched slug route, or {@code null} on a miss
+     */
+    private Match match(ServerRequest request, boolean forward) {
         if (slugMethod == null || request == null) {
             return null;
         }
@@ -241,19 +287,34 @@ public class SlugRouteMatcher {
         if (StringKit.isBlank(appId)) {
             appId = request.headers().firstHeader(Args.APP_ID);
         }
-        return match(request.path(), spec(appId, request.method().name()));
+        return match(request.path(), spec(appId, request.method().name()), forward);
     }
 
     /**
-     * Resolves a registry asset and matches it against the request path.
+     * Confirms the slug path before selection and preserves its routing coordinates when binding an upstream.
      *
-     * @param path request path
-     * @param spec registry lookup key
-     * @return route match, or {@code null} when no asset matches
+     * @param path    request path
+     * @param spec    registry lookup key
+     * @param forward whether a confirmed match needs an upstream
+     * @return matched slug route, or {@code null} on a miss
+     * @throws org.springframework.web.server.ResponseStatusException if the matched pool has no eligible upstream
      */
-    private Match match(String path, Keying.RegistrySpec spec) {
-        AssetsRegistry.RouteMatch routeMatch = this.registry.get(spec);
-        return routeMatch == null ? null : match(path, routeMatch.assets());
+    private Match match(String path, Keying.RegistrySpec spec, boolean forward) {
+        if (!forward) {
+            AssetsRegistry.RouteMatch route = registry.get(spec);
+            return route == null ? null : match(path, route.assets());
+        }
+        var matchedPath = new AtomicReference<Match>();
+        AssetsRegistry.RouteMatch route = registry.resolve(spec, definition -> {
+            Match match = match(path, definition);
+            matchedPath.set(match);
+            return match != null;
+        });
+        if (route == null) {
+            return null;
+        }
+        Match match = matchedPath.get();
+        return new Match(route.assets(), match.prefix(), match.slug(), match.template());
     }
 
     /**

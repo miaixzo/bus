@@ -24,6 +24,8 @@
  * gateway logic depends on. This allows the gateway's core to remain agnostic of the specific implementation details,
  * which can be provided by the hosting application and injected via dependency injection.
  * <ul>
+ * <li>{@link org.miaixz.bus.vortex.provider.AudienceResolver}: Resolves the audience of an outbound service identity
+ * token.</li>
  * <li>{@link org.miaixz.bus.vortex.provider.AuthorizeProvider}: Defines the contract for authenticating and authorizing
  * requests.</li>
  * <li>{@link org.miaixz.bus.vortex.provider.ProcessProvider}: Defines the contract for managing the lifecycle of

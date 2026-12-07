@@ -158,7 +158,8 @@ public class SlugExecutor implements Executor<ServerRequest, ServerResponse> {
     }
 
     /**
-     * Builds the full target URI.
+     * Builds the full target URI from the qualified slug match. Direct executor calls match the path and bind the
+     * upstream when the exchange has no qualified match.
      *
      * @param context request context
      * @param request server request
@@ -167,7 +168,7 @@ public class SlugExecutor implements Executor<ServerRequest, ServerResponse> {
     private URI target(Context context, ServerRequest request) {
         SlugRouteMatcher.Match match = request.exchange().getAttribute(SlugRouteMatcher.MATCH_ATTRIBUTE);
         if (match == null) {
-            match = this.matcher.match(request);
+            match = this.matcher.resolve(request);
         }
         if (match == null) {
             throw new ValidateException(ErrorCode._100800);

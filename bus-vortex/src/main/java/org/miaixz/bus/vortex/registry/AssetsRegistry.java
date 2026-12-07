@@ -24,18 +24,25 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import org.miaixz.bus.core.basic.normal.Consts;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.lang.selector.SmoothWeightSelector;
 import org.miaixz.bus.core.net.Http;
+import org.miaixz.bus.core.net.Protocol;
+import org.miaixz.bus.core.xyz.DateKit;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.cortex.Assets;
+import org.miaixz.bus.cortex.Instance;
 import org.miaixz.bus.cortex.Keying;
 import org.miaixz.bus.cortex.Signing;
 import org.miaixz.bus.cortex.Type;
 import org.miaixz.bus.cortex.builtin.RegistryGenerator;
 import org.miaixz.bus.cortex.registry.RegistryAssets;
+import org.miaixz.bus.cortex.registry.ServiceRoutes;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.Args;
 
@@ -70,6 +77,21 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
      * Reverse lookup from canonical route key to the registered alias keys.
      */
     private final Map<String, List<String>> keysByPrimary = new ConcurrentHashMap<>();
+
+    /**
+     * Guards the pool cache and its assignments to registered route keys.
+     */
+    private final Object instancePoolLock = new Object();
+
+    /**
+     * Round-robin state shared by routes with identical eligible pools in the same application and scheme scope.
+     */
+    private final Map<InstancePoolKey, InstancePool> instances = new HashMap<>();
+
+    /**
+     * Active pool assignments by canonical route key and required upstream scheme.
+     */
+    private final Map<String, Map<Protocol, InstancePool>> routePools = new HashMap<>();
 
     /**
      * Constructs an {@code AssetsRegistry} and configures its key generation strategy.
@@ -126,7 +148,7 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
         if (!accept(primary, spec, null)) {
             return;
         }
-        super.register(primary, item);
+        storeRoute(primary, item);
         List<String> keys = keying.keys(spec);
         List<String> previous = keysByPrimary.put(primary, keys);
         if (previous != null) {
@@ -142,6 +164,32 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
             targets.add(primary);
             if (targets.size() > 1) {
                 Logger.warn(false, "Vortex", "Assets route key '{}' is ambiguous across {}", key, targets);
+            }
+        }
+    }
+
+    /**
+     * Stores a route under an explicit key and releases its assignments when it no longer has a multi-instance pool.
+     *
+     * @param key  runtime route key
+     * @param item route definition
+     */
+    @Override
+    public void register(String key, Assets item) {
+        storeRoute(key, item);
+    }
+
+    /**
+     * Publishes an asset and its selector lifecycle change under the pool lock.
+     *
+     * @param key  runtime route key
+     * @param item route definition
+     */
+    private void storeRoute(String key, Assets item) {
+        synchronized (instancePoolLock) {
+            super.register(key, item);
+            if (item.getInstances() == null || item.getInstances().size() < 2) {
+                releaseRoutePools(key);
             }
         }
     }
@@ -176,7 +224,7 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
         List<String> existingKeys = keysByPrimary.get(resolvedPrimary);
         // Keep stable route indexes intact while replacing timeout, retry, policy, target, and other runtime values.
         if (resolvedPrimary.equals(primary) && Objects.equals(existingKeys, incomingKeys)) {
-            super.register(resolvedPrimary, item);
+            storeRoute(resolvedPrimary, item);
             return;
         }
         destroy(resolvedPrimary);
@@ -186,7 +234,8 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
     /**
      * Removes one asset registration together with all of its compatibility aliases.
      * <p>
-     * The supplied key may be a canonical route key or one unique compatibility alias.
+     * The supplied key may be a canonical route key or one unique compatibility alias. A selector is discarded when the
+     * removed route held its last assignment.
      *
      * @param key canonical or compatibility key
      */
@@ -205,7 +254,10 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
                 });
             }
         }
-        super.destroy(resolvedPrimary);
+        synchronized (instancePoolLock) {
+            super.destroy(resolvedPrimary);
+            releaseRoutePools(resolvedPrimary);
+        }
     }
 
     /**
@@ -221,7 +273,7 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
     }
 
     /**
-     * Clears both the canonical registry storage and the compatibility alias indexes.
+     * Clears the canonical registry storage, compatibility alias indexes, and cached round-robin state.
      *
      * @return refresh completion signal
      */
@@ -230,7 +282,12 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
         return Mono.fromRunnable(() -> {
             aliasIndex.clear();
             keysByPrimary.clear();
-        }).then(super.refresh());
+        }).then(super.refresh()).doOnTerminate(() -> {
+            synchronized (instancePoolLock) {
+                routePools.clear();
+                instances.clear();
+            }
+        });
     }
 
     /**
@@ -309,18 +366,8 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
     }
 
     /**
-     * Resolves a trusted application code for the registry's canonical application identifier. A registry without an
-     * application directory cannot supply an outbound identity audience.
-     *
-     * @param app_id canonical identifier from the resolved asset
-     * @return associated application code, or null when the directory cannot resolve it
-     */
-    public String code(String app_id) {
-        return null;
-    }
-
-    /**
-     * Resolves one route together with the remaining request path.
+     * Looks up one stored route definition together with the remaining request path. Use
+     * {@link #resolve(Keying.RegistrySpec)} to select an upstream for forwarding.
      * <p>
      * Exact route-key lookup is attempted first. MCP and LLM requests additionally support path-segment-safe longest
      * prefix matching, and the returned {@link RouteMatch#remainingPath()} is calculated from the same winning route
@@ -341,6 +388,155 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
     }
 
     /**
+     * Matches a route for forwarding and binds its upstream on a request-local copy when an instance is selected.
+     *
+     * @param spec runtime route dimensions
+     * @return route match for forwarding, or {@code null} if no route matches
+     * @throws IllegalArgumentException if the selected instance or the operation path is invalid
+     * @throws ResponseStatusException  if the matched route has an instance pool with no eligible upstream
+     */
+    public RouteMatch resolve(Keying.RegistrySpec spec) {
+        return resolve(spec, definition -> true);
+    }
+
+    /**
+     * Binds an upstream after the caller accepts the matched route definition.
+     *
+     * @param spec    runtime route dimensions
+     * @param accepts protocol-specific check on the matched definition
+     * @return route match for forwarding, or {@code null} if the lookup or check fails
+     * @throws IllegalArgumentException if the selected instance or the operation path is invalid
+     * @throws ResponseStatusException  if the matched route has an instance pool with no eligible upstream
+     */
+    public RouteMatch resolve(Keying.RegistrySpec spec, Predicate<Assets> accepts) {
+        RouteMatch match = get(spec);
+        if (match == null || !accepts.test(match.assets())) {
+            return null;
+        }
+        Assets bound = bind(match.assets());
+        return bound == match.assets() ? match : new RouteMatch(bound, match.remainingPath());
+    }
+
+    /**
+     * Binds an already matched route to one eligible service instance. Returns the supplied definition for routes
+     * without an instance pool.
+     *
+     * @param definition matched route definition
+     * @return route for forwarding
+     * @throws IllegalArgumentException if the selected instance or the operation path is invalid
+     * @throws ResponseStatusException  if the route has an instance pool with no eligible upstream
+     */
+    public Assets bind(Assets definition) {
+        return bind(definition, null);
+    }
+
+    /**
+     * Binds an instance-backed route with an optional upstream scheme constraint.
+     * <p>
+     * Evaluates instance eligibility at the time of binding. A single eligible instance is used directly, and multiple
+     * eligible instances are selected by smooth weighted round-robin.
+     *
+     * @param definition matched route definition
+     * @param scheme     required upstream scheme, or {@code null} to accept any eligible scheme
+     * @return route for forwarding
+     * @throws IllegalArgumentException if the selected instance or the operation path is invalid
+     * @throws ResponseStatusException  if an instance pool has no eligible upstream
+     */
+    protected final Assets bind(Assets definition, Protocol scheme) {
+        if (definition.getInstances() == null) {
+            return definition;
+        }
+        long now = DateKit.current();
+        List<Instance> eligible = definition.getInstances().stream()
+                .filter(
+                        instance -> ServiceRoutes.eligible(definition, instance, now)
+                                && (scheme == null || scheme.name.equalsIgnoreCase(instance.getScheme())))
+                .toList();
+        InstancePool pool = assignPool(definition, scheme, eligible);
+        if (eligible.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "No ready service instance");
+        }
+        if (pool == null) {
+            return ServiceRoutes.bind(definition, eligible.getFirst(), now);
+        }
+        String selectedId = pool.select();
+        Instance selected = eligible.stream().filter(instance -> Objects.equals(selectedId, instance.getId()))
+                .findFirst().orElseThrow();
+        return ServiceRoutes.bind(definition, selected, now);
+    }
+
+    /**
+     * Shares state only across identical eligible pools, and releases a route's previous assignment when it changes.
+     *
+     * @param definition route definition used by this request
+     * @param scheme     optional upstream scheme constraint
+     * @param eligible   current eligible instances in their selection order
+     * @return multi-instance selector, or {@code null} for an empty or singleton pool
+     */
+    private InstancePool assignPool(Assets definition, Protocol scheme, List<Instance> eligible) {
+        String routeKey = keying.key(Keying.RegistrySpec.route(definition));
+        InstancePoolKey key = null;
+        if (eligible.size() > 1) {
+            Map<String, Integer> weights = new LinkedHashMap<>();
+            eligible.forEach(instance -> weights.put(instance.getId(), instance.getWeight()));
+            key = new InstancePoolKey(definition.getTenant_id(), definition.getApp_id(), scheme,
+                    Collections.unmodifiableMap(weights));
+        }
+        synchronized (instancePoolLock) {
+            // A request using a replaced definition may finish, but only the current registration owns cached state.
+            if (routeKey == null || super.get(routeKey) != definition) {
+                if (key == null) {
+                    return null;
+                }
+                InstancePool existing = instances.get(key);
+                return existing == null ? new InstancePool(key) : existing;
+            }
+            Map<Protocol, InstancePool> assignments = routePools.get(routeKey);
+            InstancePool previous = assignments == null ? null : assignments.get(scheme);
+            if (previous != null && previous.key.equals(key)) {
+                return previous;
+            }
+            if (previous != null) {
+                assignments.remove(scheme);
+                releasePool(previous);
+                if (assignments.isEmpty()) {
+                    routePools.remove(routeKey);
+                }
+            }
+            if (key == null) {
+                return null;
+            }
+            InstancePool pool = instances.computeIfAbsent(key, InstancePool::new);
+            routePools.computeIfAbsent(routeKey, ignored -> new HashMap<>()).put(scheme, pool);
+            pool.assignments++;
+            return pool;
+        }
+    }
+
+    /**
+     * Releases every scheme-specific pool assigned to a route. The caller holds the pool lock.
+     *
+     * @param key canonical route key
+     */
+    private void releaseRoutePools(String key) {
+        Map<Protocol, InstancePool> assignments = routePools.remove(key);
+        if (assignments != null) {
+            assignments.values().forEach(this::releasePool);
+        }
+    }
+
+    /**
+     * Drops an assignment and discards the selector when its last reference is released.
+     *
+     * @param pool assigned selector state
+     */
+    private void releasePool(InstancePool pool) {
+        if (--pool.assignments == 0) {
+            instances.remove(pool.key);
+        }
+    }
+
+    /**
      * Resolves alternate methods for an unambiguously visible public route. A credential-protected or signed route, or
      * an alias pointing to a different application, never contributes to Allow.
      *
@@ -352,7 +548,7 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
     }
 
     /**
-     * Collects visible methods after applying a protocol owner's path predicate.
+     * Collects visible methods from stored route definitions after applying a protocol owner's path predicate.
      *
      * @param request exact request coordinates used for lookup
      * @param accepts verifies that the selected asset actually owns this protocol path
@@ -545,15 +741,6 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
     }
 
     /**
-     * Returns the route-key strategy used by this registry.
-     *
-     * @return route-key strategy
-     */
-    public Keying<Keying.RegistrySpec> keying() {
-        return keying;
-    }
-
-    /**
      * Calculates the route-key fallback level at which a wildcard candidate matches the request.
      *
      * @param request   runtime request route
@@ -672,6 +859,59 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
      * @author Kimi Liu
      */
     public record RouteMatch(Assets assets, String remainingPath) {
+
+    }
+
+    /**
+     * Identifies a round-robin pool by scope and its eligible instance weights.
+     *
+     * @param tenantId tenant identifier, or {@code null} for platform routes
+     * @param appId    application identifier
+     * @param scheme   required upstream scheme, or {@code null} for an unrestricted scheme
+     * @param weights  eligible instance IDs and weights
+     */
+    private record InstancePoolKey(String tenantId, String appId, Protocol scheme, Map<String, Integer> weights) {
+
+    }
+
+    /**
+     * Maintains smooth weighted round-robin state for one instance pool.
+     */
+    private static final class InstancePool {
+
+        /**
+         * Scope and weights used to initialize this selector.
+         */
+        private final InstancePoolKey key;
+
+        /**
+         * Mutable selector whose advances are serialized by the pool monitor.
+         */
+        private final SmoothWeightSelector<String> selector = new SmoothWeightSelector<>();
+
+        /**
+         * Number of route assignments currently using this pool, guarded by the registry's pool lock.
+         */
+        private int assignments;
+
+        /**
+         * Initializes a selector in the eligible instances' registration order.
+         *
+         * @param key scope and eligible instance weights
+         */
+        private InstancePool(InstancePoolKey key) {
+            this.key = key;
+            key.weights().forEach(selector::add);
+        }
+
+        /**
+         * Advances this pool by one selection.
+         *
+         * @return selected instance ID
+         */
+        private synchronized String select() {
+            return selector.select();
+        }
 
     }
 
