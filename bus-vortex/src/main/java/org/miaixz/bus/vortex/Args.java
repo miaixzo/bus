@@ -25,7 +25,6 @@ import lombok.experimental.SuperBuilder;
 
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.net.Http;
-import org.miaixz.bus.cortex.registry.RegistryEndpoint;
 import org.miaixz.bus.vortex.strategy.RequestStrategy;
 import org.miaixz.bus.vortex.strategy.qualifier.McpQualifierStrategy;
 import org.miaixz.bus.vortex.strategy.qualifier.RestQualifierStrategy;
@@ -108,6 +107,11 @@ public class Args {
      * The base URI path for standard RESTful API requests.
      */
     public static final String REST_PATH_PREFIX = Symbol.SLASH + "router" + Symbol.SLASH + "rest";
+
+    /**
+     * The fixed gateway path for service discovery and configuration.
+     */
+    public static final String SDC_PATH_PREFIX = Symbol.SLASH + "router" + Symbol.SLASH + "sdc";
 
     /**
      * The base URI path for requests to be forwarded to a Message Queue.
@@ -262,52 +266,24 @@ public class Args {
     }
 
     /**
-     * Checks the request path against the configured SDC route family.
+     * Checks whether the request path belongs to the built-in SDC route.
      *
-     * @param path             request path
-     * @param registrationPath configured registration path
+     * @param path request path
      * @return whether the request selects SDC
      */
-    public static boolean isSdcRequest(String path, String registrationPath) {
-        return registrationPath != null && !registrationPath.isEmpty() && isPathPrefix(path, registrationPath);
+    public static boolean isSdcRequest(String path) {
+        return isPathPrefix(path, SDC_PATH_PREFIX);
     }
 
     /**
-     * Validates that a registration path is distinct from other fixed gateway route families.
-     *
-     * @param path configured registration path
-     * @throws IllegalArgumentException if the route conflicts with another gateway protocol
-     */
-    public static void validateSdcPath(String path) {
-        RegistryEndpoint.validatePath(path);
-        for (String other : new String[] { REST_PATH_PREFIX, CST_PATH_PREFIX, MCP_PATH_PREFIX, MQ_PATH_PREFIX,
-                GRPC_PATH_PREFIX, WS_PATH_PREFIX, LLM_PATH_PREFIX }) {
-            if (isPathPrefix(path, other) || isPathPrefix(other, path)) {
-                throw new IllegalArgumentException("The registration path overlaps the gateway route " + other);
-            }
-        }
-    }
-
-    /**
-     * Checks the protocol routes that do not require a configured registration path.
+     * Checks whether the path matches a built-in gateway route.
      *
      * @param path request path
      * @return whether a built-in route matches
      */
     public static boolean isKnownRequest(String path) {
-        return isKnownRequest(path, null);
-    }
-
-    /**
-     * Checks if the path matches any built-in or configured gateway route.
-     *
-     * @param path             The URL path string to check.
-     * @param registrationPath configured registration path
-     * @return {@code true} if the path matches any known gateway route, {@code false} otherwise.
-     */
-    public static boolean isKnownRequest(String path, String registrationPath) {
         return isRestRequest(path) || isMcpRequest(path) || isMqRequest(path) || isWsRequest(path) || isCstRequest(path)
-                || isGrpcRequest(path) || isLlmRequest(path) || isSdcRequest(path, registrationPath);
+                || isGrpcRequest(path) || isLlmRequest(path) || isSdcRequest(path);
     }
 
     /**

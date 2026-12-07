@@ -81,13 +81,12 @@ public class CortexContributor implements EnvironmentContributor {
      * Deployment values accessed by their existing environment variable names.
      */
     private static final List<String> DEPLOYMENT_KEYS = List.of(
-            RegistryEndpoint.REGISTER_URL,
+            RegistryEndpoint.DISCOVERY_URL,
             "SECRET_KEY",
             "SERVICE_NAME",
             "SERVICE_HOST",
             "GATEWAY_NAME",
             "GATEWAY_URL",
-            "DISCOVERY_URL",
             "API_PREFIX");
 
     /**
@@ -138,7 +137,7 @@ public class CortexContributor implements EnvironmentContributor {
         if (cortex == null && app.isBlank() && token.isBlank()) {
             return;
         }
-        Options options = Options.read(binder, environment.getProperty(RegistryEndpoint.REGISTER_URL), app, token);
+        Options options = Options.read(binder, environment.getProperty(RegistryEndpoint.DISCOVERY_URL), app, token);
         Map<String, Object> bootstrap = bootstrap(environment, options);
 
         Source selected;
@@ -335,7 +334,7 @@ public class CortexContributor implements EnvironmentContributor {
     /**
      * Holds the validated settings for reading a startup snapshot.
      *
-     * @param endpoint complete Vortex HTTPS registration URL
+     * @param endpoint complete Vortex discovery URL
      * @param app      registered application code
      * @param token    application reader credential
      * @param ca       optional Vortex trust root file
@@ -357,10 +356,9 @@ public class CortexContributor implements EnvironmentContributor {
          */
         static Options read(Binder binder, String configured, String app, String token) {
             URI endpoint = RegistryEndpoint.parse(configured);
-            if (!"https".equalsIgnoreCase(endpoint.getScheme()) || !RegistryManifest.validCoordinate(app)
-                    || !RegistryManifest.validCredential(token)) {
+            if (!RegistryManifest.validCoordinate(app) || !RegistryManifest.validCredential(token)) {
                 throw new IllegalStateException(
-                        "Cortex startup configuration requires an HTTPS registration URL, a registered app ID and a reader token");
+                        "Cortex startup configuration requires a registered app ID and a reader token");
             }
             String caFile = value(binder, "ca.file");
             Path ca = caFile.isBlank() ? null : Path.of(caFile);

@@ -120,7 +120,7 @@ public class CortexFetcher {
     /**
      * Creates a fetcher for one registered application.
      *
-     * @param endpoint   validated HTTPS registration URL
+     * @param endpoint   validated discovery endpoint
      * @param app        application code
      * @param credential application reader credential
      * @param caFile     PEM trust file, or {@code null} to use the default trust roots

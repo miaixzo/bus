@@ -54,7 +54,7 @@ META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports
 
 ### 从 Cortex 加载启动配置
 
-设置 `REGISTER_URL` 指向项目的 HTTPS 配置入口，设置 `bus.cortex.config.app.id` 和 `bus.cortex.config.token` 提供应用标识及读取凭据。使用私有 CA 时设置 `bus.cortex.config.ca.file`。
+设置 `DISCOVERY_URL` 指向网关的 `/router/sdc` 端点，可使用集群内 HTTP Service 或 HTTPS 地址，设置 `bus.cortex.config.app.id` 和 `bus.cortex.config.token` 提供应用标识及读取凭据。使用私有 CA 时设置 `bus.cortex.config.ca.file`。
 
 在 `bus.cortex.config.wire` 下声明项目使用的查询参数和响应字段。以下以 Lattice 的当前协议为例。
 

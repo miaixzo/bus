@@ -61,7 +61,6 @@ import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.cortex.Assets;
 import org.miaixz.bus.cortex.Keying;
 import org.miaixz.bus.cortex.builtin.RegistryGenerator;
-import org.miaixz.bus.cortex.registry.RegistryEndpoint;
 import org.miaixz.bus.errors.ErrorBoundary;
 import org.miaixz.bus.errors.transport.reactive.ReactiveErrorHandler;
 import org.miaixz.bus.errors.transport.reactive.ReactiveResponseGuard;
@@ -801,7 +800,6 @@ public class VortexConfiguration {
      * @param audienceResolver optional lookup of the outbound token audience for an application identifier
      * @param requiresIdentity optional application policy for assets requiring service identity
      * @param admission        optional application policy called before business authorization with a nullable caller
-     * @param environment      deployment route configuration
      * @return gateway service identity adapter
      */
     @Bean
@@ -810,12 +808,11 @@ public class VortexConfiguration {
             GuardEvaluator identity,
             ObjectProvider<AudienceResolver> audienceResolver,
             ObjectProvider<PredicateX<Assets>> requiresIdentity,
-            ObjectProvider<BiConsumerX<Assets, GuardEvaluator.Verified>> admission,
-            Environment environment) {
+            ObjectProvider<BiConsumerX<Assets, GuardEvaluator.Verified>> admission) {
         return new IdentityGuard(identity, audienceResolver.getIfAvailable(() -> appId -> null)::resolve,
                 requiresIdentity.getIfAvailable(() -> asset -> false),
                 admission.getIfAvailable(() -> (asset, caller) -> {
-                }), environment.getProperty(RegistryEndpoint.PATH_PROPERTY));
+                }));
     }
 
     /**
@@ -981,14 +978,13 @@ public class VortexConfiguration {
      * instances based on the incoming request. Spring will inject all available {@link Strategy} beans into the
      * constructor.
      *
-     * @param strategies  A list of all available {@link Strategy} beans, injected by Spring.
-     * @param environment deployment route configuration
+     * @param strategies A list of all available {@link Strategy} beans, injected by Spring.
      * @return A new instance of StrategyFactory.
      */
     @Bean
     @ConditionalOnMissingBean(StrategyFactory.class)
-    public StrategyFactory strategyFactory(List<Strategy> strategies, Environment environment) {
-        return new StrategyFactory(strategies, environment.getProperty(RegistryEndpoint.PATH_PROPERTY));
+    public StrategyFactory strategyFactory(List<Strategy> strategies) {
+        return new StrategyFactory(strategies);
     }
 
     /**

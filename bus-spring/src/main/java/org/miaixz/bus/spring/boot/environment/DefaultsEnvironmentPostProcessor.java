@@ -19,17 +19,14 @@
 */
 package org.miaixz.bus.spring.boot.environment;
 
-import java.util.Map;
 import java.util.Properties;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.core.env.ConfigurableEnvironment;
-import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.PropertiesPropertySource;
 
 import org.miaixz.bus.core.Version;
 import org.miaixz.bus.core.lang.Keys;
-import org.miaixz.bus.cortex.registry.RegistryEndpoint;
 
 /**
  * An {@link EnvironmentContributor} that sets up default properties for the application environment.
@@ -60,12 +57,6 @@ public class DefaultsEnvironmentPostProcessor implements EnvironmentContributor 
      */
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
-        String registerUrl = environment.getProperty(RegistryEndpoint.REGISTER_URL);
-        if (registerUrl != null && !registerUrl.isBlank()) {
-            environment.getPropertySources().addFirst(
-                    new MapPropertySource("busRegistryEndpoint",
-                            Map.of(RegistryEndpoint.PATH_PROPERTY, RegistryEndpoint.path(registerUrl))));
-        }
         if (environment.getPropertySources().get(BootEnvironmentPropertyRegistry.BUS_PROPERTY_SOURCE) != null) {
             return;
         }
