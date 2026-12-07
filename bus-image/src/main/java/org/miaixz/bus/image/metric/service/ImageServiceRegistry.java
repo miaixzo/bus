@@ -22,9 +22,9 @@ package org.miaixz.bus.image.metric.service;
 import java.io.IOException;
 import java.util.HashMap;
 
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.image.Dimse;
 import org.miaixz.bus.image.Status;
 import org.miaixz.bus.image.Tag;
@@ -116,7 +116,7 @@ public class ImageServiceRegistry implements DimseRQHandler {
         try {
             lookupService(as, dimse, cmd).onDimseRQ(as, pc, dimse, cmd, data);
         } catch (ImageServiceException e) {
-            FAILURES.failed(ErrorType.EXECUTION_FAILURE, e);
+            FAILURES.failed(Errors.Type.EXECUTION_FAILURE, e);
             Logger.info(
                     false,
                     "Image",

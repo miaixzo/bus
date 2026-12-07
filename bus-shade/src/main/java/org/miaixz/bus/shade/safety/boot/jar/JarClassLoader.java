@@ -27,9 +27,9 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.util.Enumeration;
 
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.shade.safety.Builder;
 import org.miaixz.bus.shade.safety.algorithm.Key;
@@ -164,7 +164,7 @@ public class JarClassLoader extends URLClassLoader {
                         bytes.length);
                 return definedClass;
             } catch (Throwable t) {
-                FAILURES.failed(ErrorType.INVALID_DATA, t);
+                FAILURES.failed(Errors.Type.INVALID_DATA, t);
                 Logger.warn(
                         false,
                         "Shade",

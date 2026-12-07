@@ -997,6 +997,11 @@ public class Symbol {
     public static final String CRLF = "\r\n";
 
     /**
+     * Unicode byte order mark.
+     */
+    public static final char C_BOM = '\uFEFF';
+
+    /**
      * String: newline ",\n"
      */
     public static final String NEWLINE = ",\n";

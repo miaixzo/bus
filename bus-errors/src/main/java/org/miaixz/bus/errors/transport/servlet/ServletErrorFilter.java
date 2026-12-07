@@ -39,6 +39,9 @@ import jakarta.servlet.http.HttpServletResponseWrapper;
 
 import org.springframework.http.HttpHeaders;
 
+import org.miaixz.bus.core.net.Http;
+import org.miaixz.bus.errors.ErrorBoundary;
+
 /**
  * Guards Servlet HTTP error output before filters, MVC or container error dispatch can write a response.
  *
@@ -47,10 +50,24 @@ import org.springframework.http.HttpHeaders;
 public final class ServletErrorFilter implements Filter {
 
     /**
+     * Shared boundary used to classify Servlet failures.
+     */
+    private final ErrorBoundary boundary;
+
+    /**
      * Creates the stateless error guard for Servlet dispatches.
      */
     public ServletErrorFilter() {
-        // No initialization required.
+        this(ErrorBoundary.standard());
+    }
+
+    /**
+     * Uses the configured boundary for this listener.
+     *
+     * @param boundary configured error boundary for the listener
+     */
+    public ServletErrorFilter(ErrorBoundary boundary) {
+        this.boundary = java.util.Objects.requireNonNull(boundary, "boundary");
     }
 
     /**
@@ -70,6 +87,7 @@ public final class ServletErrorFilter implements Filter {
             chain.doFilter(request, response);
             return;
         }
+        ServletErrorHandler.operation(boundary, httpRequest);
         var guard = new Guard(httpRequest, httpResponse);
         if (httpRequest.getDispatcherType() == DispatcherType.ERROR && !guard.isCommitted()) {
             Object status = request.getAttribute(RequestDispatcher.ERROR_STATUS_CODE);
@@ -78,7 +96,7 @@ public final class ServletErrorFilter implements Filter {
             ServletErrorHandler.fallback(
                     httpRequest,
                     guard,
-                    status instanceof Integer code ? code : 500,
+                    status instanceof Integer code ? code : Http.Status.INTERNAL_SERVER_ERROR,
                     cause instanceof Throwable failure ? failure : null,
                     HttpHeaders.EMPTY);
             return;
@@ -94,7 +112,7 @@ public final class ServletErrorFilter implements Filter {
                 throw failure;
             }
             guard.reset();
-            ServletErrorHandler.fallback(httpRequest, guard, 500, failure, HttpHeaders.EMPTY);
+            ServletErrorHandler.fallback(httpRequest, guard, 0, failure, HttpHeaders.EMPTY);
         }
     }
 
@@ -257,7 +275,7 @@ public final class ServletErrorFilter implements Filter {
          * @throws IOException if the replacement cannot be flushed
          */
         private boolean rejectIfUnapproved() throws IOException {
-            if (this.rejected || this.approved || isCommitted() || getStatus() < 400 || getStatus() > 599) {
+            if (this.rejected || this.approved || isCommitted() || !Http.Status.isError(getStatus())) {
                 return this.rejected;
             }
             int status = getStatus();

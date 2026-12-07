@@ -77,7 +77,7 @@ public class BusinessException extends UncheckedException {
      * @param desc   The detail message.
      */
     public BusinessException(final Errors errors, final String desc) {
-        super(errors, desc);
+        super(errors.getKey(), desc);
     }
 
     /**

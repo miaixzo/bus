@@ -85,11 +85,11 @@ public class StgCmtSCU {
         /**
          * Handles a DIMSE request received from the peer.
          *
-         * @param as the association
-         * @param pc the presentation context
+         * @param as    the association
+         * @param pc    the presentation context
          * @param dimse the DIMSE command
-         * @param cmd the attributes
-         * @param data the data set
+         * @param cmd   the attributes
+         * @param data  the data set
          * @throws IOException if an I/O error occurs
          */
         @Override
@@ -415,8 +415,8 @@ public class StgCmtSCU {
             /**
              * Handles a DIMSE response received from the peer.
              *
-             * @param as the association
-             * @param cmd the attributes
+             * @param as   the association
+             * @param cmd  the attributes
              * @param data the data set
              */
             @Override

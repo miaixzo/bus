@@ -87,7 +87,8 @@ public class HealthEndpointHandler extends Controller {
             if (e instanceof InternalException) {
                 Logger.error(false, "Starter", "System health details unavailable", e);
             }
-            return write(e.getCode(), e.getDesc());
+            var error = e.getError();
+            return write(error.getKey(), error.getValue());
         }
     }
 

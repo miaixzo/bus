@@ -33,7 +33,6 @@ import org.miaixz.bus.core.lang.exception.NoSuchException;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.xyz.ObjectKit;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.validate.magic.Criterion;
 import org.miaixz.bus.validate.magic.ErrorCode;
@@ -262,7 +261,7 @@ public class Provider {
                     criterion.getName());
             return exception;
         } catch (NoSuchMethodException e) {
-            FAILURES.failed(ErrorType.CONFIGURATION_FAILURE, e);
+            FAILURES.failed(Errors.Type.CONFIGURATION_FAILURE, e);
             Logger.warn(
                     false,
                     "Validate",
@@ -272,7 +271,7 @@ public class Provider {
             throw new NoSuchException("Illegal custom validation exception, no constructor(String, String) found: "
                     + exceptionClass.getName());
         } catch (IllegalAccessException e) {
-            FAILURES.failed(ErrorType.CONFIGURATION_FAILURE, e);
+            FAILURES.failed(Errors.Type.CONFIGURATION_FAILURE, e);
             Logger.warn(
                     false,
                     "Validate",
@@ -282,7 +281,7 @@ public class Provider {
             throw new NoSuchException(
                     "Unable to access constructor of custom validation exception: " + exceptionClass.getName());
         } catch (InstantiationException | InvocationTargetException e) {
-            FAILURES.failed(ErrorType.CONFIGURATION_FAILURE, e);
+            FAILURES.failed(Errors.Type.CONFIGURATION_FAILURE, e);
             Logger.warn(
                     false,
                     "Validate",

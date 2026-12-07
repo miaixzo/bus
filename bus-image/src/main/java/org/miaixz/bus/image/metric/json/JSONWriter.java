@@ -196,8 +196,8 @@ public class JSONWriter implements ImageInputHandler {
                  * Visits one attribute value.
                  *
                  * @param attrs the attributes
-                 * @param tag the tag
-                 * @param vr the value representation
+                 * @param tag   the tag
+                 * @param vr    the value representation
                  * @param value the value
                  * @return whether traversal should continue
                  * @throws Exception if the visit fails

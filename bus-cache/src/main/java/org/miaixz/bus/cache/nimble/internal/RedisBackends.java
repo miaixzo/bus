@@ -30,10 +30,10 @@ import org.miaixz.bus.cache.Options;
 import org.miaixz.bus.cache.nimble.RedisCache;
 import org.miaixz.bus.cache.nimble.RedisClusterCache;
 import org.miaixz.bus.cache.serialize.Hessian2Serializer;
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.logger.Logger;
 
 import redis.clients.jedis.*;
@@ -179,7 +179,7 @@ public class RedisBackends {
         try {
             return new HostAndPort(parts[0], Integer.parseInt(parts[1]));
         } catch (NumberFormatException e) {
-            FAILURES.failed(ErrorType.CONFIGURATION_FAILURE, e);
+            FAILURES.failed(Errors.Type.CONFIGURATION_FAILURE, e);
             Logger.warn(
                     false,
                     "Cache",

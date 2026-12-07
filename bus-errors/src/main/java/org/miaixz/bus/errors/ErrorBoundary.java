@@ -25,6 +25,7 @@ import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Pattern;
 
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.errors.internal.ErrorIncident;
 import org.miaixz.bus.errors.internal.ThrowableNormalizer;
@@ -176,10 +177,10 @@ public final class ErrorBoundary {
         DIAGNOSING.set(true);
         try {
             var diagnostic = new ErrorContext(context.listener(), stage, context.phase(), context.policyVersion());
-            var event = new ErrorObserver.Event(diagnostic, ErrorType.CALLBACK_FAILURE, 0, true);
+            var event = new ErrorObserver.Event(diagnostic, Errors.Type.CALLBACK_FAILURE, 0, true);
             var decision = new ErrorDecision(ErrorDecision.Action.PROPAGATE,
-                    ErrorEngine.descriptor(ErrorType.CALLBACK_FAILURE), 0, ErrorDecision.Basis.VERIFIED_FACT,
-                    diagnostic.policyVersion());
+                    Errors.Entry.of(Errors.Type.CALLBACK_FAILURE), 0, ErrorDecision.Basis.VERIFIED_FACT,
+                    diagnostic.policyVersion(), Errors.Entry.of(Errors.Type.CALLBACK_FAILURE));
             boolean accepted = false;
             for (var registration : LOGS) {
                 if (configured && registration.sink() != excluded) {
@@ -487,6 +488,22 @@ public final class ErrorBoundary {
          * Operation-local claims for terminal actions and final observation.
          */
         private final ErrorIncident incident = new ErrorIncident();
+        /**
+         * Throwable identity associated with the cached decision.
+         */
+        private Throwable decidedFailure;
+        /**
+         * Boundary and phase used for the cached decision.
+         */
+        private ErrorContext decidedContext;
+        /**
+         * Verified facts used for the cached decision.
+         */
+        private FailureFacts decidedFacts;
+        /**
+         * Most recent decision for a throwable handled by this operation.
+         */
+        private ErrorDecision decision;
 
         /**
          * Creates independent claims for one operation.
@@ -503,12 +520,23 @@ public final class ErrorBoundary {
          * @param failure original failure, possibly {@code null}
          * @return classified decision
          */
-        public ErrorDecision decide(ErrorContext context, FailureFacts facts, Throwable failure) {
-            return engine.decide(
+        public synchronized ErrorDecision decide(ErrorContext context, FailureFacts facts, Throwable failure) {
+            if (failure != null && failure == decidedFailure && context.equals(decidedContext)
+                    && facts.equals(decidedFacts)) {
+                return decision;
+            }
+            var result = engine.decide(
                     context,
                     facts,
                     failure,
                     secondary -> diagnose(context, "error-classifier", secondary, null));
+            if (failure != null) {
+                decidedFailure = failure;
+                decidedContext = context;
+                decidedFacts = facts;
+                decision = result;
+            }
+            return result;
         }
 
         /**
@@ -603,8 +631,8 @@ public final class ErrorBoundary {
             }
             PUBLISHING.set(true);
             try {
-                var event = new ErrorObserver.Event(context, engine.publicError(decision.error()).type(),
-                        decision.status(), terminal);
+                var event = new ErrorObserver.Event(context, decision.publicError().getType(), decision.status(),
+                        terminal);
                 var logBackends = LOGS.iterator();
                 if (logBackends.hasNext()) {
                     boolean accepted = false;

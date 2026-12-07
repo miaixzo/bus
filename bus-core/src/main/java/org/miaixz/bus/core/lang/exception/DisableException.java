@@ -74,7 +74,7 @@ public class DisableException extends UncheckedException {
      * @param desc   The detail message.
      */
     public DisableException(final Errors errors, final String desc) {
-        super(errors, desc);
+        super(errors.getKey(), desc);
     }
 
     /**

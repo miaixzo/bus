@@ -1499,12 +1499,12 @@ public class Format extends java.text.Format {
             /**
              * Converts the DICOM attribute value into an argument for message formatting.
              *
-             * @param attrs the attributes
-             * @param tag the tag
-             * @param index the value index
-             * @param offset the offset
+             * @param attrs          the attributes
+             * @param tag            the tag
+             * @param index          the value index
+             * @param offset         the offset
              * @param dateTimeOffset the date-time offset context
-             * @param splice the function applied to the formatted text
+             * @param splice         the function applied to the formatted text
              * @return the formatted argument
              */
             @Override
@@ -1527,12 +1527,12 @@ public class Format extends java.text.Format {
             /**
              * Converts the DICOM attribute value into an argument for message formatting.
              *
-             * @param attrs the attributes
-             * @param tag the tag
-             * @param index the value index
-             * @param offset the offset
+             * @param attrs          the attributes
+             * @param tag            the tag
+             * @param index          the value index
+             * @param offset         the offset
              * @param dateTimeOffset the date-time offset context
-             * @param splice the function applied to the formatted text
+             * @param splice         the function applied to the formatted text
              * @return the formatted argument
              */
             @Override
@@ -1556,12 +1556,12 @@ public class Format extends java.text.Format {
             /**
              * Converts the DICOM attribute value into an argument for message formatting.
              *
-             * @param attrs the attributes
-             * @param tag the tag
-             * @param index the value index
-             * @param offset the offset
+             * @param attrs          the attributes
+             * @param tag            the tag
+             * @param index          the value index
+             * @param offset         the offset
              * @param dateTimeOffset the date-time offset context
-             * @param slice the function applied to the formatted text
+             * @param slice          the function applied to the formatted text
              * @return the formatted argument
              */
             @Override
@@ -1585,12 +1585,12 @@ public class Format extends java.text.Format {
             /**
              * Converts the DICOM attribute value into an argument for message formatting.
              *
-             * @param attrs the attributes
-             * @param tag the tag
-             * @param index the value index
-             * @param offset the offset
+             * @param attrs          the attributes
+             * @param tag            the tag
+             * @param index          the value index
+             * @param offset         the offset
              * @param dateTimeOffset the date-time offset context
-             * @param splice the function applied to the formatted text
+             * @param splice         the function applied to the formatted text
              * @return the formatted argument
              */
             @Override
@@ -1613,12 +1613,12 @@ public class Format extends java.text.Format {
             /**
              * Converts the DICOM attribute value into an argument for message formatting.
              *
-             * @param attrs the attributes
-             * @param tag the tag
-             * @param index the value index
-             * @param offset the offset
+             * @param attrs          the attributes
+             * @param tag            the tag
+             * @param index          the value index
+             * @param offset         the offset
              * @param dateTimeOffset the date-time offset context
-             * @param splice the function applied to the formatted text
+             * @param splice         the function applied to the formatted text
              * @return the formatted argument
              */
             @Override
@@ -1641,12 +1641,12 @@ public class Format extends java.text.Format {
             /**
              * Converts the DICOM attribute value into an argument for message formatting.
              *
-             * @param attrs the attributes
-             * @param tag the tag
-             * @param index the value index
-             * @param offset the offset
+             * @param attrs          the attributes
+             * @param tag            the tag
+             * @param index          the value index
+             * @param offset         the offset
              * @param dateTimeOffset the date-time offset context
-             * @param splice the function applied to the formatted text
+             * @param splice         the function applied to the formatted text
              * @return the formatted argument
              */
             @Override
@@ -1677,12 +1677,12 @@ public class Format extends java.text.Format {
             /**
              * Converts the DICOM attribute value into an argument for message formatting.
              *
-             * @param attrs the attributes
-             * @param tag the tag
-             * @param index the value index
-             * @param offset the offset
+             * @param attrs          the attributes
+             * @param tag            the tag
+             * @param index          the value index
+             * @param offset         the offset
              * @param dateTimeOffset the date-time offset context
-             * @param splice the function applied to the formatted text
+             * @param splice         the function applied to the formatted text
              * @return the formatted argument
              */
             @Override
@@ -1711,12 +1711,12 @@ public class Format extends java.text.Format {
             /**
              * Converts the DICOM attribute value into an argument for message formatting.
              *
-             * @param attrs the attributes
-             * @param tag the tag
-             * @param index the value index
-             * @param offset the offset
+             * @param attrs          the attributes
+             * @param tag            the tag
+             * @param index          the value index
+             * @param offset         the offset
              * @param dateTimeOffset the date-time offset context
-             * @param splice the function applied to the formatted text
+             * @param splice         the function applied to the formatted text
              * @return the formatted argument
              */
             @Override
@@ -1739,12 +1739,12 @@ public class Format extends java.text.Format {
             /**
              * Converts the DICOM attribute value into an argument for message formatting.
              *
-             * @param attrs the attributes
-             * @param tag the tag
-             * @param index the value index
-             * @param offset the offset
+             * @param attrs          the attributes
+             * @param tag            the tag
+             * @param index          the value index
+             * @param offset         the offset
              * @param dateTimeOffset the date-time offset context
-             * @param splice the function applied to the formatted text
+             * @param splice         the function applied to the formatted text
              * @return the formatted argument
              */
             @Override
@@ -1768,12 +1768,12 @@ public class Format extends java.text.Format {
             /**
              * Converts the DICOM attribute value into an argument for message formatting.
              *
-             * @param attrs the attributes
-             * @param tag the tag
-             * @param index the value index
-             * @param offset the offset
+             * @param attrs          the attributes
+             * @param tag            the tag
+             * @param index          the value index
+             * @param offset         the offset
              * @param dateTimeOffset the date-time offset context
-             * @param splice the function applied to the formatted text
+             * @param splice         the function applied to the formatted text
              * @return the formatted argument
              */
             @Override
@@ -1797,12 +1797,12 @@ public class Format extends java.text.Format {
             /**
              * Converts the DICOM attribute value into an argument for message formatting.
              *
-             * @param attrs the attributes
-             * @param tag the tag
-             * @param index the value index
-             * @param offset the offset
+             * @param attrs          the attributes
+             * @param tag            the tag
+             * @param index          the value index
+             * @param offset         the offset
              * @param dateTimeOffset the date-time offset context
-             * @param splice the function applied to the formatted text
+             * @param splice         the function applied to the formatted text
              * @return the formatted argument
              */
             @Override
@@ -1826,12 +1826,12 @@ public class Format extends java.text.Format {
             /**
              * Converts the DICOM attribute value into an argument for message formatting.
              *
-             * @param attrs the attributes
-             * @param tag the tag
-             * @param index the value index
-             * @param offset the offset
+             * @param attrs          the attributes
+             * @param tag            the tag
+             * @param index          the value index
+             * @param offset         the offset
              * @param dateTimeOffset the date-time offset context
-             * @param splice the function applied to the formatted text
+             * @param splice         the function applied to the formatted text
              * @return the formatted argument
              */
             @Override
@@ -1854,12 +1854,12 @@ public class Format extends java.text.Format {
             /**
              * Converts the DICOM attribute value into an argument for message formatting.
              *
-             * @param attrs the attributes
-             * @param tag the tag
-             * @param index the value index
-             * @param offset the offset
+             * @param attrs          the attributes
+             * @param tag            the tag
+             * @param index          the value index
+             * @param offset         the offset
              * @param dateTimeOffset the date-time offset context
-             * @param splice the function applied to the formatted text
+             * @param splice         the function applied to the formatted text
              * @return the formatted argument
              */
             @Override
@@ -1882,12 +1882,12 @@ public class Format extends java.text.Format {
             /**
              * Converts the DICOM attribute value into an argument for message formatting.
              *
-             * @param attrs the attributes
-             * @param tag the tag
-             * @param index the value index
-             * @param offset the offset
+             * @param attrs          the attributes
+             * @param tag            the tag
+             * @param index          the value index
+             * @param offset         the offset
              * @param dateTimeOffset the date-time offset context
-             * @param splice the function applied to the formatted text
+             * @param splice         the function applied to the formatted text
              * @return the formatted argument
              */
             @Override

@@ -26,8 +26,8 @@ import java.util.*;
 
 import javax.sql.DataSource;
 
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.logger.Logger;
 
 /**
@@ -344,7 +344,7 @@ class JdbcRunner {
      */
     private static void reportSqlFailure(SQLException failure) {
         FAILURES.failed(
-                failure instanceof SQLTimeoutException ? ErrorType.TIMEOUT : ErrorType.DEPENDENCY_UNAVAILABLE,
+                failure instanceof SQLTimeoutException ? Errors.Type.TIMEOUT : Errors.Type.DEPENDENCY_UNAVAILABLE,
                 failure);
     }
 

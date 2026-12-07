@@ -66,7 +66,7 @@ public abstract class AbstractSetting
     /**
      * Returns the object value for the given key, or the default value when absent.
      *
-     * @param key the key
+     * @param key          the key
      * @param defaultValue the default value
      * @return the object value, or the default value
      */
@@ -166,7 +166,7 @@ public abstract class AbstractSetting
             /**
              * Returns the value of the given key converted to the given type.
              *
-             * @param key the key
+             * @param key       the key
              * @param valueType the value type
              * @return the converted value
              */

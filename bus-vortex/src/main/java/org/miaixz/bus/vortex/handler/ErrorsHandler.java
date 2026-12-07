@@ -19,20 +19,12 @@
 */
 package org.miaixz.bus.vortex.handler;
 
-import lombok.Getter;
-import lombok.Setter;
-import lombok.experimental.SuperBuilder;
-
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.WebExceptionHandler;
 
+import org.miaixz.bus.core.basic.entity.Message;
 import org.miaixz.bus.core.lang.Charset;
-import org.miaixz.bus.core.xyz.ExceptionKit;
-import org.miaixz.bus.errors.ClassifiedException;
 import org.miaixz.bus.errors.ErrorBoundary;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.errors.transport.http.HttpErrorPolicy;
 import org.miaixz.bus.errors.transport.reactive.ReactiveErrorHandler;
 import org.miaixz.bus.vortex.Context;
@@ -75,7 +67,7 @@ public class ErrorsHandler implements WebExceptionHandler {
      * @param boundary shared error boundary
      */
     public ErrorsHandler(HttpErrorPolicy policy, ErrorBoundary boundary) {
-        this.delegate = new ReactiveErrorHandler(policy, ErrorsHandler::writeLegacy, boundary);
+        this.delegate = new ReactiveErrorHandler(policy, ErrorsHandler::writeError, boundary);
     }
 
     /**
@@ -87,13 +79,6 @@ public class ErrorsHandler implements WebExceptionHandler {
      */
     @Override
     public Mono<Void> handle(ServerWebExchange exchange, Throwable failure) {
-        if (ExceptionKit.getThrowableList(failure).stream()
-                .anyMatch(cause -> cause instanceof ClassifiedException classified
-                        && ErrorType.DEPENDENCY_UNAVAILABLE.equals(classified.error().type()))) {
-            return this.delegate.handle(
-                    exchange,
-                    new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Upstream service unavailable", failure));
-        }
         return this.delegate.handle(exchange, failure);
     }
 
@@ -105,46 +90,17 @@ public class ErrorsHandler implements WebExceptionHandler {
      * @param description legacy description, possibly null
      * @return completion of the legacy response write
      */
-    private static Mono<Void> writeLegacy(ServerWebExchange exchange, String code, String description) {
+    private static Mono<Void> writeError(ServerWebExchange exchange, String code, String description) {
         var response = exchange.getResponse();
         Context context = exchange.getAttribute(Context.$);
         Formats format = context == null ? Formats.JSON : context.getFormat();
-        var body = format.getProvider().serialize(Message.builder().code(code).desc(description).build()).map(value -> {
+        var body = format.getProvider().serialize(Message.failure(code, description)).map(value -> {
             byte[] bytes = value instanceof byte[] binary ? binary : String.valueOf(value).getBytes(Charset.UTF_8);
             response.getHeaders().setContentType(format.getMediaType());
             response.getHeaders().setContentLength(bytes.length);
             return response.bufferFactory().wrap(bytes);
         });
         return response.writeWith(body);
-    }
-
-    /**
-     * Represents a standardized message structure for API responses, typically used for error messages.
-     *
-     * @author Kimi Liu
-     */
-    @Getter
-    @Setter
-    @SuperBuilder
-    public static class Message {
-
-        /**
-         * The response code, indicating the specific error or status.
-         */
-        private String code;
-
-        /**
-         * The descriptive error message or status message.
-         */
-        private String desc;
-
-        /**
-         * Creates an empty response message.
-         */
-        public Message() {
-            // No initialization required.
-        }
-
     }
 
 }

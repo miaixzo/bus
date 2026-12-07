@@ -74,7 +74,7 @@ public class LaunchException extends UncheckedException {
      * @param desc   The detail message.
      */
     public LaunchException(final Errors errors, final String desc) {
-        super(errors, desc);
+        super(errors.getKey(), desc);
     }
 
     /**

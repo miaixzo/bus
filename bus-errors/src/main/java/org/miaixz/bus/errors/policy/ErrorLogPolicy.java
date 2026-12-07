@@ -21,7 +21,8 @@ package org.miaixz.bus.errors.policy;
 
 import java.util.regex.Pattern;
 
-import org.miaixz.bus.errors.ErrorType;
+import org.miaixz.bus.core.basic.normal.Errors;
+import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.errors.spi.ErrorLogSink;
 import org.miaixz.bus.errors.spi.ErrorObserver.Details;
 import org.miaixz.bus.errors.spi.ErrorObserver.Event;
@@ -166,21 +167,21 @@ public final class ErrorLogPolicy {
      * @return log level used for the event
      */
     public static Level levelFor(Event event) {
-        ErrorType type = event.type();
-        if (ErrorType.CANCELLED.equals(type)) {
+        Errors.Type type = event.type();
+        if (Errors.Type.CANCELLED.equals(type)) {
             return Level.TRACE;
         }
         if (!event.terminal()) {
             return Level.DEBUG;
         }
-        if (ErrorType.GATEWAY_OVERLOADED.equals(type) || ErrorType.OUTCOME_UNKNOWN.equals(type)) {
+        if (Errors.Type.GATEWAY_OVERLOADED.equals(type) || Errors.Type.OUTCOME_UNKNOWN.equals(type)) {
             return Level.WARN;
         }
-        if (ErrorType.PAYLOAD_TOO_LARGE.equals(type)) {
+        if (Errors.Type.PAYLOAD_TOO_LARGE.equals(type)) {
             return Level.INFO;
         }
-        if ((event.status() >= 400 && event.status() < 500) || ErrorType.INVALID_REQUEST.equals(type)
-                || ErrorType.UNAUTHENTICATED.equals(type) || ErrorType.FORBIDDEN.equals(type)) {
+        if (Http.Status.isClientError(event.status()) || Errors.Type.INVALID_REQUEST.equals(type)
+                || Errors.Type.UNAUTHENTICATED.equals(type) || Errors.Type.FORBIDDEN.equals(type)) {
             return Level.DEBUG;
         }
         return Level.ERROR;

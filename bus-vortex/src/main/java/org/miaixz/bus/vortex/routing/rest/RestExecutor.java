@@ -42,6 +42,7 @@ import org.springframework.web.reactive.function.server.ServerResponse;
 import org.springframework.web.server.ResponseStatusException;
 
 import org.miaixz.bus.auth.guard.SignValidator;
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.annotation.NonNull;
@@ -51,7 +52,6 @@ import org.miaixz.bus.core.xyz.UrlKit;
 import org.miaixz.bus.cortex.Assets;
 import org.miaixz.bus.cortex.registry.ServiceRoutes;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.errors.transport.reactive.ReactiveErrorHandler;
 import org.miaixz.bus.extra.json.JsonKit;
 import org.miaixz.bus.extra.json.JsonValue;
@@ -590,7 +590,7 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
                                 method,
                                 path,
                                 serverResponse.statusCode()))
-                .doOnCancel(() -> FAILURES.failed(ErrorType.CANCELLED, 0, null, requestId));
+                .doOnCancel(() -> FAILURES.failed(Errors.Type.CANCELLED, 0, null, requestId));
     }
 
     /**
@@ -654,7 +654,7 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
                                 method,
                                 path,
                                 serverResponse.statusCode()))
-                .doOnCancel(() -> FAILURES.failed(ErrorType.CANCELLED, 0, null, requestId));
+                .doOnCancel(() -> FAILURES.failed(Errors.Type.CANCELLED, 0, null, requestId));
     }
 
     /**

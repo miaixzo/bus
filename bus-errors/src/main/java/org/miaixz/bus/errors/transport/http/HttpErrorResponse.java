@@ -20,12 +20,17 @@
 package org.miaixz.bus.errors.transport.http;
 
 import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.net.Http;
 
 /**
  * Immutable HTTP status and headers for a verified empty error response.
@@ -40,11 +45,50 @@ public record HttpErrorResponse(HttpStatusCode status, HttpHeaders headers) {
      * Authentication challenges with fixed public values for framework errors.
      */
     private static final Set<String> CHALLENGES = Set.of(
-            "Basic",
-            "Bearer",
-            "Bearer error=\"invalid_token\"",
-            "Bearer error=\"insufficient_scope\"",
-            "Bearer error=\"invalid_request\"");
+            Http.Auth.BASIC,
+            Http.Auth.BEARER,
+            Http.Auth.BEARER_PREFIX + "error=\"invalid_token\"",
+            Http.Auth.BEARER_PREFIX + "error=\"insufficient_scope\"",
+            Http.Auth.BEARER_PREFIX + "error=\"invalid_request\"");
+
+    /**
+     * Methods permitted in a public Allow header.
+     */
+    private static final Pattern ALLOWED_METHODS = commaSeparated(
+            Stream.of(
+                    Http.Method.GET,
+                    Http.Method.HEAD,
+                    Http.Method.POST,
+                    Http.Method.PUT,
+                    Http.Method.PATCH,
+                    Http.Method.DELETE,
+                    Http.Method.OPTIONS,
+                    Http.Method.TRACE,
+                    Http.Method.CONNECT).map(Http.Method::value).map(Pattern::quote));
+
+    /**
+     * Directives permitted in a public Cache-Control header.
+     */
+    private static final Pattern ALLOWED_CACHE_DIRECTIVES = commaSeparated(
+            Stream.concat(
+                    Stream.of(
+                            Http.Cache.NO_STORE,
+                            Http.Cache.NO_CACHE,
+                            Http.Cache.PRIVATE,
+                            Http.Cache.PUBLIC,
+                            Http.Cache.MUST_REVALIDATE).map(Pattern::quote),
+                    Stream.of(Pattern.quote(Http.Cache.MAX_AGE + Symbol.EQUAL) + "[0-9]{1," + Normal._10 + "}")));
+
+    /**
+     * Compiles a list containing at least one item from a fixed set of alternatives.
+     *
+     * @param alternatives regular expressions matching an individual list item
+     * @return the pattern for a comma-separated header list
+     */
+    private static Pattern commaSeparated(Stream<String> alternatives) {
+        String item = alternatives.collect(Collectors.joining(Symbol.OR, "(?:", Symbol.PARENTHESE_RIGHT));
+        return Pattern.compile(item + "(?:" + Symbol.COMMA + Symbol.SPACE + Symbol.STAR + item + ")*");
+    }
 
     /**
      * Copies legal repeated header values without retaining writable aliases.
@@ -94,12 +138,14 @@ public record HttpErrorResponse(HttpStatusCode status, HttpHeaders headers) {
      * @return whether the error response can carry the header
      */
     private static boolean publicHeader(int status, String name) {
-        return HttpHeaders.CACHE_CONTROL.equalsIgnoreCase(name)
-                || (status == 405 && HttpHeaders.ALLOW.equalsIgnoreCase(name))
-                || ((status == 406 || status == 415) && HttpHeaders.ACCEPT.equalsIgnoreCase(name))
-                || (status == 415 && "Accept-Patch".equalsIgnoreCase(name))
-                || (status == 401 && HttpHeaders.WWW_AUTHENTICATE.equalsIgnoreCase(name))
-                || ((status == 429 || status == 503) && HttpHeaders.RETRY_AFTER.equalsIgnoreCase(name));
+        return Http.Header.CACHE_CONTROL.equalsIgnoreCase(name)
+                || (status == Http.Status.METHOD_NOT_ALLOWED && Http.Header.ALLOW.equalsIgnoreCase(name))
+                || ((status == Http.Status.NOT_ACCEPTABLE || status == Http.Status.UNSUPPORTED_MEDIA_TYPE)
+                        && Http.Header.ACCEPT.equalsIgnoreCase(name))
+                || (status == Http.Status.UNSUPPORTED_MEDIA_TYPE && Http.Header.ACCEPT_PATCH.equalsIgnoreCase(name))
+                || (status == Http.Status.UNAUTHORIZED && Http.Header.WWW_AUTHENTICATE.equalsIgnoreCase(name))
+                || ((status == Http.Status.TOO_MANY_REQUESTS || status == Http.Status.SERVICE_UNAVAILABLE)
+                        && Http.Header.RETRY_AFTER.equalsIgnoreCase(name));
     }
 
     /**
@@ -110,18 +156,16 @@ public record HttpErrorResponse(HttpStatusCode status, HttpHeaders headers) {
      * @return whether the value can be included in the public response
      */
     private static boolean publicValue(String name, String value) {
-        if (!lineSafe(value) || value.length() > 1024) {
+        if (!lineSafe(value) || value.length() > Normal._1024) {
             return false;
         }
-        if (HttpHeaders.ALLOW.equalsIgnoreCase(name)) {
-            return value.matches(
-                    "(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|TRACE|CONNECT)"
-                            + "(, *?(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|TRACE|CONNECT))*");
+        if (Http.Header.ALLOW.equalsIgnoreCase(name)) {
+            return ALLOWED_METHODS.matcher(value).matches();
         }
-        if (HttpHeaders.WWW_AUTHENTICATE.equalsIgnoreCase(name)) {
+        if (Http.Header.WWW_AUTHENTICATE.equalsIgnoreCase(name)) {
             return CHALLENGES.contains(value);
         }
-        if (HttpHeaders.RETRY_AFTER.equalsIgnoreCase(name)) {
+        if (Http.Header.RETRY_AFTER.equalsIgnoreCase(name)) {
             if (value.matches("[0-9]{1,10}")) {
                 return true;
             }
@@ -132,10 +176,8 @@ public record HttpErrorResponse(HttpStatusCode status, HttpHeaders headers) {
                 return false;
             }
         }
-        if (HttpHeaders.CACHE_CONTROL.equalsIgnoreCase(name)) {
-            return value.matches(
-                    "(no-store|no-cache|private|public|max-age=[0-9]{1,10}|must-revalidate)"
-                            + "(, *?(no-store|no-cache|private|public|max-age=[0-9]{1,10}|must-revalidate))*");
+        if (Http.Header.CACHE_CONTROL.equalsIgnoreCase(name)) {
+            return ALLOWED_CACHE_DIRECTIVES.matcher(value).matches();
         }
         try {
             return !MediaType.parseMediaTypes(value).isEmpty();

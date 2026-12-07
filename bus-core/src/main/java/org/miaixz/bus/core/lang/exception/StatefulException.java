@@ -86,7 +86,7 @@ public class StatefulException extends UncheckedException {
      * @param desc   The detail message.
      */
     public StatefulException(final Errors errors, final String desc) {
-        super(errors, desc);
+        super(errors.getKey(), desc);
     }
 
     /**

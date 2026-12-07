@@ -69,10 +69,10 @@ public class MppsSCP {
         /**
          * Creates the response attributes for the given request.
          *
-         * @param as the association
-         * @param rq the request command
+         * @param as      the association
+         * @param rq      the request command
          * @param rqAttrs the request attributes
-         * @param rsp the response attributes
+         * @param rsp     the response attributes
          * @return the response attributes
          * @throws ImageServiceException if the request cannot be processed
          */
@@ -85,10 +85,10 @@ public class MppsSCP {
         /**
          * Sets the response attributes for the given request.
          *
-         * @param as the association
-         * @param rq the request command
+         * @param as      the association
+         * @param rq      the request command
          * @param rqAttrs the request attributes
-         * @param rsp the response attributes
+         * @param rsp     the response attributes
          * @return the response attributes
          * @throws ImageServiceException if the request cannot be processed
          */

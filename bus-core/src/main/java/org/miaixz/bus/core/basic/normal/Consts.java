@@ -1499,6 +1499,91 @@ public class Consts extends Normal {
     public static final String DATA = "data";
 
     /**
+     * Error property in protocol response objects.
+     */
+    public static final String ERROR = "error";
+
+    /**
+     * Listener identifier for Spring MVC.
+     */
+    public static final String MVC = "mvc";
+
+    /**
+     * Listener identifier for Servlet error handling.
+     */
+    public static final String SERVLET = "servlet";
+
+    /**
+     * Listener identifier for the Vortex gateway.
+     */
+    public static final String VORTEX = "vortex";
+
+    /**
+     * Listener identifier for asynchronous message consumers.
+     */
+    public static final String CONSUMER = "consumer";
+
+    /**
+     * Listener identifier for the license service.
+     */
+    public static final String LICENSE = "license";
+
+    /**
+     * Protocol identifier for an in-band server-sent event frame.
+     */
+    public static final String SSE_FRAME = "sse-frame";
+
+    /**
+     * Stage identifier for an error intercepted before response approval.
+     */
+    public static final String UNAPPROVED_ERROR_RESPONSE = "unapproved-error-response";
+
+    /**
+     * Component identifier for Bus authentication operations.
+     */
+    public static final String BUS_AUTH = "bus-auth";
+
+    /**
+     * Request identifier property in protocol messages.
+     */
+    public static final String ID = "id";
+
+    /**
+     * Type property in protocol messages.
+     */
+    public static final String TYPE = "type";
+
+    /**
+     * Message property in protocol responses.
+     */
+    public static final String MESSAGE = "message";
+
+    /**
+     * Event name field in a server-sent event.
+     */
+    public static final String EVENT = "event";
+
+    /**
+     * Version property in JSON-RPC messages.
+     */
+    public static final String JSON_RPC = "jsonrpc";
+
+    /**
+     * Version used in JSON-RPC messages.
+     */
+    public static final String JSON_RPC_VERSION = "2.0";
+
+    /**
+     * Public message for the JSON-RPC internal error.
+     */
+    public static final String JSON_RPC_INTERNAL_ERROR_MESSAGE = "Internal error";
+
+    /**
+     * JSON-RPC error code for an internal error.
+     */
+    public static final int JSON_RPC_INTERNAL_ERROR = -32603;
+
+    /**
      * Creates a constants holder for framework defaults.
      */
     public Consts() {

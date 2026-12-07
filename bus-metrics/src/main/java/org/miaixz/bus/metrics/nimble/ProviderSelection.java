@@ -24,11 +24,11 @@ import java.util.Comparator;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.metrics.Provider;
 
 /**
@@ -97,7 +97,7 @@ public final class ProviderSelection {
         try {
             return Objects.requireNonNull(selected.factory().orElseThrow().get(), "Provider factory returned null");
         } catch (RuntimeException exception) {
-            FAILURES.failed(ErrorType.CONFIGURATION_FAILURE, exception);
+            FAILURES.failed(Errors.Type.CONFIGURATION_FAILURE, exception);
             throw new IllegalStateException(
                     "Metrics provider construction failed for " + StringKit.toLowerCase(selected.type().name()),
                     exception);

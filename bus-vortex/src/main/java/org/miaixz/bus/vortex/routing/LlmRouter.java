@@ -23,8 +23,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.reactive.function.server.ServerRequest;
 import org.springframework.web.reactive.function.server.ServerResponse;
 
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.xyz.StringKit;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.errors.transport.reactive.ReactiveErrorHandler;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.Args;
@@ -83,7 +83,7 @@ public class LlmRouter implements Router<ServerRequest, ServerResponse> {
             if (StringKit.isBlank(modelName)) {
                 return LlmExecutor.error(
                         HttpStatus.BAD_REQUEST,
-                        ErrorType.INVALID_REQUEST,
+                        Errors.Type.INVALID_REQUEST,
                         null,
                         "model_name_missing",
                         "Model name is required in path: /router/llm/{model}");

@@ -688,7 +688,7 @@ public class ImageInputStream extends FilterInputStream implements ImageInputHan
             /**
              * Reads the value from the input stream.
              *
-             * @param dis the input stream
+             * @param dis   the input stream
              * @param attrs the attributes
              * @throws IOException if an I/O error occurs
              */
@@ -717,7 +717,7 @@ public class ImageInputStream extends FilterInputStream implements ImageInputHan
             /**
              * Reads the value from the input stream.
              *
-             * @param dis the input stream
+             * @param dis   the input stream
              * @param frags the fragments
              * @throws IOException if an I/O error occurs
              */

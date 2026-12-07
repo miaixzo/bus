@@ -28,6 +28,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.miaixz.bus.cache.CacheX;
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Normal;
@@ -38,7 +39,6 @@ import org.miaixz.bus.core.net.url.UrlEncoder;
 import org.miaixz.bus.core.xyz.ObjectKit;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.pay.*;
 import org.miaixz.bus.pay.cache.PayCache;
@@ -199,7 +199,7 @@ public abstract class AbstractProvider<T extends Voucher, K extends Context> imp
                     body == null ? 0 : body.getBytes(Charset.UTF_8).length);
             return body;
         } catch (Exception e) {
-            FAILURES.failed(ErrorType.OUTCOME_UNKNOWN, e);
+            FAILURES.failed(Errors.Type.OUTCOME_UNKNOWN, e);
             Logger.error(
                     false,
                     "Pay",
@@ -233,7 +233,7 @@ public abstract class AbstractProvider<T extends Voucher, K extends Context> imp
                     body == null ? 0 : body.getBytes(Charset.UTF_8).length);
             return Message.builder().body(body).status(response.code()).headers(response.headers()).build();
         } catch (Exception e) {
-            FAILURES.failed(ErrorType.OUTCOME_UNKNOWN, e);
+            FAILURES.failed(Errors.Type.OUTCOME_UNKNOWN, e);
             Logger.error(
                     false,
                     "Pay",
@@ -267,7 +267,7 @@ public abstract class AbstractProvider<T extends Voucher, K extends Context> imp
                     body == null ? 0 : body.getBytes(Charset.UTF_8).length);
             return Message.builder().body(body).status(response.code()).headers(response.headers()).build();
         } catch (Exception e) {
-            FAILURES.failed(ErrorType.DEPENDENCY_UNAVAILABLE, e);
+            FAILURES.failed(Errors.Type.DEPENDENCY_UNAVAILABLE, e);
             Logger.error(
                     false,
                     "Pay",
@@ -301,7 +301,7 @@ public abstract class AbstractProvider<T extends Voucher, K extends Context> imp
                     body == null ? 0 : body.getBytes(Charset.UTF_8).length);
             return Message.builder().body(body).status(response.code()).headers(response.headers()).build();
         } catch (Exception e) {
-            FAILURES.failed(ErrorType.OUTCOME_UNKNOWN, e);
+            FAILURES.failed(Errors.Type.OUTCOME_UNKNOWN, e);
             Logger.error(
                     false,
                     "Pay",
@@ -343,7 +343,7 @@ public abstract class AbstractProvider<T extends Voucher, K extends Context> imp
                     body == null ? 0 : body.getBytes(Charset.UTF_8).length);
             return Message.builder().body(body).status(response.code()).headers(response.headers()).build();
         } catch (Exception e) {
-            FAILURES.failed(ErrorType.OUTCOME_UNKNOWN, e);
+            FAILURES.failed(Errors.Type.OUTCOME_UNKNOWN, e);
             Logger.error(
                     false,
                     "Pay",
@@ -389,7 +389,7 @@ public abstract class AbstractProvider<T extends Voucher, K extends Context> imp
                     body == null ? 0 : body.getBytes(Charset.UTF_8).length);
             return body;
         } catch (Exception e) {
-            FAILURES.failed(ErrorType.OUTCOME_UNKNOWN, e);
+            FAILURES.failed(Errors.Type.OUTCOME_UNKNOWN, e);
             Logger.error(
                     false,
                     "Pay",
@@ -436,7 +436,7 @@ public abstract class AbstractProvider<T extends Voucher, K extends Context> imp
                     body == null ? 0 : body.getBytes(Charset.UTF_8).length);
             return body;
         } catch (Exception e) {
-            FAILURES.failed(ErrorType.OUTCOME_UNKNOWN, e);
+            FAILURES.failed(Errors.Type.OUTCOME_UNKNOWN, e);
             Logger.error(
                     false,
                     "Pay",
@@ -472,7 +472,7 @@ public abstract class AbstractProvider<T extends Voucher, K extends Context> imp
                     body == null ? 0 : body.getBytes(Charset.UTF_8).length);
             return Message.builder().body(body).status(response.code()).headers(response.headers()).build();
         } catch (Exception e) {
-            FAILURES.failed(ErrorType.OUTCOME_UNKNOWN, e);
+            FAILURES.failed(Errors.Type.OUTCOME_UNKNOWN, e);
             Logger.error(
                     false,
                     "Pay",
@@ -523,7 +523,7 @@ public abstract class AbstractProvider<T extends Voucher, K extends Context> imp
                     body == null ? 0 : body.getBytes(Charset.UTF_8).length);
             return body;
         } catch (Exception e) {
-            FAILURES.failed(ErrorType.OUTCOME_UNKNOWN, e);
+            FAILURES.failed(Errors.Type.OUTCOME_UNKNOWN, e);
             Logger.error(
                     false,
                     "Pay",
@@ -557,14 +557,14 @@ public abstract class AbstractProvider<T extends Voucher, K extends Context> imp
      * @return A {@link Message} object representing the error.
      */
     protected Message responseError(Exception e) {
-        FAILURES.failed(ErrorType.EXECUTION_FAILURE, e);
+        FAILURES.failed(Errors.Type.EXECUTION_FAILURE, e);
         String code = ErrorCode._FAILURE.getKey();
         String desc = e.getMessage();
-        if (e instanceof PaymentException) {
-            PaymentException authException = ((PaymentException) e);
-            code = authException.getCode();
-            if (StringKit.isNotEmpty(authException.getDesc())) {
-                desc = authException.getDesc();
+        if (e instanceof PaymentException paymentException) {
+            var error = paymentException.getError();
+            code = error.getKey();
+            if (StringKit.isNotEmpty(error.getValue())) {
+                desc = error.getValue();
             }
         }
         Logger.warn(
@@ -645,7 +645,7 @@ public abstract class AbstractProvider<T extends Voucher, K extends Context> imp
                     body == null ? 0 : body.getBytes(Charset.UTF_8).length);
             return Message.builder().body(body).status(response.code()).headers(response.headers()).build();
         } catch (Exception e) {
-            FAILURES.failed(ErrorType.OUTCOME_UNKNOWN, e);
+            FAILURES.failed(Errors.Type.OUTCOME_UNKNOWN, e);
             Logger.error(
                     false,
                     "Pay",

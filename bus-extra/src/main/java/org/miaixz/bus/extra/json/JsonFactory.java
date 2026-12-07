@@ -22,12 +22,12 @@ package org.miaixz.bus.extra.json;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.core.lang.loader.spi.NormalSpiLoader;
 import org.miaixz.bus.core.lang.loader.spi.ServiceLoader;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 
 /**
  * Factory for creating JSON provider instances. Explicit selection is deterministic; automatic selection is accepted
@@ -245,7 +245,7 @@ public class JsonFactory {
                 provider = loader.getService(serviceName);
             } catch (RuntimeException | ServiceConfigurationError | LinkageError unavailable) {
                 // Discovery may continue when an optional engine is missing or incompatible.
-                FAILURES.attempt(ErrorType.DEPENDENCY_UNAVAILABLE, unavailable);
+                FAILURES.attempt(Errors.Type.DEPENDENCY_UNAVAILABLE, unavailable);
                 continue;
             }
             if (provider != null) {

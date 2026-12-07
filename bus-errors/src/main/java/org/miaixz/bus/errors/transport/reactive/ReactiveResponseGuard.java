@@ -29,6 +29,7 @@ import org.springframework.http.server.reactive.HttpHandler;
 import org.springframework.http.server.reactive.ServerHttpResponse;
 import org.springframework.http.server.reactive.ServerHttpResponseDecorator;
 
+import org.miaixz.bus.core.basic.normal.Consts;
 import org.miaixz.bus.errors.ErrorBoundary;
 import org.miaixz.bus.errors.ErrorContext;
 import org.miaixz.bus.errors.FailureFacts;
@@ -176,7 +177,7 @@ public final class ReactiveResponseGuard extends ServerHttpResponseDecorator {
      */
     private Mono<Void> reject() {
         var status = getStatusCode();
-        var context = new ErrorContext("vortex", "unapproved-error-response", ErrorContext.Phase.OPEN);
+        var context = new ErrorContext(Consts.VORTEX, Consts.UNAPPROVED_ERROR_RESPONSE, ErrorContext.Phase.OPEN);
         var operation = this.boundary.open();
         var decision = operation
                 .decide(context, new FailureFacts(FailureFacts.Source.LOCAL, null, status.value()), null);

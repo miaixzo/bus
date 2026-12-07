@@ -276,7 +276,7 @@ public class ICloudDriveProvider extends AbstractProvider {
     /**
      * Downloads the requested file.
      *
-     * @param bucket the bucket name
+     * @param bucket   the bucket name
      * @param fileName the file name
      * @return the file content
      */
@@ -323,7 +323,7 @@ public class ICloudDriveProvider extends AbstractProvider {
      * Downloads the requested file to the given destination.
      *
      * @param fileName the file name
-     * @param file the destination file
+     * @param file     the destination file
      * @return the operation result
      */
     @Override
@@ -334,9 +334,9 @@ public class ICloudDriveProvider extends AbstractProvider {
     /**
      * Downloads the requested file to the given destination.
      *
-     * @param bucket the bucket name
+     * @param bucket   the bucket name
      * @param fileName the file name
-     * @param file the destination file
+     * @param file     the destination file
      * @return the operation result
      */
     @Override
@@ -413,7 +413,7 @@ public class ICloudDriveProvider extends AbstractProvider {
     /**
      * Renames the given file.
      *
-     * @param path the path
+     * @param path    the path
      * @param oldName the current name
      * @param newName the new name
      * @return the operation result
@@ -426,8 +426,8 @@ public class ICloudDriveProvider extends AbstractProvider {
     /**
      * Renames the given file.
      *
-     * @param bucket the bucket name
-     * @param path the path
+     * @param bucket  the bucket name
+     * @param path    the path
      * @param oldName the current name
      * @param newName the new name
      * @return the operation result
@@ -471,7 +471,7 @@ public class ICloudDriveProvider extends AbstractProvider {
      * Uploads the given content.
      *
      * @param fileName the file name
-     * @param content the content
+     * @param content  the content
      * @return the uploaded blob
      */
     @Override
@@ -482,9 +482,9 @@ public class ICloudDriveProvider extends AbstractProvider {
     /**
      * Uploads the given content.
      *
-     * @param path the path
+     * @param path     the path
      * @param fileName the file name
-     * @param content the content
+     * @param content  the content
      * @return the uploaded blob
      */
     @Override
@@ -495,10 +495,10 @@ public class ICloudDriveProvider extends AbstractProvider {
     /**
      * Uploads the given content.
      *
-     * @param bucket the bucket name
-     * @param path the path
+     * @param bucket   the bucket name
+     * @param path     the path
      * @param fileName the file name
-     * @param content the content
+     * @param content  the content
      * @return the uploaded blob
      */
     @Override
@@ -544,7 +544,7 @@ public class ICloudDriveProvider extends AbstractProvider {
      * Uploads the given content.
      *
      * @param fileName the file name
-     * @param content the content
+     * @param content  the content
      * @return the uploaded blob
      */
     @Override
@@ -555,9 +555,9 @@ public class ICloudDriveProvider extends AbstractProvider {
     /**
      * Uploads the given content.
      *
-     * @param path the path
+     * @param path     the path
      * @param fileName the file name
-     * @param content the content
+     * @param content  the content
      * @return the uploaded blob
      */
     @Override
@@ -568,10 +568,10 @@ public class ICloudDriveProvider extends AbstractProvider {
     /**
      * Uploads the given content.
      *
-     * @param bucket the bucket name
-     * @param path the path
+     * @param bucket   the bucket name
+     * @param path     the path
      * @param fileName the file name
-     * @param content the content
+     * @param content  the content
      * @return the uploaded blob
      */
     @Override
@@ -608,7 +608,7 @@ public class ICloudDriveProvider extends AbstractProvider {
     /**
      * Removes the given file.
      *
-     * @param path the path
+     * @param path     the path
      * @param fileName the file name
      * @return the operation result
      */
@@ -620,8 +620,8 @@ public class ICloudDriveProvider extends AbstractProvider {
     /**
      * Removes the given file.
      *
-     * @param bucket the bucket name
-     * @param path the path
+     * @param bucket   the bucket name
+     * @param path     the path
      * @param fileName the file name
      * @return the operation result
      */
@@ -661,7 +661,7 @@ public class ICloudDriveProvider extends AbstractProvider {
      * Removes the given file.
      *
      * @param bucket the bucket name
-     * @param path the path
+     * @param path   the path
      * @return the operation result
      */
     @Override

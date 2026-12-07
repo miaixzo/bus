@@ -74,7 +74,7 @@ public class JWTException extends UncheckedException {
      * @param desc   The detail message.
      */
     public JWTException(final Errors errors, final String desc) {
-        super(errors, desc);
+        super(errors.getKey(), desc);
     }
 
     /**

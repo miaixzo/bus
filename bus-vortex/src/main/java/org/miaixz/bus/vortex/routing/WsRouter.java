@@ -26,9 +26,10 @@ import org.springframework.http.MediaType;
 import org.springframework.web.reactive.function.server.ServerRequest;
 import org.springframework.web.reactive.function.server.ServerResponse;
 
+import org.miaixz.bus.core.basic.normal.Consts;
+import org.miaixz.bus.core.basic.normal.ErrorCode;
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.net.Http;
-import org.miaixz.bus.errors.ErrorType;
-import org.miaixz.bus.errors.transport.http.PublicHttpError;
 import org.miaixz.bus.errors.transport.reactive.ReactiveErrorHandler;
 import org.miaixz.bus.extra.json.JsonKit;
 import org.miaixz.bus.logger.Logger;
@@ -122,17 +123,18 @@ public class WsRouter implements Router<ServerRequest, ServerResponse> {
                     context.getAssets().getMethod());
 
             boolean isWebSocketUpgrade = input.headers().header(Http.Header.UPGRADE).stream()
-                    .anyMatch(h -> h.equalsIgnoreCase("websocket"));
+                    .anyMatch(h -> h.equalsIgnoreCase(Http.WebSocket.UPGRADE_TOKEN));
 
             if (!isWebSocketUpgrade) {
                 return ReactiveErrorHandler.render(
                         HttpStatus.BAD_REQUEST,
-                        ErrorType.INVALID_REQUEST,
+                        Errors.Type.INVALID_REQUEST,
                         null,
-                        new PublicHttpError("400",
+                        Errors.Entry.of(
+                                ErrorCode._400.getKey(),
                                 "WebSocket upgrade required. Please use WebSocket client to connect to this endpoint."),
                         error -> ServerResponse.badRequest().contentType(MediaType.APPLICATION_JSON)
-                                .bodyValue(JsonKit.toJsonString(Map.of("error", error.description()))));
+                                .bodyValue(JsonKit.toJsonString(Map.of(Consts.ERROR, error.getValue()))));
             }
 
             Logger.info(

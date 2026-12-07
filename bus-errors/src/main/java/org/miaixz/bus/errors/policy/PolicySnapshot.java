@@ -23,7 +23,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 
-import org.miaixz.bus.errors.ErrorType;
+import org.miaixz.bus.core.basic.normal.Errors;
 
 /**
  * Immutable route error rules for one listener, ordered by decreasing prefix length.
@@ -66,7 +66,7 @@ public record PolicySnapshot(List<Rule> rules, long version) {
      * @param type verified semantic failure
      * @return the first matching rule or {@code null}
      */
-    public Rule match(List<String> path, ErrorType type) {
+    public Rule match(List<String> path, Errors.Type type) {
         for (Rule rule : this.rules) {
             int size = rule.prefix().size();
             if (rule.types().contains(type) && path.size() >= size && path.subList(0, size).equals(rule.prefix())) {
@@ -100,7 +100,7 @@ public record PolicySnapshot(List<Rule> rules, long version) {
      * @param mode   selected response contract
      * @author Kimi Liu
      */
-    public record Rule(List<String> prefix, Set<ErrorType> types, Mode mode) {
+    public record Rule(List<String> prefix, Set<Errors.Type> types, Mode mode) {
 
         /**
          * Detaches the rule's collections.

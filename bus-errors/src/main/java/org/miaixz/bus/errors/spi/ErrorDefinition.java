@@ -22,33 +22,50 @@ package org.miaixz.bus.errors.spi;
 import java.util.Objects;
 import java.util.Set;
 
-import org.miaixz.bus.errors.ErrorType;
+import org.miaixz.bus.core.basic.normal.Errors;
+import org.miaixz.bus.core.net.Http;
 
 /**
  * Registers a stable safe message key and an allow-list of structured public parameter names. Parameter values must be
  * supplied by trusted structured producers.
  *
- * @param type             registered semantic type
- * @param messageKey       public message key
- * @param publicParameters permitted parameter names
+ * @param type        registered semantic type
+ * @param reference   public message key
+ * @param allowedArgs permitted parameter names
  *
  * @author Kimi Liu
+ * @param defaultHttpStatus default HTTP error status, or zero to use the standard mapping
  */
-public record ErrorDefinition(ErrorType type, String messageKey, Set<String> publicParameters) {
+public record ErrorDefinition(Errors.Type type, String reference, Set<String> allowedArgs, int defaultHttpStatus) {
+
+    /**
+     * Creates a public definition using the standard status mapping.
+     *
+     * @param type        semantic error classification
+     * @param reference   reference to the public message template
+     * @param allowedArgs names of arguments permitted in the public message
+     */
+    public ErrorDefinition(Errors.Type type, String reference, Set<String> allowedArgs) {
+        this(type, reference, allowedArgs, 0);
+    }
 
     /**
      * Validates required fields and detaches the allow-list.
      *
-     * @param type             registered semantic type
-     * @param messageKey       public message key
-     * @param publicParameters permitted parameter names
+     * @param type              registered semantic type
+     * @param reference         public message key
+     * @param allowedArgs       permitted parameter names
+     * @param defaultHttpStatus default HTTP error status, or zero to use the standard mapping
      */
     public ErrorDefinition {
+        if (defaultHttpStatus != 0 && !Http.Status.isError(defaultHttpStatus)) {
+            throw new IllegalArgumentException("Expected an HTTP error status");
+        }
         Objects.requireNonNull(type, "type");
-        if (Objects.requireNonNull(messageKey, "messageKey").isBlank()) {
+        if (Objects.requireNonNull(reference, "reference").isBlank()) {
             throw new IllegalArgumentException("Public message key must not be blank");
         }
-        publicParameters = Set.copyOf(publicParameters);
+        allowedArgs = Set.copyOf(allowedArgs);
     }
 
 }

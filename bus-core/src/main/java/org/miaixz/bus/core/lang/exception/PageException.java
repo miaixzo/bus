@@ -74,7 +74,7 @@ public class PageException extends UncheckedException {
      * @param desc   The detail message.
      */
     public PageException(final Errors errors, final String desc) {
-        super(errors, desc);
+        super(errors.getKey(), desc);
     }
 
     /**

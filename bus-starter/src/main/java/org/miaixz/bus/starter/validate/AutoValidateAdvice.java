@@ -127,7 +127,7 @@ public class AutoValidateAdvice {
                         method.getName(),
                         i,
                         names[i],
-                        exception.getCode(),
+                        exception.getError().getKey(),
                         exception.getClass().getName());
                 throw exception;
             }

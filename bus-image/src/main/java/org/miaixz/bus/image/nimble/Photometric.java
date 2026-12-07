@@ -43,10 +43,10 @@ public enum Photometric {
         /**
          * Creates the color model for this photometric interpretation.
          *
-         * @param bits the number of bits per sample
+         * @param bits     the number of bits per sample
          * @param dataType the data type
-         * @param cspace the color space
-         * @param ds the data set
+         * @param cspace   the color space
+         * @param ds       the data set
          * @return the color model
          */
         @Override
@@ -63,10 +63,10 @@ public enum Photometric {
         /**
          * Creates the color model for this photometric interpretation.
          *
-         * @param bits the number of bits per sample
+         * @param bits     the number of bits per sample
          * @param dataType the data type
-         * @param cspace the color space
-         * @param ds the data set
+         * @param cspace   the color space
+         * @param ds       the data set
          * @return the color model
          */
         @Override
@@ -93,10 +93,10 @@ public enum Photometric {
         /**
          * Creates the color model for this photometric interpretation.
          *
-         * @param bits the number of bits per sample
+         * @param bits     the number of bits per sample
          * @param dataType the data type
-         * @param cspace the color space
-         * @param ds the data set
+         * @param cspace   the color space
+         * @param ds       the data set
          * @return the color model
          */
         @Override
@@ -113,10 +113,10 @@ public enum Photometric {
         /**
          * Creates the color model for this photometric interpretation.
          *
-         * @param bits the number of bits per sample
+         * @param bits     the number of bits per sample
          * @param dataType the data type
-         * @param cspace the color space
-         * @param ds the data set
+         * @param cspace   the color space
+         * @param ds       the data set
          * @return the color model
          */
         @Override
@@ -169,10 +169,10 @@ public enum Photometric {
         /**
          * Creates the color model for this photometric interpretation.
          *
-         * @param bits the number of bits per sample
+         * @param bits     the number of bits per sample
          * @param dataType the data type
-         * @param cspace the color space
-         * @param ds the data set
+         * @param cspace   the color space
+         * @param ds       the data set
          * @return the color model
          */
         @Override
@@ -189,9 +189,9 @@ public enum Photometric {
         /**
          * Returns the number of bytes occupied by a frame with the given dimensions and sample layout.
          *
-         * @param w the width
-         * @param h the height
-         * @param samples the number of samples per pixel
+         * @param w             the width
+         * @param h             the height
+         * @param samples       the number of samples per pixel
          * @param bitsAllocated the number of allocated bits
          * @return the frame length in bytes
          */
@@ -203,10 +203,10 @@ public enum Photometric {
         /**
          * Creates the color model for this photometric interpretation.
          *
-         * @param bits the number of bits per sample
+         * @param bits     the number of bits per sample
          * @param dataType the data type
-         * @param cspace the color space
-         * @param ds the data set
+         * @param cspace   the color space
+         * @param ds       the data set
          * @return the color model
          */
         @Override
@@ -222,10 +222,10 @@ public enum Photometric {
          * Creates the sample model for this photometric interpretation.
          *
          * @param dataType the data type
-         * @param w the width
-         * @param h the height
-         * @param samples the number of samples per pixel
-         * @param banded whether the samples are banded
+         * @param w        the width
+         * @param h        the height
+         * @param samples  the number of samples per pixel
+         * @param banded   whether the samples are banded
          * @return the sample model
          */
         @Override
@@ -242,10 +242,10 @@ public enum Photometric {
         /**
          * Creates the color model for this photometric interpretation.
          *
-         * @param bits the number of bits per sample
+         * @param bits     the number of bits per sample
          * @param dataType the data type
-         * @param cspace the color space
-         * @param ds the data set
+         * @param cspace   the color space
+         * @param ds       the data set
          * @return the color model
          */
         @Override
@@ -262,9 +262,9 @@ public enum Photometric {
         /**
          * Returns the number of bytes occupied by a frame with the given dimensions and sample layout.
          *
-         * @param w the width
-         * @param h the height
-         * @param samples the number of samples per pixel
+         * @param w             the width
+         * @param h             the height
+         * @param samples       the number of samples per pixel
          * @param bitsAllocated the number of allocated bits
          * @return the frame length in bytes
          */
@@ -276,10 +276,10 @@ public enum Photometric {
         /**
          * Creates the color model for this photometric interpretation.
          *
-         * @param bits the number of bits per sample
+         * @param bits     the number of bits per sample
          * @param dataType the data type
-         * @param cspace the color space
-         * @param ds the data set
+         * @param cspace   the color space
+         * @param ds       the data set
          * @return the color model
          */
         @Override
@@ -295,10 +295,10 @@ public enum Photometric {
          * Creates the sample model for this photometric interpretation.
          *
          * @param dataType the data type
-         * @param w the width
-         * @param h the height
-         * @param samples the number of samples per pixel
-         * @param banded whether the samples are banded
+         * @param w        the width
+         * @param h        the height
+         * @param samples  the number of samples per pixel
+         * @param banded   whether the samples are banded
          * @return the sample model
          */
         @Override
@@ -315,9 +315,9 @@ public enum Photometric {
         /**
          * Returns the number of bytes occupied by a frame with the given dimensions and sample layout.
          *
-         * @param w the width
-         * @param h the height
-         * @param samples the number of samples per pixel
+         * @param w             the width
+         * @param h             the height
+         * @param samples       the number of samples per pixel
          * @param bitsAllocated the number of allocated bits
          * @return the frame length in bytes
          */
@@ -329,10 +329,10 @@ public enum Photometric {
         /**
          * Creates the color model for this photometric interpretation.
          *
-         * @param bits the number of bits per sample
+         * @param bits     the number of bits per sample
          * @param dataType the data type
-         * @param cspace the color space
-         * @param ds the data set
+         * @param cspace   the color space
+         * @param ds       the data set
          * @return the color model
          */
         @Override
@@ -348,10 +348,10 @@ public enum Photometric {
          * Creates the sample model for this photometric interpretation.
          *
          * @param dataType the data type
-         * @param w the width
-         * @param h the height
-         * @param samples the number of samples per pixel
-         * @param banded whether the samples are banded
+         * @param w        the width
+         * @param h        the height
+         * @param samples  the number of samples per pixel
+         * @param banded   whether the samples are banded
          * @return the sample model
          */
         @Override
@@ -368,10 +368,10 @@ public enum Photometric {
         /**
          * Creates the color model for this photometric interpretation.
          *
-         * @param bits the number of bits per sample
+         * @param bits     the number of bits per sample
          * @param dataType the data type
-         * @param cspace the color space
-         * @param ds the data set
+         * @param cspace   the color space
+         * @param ds       the data set
          * @return the color model
          */
         @Override
@@ -388,10 +388,10 @@ public enum Photometric {
         /**
          * Creates the color model for this photometric interpretation.
          *
-         * @param bits the number of bits per sample
+         * @param bits     the number of bits per sample
          * @param dataType the data type
-         * @param cspace the color space
-         * @param ds the data set
+         * @param cspace   the color space
+         * @param ds       the data set
          * @return the color model
          */
         @Override

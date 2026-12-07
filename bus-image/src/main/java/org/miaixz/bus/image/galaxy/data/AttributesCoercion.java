@@ -35,7 +35,7 @@ public interface AttributesCoercion {
         /**
          * Applies this coercion to the given attributes.
          *
-         * @param attrs the attributes
+         * @param attrs    the attributes
          * @param modified the modified attributes
          */
         @Override

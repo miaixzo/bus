@@ -64,11 +64,11 @@ public class IanSCP extends Device {
         /**
          * Handles a DIMSE request received from the peer.
          *
-         * @param as the association
-         * @param pc the presentation context
+         * @param as    the association
+         * @param pc    the presentation context
          * @param dimse the DIMSE command
-         * @param cmd the attributes
-         * @param data the data set
+         * @param cmd   the attributes
+         * @param data  the data set
          * @throws IOException if an I/O error occurs
          */
         @Override

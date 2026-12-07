@@ -423,7 +423,7 @@ public class Props extends Properties implements TypeGetter<CharSequence> {
     /**
      * Returns the object value for the given key, or the default value when absent.
      *
-     * @param key the key
+     * @param key          the key
      * @param defaultValue the default value
      * @return the object value, or the default value
      */

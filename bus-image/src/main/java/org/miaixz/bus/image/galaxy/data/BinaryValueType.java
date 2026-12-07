@@ -46,7 +46,7 @@ enum BinaryValueType implements ValueType {
         /**
          * Returns the byte array with the byte order of each value reversed.
          *
-         * @param b the byte array whose byte order is reversed
+         * @param b        the byte array whose byte order is reversed
          * @param preserve whether the byte order is preserved
          * @return the byte array with reversed byte order
          */
@@ -58,8 +58,8 @@ enum BinaryValueType implements ValueType {
         /**
          * Decodes the value as a signed integer.
          *
-         * @param b the byte array to decode
-         * @param off the offset into the byte array
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the decoded integer
          */
@@ -71,9 +71,9 @@ enum BinaryValueType implements ValueType {
         /**
          * Encodes the given integer into the destination byte array.
          *
-         * @param i the integer value
-         * @param b the destination byte array
-         * @param off the offset into the byte array
+         * @param i         the integer value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the destination byte array
          */
@@ -102,7 +102,7 @@ enum BinaryValueType implements ValueType {
         /**
          * Returns the byte array with the byte order of each value reversed.
          *
-         * @param b the byte array whose byte order is reversed
+         * @param b        the byte array whose byte order is reversed
          * @param preserve whether the byte order is preserved
          * @return the byte array with reversed byte order
          */
@@ -114,8 +114,8 @@ enum BinaryValueType implements ValueType {
         /**
          * Decodes the value as a signed integer.
          *
-         * @param b the byte array to decode
-         * @param off the offset into the byte array
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the decoded integer
          */
@@ -127,8 +127,8 @@ enum BinaryValueType implements ValueType {
         /**
          * Decodes the value as a signed long.
          *
-         * @param b the byte array to decode
-         * @param off the offset into the byte array
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the decoded long
          */
@@ -140,9 +140,9 @@ enum BinaryValueType implements ValueType {
         /**
          * Encodes the given integer into the destination byte array.
          *
-         * @param i the integer value
-         * @param b the destination byte array
-         * @param off the offset into the byte array
+         * @param i         the integer value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the destination byte array
          */
@@ -154,9 +154,9 @@ enum BinaryValueType implements ValueType {
         /**
          * Encodes the given long into the destination byte array.
          *
-         * @param l the long value
-         * @param b the destination byte array
-         * @param off the offset into the byte array
+         * @param l         the long value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the destination byte array
          */
@@ -184,7 +184,7 @@ enum BinaryValueType implements ValueType {
         /**
          * Returns the byte array with the byte order of each value reversed.
          *
-         * @param b the byte array whose byte order is reversed
+         * @param b        the byte array whose byte order is reversed
          * @param preserve whether the byte order is preserved
          * @return the byte array with reversed byte order
          */
@@ -196,8 +196,8 @@ enum BinaryValueType implements ValueType {
         /**
          * Decodes the value as a signed integer.
          *
-         * @param b the byte array to decode
-         * @param off the offset into the byte array
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the decoded integer
          */
@@ -209,8 +209,8 @@ enum BinaryValueType implements ValueType {
         /**
          * Decodes the value as a signed long.
          *
-         * @param b the byte array to decode
-         * @param off the offset into the byte array
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the decoded long
          */
@@ -222,9 +222,9 @@ enum BinaryValueType implements ValueType {
         /**
          * Encodes the given integer into the destination byte array.
          *
-         * @param i the integer value
-         * @param b the destination byte array
-         * @param off the offset into the byte array
+         * @param i         the integer value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the destination byte array
          */
@@ -236,9 +236,9 @@ enum BinaryValueType implements ValueType {
         /**
          * Encodes the given long into the destination byte array.
          *
-         * @param l the long value
-         * @param b the destination byte array
-         * @param off the offset into the byte array
+         * @param l         the long value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the destination byte array
          */
@@ -266,7 +266,7 @@ enum BinaryValueType implements ValueType {
         /**
          * Returns the byte array with the byte order of each value reversed.
          *
-         * @param b the byte array whose byte order is reversed
+         * @param b        the byte array whose byte order is reversed
          * @param preserve whether the byte order is preserved
          * @return the byte array with reversed byte order
          */
@@ -278,8 +278,8 @@ enum BinaryValueType implements ValueType {
         /**
          * Decodes the value as a signed integer.
          *
-         * @param b the byte array to decode
-         * @param off the offset into the byte array
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the decoded integer
          */
@@ -291,8 +291,8 @@ enum BinaryValueType implements ValueType {
         /**
          * Decodes the value as a signed long.
          *
-         * @param b the byte array to decode
-         * @param off the offset into the byte array
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the decoded long
          */
@@ -304,9 +304,9 @@ enum BinaryValueType implements ValueType {
         /**
          * Encodes the given integer into the destination byte array.
          *
-         * @param i the integer value
-         * @param b the destination byte array
-         * @param off the offset into the byte array
+         * @param i         the integer value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the destination byte array
          */
@@ -318,9 +318,9 @@ enum BinaryValueType implements ValueType {
         /**
          * Encodes the given long into the destination byte array.
          *
-         * @param l the long value
-         * @param b the destination byte array
-         * @param off the offset into the byte array
+         * @param l         the long value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the destination byte array
          */
@@ -348,7 +348,7 @@ enum BinaryValueType implements ValueType {
         /**
          * Returns the byte array with the byte order of each value reversed.
          *
-         * @param b the byte array whose byte order is reversed
+         * @param b        the byte array whose byte order is reversed
          * @param preserve whether the byte order is preserved
          * @return the byte array with reversed byte order
          */
@@ -360,8 +360,8 @@ enum BinaryValueType implements ValueType {
         /**
          * Decodes the value as a signed integer.
          *
-         * @param b the byte array to decode
-         * @param off the offset into the byte array
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the decoded integer
          */
@@ -373,8 +373,8 @@ enum BinaryValueType implements ValueType {
         /**
          * Decodes the value as a signed long.
          *
-         * @param b the byte array to decode
-         * @param off the offset into the byte array
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the decoded long
          */
@@ -386,9 +386,9 @@ enum BinaryValueType implements ValueType {
         /**
          * Encodes the given integer into the destination byte array.
          *
-         * @param i the integer value
-         * @param b the destination byte array
-         * @param off the offset into the byte array
+         * @param i         the integer value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the destination byte array
          */
@@ -400,9 +400,9 @@ enum BinaryValueType implements ValueType {
         /**
          * Encodes the given long into the destination byte array.
          *
-         * @param l the long value
-         * @param b the destination byte array
-         * @param off the offset into the byte array
+         * @param l         the long value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the destination byte array
          */
@@ -414,8 +414,8 @@ enum BinaryValueType implements ValueType {
         /**
          * Decodes the byte array into a string.
          *
-         * @param b the byte array to decode
-         * @param off the offset into the byte array
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the decoded string
          */
@@ -433,7 +433,7 @@ enum BinaryValueType implements ValueType {
         /**
          * Returns the byte array with the byte order of each value reversed.
          *
-         * @param b the byte array whose byte order is reversed
+         * @param b        the byte array whose byte order is reversed
          * @param preserve whether the byte order is preserved
          * @return the byte array with reversed byte order
          */
@@ -445,8 +445,8 @@ enum BinaryValueType implements ValueType {
         /**
          * Decodes the byte array into a string.
          *
-         * @param b the byte array to decode
-         * @param off the offset into the byte array
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the decoded string
          */
@@ -458,8 +458,8 @@ enum BinaryValueType implements ValueType {
         /**
          * Decodes the value as a signed integer.
          *
-         * @param b the byte array to decode
-         * @param off the offset into the byte array
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the decoded integer
          */
@@ -471,9 +471,9 @@ enum BinaryValueType implements ValueType {
         /**
          * Encodes the given string into the destination byte array.
          *
-         * @param s the string value
-         * @param b the destination byte array
-         * @param off the offset into the byte array
+         * @param s         the string value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the destination byte array
          */
@@ -485,9 +485,9 @@ enum BinaryValueType implements ValueType {
         /**
          * Encodes the given integer into the destination byte array.
          *
-         * @param i the integer value
-         * @param b the destination byte array
-         * @param off the offset into the byte array
+         * @param i         the integer value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the destination byte array
          */
@@ -515,7 +515,7 @@ enum BinaryValueType implements ValueType {
         /**
          * Returns the byte array with the byte order of each value reversed.
          *
-         * @param b the byte array whose byte order is reversed
+         * @param b        the byte array whose byte order is reversed
          * @param preserve whether the byte order is preserved
          * @return the byte array with reversed byte order
          */
@@ -527,8 +527,8 @@ enum BinaryValueType implements ValueType {
         /**
          * Decodes the value as a signed integer.
          *
-         * @param b the byte array to decode
-         * @param off the offset into the byte array
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the decoded integer
          */
@@ -540,8 +540,8 @@ enum BinaryValueType implements ValueType {
         /**
          * Decodes the value as a signed long.
          *
-         * @param b the byte array to decode
-         * @param off the offset into the byte array
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the decoded long
          */
@@ -553,9 +553,9 @@ enum BinaryValueType implements ValueType {
         /**
          * Encodes the given integer into the destination byte array.
          *
-         * @param i the integer value
-         * @param b the destination byte array
-         * @param off the offset into the byte array
+         * @param i         the integer value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the destination byte array
          */
@@ -567,9 +567,9 @@ enum BinaryValueType implements ValueType {
         /**
          * Encodes the given long into the destination byte array.
          *
-         * @param l the long value
-         * @param b the destination byte array
-         * @param off the offset into the byte array
+         * @param l         the long value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the destination byte array
          */
@@ -597,7 +597,7 @@ enum BinaryValueType implements ValueType {
         /**
          * Returns the byte array with the byte order of each value reversed.
          *
-         * @param b the byte array whose byte order is reversed
+         * @param b        the byte array whose byte order is reversed
          * @param preserve whether the byte order is preserved
          * @return the byte array with reversed byte order
          */
@@ -609,8 +609,8 @@ enum BinaryValueType implements ValueType {
         /**
          * Decodes the value as a signed integer.
          *
-         * @param b the byte array to decode
-         * @param off the offset into the byte array
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the decoded integer
          */
@@ -622,8 +622,8 @@ enum BinaryValueType implements ValueType {
         /**
          * Decodes the value as a signed long.
          *
-         * @param b the byte array to decode
-         * @param off the offset into the byte array
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the decoded long
          */
@@ -635,9 +635,9 @@ enum BinaryValueType implements ValueType {
         /**
          * Encodes the given string into the destination byte array.
          *
-         * @param s the string value
-         * @param b the destination byte array
-         * @param off the offset into the byte array
+         * @param s         the string value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the destination byte array
          */
@@ -649,9 +649,9 @@ enum BinaryValueType implements ValueType {
         /**
          * Encodes the given integer into the destination byte array.
          *
-         * @param i the integer value
-         * @param b the destination byte array
-         * @param off the offset into the byte array
+         * @param i         the integer value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the destination byte array
          */
@@ -663,9 +663,9 @@ enum BinaryValueType implements ValueType {
         /**
          * Encodes the given long into the destination byte array.
          *
-         * @param l the long value
-         * @param b the destination byte array
-         * @param off the offset into the byte array
+         * @param l         the long value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the destination byte array
          */
@@ -677,8 +677,8 @@ enum BinaryValueType implements ValueType {
         /**
          * Decodes the byte array into a string.
          *
-         * @param b the byte array to decode
-         * @param off the offset into the byte array
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the decoded string
          */
@@ -696,7 +696,7 @@ enum BinaryValueType implements ValueType {
         /**
          * Returns the byte array with the byte order of each value reversed.
          *
-         * @param b the byte array whose byte order is reversed
+         * @param b        the byte array whose byte order is reversed
          * @param preserve whether the byte order is preserved
          * @return the byte array with reversed byte order
          */
@@ -708,8 +708,8 @@ enum BinaryValueType implements ValueType {
         /**
          * Decodes the byte array into a string.
          *
-         * @param b the byte array to decode
-         * @param off the offset into the byte array
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the decoded string
          */
@@ -721,8 +721,8 @@ enum BinaryValueType implements ValueType {
         /**
          * Decodes the value as a float.
          *
-         * @param b the byte array to decode
-         * @param off the offset into the byte array
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the decoded float
          */
@@ -734,8 +734,8 @@ enum BinaryValueType implements ValueType {
         /**
          * Decodes the value as a double.
          *
-         * @param b the byte array to decode
-         * @param off the offset into the byte array
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the decoded double
          */
@@ -747,9 +747,9 @@ enum BinaryValueType implements ValueType {
         /**
          * Encodes the given string into the destination byte array.
          *
-         * @param s the string value
-         * @param b the destination byte array
-         * @param off the offset into the byte array
+         * @param s         the string value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the destination byte array
          */
@@ -761,9 +761,9 @@ enum BinaryValueType implements ValueType {
         /**
          * Encodes the given float into the destination byte array.
          *
-         * @param f the float value
-         * @param b the destination byte array
-         * @param off the offset into the byte array
+         * @param f         the float value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the destination byte array
          */
@@ -775,9 +775,9 @@ enum BinaryValueType implements ValueType {
         /**
          * Encodes the given double into the destination byte array.
          *
-         * @param d the double value
-         * @param b the destination byte array
-         * @param off the offset into the byte array
+         * @param d         the double value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the destination byte array
          */
@@ -795,7 +795,7 @@ enum BinaryValueType implements ValueType {
         /**
          * Returns the byte array with the byte order of each value reversed.
          *
-         * @param b the byte array whose byte order is reversed
+         * @param b        the byte array whose byte order is reversed
          * @param preserve whether the byte order is preserved
          * @return the byte array with reversed byte order
          */
@@ -807,8 +807,8 @@ enum BinaryValueType implements ValueType {
         /**
          * Decodes the byte array into a string.
          *
-         * @param b the byte array to decode
-         * @param off the offset into the byte array
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the decoded string
          */
@@ -820,8 +820,8 @@ enum BinaryValueType implements ValueType {
         /**
          * Decodes the value as a float.
          *
-         * @param b the byte array to decode
-         * @param off the offset into the byte array
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the decoded float
          */
@@ -833,8 +833,8 @@ enum BinaryValueType implements ValueType {
         /**
          * Decodes the value as a double.
          *
-         * @param b the byte array to decode
-         * @param off the offset into the byte array
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the decoded double
          */
@@ -846,9 +846,9 @@ enum BinaryValueType implements ValueType {
         /**
          * Encodes the given string into the destination byte array.
          *
-         * @param s the string value
-         * @param b the destination byte array
-         * @param off the offset into the byte array
+         * @param s         the string value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the destination byte array
          */
@@ -860,9 +860,9 @@ enum BinaryValueType implements ValueType {
         /**
          * Encodes the given float into the destination byte array.
          *
-         * @param f the float value
-         * @param b the destination byte array
-         * @param off the offset into the byte array
+         * @param f         the float value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the destination byte array
          */
@@ -874,9 +874,9 @@ enum BinaryValueType implements ValueType {
         /**
          * Encodes the given double into the destination byte array.
          *
-         * @param d the double value
-         * @param b the destination byte array
-         * @param off the offset into the byte array
+         * @param d         the double value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
          * @param bigEndian whether the bytes are big-endian
          * @return the destination byte array
          */

@@ -35,13 +35,13 @@ import org.springframework.web.reactive.function.server.ServerRequest;
 import org.springframework.web.reactive.function.server.ServerResponse;
 import org.springframework.web.server.ResponseStatusException;
 
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.core.xyz.UrlKit;
 import org.miaixz.bus.cortex.registry.ServiceRoutes;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.errors.transport.reactive.ReactiveErrorHandler;
 import org.miaixz.bus.vortex.Args;
 import org.miaixz.bus.vortex.Context;
@@ -114,7 +114,7 @@ public class SdcExecutor extends Coordinator<ServerRequest, ServerResponse> {
         int retries = hasBody ? 0 : Egress.Http.retryAttempts(assets, method);
         return Egress.Http.guard(response, 0, retries, "sdc-request", method.name(), target)
                 .flatMap(entity -> relay(entity, method, Delivery.of(assets.getStream())))
-                .doOnCancel(() -> FAILURES.failed(ErrorType.CANCELLED, 0, null, context.getX_request_id()));
+                .doOnCancel(() -> FAILURES.failed(Errors.Type.CANCELLED, 0, null, context.getX_request_id()));
     }
 
     /**

@@ -30,12 +30,12 @@ import org.springframework.web.reactive.function.server.ServerRequest;
 import org.springframework.web.reactive.function.server.ServerResponse;
 import org.springframework.web.server.ResponseStatusException;
 
+import org.miaixz.bus.core.basic.normal.Consts;
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.cortex.Assets;
-import org.miaixz.bus.errors.ErrorType;
-import org.miaixz.bus.errors.transport.http.PublicHttpError;
 import org.miaixz.bus.errors.transport.reactive.ReactiveErrorHandler;
 import org.miaixz.bus.extra.json.JsonKit;
 import org.miaixz.bus.logger.Logger;
@@ -99,7 +99,7 @@ public class LlmExecutor extends Coordinator {
         if (assets == null) {
             return error(
                     HttpStatus.INTERNAL_SERVER_ERROR,
-                    ErrorType.CONFIGURATION_FAILURE,
+                    Errors.Type.CONFIGURATION_FAILURE,
                     null,
                     "assets_not_found",
                     "Assets configuration not found");
@@ -111,14 +111,14 @@ public class LlmExecutor extends Coordinator {
         } catch (Exception e) {
             return error(
                     HttpStatus.INTERNAL_SERVER_ERROR,
-                    ErrorType.CONFIGURATION_FAILURE,
+                    Errors.Type.CONFIGURATION_FAILURE,
                     e,
                     "config_parse_error",
                     "Failed to parse provider configuration");
         }
 
         if (providerConfig == null) {
-            return error(HttpStatus.NOT_FOUND, ErrorType.ROUTE_NOT_FOUND, null, "model_not_found", "Model not found");
+            return error(HttpStatus.NOT_FOUND, Errors.Type.ROUTE_NOT_FOUND, null, "model_not_found", "Model not found");
         }
 
         Logger.debug(
@@ -140,7 +140,7 @@ public class LlmExecutor extends Coordinator {
         } catch (Exception e) {
             return error(
                     HttpStatus.INTERNAL_SERVER_ERROR,
-                    ErrorType.CONFIGURATION_FAILURE,
+                    Errors.Type.CONFIGURATION_FAILURE,
                     e,
                     "provider_creation_error",
                     "Failed to create provider");
@@ -176,7 +176,7 @@ public class LlmExecutor extends Coordinator {
                     } catch (Exception e) {
                         return error(
                                 HttpStatus.BAD_REQUEST,
-                                ErrorType.INVALID_REQUEST,
+                                Errors.Type.INVALID_REQUEST,
                                 e,
                                 "invalid_request_body",
                                 "Invalid request body").doFinally(signal -> bufferedBody.close());
@@ -218,7 +218,7 @@ public class LlmExecutor extends Coordinator {
                                 .onErrorResume(
                                         e -> error(
                                                 HttpStatus.INTERNAL_SERVER_ERROR,
-                                                ErrorType.DEPENDENCY_UNAVAILABLE,
+                                                Errors.Type.DEPENDENCY_UNAVAILABLE,
                                                 e,
                                                 "llm_request_failed",
                                                 "LLM request failed"))
@@ -239,7 +239,7 @@ public class LlmExecutor extends Coordinator {
      */
     public static Mono<ServerResponse> error(
             HttpStatus status,
-            ErrorType type,
+            Errors.Type type,
             Throwable failure,
             String code,
             String message) {
@@ -248,18 +248,18 @@ public class LlmExecutor extends Coordinator {
                 status,
                 type,
                 failure,
-                new PublicHttpError(code, message),
+                Errors.Entry.of(code, message),
                 error -> ServerResponse.status(status).bodyValue(
                         JsonKit.toJsonString(
                                 Map.of(
-                                        "error",
+                                        Consts.ERROR,
                                         Map.of(
-                                                "message",
-                                                error.description(),
-                                                "type",
+                                                Consts.MESSAGE,
+                                                error.getValue(),
+                                                Consts.TYPE,
                                                 category,
-                                                "code",
-                                                error.code())))));
+                                                Consts.CODE,
+                                                error.getKey())))));
     }
 
     /**

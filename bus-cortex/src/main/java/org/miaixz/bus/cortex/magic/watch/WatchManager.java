@@ -25,6 +25,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.miaixz.bus.cache.CacheX;
 import org.miaixz.bus.core.basic.entity.Tenant;
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.center.date.Chrono;
 import org.miaixz.bus.core.data.id.ID;
 import org.miaixz.bus.core.lang.Normal;
@@ -41,7 +42,6 @@ import org.miaixz.bus.cortex.magic.runtime.DiagnosticsSnapshot;
 import org.miaixz.bus.cortex.registry.RegistryChange;
 import org.miaixz.bus.cortex.registry.RegistryIdentity;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.logger.Logger;
 
 /**
@@ -699,7 +699,7 @@ public class WatchManager implements AutoCloseable, CortexLifecycle, CortexDiagn
             try {
                 listener.onEvent((Watch<Object>) event);
             } catch (Exception e) {
-                FAILURES.failed(ErrorType.CALLBACK_FAILURE, e);
+                FAILURES.failed(Errors.Type.CALLBACK_FAILURE, e);
                 listener.onError((Watch<Object>) event, e);
                 Logger.warn(false, "Cortex", "Global watch listener execution failed: {}", e.getMessage());
             }
@@ -736,14 +736,14 @@ public class WatchManager implements AutoCloseable, CortexLifecycle, CortexDiagn
                         subscription.setLastEventAt(deliveredAt);
                         subscription.getListener().onEvent(event);
                     } catch (Exception e) {
-                        FAILURES.failed(ErrorType.CALLBACK_FAILURE, e);
+                        FAILURES.failed(Errors.Type.CALLBACK_FAILURE, e);
                         subscription.setFailureCount(subscription.getFailureCount() + 1);
                         subscription.setLastError(e.getMessage());
                         event.setError(e.getMessage());
                         try {
                             subscription.getListener().onError(event, e);
                         } catch (Exception errorHandlerFailure) {
-                            FAILURES.failed(ErrorType.CALLBACK_FAILURE, errorHandlerFailure);
+                            FAILURES.failed(Errors.Type.CALLBACK_FAILURE, errorHandlerFailure);
                             Logger.warn(
                                     false,
                                     "Cortex",
@@ -758,7 +758,7 @@ public class WatchManager implements AutoCloseable, CortexLifecycle, CortexDiagn
                     dispatchGlobal(event);
                 }, dispatcher);
             } catch (RejectedExecutionException e) {
-                FAILURES.failed(ErrorType.GATEWAY_OVERLOADED, e);
+                FAILURES.failed(Errors.Type.GATEWAY_OVERLOADED, e);
                 subscription.releasePending();
                 subscription.recordDrop(now, e.getMessage());
                 event.setError(e.getMessage());

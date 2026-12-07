@@ -74,7 +74,7 @@ public class NotFoundException extends UncheckedException {
      * @param desc   The detail message.
      */
     public NotFoundException(final Errors errors, final String desc) {
-        super(errors, desc);
+        super(errors.getKey(), desc);
     }
 
     /**

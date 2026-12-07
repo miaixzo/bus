@@ -19,6 +19,8 @@
 */
 package org.miaixz.bus.errors.transport.http;
 
+import java.io.Serial;
+
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 
@@ -32,8 +34,8 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
  */
 public final class RouteFailure extends ValidateException {
 
-    @java.io.Serial
-    private static final long serialVersionUID = 1L;
+    @Serial
+    private static final long serialVersionUID = 2536912256536L;
 
     /**
      * HTTP error status verified by the route owner.

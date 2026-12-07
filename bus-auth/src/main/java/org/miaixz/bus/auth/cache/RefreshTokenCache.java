@@ -254,7 +254,7 @@ public class RefreshTokenCache extends AuthCache<RefreshTokenCache.Entry> {
             Optional<AuthorizationCodeCache.OpenIdBinding> openIdBinding, Status status) implements Serializable {
 
         @Serial
-        private static final long serialVersionUID = 1L;
+        private static final long serialVersionUID = 2558602268388L;
 
         /**
          * Reconstructs a refresh-token entry through its canonical validation after deserialization.

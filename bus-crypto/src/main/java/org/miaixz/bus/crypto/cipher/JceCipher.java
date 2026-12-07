@@ -27,6 +27,7 @@ import java.security.spec.AlgorithmParameterSpec;
 
 import javax.crypto.ShortBufferException;
 
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Algorithm;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.exception.CryptoException;
@@ -34,7 +35,6 @@ import org.miaixz.bus.core.lang.wrapper.SimpleWrapper;
 import org.miaixz.bus.crypto.Builder;
 import org.miaixz.bus.crypto.Cipher;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.logger.Logger;
 
 /**
@@ -118,7 +118,7 @@ public class JceCipher extends SimpleWrapper<javax.crypto.Cipher> implements Cip
         try {
             init(mode.getValue(), (JceParameters) parameters);
         } catch (final InvalidAlgorithmParameterException | InvalidKeyException e) {
-            FAILURES.failed(ErrorType.SECURITY_FAILURE, e);
+            FAILURES.failed(Errors.Type.SECURITY_FAILURE, e);
             Logger.warn(
                     false,
                     "Crypto",
@@ -146,7 +146,7 @@ public class JceCipher extends SimpleWrapper<javax.crypto.Cipher> implements Cip
         try {
             this.raw.updateAAD(aad);
         } catch (final IllegalArgumentException | IllegalStateException cause) {
-            FAILURES.failed(ErrorType.INVALID_REQUEST, cause);
+            FAILURES.failed(Errors.Type.INVALID_REQUEST, cause);
             throw new CryptoException(cause);
         }
     }
@@ -182,7 +182,7 @@ public class JceCipher extends SimpleWrapper<javax.crypto.Cipher> implements Cip
         try {
             return this.raw.update(in, inOff, len, out);
         } catch (final ShortBufferException e) {
-            FAILURES.failed(ErrorType.INVALID_REQUEST, e);
+            FAILURES.failed(Errors.Type.INVALID_REQUEST, e);
             Logger.warn(
                     false,
                     "Crypto",
@@ -249,7 +249,7 @@ public class JceCipher extends SimpleWrapper<javax.crypto.Cipher> implements Cip
         try {
             return this.raw.update(in, inOff, len, out, outOff);
         } catch (final ShortBufferException e) {
-            FAILURES.failed(ErrorType.INVALID_REQUEST, e);
+            FAILURES.failed(Errors.Type.INVALID_REQUEST, e);
             Logger.warn(
                     false,
                     "Crypto",
@@ -275,7 +275,7 @@ public class JceCipher extends SimpleWrapper<javax.crypto.Cipher> implements Cip
         try {
             return this.raw.doFinal(out, outOff);
         } catch (final Exception e) {
-            FAILURES.failed(ErrorType.SECURITY_FAILURE, e);
+            FAILURES.failed(Errors.Type.SECURITY_FAILURE, e);
             Logger.warn(
                     false,
                     "Crypto",
@@ -302,7 +302,7 @@ public class JceCipher extends SimpleWrapper<javax.crypto.Cipher> implements Cip
         try {
             return this.raw.doFinal(data, inOffset, inputLen);
         } catch (final Exception e) {
-            FAILURES.failed(ErrorType.SECURITY_FAILURE, e);
+            FAILURES.failed(Errors.Type.SECURITY_FAILURE, e);
             Logger.warn(
                     false,
                     "Crypto",

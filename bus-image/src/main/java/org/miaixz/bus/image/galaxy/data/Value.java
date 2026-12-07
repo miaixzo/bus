@@ -50,9 +50,9 @@ public interface Value {
         /**
          * Returns the number of bytes required to encode this value.
          *
-         * @param encOpts the encoding options
+         * @param encOpts    the encoding options
          * @param explicitVR whether the value representation is explicit
-         * @param vr the value representation
+         * @param vr         the value representation
          * @return the encoded length in bytes
          */
         @Override
@@ -64,7 +64,7 @@ public interface Value {
          * Writes this value to the output stream.
          *
          * @param dos the output stream
-         * @param vr the value representation
+         * @param vr  the value representation
          */
         @Override
         public void writeTo(ImageOutputStream dos, VR vr) {
@@ -73,9 +73,9 @@ public interface Value {
         /**
          * Calculates the number of bytes required to encode this value.
          *
-         * @param encOpts the encoding options
+         * @param encOpts    the encoding options
          * @param explicitVR whether the value representation is explicit
-         * @param vr the value representation
+         * @param vr         the value representation
          * @return the calculated length in bytes
          */
         @Override
@@ -96,7 +96,7 @@ public interface Value {
         /**
          * Returns the encoded form of this value.
          *
-         * @param vr the value representation
+         * @param vr        the value representation
          * @param bigEndian whether the bytes are big-endian
          * @return the encoded bytes
          */

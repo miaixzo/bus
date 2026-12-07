@@ -39,6 +39,8 @@ import org.miaixz.bus.core.lang.exception.UncheckedException;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
+import org.miaixz.bus.core.net.Protocol;
+import org.miaixz.bus.errors.transport.ProtocolErrorBoundary;
 import org.miaixz.bus.extra.json.JsonKit;
 import org.miaixz.bus.extra.json.JsonValue;
 
@@ -254,7 +256,8 @@ public class OAuth2ErrorMapper {
      * @return complete empty response
      */
     private static Response empty(final Request request, final int status) {
-        return Response.builder().request(request).code(status).headers(noStoreHeaders().build()).build();
+        var decision = ProtocolErrorBoundary.decide(Protocol.OAUTH2, status, null);
+        return Response.builder().request(request).code(decision.status()).headers(noStoreHeaders().build()).build();
     }
 
     /**
@@ -379,7 +382,8 @@ public class OAuth2ErrorMapper {
         }
         try {
             final String location = redirectLocation(redirectUri, error);
-            return Response.builder().request(request).code(Http.Status.FOUND)
+            var decision = ProtocolErrorBoundary.decide(Protocol.OAUTH2, Http.Status.FOUND, null);
+            return Response.builder().request(request).code(decision.status())
                     .headers(
                             Headers.of(
                                     Http.Header.LOCATION,
@@ -426,7 +430,7 @@ public class OAuth2ErrorMapper {
         Assert.notNull(request, "OAuth 2.x token HTTP request must not be null");
         Assert.notNull(failure, "OAuth 2.x token parsing failure must not be null");
         final OAuth2ErrorCode error = failure instanceof UncheckedException unchecked
-                && OAuth2ErrorCode.UNSUPPORTED_GRANT_TYPE.value().equals(unchecked.getCode())
+                && OAuth2ErrorCode.UNSUPPORTED_GRANT_TYPE.value().equals(unchecked.getError().getKey())
                         ? OAuth2ErrorCode.UNSUPPORTED_GRANT_TYPE
                         : OAuth2ErrorCode.INVALID_REQUEST;
         return tokenJson(
@@ -564,10 +568,16 @@ public class OAuth2ErrorMapper {
      * @return complete JSON response
      */
     private Response tokenJson(final Request request, final TokenErrorResponse error, final int status) {
+        var decision = ProtocolErrorBoundary.decide(
+                Protocol.OAUTH2,
+                status,
+                Errors.Entry.of(error.error().value(), error.errorDescription().orElse(Normal.EMPTY)));
         final Map<String, JsonValue> members = new LinkedHashMap<>();
-        members.put(OAuth2.Parameters.ERROR, new JsonValue.StringValue(error.error().value()));
-        error.errorDescription()
-                .ifPresent(value -> members.put(OAuth2.Parameters.ERROR_DESCRIPTION, new JsonValue.StringValue(value)));
+        members.put(OAuth2.Parameters.ERROR, new JsonValue.StringValue(decision.publicError().getKey()));
+        error.errorDescription().ifPresent(
+                value -> members.put(
+                        OAuth2.Parameters.ERROR_DESCRIPTION,
+                        new JsonValue.StringValue(decision.publicError().getValue())));
         error.errorUri().ifPresent(value -> members.put(OAuth2.Parameters.ERROR_URI, new JsonValue.StringValue(value)));
         error.extensions().values().forEach(members::put);
         final HeadersBuilder headers = noStoreHeaders();
@@ -575,7 +585,7 @@ public class OAuth2ErrorMapper {
             headers.add(Http.Header.WWW_AUTHENTICATE, "Basic realm=\"oauth2\"");
         }
         final byte[] body = JsonKit.writeValue(new JsonValue.ObjectValue(members));
-        return Response.builder().request(request).code(status).headers(headers.build())
+        return Response.builder().request(request).code(decision.status()).headers(headers.build())
                 .body(Body.of(body, MediaType.APPLICATION_JSON_TYPE)).build();
     }
 
@@ -591,15 +601,21 @@ public class OAuth2ErrorMapper {
             final Request request,
             final AuthorizationErrorResponse error,
             final int status) {
+        var decision = ProtocolErrorBoundary.decide(
+                Protocol.OAUTH2,
+                status,
+                Errors.Entry.of(error.error().value(), error.errorDescription().orElse(Normal.EMPTY)));
         final Map<String, JsonValue> members = new LinkedHashMap<>();
-        members.put(OAuth2.Parameters.ERROR, new JsonValue.StringValue(error.error().value()));
-        error.errorDescription()
-                .ifPresent(value -> members.put(OAuth2.Parameters.ERROR_DESCRIPTION, new JsonValue.StringValue(value)));
+        members.put(OAuth2.Parameters.ERROR, new JsonValue.StringValue(decision.publicError().getKey()));
+        error.errorDescription().ifPresent(
+                value -> members.put(
+                        OAuth2.Parameters.ERROR_DESCRIPTION,
+                        new JsonValue.StringValue(decision.publicError().getValue())));
         error.errorUri().ifPresent(value -> members.put(OAuth2.Parameters.ERROR_URI, new JsonValue.StringValue(value)));
         error.state().ifPresent(value -> members.put(OAuth2.Parameters.STATE, new JsonValue.StringValue(value)));
         error.extensions().values().forEach(members::put);
         final byte[] body = JsonKit.writeValue(new JsonValue.ObjectValue(members));
-        return Response.builder().request(request).code(status).headers(noStoreHeaders().build())
+        return Response.builder().request(request).code(decision.status()).headers(noStoreHeaders().build())
                 .body(Body.of(body, MediaType.APPLICATION_JSON_TYPE)).build();
     }
 

@@ -21,6 +21,8 @@ package org.miaixz.bus.errors;
 
 import java.util.Objects;
 
+import org.miaixz.bus.core.basic.normal.Errors;
+
 /**
  * Reports failures from a component that owns its exception, return value or fallback contract. Each call represents
  * one component operation or recovery attempt. The original cause is used for classification and is never passed to
@@ -51,7 +53,7 @@ public final class ComponentFailure {
      * @param type    structured failure type selected by the component
      * @param failure diagnostic cause, or {@code null} for a structured rejection
      */
-    public void failed(ErrorType type, Throwable failure) {
+    public void failed(Errors.Type type, Throwable failure) {
         report(type, 0, failure, true, null);
     }
 
@@ -62,7 +64,7 @@ public final class ComponentFailure {
      * @param status  remote HTTP error status, or zero if unavailable
      * @param failure diagnostic cause, or null if the status is the only signal
      */
-    public void failed(ErrorType type, int status, Throwable failure) {
+    public void failed(Errors.Type type, int status, Throwable failure) {
         failed(type, status, failure, null);
     }
 
@@ -74,7 +76,7 @@ public final class ComponentFailure {
      * @param failure   diagnostic cause, or null for a structured rejection
      * @param requestId server-generated request identifier, or null
      */
-    public void failed(ErrorType type, int status, Throwable failure, String requestId) {
+    public void failed(Errors.Type type, int status, Throwable failure, String requestId) {
         report(type, status, failure, true, requestId);
     }
 
@@ -84,7 +86,7 @@ public final class ComponentFailure {
      * @param type    structured failure type selected by the component
      * @param failure diagnostic cause, or {@code null} for a structured rejection
      */
-    public void attempt(ErrorType type, Throwable failure) {
+    public void attempt(Errors.Type type, Throwable failure) {
         report(type, 0, failure, false, null);
     }
 
@@ -96,7 +98,7 @@ public final class ComponentFailure {
      * @param <T>     exception type preserved by the caller
      * @return the same exception
      */
-    public <T extends Throwable> T propagate(ErrorType type, T failure) {
+    public <T extends Throwable> T propagate(Errors.Type type, T failure) {
         failed(type, Objects.requireNonNull(failure, "failure"));
         return failure;
     }
@@ -110,9 +112,9 @@ public final class ComponentFailure {
      * @param terminal  whether this is the final failure at this boundary
      * @param requestId server-generated request identifier, or null
      */
-    private void report(ErrorType type, int status, Throwable failure, boolean terminal, String requestId) {
+    private void report(Errors.Type type, int status, Throwable failure, boolean terminal, String requestId) {
         var operation = ErrorBoundary.standard().open();
-        var facts = new FailureFacts(FailureFacts.Source.LOCAL, ErrorEngine.descriptor(type), status);
+        var facts = new FailureFacts(FailureFacts.Source.LOCAL, Errors.Entry.of(type), status);
         var decision = operation.decide(this.context, facts, failure);
         operation.observe(this.context, decision, terminal, failure, requestId);
     }

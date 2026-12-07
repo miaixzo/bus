@@ -28,11 +28,11 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
 import org.miaixz.bus.core.basic.normal.ErrorCode;
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.RelevantException;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.gitlab.support.JacksonJson;
 import org.miaixz.bus.logger.Logger;
 
@@ -110,15 +110,15 @@ public class GitLabFailure {
      * @return global exception
      */
     private static RelevantException failure(String message, int httpStatus, Throwable cause) {
-        RelevantException failure = new RelevantException(ErrorCode._FAILURE, message, cause);
-        if (httpStatus > 0) {
-            failure.setCode(Integer.toString(httpStatus));
-        }
-        ErrorType type = switch (httpStatus) {
-            case 401 -> ErrorType.UNAUTHENTICATED;
-            case 403 -> ErrorType.FORBIDDEN;
-            case 429 -> ErrorType.RATE_LIMITED;
-            default -> httpStatus >= 500 ? ErrorType.DEPENDENCY_UNAVAILABLE : ErrorType.EXECUTION_FAILURE;
+        String code = httpStatus > 0 ? Integer.toString(httpStatus) : ErrorCode._FAILURE.getKey();
+        var error = httpStatus >= 400 && httpStatus <= 599 ? Errors.Entry.of(httpStatus, code, message)
+                : Errors.Entry.of(code, message);
+        RelevantException failure = new RelevantException(error, cause);
+        Errors.Type type = switch (httpStatus) {
+            case 401 -> Errors.Type.UNAUTHENTICATED;
+            case 403 -> Errors.Type.FORBIDDEN;
+            case 429 -> Errors.Type.RATE_LIMITED;
+            default -> httpStatus >= 500 ? Errors.Type.DEPENDENCY_UNAVAILABLE : Errors.Type.EXECUTION_FAILURE;
         };
         FAILURES.failed(type, httpStatus >= 400 && httpStatus <= 599 ? httpStatus : 0, cause);
         return failure;
@@ -140,7 +140,7 @@ public class GitLabFailure {
                     message = resolveJsonMessage(message);
                 }
             } catch (Exception ignore) {
-                FAILURES.attempt(ErrorType.INVALID_DATA, ignore);
+                FAILURES.attempt(Errors.Type.INVALID_DATA, ignore);
                 Logger.debug(
                         false,
                         "GitLab",

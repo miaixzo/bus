@@ -19,13 +19,14 @@
 */
 package org.miaixz.bus.errors.transport;
 
+import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-import org.miaixz.bus.errors.ErrorBoundary;
-import org.miaixz.bus.errors.ErrorContext;
-import org.miaixz.bus.errors.ErrorDecision;
-import org.miaixz.bus.errors.FailureFacts;
+import org.miaixz.bus.core.basic.normal.Consts;
+import org.miaixz.bus.core.basic.normal.Errors;
+import org.miaixz.bus.core.net.Protocol;
+import org.miaixz.bus.errors.*;
 
 /**
  * Claims one registered protocol terminal action per operation.
@@ -61,7 +62,7 @@ public final class ProtocolErrorBoundary {
             return delivery.get();
         } catch (RuntimeException failure) {
             var operation = boundary.open();
-            var context = new ErrorContext("consumer", protocol, ErrorContext.Phase.COMMITTED);
+            var context = new ErrorContext(Consts.CONSUMER, protocol, ErrorContext.Phase.COMMITTED);
             var decision = operation.decide(context, FailureFacts.UNKNOWN, failure);
             ErrorBoundary.runCallback(context, "protocol-diagnostics", null, () -> diagnostics.accept(failure));
             operation.observe(context, decision, true, failure, null);
@@ -140,6 +141,21 @@ public final class ProtocolErrorBoundary {
             return null;
         });
         return true;
+    }
+
+    /**
+     * Resolves a code-owned HTTP error while preserving a protocol's explicit status and public fields.
+     *
+     * @param protocol protocol that supplied the verified response
+     * @param status   protocol status associated with the error
+     * @param entry    error entry supplied by the boundary, if available
+     * @return the HTTP decision for the supplied protocol response
+     */
+    public static ErrorDecision decide(Protocol protocol, int status, Errors.Entry entry) {
+        var context = new ErrorContext(protocol.name().toLowerCase(Locale.ROOT), Protocol.HTTP.name,
+                ErrorContext.Phase.OPEN);
+        return ErrorEngine.standard()
+                .decide(context, new FailureFacts(FailureFacts.Source.PROTOCOL_RESPONSE, entry, status, true), null);
     }
 
 }

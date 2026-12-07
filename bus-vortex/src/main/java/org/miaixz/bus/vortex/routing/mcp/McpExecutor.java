@@ -42,6 +42,7 @@ import org.springframework.web.reactive.function.server.ServerResponse;
 import org.springframework.web.server.ServerWebExchange;
 
 import org.miaixz.bus.core.basic.normal.Consts;
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
@@ -55,8 +56,6 @@ import org.miaixz.bus.cortex.registry.RegistryAssets;
 import org.miaixz.bus.cortex.registry.ServiceRoutes;
 import org.miaixz.bus.errors.ClassifiedException;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
-import org.miaixz.bus.errors.transport.http.PublicHttpError;
 import org.miaixz.bus.errors.transport.reactive.ReactiveErrorHandler;
 import org.miaixz.bus.extra.json.JsonKit;
 import org.miaixz.bus.extra.json.JsonValue;
@@ -84,7 +83,18 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
     /**
      * Published JSON-RPC error used for untrusted upstream errors and unreadable replies.
      */
-    private static final PublicHttpError RPC_ERROR = new PublicHttpError("-32603", "Internal error");
+    private static final Errors.Entry RPC_ERROR = Errors.Entry
+            .of(Integer.toString(Consts.JSON_RPC_INTERNAL_ERROR), Consts.JSON_RPC_INTERNAL_ERROR_MESSAGE);
+
+    /**
+     * Prefix of the event name field in an SSE frame.
+     */
+    private static final String SSE_EVENT_PREFIX = Consts.EVENT + Symbol.COLON;
+
+    /**
+     * Prefix of the data field in an SSE frame.
+     */
+    private static final String SSE_DATA_PREFIX = Consts.DATA + Symbol.COLON;
 
     /**
      * Reports failures whose mcp-request response or lifecycle is owned by this adapter.
@@ -317,7 +327,7 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
             return UrlKit.toURI(StringKit.isBlank(rawQuery) ? targetUrl : targetUrl + Symbol.QUESTION_MARK + rawQuery);
         } catch (RuntimeException ex) {
             if (ex instanceof ClassifiedException classified
-                    && ErrorType.DEPENDENCY_UNAVAILABLE.equals(classified.error().type())) {
+                    && Errors.Type.DEPENDENCY_UNAVAILABLE.equals(classified.getError().getType())) {
                 throw classified;
             }
             return null;
@@ -530,7 +540,7 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
                                 method,
                                 path,
                                 serverResponse.statusCode()))
-                .doOnCancel(() -> FAILURES.failed(ErrorType.CANCELLED, 0, null, context.getX_request_id()));
+                .doOnCancel(() -> FAILURES.failed(Errors.Type.CANCELLED, 0, null, context.getX_request_id()));
     }
 
     /**
@@ -566,9 +576,9 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
      */
     private static JsonValue publicRpcValue(JsonValue value) {
         if (value instanceof JsonValue.ObjectValue object
-                && new JsonValue.StringValue("2.0").equals(object.values().get("jsonrpc"))
-                && object.values().containsKey("error")) {
-            var id = object.values().get("id");
+                && new JsonValue.StringValue(Consts.JSON_RPC_VERSION).equals(object.values().get(Consts.JSON_RPC))
+                && object.values().containsKey(Consts.ERROR)) {
+            var id = object.values().get(Consts.ID);
             return rpcError(id instanceof JsonValue.NumberValue ? id : JsonValue.NullValue.instance(), RPC_ERROR);
         }
         return value;
@@ -581,18 +591,18 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
      * @param error approved JSON-RPC error definition
      * @return public error document
      */
-    private static JsonValue.ObjectValue rpcError(JsonValue id, PublicHttpError error) {
+    private static JsonValue.ObjectValue rpcError(JsonValue id, Errors.Entry error) {
         return new JsonValue.ObjectValue(Map.of(
-                "jsonrpc",
-                new JsonValue.StringValue("2.0"),
-                "id",
+                Consts.JSON_RPC,
+                new JsonValue.StringValue(Consts.JSON_RPC_VERSION),
+                Consts.ID,
                 id,
-                "error",
+                Consts.ERROR,
                 new JsonValue.ObjectValue(Map.of(
-                        "code",
-                        new JsonValue.NumberValue(new BigDecimal(error.code())),
-                        "message",
-                        new JsonValue.StringValue(error.description())))));
+                        Consts.CODE,
+                        new JsonValue.NumberValue(new BigDecimal(error.getKey())),
+                        Consts.MESSAGE,
+                        new JsonValue.StringValue(error.getValue())))));
     }
 
     /**
@@ -604,7 +614,15 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
      */
     private static Flux<DataBuffer> filterSseErrors(Flux<DataBuffer> body, ServerWebExchange exchange) {
         var decoder = StringDecoder.allMimeTypes(
-                List.of("\r\n\r\n", "\r\n\n", "\n\r\n", "\r\n\r", "\r\r\n", "\n\n", "\r\r", "\n\r"),
+                List.of(
+                        Symbol.CRLF + Symbol.CRLF,
+                        Symbol.CRLF + Symbol.LF,
+                        Symbol.LF + Symbol.CRLF,
+                        Symbol.CRLF + Symbol.CR,
+                        Symbol.CR + Symbol.CRLF,
+                        Symbol.LF + Symbol.LF,
+                        Symbol.CR + Symbol.CR,
+                        Symbol.LF + Symbol.CR),
                 false);
         decoder.setMaxInMemorySize(Math.toIntExact(Holder.get().getMaxBufferedResponseSize()));
         return decoder.decode(body, ResolvableType.forClass(String.class), MediaType.TEXT_EVENT_STREAM, Map.of())
@@ -621,16 +639,17 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
     private static byte[] publicSseFrame(String frame, ServerWebExchange exchange) {
         var data = new StringBuilder();
         boolean errorEvent = false;
-        String decoded = frame.startsWith("\uFEFF") ? frame.substring(1) : frame;
-        for (String line : decoded.split("\r\n|\r|\n")) {
-            if (line.startsWith("event:") && "error".equalsIgnoreCase(line.substring(6).strip())) {
+        String decoded = frame.startsWith(String.valueOf(Symbol.C_BOM)) ? frame.substring(1) : frame;
+        for (String line : decoded.split(String.join(Symbol.OR, Symbol.CRLF, Symbol.CR, Symbol.LF))) {
+            if (line.startsWith(SSE_EVENT_PREFIX)
+                    && Consts.ERROR.equalsIgnoreCase(line.substring(SSE_EVENT_PREFIX.length()).strip())) {
                 errorEvent = true;
             }
-            if (line.startsWith("data:")) {
+            if (line.startsWith(SSE_DATA_PREFIX)) {
                 if (!data.isEmpty()) {
                     data.append(Symbol.C_LF);
                 }
-                String value = line.substring(5);
+                String value = line.substring(SSE_DATA_PREFIX.length());
                 data.append(value.startsWith(Symbol.SPACE) ? value.substring(1) : value);
             }
         }
@@ -642,11 +661,11 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
         if (!errorEvent && safe == null) {
             return frame.getBytes(Charset.UTF_8);
         }
-        String event = errorEvent ? "event: error\n" : Normal.EMPTY;
-        return ReactiveErrorHandler.renderFrame(exchange, ErrorType.DEPENDENCY_UNAVAILABLE, RPC_ERROR, error -> {
+        String event = errorEvent ? SSE_EVENT_PREFIX + Symbol.SPACE + Consts.ERROR + Symbol.LF : Normal.EMPTY;
+        return ReactiveErrorHandler.renderFrame(exchange, Errors.Type.DEPENDENCY_UNAVAILABLE, RPC_ERROR, error -> {
             var document = safe == null ? rpcError(JsonValue.NullValue.instance(), error) : safe;
-            return (event + "data: " + new String(JsonKit.writeValue(document), Charset.UTF_8) + "\n\n")
-                    .getBytes(Charset.UTF_8);
+            return (event + SSE_DATA_PREFIX + Symbol.SPACE + new String(JsonKit.writeValue(document), Charset.UTF_8)
+                    + Symbol.LF + Symbol.LF).getBytes(Charset.UTF_8);
         });
     }
 
@@ -694,7 +713,7 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
         buffered.close();
         return ReactiveErrorHandler.render(
                 org.springframework.http.HttpStatusCode.valueOf(status),
-                ErrorType.DEPENDENCY_UNAVAILABLE,
+                Errors.Type.DEPENDENCY_UNAVAILABLE,
                 null,
                 RPC_ERROR,
                 error -> ServerResponse.status(status).contentType(MediaType.APPLICATION_JSON)
@@ -910,7 +929,7 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
                                 method,
                                 path,
                                 serverResponse.statusCode()))
-                .doOnCancel(() -> FAILURES.failed(ErrorType.CANCELLED, 0, null, context.getX_request_id()));
+                .doOnCancel(() -> FAILURES.failed(Errors.Type.CANCELLED, 0, null, context.getX_request_id()));
     }
 
     /**
@@ -936,14 +955,14 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
      * @return A {@link Mono} emitting the error {@link ServerResponse}.
      */
     private Mono<ServerResponse> buildErrorResponse(HttpStatus status, String code, String desc) {
-        ErrorType type = status.is5xxServerError() ? ErrorType.CONFIGURATION_FAILURE : ErrorType.INVALID_REQUEST;
+        Errors.Type type = status.is5xxServerError() ? Errors.Type.CONFIGURATION_FAILURE : Errors.Type.INVALID_REQUEST;
         return ReactiveErrorHandler.render(
                 status,
                 type,
                 null,
-                new PublicHttpError(code, desc),
+                Errors.Entry.of(code, desc),
                 error -> ServerResponse.status(status).contentType(MediaType.APPLICATION_JSON).bodyValue(
-                        JsonKit.toJsonString(Map.of(Consts.CODE, error.code(), Consts.DESC, error.description()))));
+                        JsonKit.toJsonString(Map.of(Consts.CODE, error.getKey(), Consts.DESC, error.getValue()))));
     }
 
 }

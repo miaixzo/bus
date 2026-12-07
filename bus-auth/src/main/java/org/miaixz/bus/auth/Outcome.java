@@ -25,11 +25,11 @@ import java.util.concurrent.CompletionStage;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
+import org.miaixz.bus.core.basic.normal.Consts;
 import org.miaixz.bus.core.basic.normal.ErrorCode;
 import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.extra.json.JsonValue;
 
 /**
@@ -102,7 +102,7 @@ public interface Outcome<T> {
      * @return failed transformed outcome
      */
     private static <R> Outcome<R> operationFailed(final String description, final Throwable cause) {
-        new ComponentFailure("bus-auth", "outcome").failed(ErrorType.EXECUTION_FAILURE, cause);
+        new ComponentFailure(Consts.BUS_AUTH, "outcome").failed(Errors.Type.EXECUTION_FAILURE, cause);
         return Outcome.failed(new Outcome.Failure(ErrorCode._500, description, new JsonValue.ObjectValue(Map.of())));
     }
 
@@ -127,12 +127,10 @@ public interface Outcome<T> {
      */
     static <T> Outcome<T> rejected(final Failure failure) {
         Outcome<T> rejected = new Rejected<>(failure);
-        ErrorType type = switch (failure.error().getKey()) {
-            case "401" -> ErrorType.UNAUTHENTICATED;
-            case "403" -> ErrorType.FORBIDDEN;
-            case null, default -> ErrorType.INVALID_REQUEST;
-        };
-        new ComponentFailure("bus-auth", "rejection").failed(type, null);
+        String code = failure.error().getKey();
+        Errors.Type type = ErrorCode._401.getKey().equals(code) ? Errors.Type.UNAUTHENTICATED
+                : ErrorCode._403.getKey().equals(code) ? Errors.Type.FORBIDDEN : Errors.Type.INVALID_REQUEST;
+        new ComponentFailure(Consts.BUS_AUTH, "rejection").failed(type, null);
         return rejected;
     }
 

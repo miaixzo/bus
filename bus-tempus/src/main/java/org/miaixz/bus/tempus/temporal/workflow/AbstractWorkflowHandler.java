@@ -19,9 +19,9 @@
 */
 package org.miaixz.bus.tempus.temporal.workflow;
 
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.logger.Logger;
 
 import io.temporal.activity.ActivityOptions;
@@ -143,7 +143,7 @@ public abstract class AbstractWorkflowHandler<A, R> {
                     request == null ? null : request.getClass().getName(),
                     e.getClass().getSimpleName());
             if (!WorkflowUnsafe.isWorkflowThread() || !WorkflowUnsafe.isReplaying()) {
-                FAILURES.failed(ErrorType.EXECUTION_FAILURE, e);
+                FAILURES.failed(Errors.Type.EXECUTION_FAILURE, e);
             }
             throw e;
         }

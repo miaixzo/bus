@@ -19,6 +19,8 @@
 */
 package org.miaixz.bus.errors;
 
+import org.miaixz.bus.core.basic.normal.Errors;
+
 /**
  * Side-effect-free classification and disposition for a failure.
  *
@@ -29,8 +31,10 @@ package org.miaixz.bus.errors;
  * @param policyVersion listener snapshot used for this operation, or zero when absent
  *
  * @author Kimi Liu
+ * @param publicError filtered error entry available to response writers
  */
-public record ErrorDecision(Action action, ErrorDescriptor error, int status, Basis basis, long policyVersion) {
+public record ErrorDecision(Action action, Errors.Entry error, int status, Basis basis, long policyVersion,
+        Errors.Entry publicError) {
 
     /**
      * Records the source of a classification without exposing the original exception.

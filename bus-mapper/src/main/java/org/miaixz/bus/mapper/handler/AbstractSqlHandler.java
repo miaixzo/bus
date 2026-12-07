@@ -32,12 +32,12 @@ import org.apache.ibatis.reflection.DefaultReflectorFactory;
 import org.apache.ibatis.reflection.MetaObject;
 import org.apache.ibatis.reflection.SystemMetaObject;
 
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.FieldKit;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.logger.Logger;
 
 /**
@@ -210,7 +210,7 @@ public abstract class AbstractSqlHandler {
             FieldKit.setFieldValue(boundSql, "sql", actualSql);
             return true;
         } catch (Exception e) {
-            FAILURES.failed(ErrorType.EXECUTION_FAILURE, e);
+            FAILURES.failed(Errors.Type.EXECUTION_FAILURE, e);
             Logger.warn(
                     false,
                     "Mapper",

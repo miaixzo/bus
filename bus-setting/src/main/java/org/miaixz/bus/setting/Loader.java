@@ -27,6 +27,7 @@ import java.nio.file.Path;
 import java.util.*;
 import java.util.Map.Entry;
 
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.io.LineReader;
 import org.miaixz.bus.core.io.resource.Resource;
@@ -40,7 +41,6 @@ import org.miaixz.bus.core.xyz.FileKit;
 import org.miaixz.bus.core.xyz.PatternKit;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.setting.format.*;
 import org.miaixz.bus.setting.magic.GroupedMap;
@@ -158,7 +158,7 @@ public class Loader {
         try (InputStream settingStream = resource.getStream()) {
             groupedMap = load(settingStream);
         } catch (final Exception e) {
-            FAILURES.failed(ErrorType.CONFIGURATION_FAILURE, e);
+            FAILURES.failed(Errors.Type.CONFIGURATION_FAILURE, e);
             Logger.warn(
                     false,
                     "Setting",
@@ -301,7 +301,7 @@ public class Loader {
         try (PrintWriter writer = FileKit.getPrintWriter(file, charset, false)) {
             store(groupedMap, writer);
         } catch (final RuntimeException e) {
-            FAILURES.failed(ErrorType.IO_FAILURE, e);
+            FAILURES.failed(Errors.Type.IO_FAILURE, e);
             Logger.warn(
                     false,
                     "Setting",

@@ -93,7 +93,7 @@ public class LuminanceSource extends com.google.zxing.LuminanceSource {
     /**
      * Returns one row of luminance values from the source image.
      *
-     * @param y the row index
+     * @param y   the row index
      * @param row the row buffer to reuse, or {@code null} to allocate one
      * @return the luminance values of the requested row
      */
@@ -138,9 +138,9 @@ public class LuminanceSource extends com.google.zxing.LuminanceSource {
     /**
      * Returns a cropped view of this luminance source.
      *
-     * @param left the left offset of the crop
-     * @param top the top offset of the crop
-     * @param width the width of the crop
+     * @param left   the left offset of the crop
+     * @param top    the top offset of the crop
+     * @param width  the width of the crop
      * @param height the height of the crop
      * @return the cropped luminance source
      */

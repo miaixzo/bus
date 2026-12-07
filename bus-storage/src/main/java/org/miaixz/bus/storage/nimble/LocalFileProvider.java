@@ -40,7 +40,6 @@ import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.storage.Builder;
 import org.miaixz.bus.storage.Context;
@@ -141,7 +140,7 @@ public class LocalFileProvider extends AbstractProvider {
                     .build();
         } catch (Exception e) {
             FAILURES.failed(
-                    e instanceof IllegalArgumentException ? ErrorType.INVALID_REQUEST : ErrorType.IO_FAILURE,
+                    e instanceof IllegalArgumentException ? Errors.Type.INVALID_REQUEST : Errors.Type.IO_FAILURE,
                     e);
             Errors error = e instanceof IllegalArgumentException ? ErrorCode._113006 : ErrorCode._113010;
             Logger.error(
@@ -227,7 +226,7 @@ public class LocalFileProvider extends AbstractProvider {
                     .build();
         } catch (Exception e) {
             FAILURES.failed(
-                    e instanceof IllegalArgumentException ? ErrorType.INVALID_REQUEST : ErrorType.IO_FAILURE,
+                    e instanceof IllegalArgumentException ? Errors.Type.INVALID_REQUEST : Errors.Type.IO_FAILURE,
                     e);
             Errors error = e instanceof IllegalArgumentException ? ErrorCode._113006 : ErrorCode._113010;
             Logger.error(
@@ -286,7 +285,7 @@ public class LocalFileProvider extends AbstractProvider {
             return Message.<byte[]>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
                     .data(content).build();
         } catch (IOException e) {
-            FAILURES.failed(ErrorType.IO_FAILURE, e);
+            FAILURES.failed(Errors.Type.IO_FAILURE, e);
             Logger.error(
                     false,
                     "Storage",
@@ -345,7 +344,7 @@ public class LocalFileProvider extends AbstractProvider {
             return Message.<Void>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
                     .build();
         } catch (IOException e) {
-            FAILURES.failed(ErrorType.IO_FAILURE, e);
+            FAILURES.failed(Errors.Type.IO_FAILURE, e);
             Logger.error(
                     false,
                     "Storage",
@@ -381,14 +380,14 @@ public class LocalFileProvider extends AbstractProvider {
                         try {
                             extend.put("lastModified", Files.getLastModifiedTime(path).toInstant());
                         } catch (IOException e) {
-                            FAILURES.failed(ErrorType.IO_FAILURE, e);
+                            FAILURES.failed(Errors.Type.IO_FAILURE, e);
                             extend.put("lastModified", null);
                         }
                         return Blob.builder().name(relativePath).size(StringKit.toString(path.toFile().length()))
                                 .extend(extend).build();
                     }).collect(Collectors.toList())).build();
         } catch (IOException e) {
-            FAILURES.failed(ErrorType.IO_FAILURE, e);
+            FAILURES.failed(Errors.Type.IO_FAILURE, e);
             Logger.error(
                     false,
                     "Storage",
@@ -455,7 +454,7 @@ public class LocalFileProvider extends AbstractProvider {
             return Message.<Void>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
                     .build();
         } catch (IOException e) {
-            FAILURES.failed(ErrorType.IO_FAILURE, e);
+            FAILURES.failed(Errors.Type.IO_FAILURE, e);
             Logger.error(
                     false,
                     "Storage",
@@ -560,7 +559,7 @@ public class LocalFileProvider extends AbstractProvider {
             return Message.<Blob>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
                     .data(Blob.builder().name(fileName).path(objectKey).build()).build();
         } catch (IOException e) {
-            FAILURES.failed(ErrorType.IO_FAILURE, e);
+            FAILURES.failed(Errors.Type.IO_FAILURE, e);
             Logger.error(
                     false,
                     "Storage",
@@ -619,7 +618,7 @@ public class LocalFileProvider extends AbstractProvider {
             return Message.<Void>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
                     .build();
         } catch (IOException e) {
-            FAILURES.failed(ErrorType.IO_FAILURE, e);
+            FAILURES.failed(Errors.Type.IO_FAILURE, e);
             Logger.error(
                     false,
                     "Storage",

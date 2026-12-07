@@ -117,7 +117,7 @@ public class BaseAdvice extends Controller {
     @ResponseBody
     @ExceptionHandler(value = Exception.class)
     public Message<Void> defaultException(Exception e) {
-        return this.handle(e, Exception.class);
+        return this.handle(e);
     }
 
     /**
@@ -129,7 +129,7 @@ public class BaseAdvice extends Controller {
     @ResponseBody
     @ExceptionHandler(value = InternalException.class)
     public Message<Void> internalException(InternalException e) {
-        return this.handle(e, InternalException.class);
+        return this.handle(e);
     }
 
     /**
@@ -144,7 +144,7 @@ public class BaseAdvice extends Controller {
     @ResponseBody
     @ExceptionHandler(value = BusinessException.class)
     public Message<Void> businessException(BusinessException e) {
-        return this.handle(e, BusinessException.class);
+        return this.handle(e);
     }
 
     /**
@@ -156,7 +156,7 @@ public class BaseAdvice extends Controller {
     @ResponseBody
     @ExceptionHandler(value = CrontabException.class)
     public Message<Void> crontabException(CrontabException e) {
-        return this.handle(e, CrontabException.class);
+        return this.handle(e);
     }
 
     /**
@@ -168,7 +168,7 @@ public class BaseAdvice extends Controller {
     @ResponseBody
     @ExceptionHandler(value = ValidateException.class)
     public Message<Void> validateException(ValidateException e) {
-        return this.handle(e, ValidateException.class);
+        return this.handle(e);
     }
 
     /**
@@ -180,7 +180,7 @@ public class BaseAdvice extends Controller {
     @ResponseBody
     @ExceptionHandler(value = AuthorizedException.class)
     public Message<Void> authorizedException(AuthorizedException e) {
-        return this.handle(e, AuthorizedException.class);
+        return this.handle(e);
     }
 
     /**
@@ -192,7 +192,7 @@ public class BaseAdvice extends Controller {
     @ResponseBody
     @ExceptionHandler(value = ForbiddenException.class)
     public Message<Void> forbiddenException(ForbiddenException e) {
-        return this.handle(e, ForbiddenException.class);
+        return this.handle(e);
     }
 
     /**
@@ -204,7 +204,7 @@ public class BaseAdvice extends Controller {
     @ResponseBody
     @ExceptionHandler(value = SignatureException.class)
     public Message<Void> signatureException(SignatureException e) {
-        return this.handle(e, SignatureException.class);
+        return this.handle(e);
     }
 
     /**
@@ -216,7 +216,7 @@ public class BaseAdvice extends Controller {
     @ResponseBody
     @ExceptionHandler(value = UncheckedException.class)
     public Message<Void> uncheckedException(UncheckedException e) {
-        return this.handle(e, UncheckedException.class);
+        return this.handle(e);
     }
 
     /**
@@ -228,7 +228,7 @@ public class BaseAdvice extends Controller {
     @ResponseBody
     @ExceptionHandler(value = RelevantException.class)
     public Message<Void> relevantException(RelevantException e) {
-        return this.handle(e, RelevantException.class);
+        return this.handle(e);
     }
 
     /**
@@ -241,7 +241,7 @@ public class BaseAdvice extends Controller {
     @ResponseBody
     @ExceptionHandler(value = HttpRequestMethodNotSupportedException.class)
     public Message<Void> httpRequestMethodNotSupportedException(HttpRequestMethodNotSupportedException e) {
-        return this.handle(e, HttpRequestMethodNotSupportedException.class);
+        return this.handle(e);
     }
 
     /**
@@ -254,7 +254,7 @@ public class BaseAdvice extends Controller {
     @ResponseBody
     @ExceptionHandler(value = HttpMediaTypeNotSupportedException.class)
     public Message<Void> httpMediaTypeNotSupportedException(HttpMediaTypeNotSupportedException e) {
-        return this.handle(e, HttpMediaTypeNotSupportedException.class);
+        return this.handle(e);
     }
 
     /**
@@ -266,7 +266,7 @@ public class BaseAdvice extends Controller {
     @ResponseBody
     @ExceptionHandler(value = NoHandlerFoundException.class)
     public Message<Void> noHandlerFoundException(NoHandlerFoundException e) {
-        return this.handle(e, NoHandlerFoundException.class);
+        return this.handle(e);
     }
 
     /**
@@ -278,7 +278,7 @@ public class BaseAdvice extends Controller {
     @ResponseBody
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public Message<Void> handleBodyValidException(MethodArgumentNotValidException e) {
-        return this.handle(e, MethodArgumentNotValidException.class);
+        return this.handle(e);
     }
 
     /**
@@ -290,25 +290,17 @@ public class BaseAdvice extends Controller {
     @ResponseBody
     @ExceptionHandler(BindException.class)
     public Message<Void> handleBindException(BindException e) {
-        return this.handle(e, BindException.class);
+        return this.handle(e);
     }
 
     /**
      * Delegates the MVC exception contract selected by Spring while retaining overridable hooks and response writers.
      *
-     * @param failure  exception passed to the selected handler
-     * @param selected exception type declared by the selected handler
+     * @param failure exception passed to the selected handler
      * @return legacy MVC response with the original application code and description
      */
-    private Message<Void> handle(Exception failure, Class<? extends Exception> selected) {
-        return MvcErrorAdvice.handle(
-                this.errorBoundary,
-                failure,
-                selected,
-                this::defaultExceptionHandler,
-                this::write,
-                this::write,
-                this::write);
+    private Message<Void> handle(Exception failure) {
+        return MvcErrorAdvice.handle(this.errorBoundary, failure, this::defaultExceptionHandler, Message::failure);
     }
 
     /**

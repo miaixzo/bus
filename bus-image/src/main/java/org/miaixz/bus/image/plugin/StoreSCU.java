@@ -220,8 +220,8 @@ public class StoreSCU implements AutoCloseable {
             /**
              * Handles a DIMSE response received from the peer.
              *
-             * @param as the association
-             * @param cmd the attributes
+             * @param as   the association
+             * @param cmd  the attributes
              * @param data the data set
              */
             @Override

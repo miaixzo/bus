@@ -177,11 +177,11 @@ public class CGetForward implements AutoCloseable {
         /**
          * Stores one received DICOM instance.
          *
-         * @param as the association
-         * @param pc the presentation context
-         * @param rq the request command
+         * @param as   the association
+         * @param pc   the presentation context
+         * @param rq   the request command
          * @param data the data set
-         * @param rsp the response attributes
+         * @param rsp  the response attributes
          * @throws IOException if an I/O error occurs
          */
         @Override
@@ -752,8 +752,8 @@ public class CGetForward implements AutoCloseable {
             /**
              * Handles a DIMSE response received from the peer.
              *
-             * @param as the association
-             * @param cmd the attributes
+             * @param as   the association
+             * @param cmd  the attributes
              * @param data the data set
              */
             @Override

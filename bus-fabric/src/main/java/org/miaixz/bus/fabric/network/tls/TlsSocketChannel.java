@@ -336,7 +336,7 @@ public class TlsSocketChannel implements Conduit {
     /**
      * Reads bytes from this {@code TlsSocketChannel} into the target buffer.
      *
-     * @param target the target buffer
+     * @param target    the target buffer
      * @param byteCount the number of bytes
      * @return a future completed with the number of bytes read
      */
@@ -352,7 +352,7 @@ public class TlsSocketChannel implements Conduit {
     /**
      * Reads bytes from this {@code TlsSocketChannel} into the target synchronously.
      *
-     * @param target the target buffer
+     * @param target    the target buffer
      * @param byteCount the number of bytes
      * @return the number of bytes read
      * @throws IOException if an I/O error occurs
@@ -398,7 +398,7 @@ public class TlsSocketChannel implements Conduit {
     /**
      * Writes bytes from the source buffer to this {@code TlsSocketChannel}.
      *
-     * @param source the source buffer
+     * @param source    the source buffer
      * @param byteCount the number of bytes
      * @return a future completed with the number of bytes written
      */
@@ -414,7 +414,7 @@ public class TlsSocketChannel implements Conduit {
     /**
      * Writes bytes from the source to this {@code TlsSocketChannel} synchronously.
      *
-     * @param source the source buffer
+     * @param source    the source buffer
      * @param byteCount the number of bytes
      * @return the number of bytes written
      * @throws IOException if an I/O error occurs

@@ -74,7 +74,7 @@ public class DuplicateException extends UncheckedException {
      * @param desc   The detail message.
      */
     public DuplicateException(final Errors errors, final String desc) {
-        super(errors, desc);
+        super(errors.getKey(), desc);
     }
 
     /**

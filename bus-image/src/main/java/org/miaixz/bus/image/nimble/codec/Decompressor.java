@@ -342,7 +342,7 @@ public class Decompressor {
             /**
              * Returns the encoded form of this value.
              *
-             * @param vr the value representation
+             * @param vr        the value representation
              * @param bigEndian whether the bytes are big-endian
              * @return the encoded bytes
              * @throws IOException if an I/O error occurs
@@ -358,7 +358,7 @@ public class Decompressor {
              * Writes this value to the output stream.
              *
              * @param out the output stream
-             * @param vr the value representation
+             * @param vr  the value representation
              * @throws IOException if an I/O error occurs
              */
             @Override
@@ -369,9 +369,9 @@ public class Decompressor {
             /**
              * Calculates the number of bytes required to encode this value.
              *
-             * @param encOpts the encoding options
+             * @param encOpts    the encoding options
              * @param explicitVR whether the value representation is explicit
-             * @param vr the value representation
+             * @param vr         the value representation
              * @return the calculated length in bytes
              */
             @Override
@@ -382,9 +382,9 @@ public class Decompressor {
             /**
              * Returns the number of bytes required to encode this value.
              *
-             * @param encOpts the encoding options
+             * @param encOpts    the encoding options
              * @param explicitVR whether the value representation is explicit
-             * @param vr the value representation
+             * @param vr         the value representation
              * @return the encoded length in bytes
              */
             @Override

@@ -101,7 +101,7 @@ public enum StringValueType implements ValueType {
         /**
          * Splits the string into individual values and trims each of them.
          *
-         * @param s the string value
+         * @param s  the string value
          * @param cs the specific character set
          * @return the split values
          */
@@ -132,7 +132,7 @@ public enum StringValueType implements ValueType {
         /**
          * Splits the string into individual values and trims each of them.
          *
-         * @param s the string value
+         * @param s  the string value
          * @param cs the specific character set
          * @return the split values
          */
@@ -208,7 +208,7 @@ public enum StringValueType implements ValueType {
          * Encodes the value into a byte array.
          *
          * @param val the value
-         * @param cs the specific character set
+         * @param cs  the specific character set
          * @return the encoded bytes
          */
         @Override
@@ -221,10 +221,10 @@ public enum StringValueType implements ValueType {
         /**
          * Returns the string value at the given index, or the default when unavailable.
          *
-         * @param val the value
-         * @param bigEndian whether the bytes are big-endian
+         * @param val        the value
+         * @param bigEndian  whether the bytes are big-endian
          * @param valueIndex the value index
-         * @param defVal the default value
+         * @param defVal     the default value
          * @return the string value
          */
         @Override
@@ -239,9 +239,9 @@ public enum StringValueType implements ValueType {
         /**
          * Decodes the value into its textual representation.
          *
-         * @param val the value
+         * @param val       the value
          * @param bigEndian whether the bytes are big-endian
-         * @param cs the specific character set
+         * @param cs        the specific character set
          * @return the decoded textual value
          */
         @Override
@@ -267,10 +267,10 @@ public enum StringValueType implements ValueType {
         /**
          * Returns the float value at the given index, or the default when unavailable.
          *
-         * @param val the value
-         * @param bigEndian whether the bytes are big-endian
+         * @param val        the value
+         * @param bigEndian  whether the bytes are big-endian
          * @param valueIndex the value index
-         * @param defVal the default value
+         * @param defVal     the default value
          * @return the float value
          */
         @Override
@@ -282,7 +282,7 @@ public enum StringValueType implements ValueType {
         /**
          * Decodes the value into a float array.
          *
-         * @param val the value
+         * @param val       the value
          * @param bigEndian whether the bytes are big-endian
          * @return the float array
          */
@@ -298,10 +298,10 @@ public enum StringValueType implements ValueType {
         /**
          * Returns the double value at the given index, or the default when unavailable.
          *
-         * @param val the value
-         * @param bigEndian whether the bytes are big-endian
+         * @param val        the value
+         * @param bigEndian  whether the bytes are big-endian
          * @param valueIndex the value index
-         * @param defVal the default value
+         * @param defVal     the default value
          * @return the double value
          */
         @Override
@@ -313,7 +313,7 @@ public enum StringValueType implements ValueType {
         /**
          * Decodes the value into a double array.
          *
-         * @param val the value
+         * @param val       the value
          * @param bigEndian whether the bytes are big-endian
          * @return the double array
          */
@@ -325,7 +325,7 @@ public enum StringValueType implements ValueType {
         /**
          * Combines the given float array into a single value object.
          *
-         * @param fs the float array
+         * @param fs        the float array
          * @param bigEndian whether the bytes are big-endian
          * @return the combined value
          */
@@ -344,7 +344,7 @@ public enum StringValueType implements ValueType {
         /**
          * Combines the given double array into a single value object.
          *
-         * @param ds the double array
+         * @param ds        the double array
          * @param bigEndian whether the bytes are big-endian
          * @return the combined value
          */
@@ -358,11 +358,11 @@ public enum StringValueType implements ValueType {
         /**
          * Appends the textual form of the value to the buffer.
          *
-         * @param val the value
+         * @param val       the value
          * @param bigEndian whether the bytes are big-endian
-         * @param cs the specific character set
-         * @param maxChars the maximum number of characters
-         * @param sb the buffer receiving the text
+         * @param cs        the specific character set
+         * @param maxChars  the maximum number of characters
+         * @param sb        the buffer receiving the text
          * @return whether the value fits within the given limit
          */
         @Override
@@ -394,7 +394,7 @@ public enum StringValueType implements ValueType {
          * Encodes the value into a byte array.
          *
          * @param val the value
-         * @param cs the specific character set
+         * @param cs  the specific character set
          * @return the encoded bytes
          */
         @Override
@@ -407,10 +407,10 @@ public enum StringValueType implements ValueType {
         /**
          * Returns the string value at the given index, or the default when unavailable.
          *
-         * @param val the value
-         * @param bigEndian whether the bytes are big-endian
+         * @param val        the value
+         * @param bigEndian  whether the bytes are big-endian
          * @param valueIndex the value index
-         * @param defVal the default value
+         * @param defVal     the default value
          * @return the string value
          */
         @Override
@@ -425,9 +425,9 @@ public enum StringValueType implements ValueType {
         /**
          * Decodes the value into its textual representation.
          *
-         * @param val the value
+         * @param val       the value
          * @param bigEndian whether the bytes are big-endian
-         * @param cs the specific character set
+         * @param cs        the specific character set
          * @return the decoded textual value
          */
         @Override
@@ -453,10 +453,10 @@ public enum StringValueType implements ValueType {
         /**
          * Returns the integer value at the given index, or the default when unavailable.
          *
-         * @param val the value
-         * @param bigEndian whether the bytes are big-endian
+         * @param val        the value
+         * @param bigEndian  whether the bytes are big-endian
          * @param valueIndex the value index
-         * @param defVal the default value
+         * @param defVal     the default value
          * @return the integer value
          */
         @Override
@@ -467,7 +467,7 @@ public enum StringValueType implements ValueType {
         /**
          * Decodes the value into an int array.
          *
-         * @param val the value
+         * @param val       the value
          * @param bigEndian whether the bytes are big-endian
          * @return the int array
          */
@@ -479,7 +479,7 @@ public enum StringValueType implements ValueType {
         /**
          * Combines the given int array into a single value object.
          *
-         * @param is the int array
+         * @param is        the int array
          * @param bigEndian whether the bytes are big-endian
          * @return the combined value
          */
@@ -493,10 +493,10 @@ public enum StringValueType implements ValueType {
         /**
          * Returns the long value at the given index, or the default when unavailable.
          *
-         * @param val the value
-         * @param bigEndian whether the bytes are big-endian
+         * @param val        the value
+         * @param bigEndian  whether the bytes are big-endian
          * @param valueIndex the value index
-         * @param defVal the default value
+         * @param defVal     the default value
          * @return the long value
          */
         @Override
@@ -508,7 +508,7 @@ public enum StringValueType implements ValueType {
         /**
          * Decodes the value into a long array.
          *
-         * @param val the value
+         * @param val       the value
          * @param bigEndian whether the bytes are big-endian
          * @return the long array
          */
@@ -520,7 +520,7 @@ public enum StringValueType implements ValueType {
         /**
          * Combines the given long array into a single value object.
          *
-         * @param ls the long array
+         * @param ls        the long array
          * @param bigEndian whether the bytes are big-endian
          * @return the combined value
          */
@@ -534,11 +534,11 @@ public enum StringValueType implements ValueType {
         /**
          * Appends the textual form of the value to the buffer.
          *
-         * @param val the value
+         * @param val       the value
          * @param bigEndian whether the bytes are big-endian
-         * @param cs the specific character set
-         * @param maxChars the maximum number of characters
-         * @param sb the buffer receiving the text
+         * @param cs        the specific character set
+         * @param maxChars  the maximum number of characters
+         * @param sb        the buffer receiving the text
          * @return whether the value fits within the given limit
          */
         @Override

@@ -20,6 +20,7 @@
 package org.miaixz.bus.starter.errors;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -31,12 +32,25 @@ import org.miaixz.bus.starter.GeniusBuilder;
 /**
  * Binds the independent standard logging subscription and native HTTP response selection under {@code bus.errors}.
  *
- * @param logging standard error logging settings
- * @param routing shared rules selecting native HTTP responses by listener, path and status
+ * @param logging      standard error logging settings
+ * @param routing      shared rules selecting native HTTP responses by listener, path and status
+ * @param statusByCode explicit application code to HTTP status mappings
  * @author Kimi Liu
  */
 @ConfigurationProperties(GeniusBuilder.ERRORS)
-public record ErrorsProperties(@DefaultValue Logging logging, @DefaultValue Routing routing) {
+public record ErrorsProperties(@DefaultValue Logging logging, @DefaultValue Routing routing,
+        @DefaultValue Map<String, Integer> statusByCode) {
+
+    /**
+     * Creates an immutable snapshot of the bound error settings.
+     *
+     * @param logging      error logging settings
+     * @param routing      HTTP response routing settings
+     * @param statusByCode explicit HTTP status mappings indexed by application code
+     */
+    public ErrorsProperties {
+        statusByCode = statusByCode == null ? Map.of() : Map.copyOf(statusByCode);
+    }
 
     /**
      * Controls the standard Bus error logging subscription without changing public response handling.

@@ -21,43 +21,35 @@ package org.miaixz.bus.core.lang.exception;
 
 import java.io.Serial;
 
-import lombok.Getter;
-import lombok.Setter;
-
 import org.miaixz.bus.core.basic.normal.Errors;
 
 /**
- * Represents an unchecked exception, extending {@link RuntimeException}, that can carry an error code and message. This
- * class provides various constructors for flexibility in error reporting and supports internationalization for error
- * messages.
- *
- * Serialized objects using the former response fields are rejected by the changed serialization version. Rebuild
- * callers against the code/desc API and migrate persisted objects before upgrading.
+ * Unchecked exception carrying an immutable snapshot of an error code and description. The description can be localized
+ * through the error registry.
  *
  * @author Kimi Liu
  */
-@Getter
-@Setter
 public class UncheckedException extends RuntimeException {
 
     @Serial
     private static final long serialVersionUID = 2536912255393L;
 
     /**
-     * The error code associated with this exception.
+     * Error snapshot for exceptions constructed without an error code or description.
      */
-    protected String code;
+    private static final Errors.Entry EMPTY_ERROR = Errors.Entry.of(null, null);
 
     /**
-     * The error message associated with this exception.
+     * The error code and original description associated with this exception.
      */
-    protected String desc;
+    private final Errors.Entry error;
 
     /**
      * Constructs a new UncheckedException with no detail message.
      */
     protected UncheckedException() {
         super();
+        this.error = EMPTY_ERROR;
     }
 
     /**
@@ -67,6 +59,7 @@ public class UncheckedException extends RuntimeException {
      */
     protected UncheckedException(final Throwable cause) {
         super(cause);
+        this.error = EMPTY_ERROR;
     }
 
     /**
@@ -76,7 +69,7 @@ public class UncheckedException extends RuntimeException {
      */
     protected UncheckedException(final String desc) {
         super(desc);
-        this.desc = desc;
+        this.error = Errors.Entry.of(null, desc);
     }
 
     /**
@@ -84,20 +77,8 @@ public class UncheckedException extends RuntimeException {
      *
      * @param errors The error object containing error code and message.
      */
-    protected UncheckedException(final Errors errors) {
-        super(errors.getValue());
-        this.code = errors.getKey();
-        this.desc = errors.getValue();
-    }
-
-    /**
-     * Constructs a new UncheckedException with the specified error object and detail message.
-     *
-     * @param errors The error object containing error code.
-     * @param desc   The detail message.
-     */
-    public UncheckedException(final Errors errors, final String desc) {
-        this(errors.getKey(), desc);
+    public UncheckedException(final Errors errors) {
+        this(Errors.Entry.of(errors));
     }
 
     /**
@@ -108,7 +89,7 @@ public class UncheckedException extends RuntimeException {
      */
     protected UncheckedException(final String desc, final Throwable cause) {
         super(desc, cause);
-        this.desc = desc;
+        this.error = Errors.Entry.of(null, desc);
     }
 
     /**
@@ -117,10 +98,9 @@ public class UncheckedException extends RuntimeException {
      * @param code The error code.
      * @param desc The detail message.
      */
-    protected UncheckedException(final String code, final String desc) {
+    public UncheckedException(final String code, final String desc) {
         super(desc);
-        this.code = code;
-        this.desc = desc;
+        this.error = Errors.Entry.of(code, desc);
     }
 
     /**
@@ -130,10 +110,9 @@ public class UncheckedException extends RuntimeException {
      * @param desc  The detail message.
      * @param cause The cause (which is saved for later retrieval by the {@link Throwable#getCause()} method).
      */
-    protected UncheckedException(final String code, final String desc, final Throwable cause) {
+    public UncheckedException(final String code, final String desc, final Throwable cause) {
         super(desc, cause);
-        this.code = code;
-        this.desc = desc;
+        this.error = Errors.Entry.of(code, desc);
     }
 
     /**
@@ -142,19 +121,29 @@ public class UncheckedException extends RuntimeException {
      * @param errors The error object containing error code and message.
      * @param cause  The cause (which is saved for later retrieval by the {@link Throwable#getCause()} method).
      */
-    protected UncheckedException(final Errors errors, final Throwable cause) {
-        this(errors.getKey(), errors.getValue(), cause);
+    public UncheckedException(final Errors errors, final Throwable cause) {
+        this(Errors.Entry.of(errors), cause);
     }
 
     /**
-     * Constructs a new UncheckedException with the specified error object, detail message, and cause.
+     * Creates a runtime failure using the stored error entry.
      *
-     * @param errors The error object containing error code.
-     * @param desc   The detail message.
-     * @param cause  The cause (which is saved for later retrieval by the {@link Throwable#getCause()} method).
+     * @param error error information supplied by the caller
      */
-    public UncheckedException(final Errors errors, final String desc, final Throwable cause) {
-        this(errors.getKey(), desc, cause);
+    private UncheckedException(Errors.Entry error) {
+        super(error.getValue() != null ? error.getValue() : error.getReference());
+        this.error = error;
+    }
+
+    /**
+     * Creates a runtime failure using the stored error entry.
+     *
+     * @param error error information supplied by the caller
+     * @param cause original diagnostic failure
+     */
+    private UncheckedException(Errors.Entry error, Throwable cause) {
+        super(error.getValue() != null ? error.getValue() : error.getReference(), cause);
+        this.error = error;
     }
 
     /**
@@ -191,7 +180,16 @@ public class UncheckedException extends RuntimeException {
     protected UncheckedException(final String desc, final Throwable cause, final boolean enableSuppression,
             final boolean writableStackTrace) {
         super(desc, cause, enableSuppression, writableStackTrace);
-        this.desc = desc;
+        this.error = Errors.Entry.of(null, desc);
+    }
+
+    /**
+     * Returns the stored error code and original description.
+     *
+     * @return The immutable error snapshot.
+     */
+    public Errors.Entry getError() {
+        return this.error;
     }
 
     /**
@@ -201,7 +199,7 @@ public class UncheckedException extends RuntimeException {
      */
     @Override
     public String getMessage() {
-        return Errors.message(this.code, this.desc, super.getMessage());
+        return Errors.message(error.getKey(), error.getValue(), super.getMessage());
     }
 
     /**
@@ -211,7 +209,7 @@ public class UncheckedException extends RuntimeException {
      */
     @Override
     public String getLocalizedMessage() {
-        return Errors.localizedMessage(this.code, this.desc, super.getLocalizedMessage());
+        return Errors.localizedMessage(error.getKey(), error.getValue(), super.getLocalizedMessage());
     }
 
 }

@@ -28,6 +28,7 @@ import java.util.stream.Stream;
 
 import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.lang.EnumValue;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.StringKit;
 
@@ -694,6 +695,36 @@ public class Http {
          */
         public Status() {
             // No initialization required.
+        }
+
+        /**
+         * Tests whether a numeric status is an HTTP client error.
+         *
+         * @param status numeric protocol status
+         * @return whether the status is in the 4xx family
+         */
+        public static boolean isClientError(int status) {
+            return status / Normal._100 == BAD_REQUEST / Normal._100;
+        }
+
+        /**
+         * Tests whether a numeric status is an HTTP server error.
+         *
+         * @param status numeric protocol status
+         * @return whether the status is in the 5xx family
+         */
+        public static boolean isServerError(int status) {
+            return status / Normal._100 == INTERNAL_SERVER_ERROR / Normal._100;
+        }
+
+        /**
+         * Tests whether a numeric status is an HTTP client or server error.
+         *
+         * @param status numeric protocol status
+         * @return whether the status is in the 4xx or 5xx family
+         */
+        public static boolean isError(int status) {
+            return isClientError(status) || isServerError(status);
         }
 
     }
@@ -1589,6 +1620,11 @@ public class Http {
      * HTTP authentication values and credential extraction operations.
      */
     public static class Auth {
+
+        /**
+         * Basic authentication scheme name.
+         */
+        public static final String BASIC = "Basic";
 
         /**
          * Bearer authentication scheme name.

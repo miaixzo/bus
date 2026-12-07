@@ -24,12 +24,12 @@ import java.util.*;
 import java.util.concurrent.*;
 import java.util.stream.Collectors;
 
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.logger.Logger;
 
 /**
@@ -133,7 +133,7 @@ public class Executor {
             Logger.debug(false, "Health", "Stopped command {} after its timeout", Arrays.toString(cmdToRunWithArgs));
         } catch (InterruptedException e) {
             stopTimedOutProcess(p);
-            FAILURES.failed(ErrorType.CANCELLED, e);
+            FAILURES.failed(Errors.Type.CANCELLED, e);
             Logger.trace(
                     true,
                     "Health",
@@ -142,7 +142,7 @@ public class Executor {
                     e.getClass().getSimpleName());
             Thread.currentThread().interrupt();
         } catch (SecurityException | IOException e) {
-            FAILURES.failed(ErrorType.IO_FAILURE, e);
+            FAILURES.failed(Errors.Type.IO_FAILURE, e);
             Logger.trace(
                     false,
                     "Health",
@@ -322,7 +322,7 @@ public class Executor {
                     Arrays.toString(cmd),
                     e.getClass().getSimpleName());
         } catch (InterruptedException ie) {
-            FAILURES.failed(ErrorType.CANCELLED, ie);
+            FAILURES.failed(Errors.Type.CANCELLED, ie);
             Logger.trace(
                     true,
                     "Health",
@@ -410,11 +410,11 @@ public class Executor {
             stopTimedOutProcess(process);
             Logger.debug(false, "Health", "Privileged file read timed out");
         } catch (SecurityException | IOException e) {
-            FAILURES.failed(ErrorType.IO_FAILURE, e);
+            FAILURES.failed(Errors.Type.IO_FAILURE, e);
             Logger.debug(false, "Health", "Privileged file read failed: {}", e.getClass().getSimpleName());
         } catch (InterruptedException e) {
             stopTimedOutProcess(process);
-            FAILURES.failed(ErrorType.CANCELLED, e);
+            FAILURES.failed(Errors.Type.CANCELLED, e);
             Thread.currentThread().interrupt();
             Logger.debug(false, "Health", "Privileged file read interrupted");
         } finally {

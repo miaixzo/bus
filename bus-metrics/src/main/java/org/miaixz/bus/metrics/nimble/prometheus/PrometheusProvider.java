@@ -560,8 +560,8 @@ public class PrometheusProvider implements Provider {
      *
      * @param descriptor the metric descriptor
      * @param attributes the attributes
-     * @param stateObj the object supplying the observed value
-     * @param fn the function reading the observed value
+     * @param stateObj   the object supplying the observed value
+     * @param fn         the function reading the observed value
      * @return the gauge
      */
     @Override
@@ -648,7 +648,7 @@ public class PrometheusProvider implements Provider {
                  * Records the given amount.
                  *
                  * @param amount the recorded amount
-                 * @param unit the time unit
+                 * @param unit   the time unit
                  */
                 @Override
                 public void record(long amount, TimeUnit unit) {
@@ -696,7 +696,7 @@ public class PrometheusProvider implements Provider {
                  * Returns the requested percentile of the recorded amounts in the given time unit.
                  *
                  * @param percentile the percentile to compute
-                 * @param unit the time unit
+                 * @param unit       the time unit
                  * @return the requested percentile
                  */
                 @Override
@@ -708,8 +708,8 @@ public class PrometheusProvider implements Provider {
                  * Returns the requested percentile of the recorded amounts in the given time unit.
                  *
                  * @param percentile the percentile to compute
-                 * @param unit the time unit
-                 * @param window the time window
+                 * @param unit       the time unit
+                 * @param window     the time window
                  * @return the requested percentile
                  */
                 @Override
@@ -721,10 +721,10 @@ public class PrometheusProvider implements Provider {
                  * Configures a percentile violation check for this timer.
                  *
                  * @param percentile the percentile to compute
-                 * @param threshold the threshold value
-                 * @param unit the time unit
+                 * @param threshold  the threshold value
+                 * @param unit       the time unit
                  * @param checkEvery the number of samples between checks
-                 * @param callback the consumer notified when a violation is detected
+                 * @param callback   the consumer notified when a violation is detected
                  * @return this timer for chaining
                  */
                 @Override
@@ -881,7 +881,7 @@ public class PrometheusProvider implements Provider {
      * Registers an observable metric backed by the given callback.
      *
      * @param descriptor the metric descriptor
-     * @param callback the callback producing observed values
+     * @param callback   the callback producing observed values
      * @return the registration, which can be used to cancel observation
      */
     @Override
@@ -1368,7 +1368,7 @@ public class PrometheusProvider implements Provider {
         /**
          * Records the given long value.
          *
-         * @param value the value
+         * @param value      the value
          * @param attributes the attributes
          */
         @Override
@@ -1383,7 +1383,7 @@ public class PrometheusProvider implements Provider {
         /**
          * Records the given double value.
          *
-         * @param value the value
+         * @param value      the value
          * @param attributes the attributes
          */
         @Override

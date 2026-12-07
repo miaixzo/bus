@@ -76,7 +76,7 @@ public class TerminateException extends UncheckedException {
      * @param desc   The detail message.
      */
     public TerminateException(final Errors errors, final String desc) {
-        super(errors, desc);
+        super(errors.getKey(), desc);
     }
 
     /**

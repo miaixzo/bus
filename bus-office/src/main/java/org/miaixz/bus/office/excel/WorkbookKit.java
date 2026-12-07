@@ -29,12 +29,12 @@ import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.core.xyz.FileKit;
 import org.miaixz.bus.core.xyz.IoKit;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.logger.Logger;
 
 /**
@@ -145,7 +145,7 @@ public class WorkbookKit {
         try {
             return WorkbookFactory.create(excelFile, password, readOnly);
         } catch (final Exception e) {
-            FAILURES.failed(ErrorType.INVALID_DATA, e);
+            FAILURES.failed(Errors.Type.INVALID_DATA, e);
             Logger.warn(
                     false,
                     "Office",
@@ -178,7 +178,7 @@ public class WorkbookKit {
         try {
             return WorkbookFactory.create(IoKit.toMarkSupport(in), password);
         } catch (final Exception e) {
-            FAILURES.failed(ErrorType.INVALID_DATA, e);
+            FAILURES.failed(Errors.Type.INVALID_DATA, e);
             Logger.warn(
                     false,
                     "Office",
@@ -202,7 +202,7 @@ public class WorkbookKit {
         try {
             return WorkbookFactory.create(isXlsx);
         } catch (final IOException e) {
-            FAILURES.failed(ErrorType.IO_FAILURE, e);
+            FAILURES.failed(Errors.Type.IO_FAILURE, e);
             Logger.warn(
                     false,
                     "Office",
@@ -346,7 +346,7 @@ public class WorkbookKit {
         try {
             book.write(out);
         } catch (final IOException e) {
-            FAILURES.failed(ErrorType.IO_FAILURE, e);
+            FAILURES.failed(Errors.Type.IO_FAILURE, e);
             Logger.warn(
                     false,
                     "Office",

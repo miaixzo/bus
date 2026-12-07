@@ -36,12 +36,12 @@ import org.apache.ibatis.session.Configuration;
 import org.apache.ibatis.session.ResultHandler;
 import org.apache.ibatis.session.RowBounds;
 
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.MapperException;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.mapper.Args;
 import org.miaixz.bus.mapper.Order;
@@ -454,7 +454,7 @@ public class PageHandler<T> extends AbstractSqlHandler implements MapperHandler<
             }
 
         } catch (Exception e) {
-            FAILURES.failed(ErrorType.EXECUTION_FAILURE, e);
+            FAILURES.failed(Errors.Type.EXECUTION_FAILURE, e);
             Logger.error(
                     false,
                     "Mapper",

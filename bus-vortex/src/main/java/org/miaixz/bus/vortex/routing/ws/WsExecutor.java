@@ -28,11 +28,11 @@ import org.springframework.http.MediaType;
 import org.springframework.web.reactive.function.server.ServerResponse;
 import org.springframework.web.reactive.socket.WebSocketSession;
 
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.cortex.Assets;
 import org.miaixz.bus.cortex.registry.ServiceRoutes;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.extra.json.JsonKit;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.Context;
@@ -234,17 +234,18 @@ public class WsExecutor extends Coordinator<Object, ServerResponse> {
         return Flux.fromIterable(activeSessions.values()).flatMap(session -> {
             try {
                 if (session.isOpen()) {
-                    return session.close().doOnError(error -> FAILURES.failed(ErrorType.IO_FAILURE, error)).doOnSuccess(
-                            v -> Logger.debug(
-                                    false,
-                                    "Vortex",
-                                    "WS webSocket session closed: protocol=ws, {}",
-                                    session.getId()));
+                    return session.close().doOnError(error -> FAILURES.failed(Errors.Type.IO_FAILURE, error))
+                            .doOnSuccess(
+                                    v -> Logger.debug(
+                                            false,
+                                            "Vortex",
+                                            "WS webSocket session closed: protocol=ws, {}",
+                                            session.getId()));
                 } else {
                     return Mono.empty();
                 }
             } catch (Exception e) {
-                FAILURES.failed(ErrorType.IO_FAILURE, e);
+                FAILURES.failed(Errors.Type.IO_FAILURE, e);
                 return Mono.error(e);
             }
         }).doOnComplete(() -> {

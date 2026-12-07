@@ -294,12 +294,13 @@ public class VortexConfiguration {
         AdmissionFilter admissionFilter = new AdmissionFilter(this.errorBoundary);
         var policy = this.errors.map(settings -> ErrorsConfiguration.policy(settings, Target.VORTEX)).orElse(null);
         HttpHandler httpHandler = WebHttpHandlerBuilder.webHandler(webHandler).filters(list -> {
-            if (policy != null) {
-                list.add((exchange, chain) -> {
+            list.add((exchange, chain) -> {
+                ReactiveErrorHandler.bindBoundary(exchange, this.errorBoundary);
+                if (policy != null) {
                     ReactiveErrorHandler.bindPolicy(exchange, policy);
-                    return chain.filter(exchange);
-                });
-            }
+                }
+                return chain.filter(exchange);
+            });
             list.add(admissionFilter);
             list.addAll(filters);
         }).exceptionHandlers(list -> list.add(new ErrorsHandler(policy, this.errorBoundary)))

@@ -31,8 +31,10 @@ import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
 
 import org.miaixz.bus.core.basic.entity.Message;
+import org.miaixz.bus.core.basic.normal.Consts;
 import org.miaixz.bus.core.basic.normal.ErrorCode;
-import org.miaixz.bus.errors.transport.http.PublicHttpError;
+import org.miaixz.bus.core.basic.normal.Errors;
+import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.errors.transport.servlet.ServletErrorFilter;
 
 /**
@@ -85,24 +87,26 @@ public final class MvcPublicMessageAdvice implements ResponseBodyAdvice<Object> 
         if (!(body instanceof Message<?> message) || successful(message.getCode())) {
             return body;
         }
-        var error = PublicHttpError.resolve(message.getCode(), ErrorCode._FAILURE);
+        var error = Errors.Entry.of(message.getCode(), message.getDesc());
+        int status = Http.Status.OK;
         if (response instanceof ServletServerHttpResponse servlet) {
             var output = servlet.getServletResponse();
             if (ServletErrorFilter.isApproved(output)) {
-                return Message.builder().code(error.code()).desc(error.description()).data(message.getData()).build();
+                return message;
             }
             if (!output.isCommitted()) {
-                int status = output.getStatus();
+                status = output.getStatus();
                 output.reset();
                 output.setStatus(status);
                 response.getHeaders().setContentType(contentType);
             }
         }
         return MvcErrorAdvice.handleBusiness(
-                "mvc",
+                Consts.MVC,
                 null,
                 error,
-                safe -> Message.builder().code(safe.code()).desc(safe.description()).build());
+                status,
+                safe -> Message.builder().code(safe.getKey()).desc(safe.getValue()).build());
     }
 
     /**

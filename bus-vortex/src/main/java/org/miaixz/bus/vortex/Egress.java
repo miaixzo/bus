@@ -33,6 +33,7 @@ import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.web.reactive.function.client.ExchangeStrategies;
 import org.springframework.web.reactive.function.client.WebClient;
 
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.cache.provider.LRUCache;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.cortex.Assets;
@@ -218,7 +219,7 @@ public class Egress {
                 var context = new ErrorContext("vortex-egress", scene == null ? "retry" : scene,
                         ErrorContext.Phase.LOCAL);
                 var facts = new FailureFacts(FailureFacts.Source.LOCAL,
-                        ErrorEngine.descriptor(ErrorType.DEPENDENCY_UNAVAILABLE), 0);
+                        Errors.Entry.of(Errors.Type.DEPENDENCY_UNAVAILABLE), 0);
                 return Retry.backoff(maxRetries, Duration.ofMillis(Holder.outboundRetryBackoffMillis()))
                         .maxBackoff(Duration.ofMillis(Holder.outboundRetryMaxBackoffMillis()))
                         .filter(
@@ -560,7 +561,7 @@ public class Egress {
             try {
                 resource.close();
             } catch (Exception error) {
-                FAILURES.failed(ErrorType.IO_FAILURE, error);
+                FAILURES.failed(Errors.Type.IO_FAILURE, error);
             }
         }
 

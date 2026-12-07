@@ -41,7 +41,7 @@ enum TemporalType {
         /**
          * Parses the string into a temporal value.
          *
-         * @param s the string value
+         * @param s         the string value
          * @param precision the date precision
          * @return the parsed temporal value
          */
@@ -54,9 +54,9 @@ enum TemporalType {
         /**
          * Parses the string into a date.
          *
-         * @param tz the time zone
-         * @param s the string value
-         * @param ceil whether to round up
+         * @param tz        the time zone
+         * @param s         the string value
+         * @param ceil      whether to round up
          * @param precision the date precision
          * @return the parsed date
          */
@@ -69,8 +69,8 @@ enum TemporalType {
         /**
          * Formats the date according to this value type.
          *
-         * @param tz the time zone
-         * @param date the date
+         * @param tz        the time zone
+         * @param date      the date
          * @param precision the date precision
          * @return the formatted date
          */
@@ -99,9 +99,9 @@ enum TemporalType {
         /**
          * Parses the string into a date.
          *
-         * @param tz the time zone
-         * @param s the string value
-         * @param ceil whether to round up
+         * @param tz        the time zone
+         * @param s         the string value
+         * @param ceil      whether to round up
          * @param precision the date precision
          * @return the parsed date
          */
@@ -113,8 +113,8 @@ enum TemporalType {
         /**
          * Formats the date according to this value type.
          *
-         * @param tz the time zone
-         * @param date the date
+         * @param tz        the time zone
+         * @param date      the date
          * @param precision the date precision
          * @return the formatted date
          */
@@ -132,7 +132,7 @@ enum TemporalType {
         /**
          * Parses the string into a temporal value.
          *
-         * @param s the string value
+         * @param s         the string value
          * @param precision the date precision
          * @return the parsed temporal value
          */
@@ -144,9 +144,9 @@ enum TemporalType {
         /**
          * Parses the string into a date.
          *
-         * @param tz the time zone
-         * @param s the string value
-         * @param ceil whether to round up
+         * @param tz        the time zone
+         * @param s         the string value
+         * @param ceil      whether to round up
          * @param precision the date precision
          * @return the parsed date
          */
@@ -158,8 +158,8 @@ enum TemporalType {
         /**
          * Formats the date according to this value type.
          *
-         * @param tz the time zone
-         * @param date the date
+         * @param tz        the time zone
+         * @param date      the date
          * @param precision the date precision
          * @return the formatted date
          */

@@ -19,7 +19,6 @@
 */
 package org.miaixz.bus.errors.transport.mvc;
 
-import java.util.Map;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -31,24 +30,21 @@ import jakarta.servlet.http.HttpServletResponse;
 
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
-import org.springframework.validation.BindException;
 import org.springframework.web.ErrorResponse;
-import org.springframework.web.HttpMediaTypeNotSupportedException;
-import org.springframework.web.HttpRequestMethodNotSupportedException;
-import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.servlet.ModelAndView;
-import org.springframework.web.servlet.NoHandlerFoundException;
 
-import org.miaixz.bus.core.basic.normal.ErrorCode;
+import org.miaixz.bus.core.basic.normal.Consts;
 import org.miaixz.bus.core.basic.normal.Errors;
-import org.miaixz.bus.core.lang.exception.*;
-import org.miaixz.bus.core.xyz.StringKit;
+import org.miaixz.bus.core.lang.Normal;
+import org.miaixz.bus.core.net.Http;
+import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.errors.*;
-import org.miaixz.bus.errors.transport.http.PublicHttpError;
+import org.miaixz.bus.errors.transport.http.HttpErrorResponse;
 import org.miaixz.bus.errors.transport.servlet.ServletErrorFilter;
 import org.miaixz.bus.errors.transport.servlet.ServletErrorHandler;
 
@@ -62,27 +58,8 @@ public final class MvcErrorAdvice {
     /**
      * Stable label and phase for legacy MVC advice observations.
      */
-    private static final ErrorContext CONTEXT = new ErrorContext("mvc", "http", ErrorContext.Phase.OPEN);
-
-    /**
-     * Default legacy response codes indexed by the exception signature selected by Spring.
-     */
-    private static final Map<Class<? extends Exception>, Errors> DEFAULTS = Map.ofEntries(
-            Map.entry(Exception.class, ErrorCode._FAILURE),
-            Map.entry(InternalException.class, ErrorCode._100805),
-            Map.entry(BusinessException.class, ErrorCode._100807),
-            Map.entry(CrontabException.class, ErrorCode._100808),
-            Map.entry(ValidateException.class, ErrorCode._100805),
-            Map.entry(AuthorizedException.class, ErrorCode._100806),
-            Map.entry(ForbiddenException.class, ErrorCode._403),
-            Map.entry(SignatureException.class, ErrorCode._100109),
-            Map.entry(UncheckedException.class, ErrorCode._100805),
-            Map.entry(RelevantException.class, ErrorCode._100805),
-            Map.entry(HttpRequestMethodNotSupportedException.class, ErrorCode._100802),
-            Map.entry(HttpMediaTypeNotSupportedException.class, ErrorCode._100803),
-            Map.entry(NoHandlerFoundException.class, ErrorCode._100804),
-            Map.entry(MethodArgumentNotValidException.class, ErrorCode._100809),
-            Map.entry(BindException.class, ErrorCode._100809));
+    private static final ErrorContext CONTEXT = new ErrorContext(Consts.MVC, Protocol.HTTP.name,
+            ErrorContext.Phase.OPEN);
 
     /**
      * Prevents construction of the legacy MVC advice utility.
@@ -96,10 +73,7 @@ public final class MvcErrorAdvice {
      *
      * @param boundary     shared classifier and observer for MVC
      * @param failure      exception supplied by the selected handler
-     * @param selected     signature of the handler that Spring selected
      * @param legacyHook   existing ErrorService hook
-     * @param errorWriter  writer for registered defaults
-     * @param codeWriter   writer that resolves a code through the legacy registry
      * @param detailWriter writer for an explicit legacy code and description
      * @param <T>          existing response type
      * @return legacy response
@@ -107,29 +81,27 @@ public final class MvcErrorAdvice {
     public static <T> T handle(
             ErrorBoundary boundary,
             Exception failure,
-            Class<? extends Exception> selected,
             Consumer<Exception> legacyHook,
-            Function<Errors, T> errorWriter,
-            Function<String, T> codeWriter,
             BiFunction<String, String, T> detailWriter) {
         String requestId = requestId(null);
         var operation = ServletErrorHandler.operation(boundary, currentRequest(null));
-        var decision = operation.decide(CONTEXT, facts(failure), failure);
+        var context = context(currentRequest(null));
+        var decision = operation.decide(context, facts(failure), failure);
         ErrorBoundary.runCallback(CONTEXT, "mvc-error-advice", requestId, () -> legacyHook.accept(failure));
-        return operation.complete(CONTEXT, decision, failure, requestId, () -> {
+        return operation.complete(context, decision, failure, requestId, () -> {
             resetAndApprove();
-            if (selected != Exception.class && failure instanceof UncheckedException legacy
-                    && StringKit.isNotBlank(legacy.getCode())) {
-                var error = PublicHttpError.resolve(legacy.getCode(), DEFAULTS.get(selected));
-                return selected == BusinessException.class ? codeWriter.apply(error.code())
-                        : detailWriter.apply(error.code(), error.description());
+            if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes current
+                    && current.getResponse() != null && !current.getResponse().isCommitted()) {
+                current.getResponse().setStatus(decision.status());
+                if (failure instanceof ErrorResponse protocol) {
+                    HttpErrorResponse
+                            .empty(HttpStatusCode.valueOf(decision.status()), protocol.getHeaders(), Normal.EMPTY)
+                            .headers().forEach(
+                                    (name, values) -> values
+                                            .forEach(value -> current.getResponse().addHeader(name, value)));
+                }
             }
-            if (selected == RelevantException.class && failure instanceof RelevantException legacy
-                    && StringKit.isNotBlank(legacy.getCode())) {
-                var error = PublicHttpError.resolve(legacy.getCode(), DEFAULTS.get(selected));
-                return detailWriter.apply(error.code(), error.description());
-            }
-            return errorWriter.apply(DEFAULTS.get(selected));
+            return detailWriter.apply(decision.publicError().getKey(), decision.publicError().getValue());
         });
     }
 
@@ -229,7 +201,7 @@ public final class MvcErrorAdvice {
             Supplier<T> renderer,
             ToIntFunction<T> status,
             Function<T, ErrorBoundary.Effect<T, X>> effect) throws X {
-        var context = new ErrorContext(component, "http", ErrorContext.Phase.OPEN);
+        var context = new ErrorContext(component, Protocol.HTTP.name, ErrorContext.Phase.OPEN);
         var operation = ServletErrorHandler.operation(ErrorBoundary.standard(), currentRequest(request));
         String requestId = requestId(request);
         T response;
@@ -247,6 +219,19 @@ public final class MvcErrorAdvice {
             resetAndApprove();
             return effect.apply(response).run();
         });
+    }
+
+    /**
+     * Reads the route policy version for this MVC request.
+     *
+     * @param request current HTTP request, if available
+     * @return the current MVC error context
+     */
+    static ErrorContext context(HttpServletRequest request) {
+        Object version = request == null ? null : request.getAttribute(MvcRouteErrorResolver.POLICY_VERSION);
+        return version instanceof Long value
+                ? new ErrorContext(Consts.MVC, Protocol.HTTP.name, ErrorContext.Phase.OPEN, value)
+                : CONTEXT;
     }
 
     /**
@@ -278,37 +263,34 @@ public final class MvcErrorAdvice {
         if (failure instanceof ErrorResponse response && response.getStatusCode().isError()) {
             return new FailureFacts(FailureFacts.Source.LOCAL, null, response.getStatusCode().value());
         }
-        ErrorType type = switch (failure) {
-            case AuthorizedException ignored -> ErrorType.UNAUTHENTICATED;
-            case ForbiddenException ignored -> ErrorType.FORBIDDEN;
-            case ValidateException ignored -> ErrorType.INVALID_REQUEST;
-            case null, default -> null;
-        };
-        return type == null ? FailureFacts.UNKNOWN
-                : new FailureFacts(FailureFacts.Source.LOCAL, ErrorEngine.descriptor(type), 0);
+        return FailureFacts.UNKNOWN;
     }
 
     /**
      * Renders a legacy business failure whose wire contract uses an HTTP success status.
      *
-     * @param component   stable owner of the business error contract
-     * @param failure     original failure for diagnostic observation
-     * @param publicError already projected public code and description
-     * @param renderer    existing business envelope renderer
-     * @param <T>         legacy response body type
+     * @param component stable owner of the business error contract
+     * @param failure   original failure for diagnostic observation
+     * @param error     application error code and description
+     * @param status    existing HTTP response status
+     * @param renderer  existing business envelope renderer
+     * @param <T>       legacy response body type
      * @return safe response in the existing business format
      */
     public static <T> T handleBusiness(
             String component,
             Exception failure,
-            PublicHttpError publicError,
-            Function<PublicHttpError, T> renderer) {
-        var context = new ErrorContext(component, "http", ErrorContext.Phase.OPEN);
+            Errors.Entry error,
+            int status,
+            Function<Errors.Entry, T> renderer) {
+        var context = new ErrorContext(component, Protocol.HTTP.name, ErrorContext.Phase.OPEN);
         var operation = ServletErrorHandler.operation(ErrorBoundary.standard(), currentRequest(null));
-        var decision = operation.decide(context, FailureFacts.UNKNOWN, failure);
+        var facts = new FailureFacts(FailureFacts.Source.LOCAL, error,
+                status == Http.Status.OK || status >= Http.Status.BAD_REQUEST ? status : Http.Status.OK, false);
+        var decision = operation.decide(context, facts, failure);
         return operation.complete(context, decision, failure, requestId(null), () -> {
             approve();
-            return renderer.apply(publicError);
+            return renderer.apply(decision.publicError());
         });
     }
 
@@ -330,7 +312,7 @@ public final class MvcErrorAdvice {
             return null;
         }
         var mapping = AnnotatedElementUtils.findMergedAnnotation(failure.getClass(), ResponseStatus.class);
-        int status = mapping == null || !mapping.code().isError() ? 500 : mapping.code().value();
+        int status = mapping == null || !mapping.code().isError() ? 0 : mapping.code().value();
         HttpHeaders headers = HttpHeaders.EMPTY;
         if (failure instanceof ErrorResponse error && error.getStatusCode().isError()) {
             status = error.getStatusCode().value();

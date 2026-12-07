@@ -19,8 +19,8 @@
 */
 package org.miaixz.bus.errors.spi;
 
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.errors.ErrorContext;
-import org.miaixz.bus.errors.ErrorDescriptor;
 import org.miaixz.bus.errors.FailureFacts;
 
 /**
@@ -39,6 +39,6 @@ public interface ErrorClassifier {
      * @param failure normalized primary failure, possibly {@code null}
      * @return classification, or {@code null} when the classifier does not apply
      */
-    ErrorDescriptor classify(ErrorContext context, FailureFacts facts, Throwable failure);
+    Errors.Entry classify(ErrorContext context, FailureFacts facts, Throwable failure);
 
 }

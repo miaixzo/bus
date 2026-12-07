@@ -74,7 +74,7 @@ public class ValidateException extends UncheckedException {
      * @param desc   The detail message.
      */
     public ValidateException(final Errors errors, final String desc) {
-        super(errors, desc);
+        super(errors.getKey(), desc);
     }
 
     /**

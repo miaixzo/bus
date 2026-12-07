@@ -41,7 +41,7 @@ public enum QueryRetrieveLevel {
         /**
          * Returns the query key information object for the given root level.
          *
-         * @param rootLevel the root query/retrieve level
+         * @param rootLevel  the root query/retrieve level
          * @param relational whether a relational query is requested
          * @return the query key information object
          */
@@ -57,7 +57,7 @@ public enum QueryRetrieveLevel {
         /**
          * Returns the retrieve key information object for the given root level.
          *
-         * @param rootLevel the root query/retrieve level
+         * @param rootLevel  the root query/retrieve level
          * @param relational whether a relational query is requested
          * @return the retrieve key information object
          */
@@ -77,7 +77,7 @@ public enum QueryRetrieveLevel {
         /**
          * Returns the query key information object for the given root level.
          *
-         * @param rootLevel the root query/retrieve level
+         * @param rootLevel  the root query/retrieve level
          * @param relational whether a relational query is requested
          * @return the query key information object
          */
@@ -97,7 +97,7 @@ public enum QueryRetrieveLevel {
         /**
          * Returns the retrieve key information object for the given root level.
          *
-         * @param rootLevel the root query/retrieve level
+         * @param rootLevel  the root query/retrieve level
          * @param relational whether a relational query is requested
          * @return the retrieve key information object
          */
@@ -117,7 +117,7 @@ public enum QueryRetrieveLevel {
         /**
          * Returns the query key information object for the given root level.
          *
-         * @param rootLevel the root query/retrieve level
+         * @param rootLevel  the root query/retrieve level
          * @param relational whether a relational query is requested
          * @return the query key information object
          */
@@ -139,7 +139,7 @@ public enum QueryRetrieveLevel {
         /**
          * Returns the retrieve key information object for the given root level.
          *
-         * @param rootLevel the root query/retrieve level
+         * @param rootLevel  the root query/retrieve level
          * @param relational whether a relational query is requested
          * @return the retrieve key information object
          */
@@ -159,7 +159,7 @@ public enum QueryRetrieveLevel {
         /**
          * Returns the query key information object for the given root level.
          *
-         * @param rootLevel the root query/retrieve level
+         * @param rootLevel  the root query/retrieve level
          * @param relational whether a relational query is requested
          * @return the query key information object
          */
@@ -183,7 +183,7 @@ public enum QueryRetrieveLevel {
         /**
          * Returns the retrieve key information object for the given root level.
          *
-         * @param rootLevel the root query/retrieve level
+         * @param rootLevel  the root query/retrieve level
          * @param relational whether a relational query is requested
          * @return the retrieve key information object
          */
@@ -203,7 +203,7 @@ public enum QueryRetrieveLevel {
         /**
          * Returns the query key information object for the given root level.
          *
-         * @param rootLevel the root query/retrieve level
+         * @param rootLevel  the root query/retrieve level
          * @param relational whether a relational query is requested
          * @return the query key information object
          */
@@ -215,7 +215,7 @@ public enum QueryRetrieveLevel {
         /**
          * Returns the retrieve key information object for the given root level.
          *
-         * @param rootLevel the root query/retrieve level
+         * @param rootLevel  the root query/retrieve level
          * @param relational whether a relational query is requested
          * @return the retrieve key information object
          */

@@ -23,41 +23,34 @@ import java.io.IOException;
 import java.io.Serial;
 import java.lang.reflect.InvocationTargetException;
 
-import lombok.Getter;
-import lombok.Setter;
-
 import org.miaixz.bus.core.basic.normal.Errors;
 
 /**
  * Represents an exception related to I/O operations or other relevant system issues.
  *
- * Serialized objects using the former response fields are rejected by the changed serialization version. Rebuild
- * callers against the code/desc API and migrate persisted objects before upgrading.
- *
  * @author Kimi Liu
  */
-@Getter
-@Setter
 public class RelevantException extends IOException {
 
     @Serial
     private static final long serialVersionUID = 2536880001830L;
 
     /**
-     * The error code associated with this exception.
+     * Shared entry for failures created without an application code or description.
      */
-    protected String code;
+    private static final Errors.Entry EMPTY_ERROR = Errors.Entry.of(null, null);
 
     /**
-     * The error message associated with this exception.
+     * Immutable error data captured when the exception was created.
      */
-    protected String desc;
+    private final Errors.Entry error;
 
     /**
      * Constructs a new RelevantException with no detail message.
      */
     protected RelevantException() {
         super();
+        this.error = EMPTY_ERROR;
     }
 
     /**
@@ -67,6 +60,7 @@ public class RelevantException extends IOException {
      */
     protected RelevantException(final Throwable cause) {
         super(cause);
+        this.error = EMPTY_ERROR;
     }
 
     /**
@@ -76,7 +70,7 @@ public class RelevantException extends IOException {
      */
     protected RelevantException(final String desc) {
         super(desc);
-        this.desc = desc;
+        this.error = Errors.Entry.of(null, desc);
     }
 
     /**
@@ -85,9 +79,7 @@ public class RelevantException extends IOException {
      * @param errors The error object containing error code and message.
      */
     protected RelevantException(final Errors errors) {
-        super(errors.getValue());
-        this.code = errors.getKey();
-        this.desc = errors.getValue();
+        this(Errors.Entry.of(errors));
     }
 
     /**
@@ -108,7 +100,7 @@ public class RelevantException extends IOException {
      */
     protected RelevantException(final String desc, final Throwable cause) {
         super(desc, cause);
-        this.desc = desc;
+        this.error = Errors.Entry.of(null, desc);
     }
 
     /**
@@ -119,8 +111,7 @@ public class RelevantException extends IOException {
      */
     protected RelevantException(final String code, final String desc) {
         super(desc);
-        this.code = code;
-        this.desc = desc;
+        this.error = Errors.Entry.of(code, desc);
     }
 
     /**
@@ -132,8 +123,7 @@ public class RelevantException extends IOException {
      */
     protected RelevantException(final String code, final String desc, final Throwable cause) {
         super(desc, cause);
-        this.code = code;
-        this.desc = desc;
+        this.error = Errors.Entry.of(code, desc);
     }
 
     /**
@@ -142,8 +132,29 @@ public class RelevantException extends IOException {
      * @param errors The error object containing error code and message.
      * @param cause  The cause (which is saved for later retrieval by the {@link Throwable#getCause()} method).
      */
-    protected RelevantException(final Errors errors, final Throwable cause) {
-        this(errors.getKey(), errors.getValue(), cause);
+    public RelevantException(final Errors errors, final Throwable cause) {
+        this(Errors.Entry.of(errors), cause);
+    }
+
+    /**
+     * Creates an I/O failure using the stored error entry.
+     *
+     * @param error error information supplied by the caller
+     */
+    private RelevantException(Errors.Entry error) {
+        super(error.getValue() != null ? error.getValue() : error.getReference());
+        this.error = error;
+    }
+
+    /**
+     * Creates an I/O failure using the stored error entry.
+     *
+     * @param error error information supplied by the caller
+     * @param cause original diagnostic failure
+     */
+    private RelevantException(Errors.Entry error, Throwable cause) {
+        super(error.getValue() != null ? error.getValue() : error.getReference(), cause);
+        this.error = error;
     }
 
     /**
@@ -235,13 +246,22 @@ public class RelevantException extends IOException {
     }
 
     /**
+     * Returns the immutable error entry.
+     *
+     * @return the immutable error entry
+     */
+    public Errors.Entry getError() {
+        return error;
+    }
+
+    /**
      * Returns the resolved exception message.
      *
      * @return The resolved exception message.
      */
     @Override
     public String getMessage() {
-        return Errors.message(this.code, this.desc, super.getMessage());
+        return Errors.message(error.getKey(), error.getValue(), super.getMessage());
     }
 
     /**
@@ -251,7 +271,7 @@ public class RelevantException extends IOException {
      */
     @Override
     public String getLocalizedMessage() {
-        return Errors.localizedMessage(this.code, this.desc, super.getLocalizedMessage());
+        return Errors.localizedMessage(error.getKey(), error.getValue(), super.getLocalizedMessage());
     }
 
 }

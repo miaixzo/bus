@@ -24,6 +24,7 @@ import java.util.List;
 
 import jakarta.servlet.DispatcherType;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -40,7 +41,10 @@ import org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExc
 
 import org.miaixz.bus.core.lang.annotation.Nullable;
 import org.miaixz.bus.errors.ErrorBoundary;
+import org.miaixz.bus.errors.ErrorEngine;
 import org.miaixz.bus.errors.ErrorObserver;
+import org.miaixz.bus.errors.spi.ErrorClassifier;
+import org.miaixz.bus.errors.spi.ErrorDefinition;
 import org.miaixz.bus.errors.transport.http.HttpErrorPolicy;
 import org.miaixz.bus.errors.transport.mvc.MvcErrorAdvice;
 import org.miaixz.bus.errors.transport.mvc.MvcPublicMessageAdvice;
@@ -75,6 +79,25 @@ public class ErrorsConfiguration {
     @ConditionalOnMissingBean(name = "busErrorLogging")
     ErrorBoundary.Subscription busErrorLogging() {
         return ErrorObserver.install();
+    }
+
+    /**
+     * Builds the shared error boundary with the application's mappings and extensions.
+     *
+     * @param properties  bound Bus error settings
+     * @param classifiers ordered application classifiers
+     * @param definitions application-provided public error definitions
+     * @return the configured error boundary for the application context
+     */
+    @Bean
+    @ConditionalOnMissingBean(ErrorBoundary.class)
+    ErrorBoundary busErrorBoundary(
+            ErrorsProperties properties,
+            ObjectProvider<ErrorClassifier> classifiers,
+            ObjectProvider<ErrorDefinition> definitions) {
+        var engine = new ErrorEngine(classifiers.orderedStream().toList(), definitions.orderedStream().toList(),
+                properties.statusByCode());
+        return new ErrorBoundary(engine, org.miaixz.bus.errors.spi.ErrorObserver.NOOP);
     }
 
     /**
@@ -113,10 +136,11 @@ public class ErrorsConfiguration {
          * Installs the Servlet guard before application filters and across container error dispatch.
          *
          * @return dispatch-aware filter registration
+         * @param boundary configured error boundary for the listener
          */
         @Bean
-        FilterRegistrationBean<ServletErrorFilter> busServletErrors() {
-            var registration = new FilterRegistrationBean<>(new ServletErrorFilter());
+        FilterRegistrationBean<ServletErrorFilter> busServletErrors(ErrorBoundary boundary) {
+            var registration = new FilterRegistrationBean<>(new ServletErrorFilter(boundary));
             registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
             registration.setAsyncSupported(true);
             registration

@@ -253,7 +253,7 @@ public class Setting extends AbstractSetting implements Map<String, String> {
              * Handles a change event for the watched settings file.
              *
              * @param event the file change event
-             * @param key the key
+             * @param key   the key
              */
             @Override
             public void onModify(final WatchEvent<?> event, final WatchKey key) {
@@ -329,8 +329,8 @@ public class Setting extends AbstractSetting implements Map<String, String> {
     /**
      * Returns the object value for the given key and group, or the default value when absent.
      *
-     * @param key the key
-     * @param group the group name
+     * @param key          the key
+     * @param group        the group name
      * @param defaultValue the default value
      * @return the object value, or the default value
      */
@@ -781,7 +781,7 @@ public class Setting extends AbstractSetting implements Map<String, String> {
     /**
      * Associates the given value with the given key.
      *
-     * @param key the key
+     * @param key   the key
      * @param value the value
      * @return the previous value, or {@code null} when none was present
      */

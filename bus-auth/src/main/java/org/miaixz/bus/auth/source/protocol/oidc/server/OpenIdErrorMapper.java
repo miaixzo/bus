@@ -31,6 +31,8 @@ import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2ErrorCode;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.net.Http;
+import org.miaixz.bus.core.net.Protocol;
+import org.miaixz.bus.errors.transport.ProtocolErrorBoundary;
 import org.miaixz.bus.extra.json.JsonValue;
 
 /**
@@ -95,7 +97,8 @@ public class OpenIdErrorMapper {
         if (challenge != null) {
             headers.add(Http.Header.WWW_AUTHENTICATE, challenge);
         }
-        return Response.builder().request(request).code(status).headers(headers.build()).build();
+        var decision = ProtocolErrorBoundary.decide(Protocol.OIDC, status, null);
+        return Response.builder().request(request).code(decision.status()).headers(headers.build()).build();
     }
 
     /**

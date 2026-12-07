@@ -50,8 +50,8 @@ public interface Registry {
         /**
          * Customizes the mapped statement for the given table metadata.
          *
-         * @param entity the table metadata
-         * @param ms the mapped statement
+         * @param entity  the table metadata
+         * @param ms      the mapped statement
          * @param context the context
          */
         @Override

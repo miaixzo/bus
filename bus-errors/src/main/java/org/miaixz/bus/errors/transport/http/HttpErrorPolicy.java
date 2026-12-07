@@ -26,9 +26,10 @@ import org.springframework.http.server.PathContainer;
 import org.springframework.web.util.pattern.PathPattern;
 import org.springframework.web.util.pattern.PathPatternParser;
 
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.errors.ErrorDecision;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.errors.policy.ErrorPolicyCompiler;
 import org.miaixz.bus.errors.policy.PolicySnapshot;
 import org.miaixz.bus.errors.policy.PolicySnapshot.Mode;
@@ -131,9 +132,8 @@ public final class HttpErrorPolicy {
                     statusOnly ? "bus.errors.routing.path-prefixes requires / or literal slash-terminated paths"
                             : "route-errors.path-prefixes requires literal paths starting and ending with /");
         }
-        int lastStatus = statusOnly ? 599 : 499;
-        if ((!prefixes.isEmpty() && statuses.isEmpty())
-                || statuses.stream().anyMatch(status -> status < 400 || status > lastStatus)) {
+        if ((!prefixes.isEmpty() && statuses.isEmpty()) || statuses.stream()
+                .anyMatch(status -> !(statusOnly ? Http.Status.isError(status) : Http.Status.isClientError(status)))) {
             throw new IllegalArgumentException(
                     statusOnly ? "bus.errors.routing.statuses requires at least one HTTP status from 400 through 599"
                             : "route-errors.statuses requires at least one 4xx HTTP status");
@@ -171,7 +171,7 @@ public final class HttpErrorPolicy {
      * @return selected contract, or {@code null} to leave the previous behavior in place
      */
     public Mode select(PathContainer path, ErrorDecision decision, boolean legacyRoute) {
-        Mode mode = decision.error() == null ? null : semanticMode(path, decision.error().type());
+        Mode mode = decision.error() == null ? null : semanticMode(path, decision.error().getType());
         return mode != null ? mode : legacyRoute && matches(path, decision.status()) ? Mode.NATIVE_HTTP : null;
     }
 
@@ -182,7 +182,7 @@ public final class HttpErrorPolicy {
      * @param type verified semantic failure type
      * @return response mode, or {@code null} when no semantic rule matches
      */
-    public Mode semanticMode(PathContainer path, ErrorType type) {
+    public Mode semanticMode(PathContainer path, Errors.Type type) {
         if (this.snapshot.rules().isEmpty()) {
             return null;
         }

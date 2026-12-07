@@ -240,8 +240,8 @@ public class FixLO2UN extends SimpleFileVisitor<Path> {
             /**
              * Resolves the destination file for the given source file.
              *
-             * @param srcFile the source file
-             * @param srcPath the source path
+             * @param srcFile  the source file
+             * @param srcPath  the source path
              * @param destPath the destination path
              * @return the destination file
              */

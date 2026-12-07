@@ -74,7 +74,7 @@ public class ConvertException extends UncheckedException {
      * @param desc   The detail message.
      */
     public ConvertException(final Errors errors, final String desc) {
-        super(errors, desc);
+        super(errors.getKey(), desc);
     }
 
     /**

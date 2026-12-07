@@ -44,6 +44,7 @@ import java.util.zip.ZipInputStream;
 
 import org.springframework.boot.loader.launch.LaunchedClassLoader;
 
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.errors.ComponentFailure;
@@ -222,7 +223,7 @@ public class BootClassLoader extends LaunchedClassLoader {
                 }
             }
         } catch (IOException e) {
-            FAILURES.failed(org.miaixz.bus.errors.ErrorType.INVALID_DATA, e);
+            FAILURES.failed(Errors.Type.INVALID_DATA, e);
             Logger.warn(false, "Shade", e, "Boot archive materialization failed");
         }
     }
@@ -315,7 +316,7 @@ public class BootClassLoader extends LaunchedClassLoader {
                 jos.closeEntry();
             }
         } catch (IOException e) {
-            FAILURES.failed(org.miaixz.bus.errors.ErrorType.INVALID_DATA, e);
+            FAILURES.failed(Errors.Type.INVALID_DATA, e);
             Logger.warn(false, "Shade", e, "Boot library decrypt failed");
             return null;
         }

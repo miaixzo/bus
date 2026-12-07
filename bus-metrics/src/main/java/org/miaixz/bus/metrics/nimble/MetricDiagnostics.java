@@ -44,7 +44,7 @@ public interface MetricDiagnostics {
          * Reports a failed collection for the given category.
          *
          * @param category the diagnostic category
-         * @param reason the reason
+         * @param reason   the reason
          */
         @Override
         public void collectionError(String category, String reason) {
@@ -55,7 +55,7 @@ public interface MetricDiagnostics {
         /**
          * Reports the duration of a collection run for the given category.
          *
-         * @param category the diagnostic category
+         * @param category      the diagnostic category
          * @param durationNanos the duration in nanoseconds
          */
         @Override
@@ -68,7 +68,7 @@ public interface MetricDiagnostics {
          * Reports the number of resources registered for the given category.
          *
          * @param category the diagnostic category
-         * @param count the number of resources
+         * @param count    the number of resources
          */
         @Override
         public void resourcesRegistered(String category, long count) {
@@ -80,7 +80,7 @@ public interface MetricDiagnostics {
          * Reports a resource dropped for the given category.
          *
          * @param category the diagnostic category
-         * @param reason the reason
+         * @param reason   the reason
          */
         @Override
         public void resourceDropped(String category, String reason) {
@@ -92,7 +92,7 @@ public interface MetricDiagnostics {
          * Reports the age of a snapshot for the given category.
          *
          * @param category the diagnostic category
-         * @param seconds the age in seconds
+         * @param seconds  the age in seconds
          */
         @Override
         public void snapshotAge(String category, double seconds) {
@@ -104,7 +104,7 @@ public interface MetricDiagnostics {
          * Reports a precision loss for the given provider and metric.
          *
          * @param provider the provider name
-         * @param metric the metric identifier
+         * @param metric   the metric identifier
          */
         @Override
         public void precisionLoss(String provider, String metric) {
@@ -139,7 +139,7 @@ public interface MetricDiagnostics {
              * Reports a failed collection for the given category.
              *
              * @param category the diagnostic category
-             * @param reason the reason
+             * @param reason   the reason
              */
             @Override
             public void collectionError(String category, String reason) {
@@ -154,7 +154,7 @@ public interface MetricDiagnostics {
             /**
              * Reports the duration of a collection run for the given category.
              *
-             * @param category the diagnostic category
+             * @param category      the diagnostic category
              * @param durationNanos the duration in nanoseconds
              */
             @Override
@@ -169,7 +169,7 @@ public interface MetricDiagnostics {
              * Reports the number of resources registered for the given category.
              *
              * @param category the diagnostic category
-             * @param count the number of resources
+             * @param count    the number of resources
              */
             @Override
             public void resourcesRegistered(String category, long count) {
@@ -191,7 +191,7 @@ public interface MetricDiagnostics {
              * Reports a resource dropped for the given category.
              *
              * @param category the diagnostic category
-             * @param reason the reason
+             * @param reason   the reason
              */
             @Override
             public void resourceDropped(String category, String reason) {
@@ -207,7 +207,7 @@ public interface MetricDiagnostics {
              * Reports the age of a snapshot for the given category.
              *
              * @param category the diagnostic category
-             * @param seconds the age in seconds
+             * @param seconds  the age in seconds
              */
             @Override
             public void snapshotAge(String category, double seconds) {
@@ -229,7 +229,7 @@ public interface MetricDiagnostics {
              * Reports a precision loss for the given provider and metric.
              *
              * @param providerName the provider name
-             * @param metric the metric identifier
+             * @param metric       the metric identifier
              */
             @Override
             public void precisionLoss(String providerName, String metric) {

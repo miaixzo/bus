@@ -22,27 +22,25 @@ package org.miaixz.bus.errors;
 import java.io.Serial;
 import java.util.Objects;
 
+import org.miaixz.bus.core.basic.normal.Errors;
+import org.miaixz.bus.core.lang.exception.UncheckedException;
+
 /**
  * Carries a classified failure across an exception boundary.
  *
  * <p>
- * The exception message is the descriptor's message key. A rendering boundary can resolve that key using the
- * descriptor's public parameters. The original cause and any suppressed failures remain diagnostic data. On the JVM,
+ * The exception message is the descriptor's message key. The descriptor owns the optional application code and public
+ * parameters used for rendering. The original cause and any suppressed failures remain diagnostic data. On the JVM,
  * Java object serialization preserves the exception and its descriptor subject to the serializability of the diagnostic
  * cause chain. Protocol adapters should render the public descriptor fields.
  * </p>
  *
  * @author Kimi Liu
  */
-public final class ClassifiedException extends RuntimeException {
+public final class ClassifiedException extends UncheckedException {
 
     @Serial
-    private static final long serialVersionUID = 1L;
-
-    /**
-     * Structured failure exposed to the receiving boundary.
-     */
-    private final ErrorDescriptor error;
+    private static final long serialVersionUID = 2536912255538L;
 
     /**
      * Creates an exception carrying a classified error without a cause.
@@ -50,7 +48,7 @@ public final class ClassifiedException extends RuntimeException {
      * @param error nonnull error descriptor
      * @throws NullPointerException if the descriptor is {@code null}
      */
-    public ClassifiedException(ErrorDescriptor error) {
+    public ClassifiedException(Errors.Entry error) {
         this(error, null);
     }
 
@@ -61,18 +59,21 @@ public final class ClassifiedException extends RuntimeException {
      * @param cause original diagnostic failure, or {@code null} if absent
      * @throws NullPointerException if the descriptor is {@code null}
      */
-    public ClassifiedException(ErrorDescriptor error, Throwable cause) {
-        super(Objects.requireNonNull(error, "error").messageKey(), cause);
-        this.error = error;
+    public ClassifiedException(Errors.Entry error, Throwable cause) {
+        super(requireClassification(error), cause);
     }
 
     /**
-     * Returns the structured description for classification or presentation.
+     * Validates the semantic type declared by a classified failure.
      *
-     * @return immutable error descriptor
+     * @param error error information supplied by the caller
+     * @return the supplied classified entry
      */
-    public ErrorDescriptor error() {
-        return this.error;
+    private static Errors.Entry requireClassification(Errors.Entry error) {
+        if (Objects.requireNonNull(error, "error").getType() == null) {
+            throw new IllegalArgumentException("Classified exception requires an error type");
+        }
+        return error;
     }
 
 }

@@ -22,6 +22,7 @@ package org.miaixz.bus.cortex.registry;
 import java.util.*;
 
 import org.miaixz.bus.cache.CacheX;
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.DateKit;
@@ -34,7 +35,6 @@ import org.miaixz.bus.cortex.magic.event.CortexChangeRecord;
 import org.miaixz.bus.cortex.magic.identity.Sequence;
 import org.miaixz.bus.cortex.magic.watch.WatchManager;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.extra.json.JsonKit;
 import org.miaixz.bus.logger.Logger;
 
@@ -604,11 +604,11 @@ public class StoreBackedRegistry<T extends Assets> extends AbstractRegistry<T> {
                 try {
                     listener.onEvent(event);
                 } catch (Exception e) {
-                    FAILURES.failed(ErrorType.CALLBACK_FAILURE, e);
+                    FAILURES.failed(Errors.Type.CALLBACK_FAILURE, e);
                     try {
                         listener.onError(event, e);
                     } catch (Exception errorHandlerFailure) {
-                        FAILURES.failed(ErrorType.CALLBACK_FAILURE, errorHandlerFailure);
+                        FAILURES.failed(Errors.Type.CALLBACK_FAILURE, errorHandlerFailure);
                         Logger.warn(
                                 false,
                                 "Cortex",

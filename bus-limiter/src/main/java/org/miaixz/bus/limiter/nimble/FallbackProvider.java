@@ -23,11 +23,11 @@ import java.lang.reflect.Method;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.xyz.MethodKit;
 import org.miaixz.bus.core.xyz.ObjectKit;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.limiter.Holder;
 import org.miaixz.bus.limiter.Provider;
 import org.miaixz.bus.limiter.magic.StrategyMode;
@@ -104,7 +104,7 @@ public class FallbackProvider implements Provider {
                 fallbackMethod = MethodKit.getMethod(bean.getClass(), fallbackMethodName, method.getParameterTypes());
                 map.put(fallbackMethodName, fallbackMethod);
             } catch (RuntimeException failure) {
-                throw FAILURES.propagate(ErrorType.CONFIGURATION_FAILURE, failure);
+                throw FAILURES.propagate(Errors.Type.CONFIGURATION_FAILURE, failure);
             }
         }
 
@@ -118,7 +118,7 @@ public class FallbackProvider implements Provider {
                         bean.getClass().getName());
             }
             throw FAILURES.propagate(
-                    ErrorType.CONFIGURATION_FAILURE,
+                    Errors.Type.CONFIGURATION_FAILURE,
                     new RuntimeException(StringKit.format(
                             "Can't find fallback method [{}] in bean [{}]",
                             fallbackMethodName,
@@ -129,7 +129,7 @@ public class FallbackProvider implements Provider {
         try {
             result = MethodKit.invoke(bean, fallbackMethod, args);
         } catch (RuntimeException failure) {
-            throw FAILURES.propagate(ErrorType.CALLBACK_FAILURE, failure);
+            throw FAILURES.propagate(Errors.Type.CALLBACK_FAILURE, failure);
         }
         if (Holder.load().isLogger()) {
             Logger.info(

@@ -150,7 +150,7 @@ public interface ProxyList<E> extends List<E> {
      * Inserts all elements of the given collection at the given index.
      *
      * @param index the index
-     * @param c the collection
+     * @param c     the collection
      * @return {@code true} if this {@code ProxyList} changed
      */
     @Override
@@ -202,7 +202,7 @@ public interface ProxyList<E> extends List<E> {
     /**
      * Replaces the element at the given index.
      *
-     * @param index the index
+     * @param index   the index
      * @param element the annotated element
      * @return the previous element
      */
@@ -214,7 +214,7 @@ public interface ProxyList<E> extends List<E> {
     /**
      * Inserts the given element at the given index.
      *
-     * @param index the index
+     * @param index   the index
      * @param element the annotated element
      */
     @Override
@@ -280,7 +280,7 @@ public interface ProxyList<E> extends List<E> {
      * Returns a view of the elements in the given index range.
      *
      * @param fromIndex the inclusive start index
-     * @param toIndex the exclusive end index
+     * @param toIndex   the exclusive end index
      * @return the view of the range
      */
     @Override
