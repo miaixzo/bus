@@ -476,7 +476,8 @@
           "name": "<init>",
           "parameterTypes": [
             "org.miaixz.bus.starter.errors.ErrorsProperties$Logging",
-            "org.miaixz.bus.starter.errors.ErrorsProperties$Routing"
+            "org.miaixz.bus.starter.errors.ErrorsProperties$Routing",
+            "java.util.Map"
           ]
         }
       ]
@@ -515,9 +516,6 @@
           "parameterTypes": []
         }
       ]
-    },
-    {
-      "type": "org.miaixz.bus.starter.errors.ErrorsProperties$TargetEditor"
     },
     {
       "type": "org.miaixz.bus.starter.fabric.FabricConfiguration",

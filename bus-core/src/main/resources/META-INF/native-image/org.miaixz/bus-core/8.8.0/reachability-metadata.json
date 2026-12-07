@@ -72,6 +72,20 @@
       "serializable": true
     },
     {
+      "type": "java.lang.Integer",
+      "condition": {
+        "typeReached": "org.miaixz.bus.core.basic.normal.Errors$Entry"
+      },
+      "serializable": true
+    },
+    {
+      "type": "java.lang.Number",
+      "condition": {
+        "typeReached": "org.miaixz.bus.core.basic.normal.Errors$Entry"
+      },
+      "serializable": true
+    },
+    {
       "type": "java.lang.Object",
       "methods": [
         {
@@ -120,7 +134,22 @@
       ]
     },
     {
+      "type": "java.lang.RuntimeException",
+      "serializable": true
+    },
+    {
       "type": "java.lang.StackTraceElement",
+      "serializable": true
+    },
+    {
+      "type": "java.lang.StackTraceElement[]",
+      "serializable": true
+    },
+    {
+      "type": "java.lang.String",
+      "condition": {
+        "typeReached": "org.miaixz.bus.core.basic.normal.Errors$Entry"
+      },
       "serializable": true
     },
     {
@@ -172,10 +201,26 @@
       ]
     },
     {
+      "type": "java.util.CollSer",
+      "serializable": true
+    },
+    {
+      "type": "java.util.Collections$EmptyList",
+      "serializable": true
+    },
+    {
       "type": "java.util.HashMap",
       "condition": {
         "typeReached": "org.miaixz.bus.core.center.map.MapWrapper"
       },
+      "serializable": true
+    },
+    {
+      "type": "java.util.ImmutableCollections$Map1",
+      "serializable": true
+    },
+    {
+      "type": "java.util.ImmutableCollections$MapN",
       "serializable": true
     },
     {
@@ -1464,6 +1509,7 @@
     },
     {
       "type": "org.miaixz.bus.core.basic.normal.Errors$Entry",
+      "serializable": true,
       "methods": [
         {
           "name": "<init>",
@@ -1473,6 +1519,10 @@
           ]
         }
       ]
+    },
+    {
+      "type": "org.miaixz.bus.core.basic.normal.Errors$Type",
+      "serializable": true
     },
     {
       "type": "org.miaixz.bus.core.basic.spring.Controller",
@@ -13421,38 +13471,15 @@
     },
     {
       "type": "org.miaixz.bus.core.lang.exception.RelevantException",
+      "serializable": true,
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": []
         },
         {
-          "name": "getCode",
+          "name": "getError",
           "parameterTypes": []
-        },
-        {
-          "name": "getDesc",
-          "parameterTypes": []
-        },
-        {
-          "name": "setCode",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "setDesc",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        }
-      ],
-      "fields": [
-        {
-          "name": "code"
-        },
-        {
-          "name": "desc"
         }
       ]
     },
@@ -14009,6 +14036,7 @@
     },
     {
       "type": "org.miaixz.bus.core.lang.exception.UncheckedException",
+      "serializable": true,
       "methods": [
         {
           "name": "<init>",
@@ -14020,38 +14048,26 @@
         {
           "name": "<init>",
           "parameterTypes": [
+            "org.miaixz.bus.core.basic.normal.Errors"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
             "org.miaixz.bus.core.basic.normal.Errors",
-            "java.lang.String",
             "java.lang.Throwable"
           ]
         },
         {
-          "name": "getCode",
-          "parameterTypes": []
-        },
-        {
-          "name": "getDesc",
-          "parameterTypes": []
-        },
-        {
-          "name": "setCode",
+          "name": "<init>",
           "parameterTypes": [
+            "java.lang.String",
             "java.lang.String"
           ]
         },
         {
-          "name": "setDesc",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        }
-      ],
-      "fields": [
-        {
-          "name": "code"
-        },
-        {
-          "name": "desc"
+          "name": "getError",
+          "parameterTypes": []
         }
       ]
     },
