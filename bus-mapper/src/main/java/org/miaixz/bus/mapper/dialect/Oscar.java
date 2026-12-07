@@ -67,6 +67,16 @@ public class Oscar extends AbstractDialect {
     }
 
     /**
+     * Reports the common schema namespace used by Oscar relations and indexes.
+     *
+     * @return true for Oscar
+     */
+    @Override
+    public boolean indexNamesShareTableNamespace() {
+        return true;
+    }
+
+    /**
      * Resolves the SQL type descriptor used by this dialect for the supplied mapper column.
      *
      * @param column the mapper column metadata

@@ -74,67 +74,6 @@ public class Caching extends XMLLanguageDriver {
     private final XMLLanguageDriver parser = new XMLLanguageDriver();
 
     /**
-     * Locates the parameter-name-aware parser without requiring it at compile time.
-     *
-     * @param scriptType the script representation, either {@link String} or {@link XNode}
-     * @return the four-argument parser method, or {@code null} when the installed MyBatis version does not provide it
-     */
-    private static Method parameterAwareParser(Class<?> scriptType) {
-        try {
-            return XMLLanguageDriver.class.getMethod(
-                    "createSqlSource",
-                    Configuration.class,
-                    scriptType,
-                    Class.class,
-                    ParamNameResolver.class);
-        } catch (NoSuchMethodException ignored) {
-            return null;
-        }
-    }
-
-    /**
-     * Parses SQL using the available MyBatis overload, preserving parameter names for XML scripts. Falls back to the
-     * three-argument parser when the parameter-name-aware overload is unavailable.
-     *
-     * @param configuration the MyBatis configuration used to parse the script
-     * @param script        the SQL text or XML script to parse
-     * @param parameterType the resolved mapper parameter type
-     * @param resolver      the mapper method parameter-name resolver
-     * @return the parsed SQL source
-     * @throws IllegalStateException if the parser cannot be accessed or throws a checked exception
-     */
-    private SqlSource parseSqlSource(
-            Configuration configuration,
-            String script,
-            Class<?> parameterType,
-            ParamNameResolver resolver) {
-        if (PARAMETER_AWARE_PARSER == null) {
-            return parser.createSqlSource(configuration, script, parameterType);
-        }
-        try {
-            if (PARAMETER_AWARE_XML_PARSER != null && script.startsWith("<script>")) {
-                // Pass the resolver directly to the XML overload; the 3.6 string overload drops it for scripts.
-                XPathParser xml = new XPathParser(script, false, configuration.getVariables(),
-                        new XMLMapperEntityResolver());
-                return (SqlSource) PARAMETER_AWARE_XML_PARSER
-                        .invoke(parser, configuration, xml.evalNode("/script"), parameterType, resolver);
-            }
-            return (SqlSource) PARAMETER_AWARE_PARSER.invoke(parser, configuration, script, parameterType, resolver);
-        } catch (InvocationTargetException exception) {
-            Throwable cause = exception.getCause();
-            if (cause instanceof RuntimeException) {
-                throw (RuntimeException) cause;
-            }
-            if (cause instanceof Error) {
-                throw (Error) cause;
-            }
-            throw new IllegalStateException("Unable to parse mapper SQL", cause);
-        } catch (IllegalAccessException exception) {
-            throw new IllegalStateException("Unable to access MyBatis SQL parser", exception);
-        }
-    }
-
-    /**
      * A map to cache {@link SqlMetaCache} objects. The initial capacity is set based on an estimate (e.g., 30 entities
      * with 25 methods each).
      * <p>
@@ -365,6 +304,67 @@ public class Caching extends XMLLanguageDriver {
             });
         } else {
             return parseSqlSource(configuration, script, parameterType, resolver);
+        }
+    }
+
+    /**
+     * Locates the parameter-name-aware parser without requiring it at compile time.
+     *
+     * @param scriptType the script representation, either {@link String} or {@link XNode}
+     * @return the four-argument parser method, or {@code null} when the installed MyBatis version does not provide it
+     */
+    private static Method parameterAwareParser(Class<?> scriptType) {
+        try {
+            return XMLLanguageDriver.class.getMethod(
+                    "createSqlSource",
+                    Configuration.class,
+                    scriptType,
+                    Class.class,
+                    ParamNameResolver.class);
+        } catch (NoSuchMethodException ignored) {
+            return null;
+        }
+    }
+
+    /**
+     * Parses SQL using the available MyBatis overload, preserving parameter names for XML scripts. Falls back to the
+     * three-argument parser when the parameter-name-aware overload is unavailable.
+     *
+     * @param configuration the MyBatis configuration used to parse the script
+     * @param script        the SQL text or XML script to parse
+     * @param parameterType the resolved mapper parameter type
+     * @param resolver      the mapper method parameter-name resolver
+     * @return the parsed SQL source
+     * @throws IllegalStateException if the parser cannot be accessed or throws a checked exception
+     */
+    private SqlSource parseSqlSource(
+            Configuration configuration,
+            String script,
+            Class<?> parameterType,
+            ParamNameResolver resolver) {
+        if (PARAMETER_AWARE_PARSER == null) {
+            return parser.createSqlSource(configuration, script, parameterType);
+        }
+        try {
+            if (PARAMETER_AWARE_XML_PARSER != null && script.startsWith("<script>")) {
+                // Pass the resolver directly to the XML overload; the 3.6 string overload drops it for scripts.
+                XPathParser xml = new XPathParser(script, false, configuration.getVariables(),
+                        new XMLMapperEntityResolver());
+                return (SqlSource) PARAMETER_AWARE_XML_PARSER
+                        .invoke(parser, configuration, xml.evalNode("/script"), parameterType, resolver);
+            }
+            return (SqlSource) PARAMETER_AWARE_PARSER.invoke(parser, configuration, script, parameterType, resolver);
+        } catch (InvocationTargetException exception) {
+            Throwable cause = exception.getCause();
+            if (cause instanceof RuntimeException) {
+                throw (RuntimeException) cause;
+            }
+            if (cause instanceof Error) {
+                throw (Error) cause;
+            }
+            throw new IllegalStateException("Unable to parse mapper SQL", cause);
+        } catch (IllegalAccessException exception) {
+            throw new IllegalStateException("Unable to access MyBatis SQL parser", exception);
         }
     }
 

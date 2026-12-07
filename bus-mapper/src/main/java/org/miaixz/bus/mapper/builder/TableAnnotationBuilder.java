@@ -103,12 +103,12 @@ public class TableAnnotationBuilder implements TableSchemaBuilder {
                     continue;
                 }
                 IndexMeta definition = IndexMeta.of(
-                        StringKit.isNotEmpty(index.name()) ? index.name()
+                        StringKit.isNotBlank(index.name()) ? index.name()
                                 : tableMeta.table() + Symbol.UNDERLINE
                                         + index.columnList().replace(Symbol.COMMA, Symbol.UNDERLINE) + Symbol.UNDERLINE
                                         + "idx",
                         index.unique(),
-                        columns);
+                        columns).generated(StringKit.isBlank(index.name()));
                 String options = index.options().strip();
                 if (options.regionMatches(true, 0, "WHERE ", 0, "WHERE ".length())) {
                     String predicate = IndexMeta.integerEquality(options.substring("WHERE ".length()));
@@ -125,11 +125,11 @@ public class TableAnnotationBuilder implements TableSchemaBuilder {
                     continue;
                 }
                 IndexMeta definition = IndexMeta.of(
-                        StringKit.isNotEmpty(unique.name()) ? unique.name()
+                        StringKit.isNotBlank(unique.name()) ? unique.name()
                                 : tableMeta.table() + Symbol.UNDERLINE
                                         + String.join(Symbol.UNDERLINE, unique.columnNames()) + Symbol.UNDERLINE + "uk",
                         true,
-                        columns);
+                        columns).generated(StringKit.isBlank(unique.name()));
                 tableMeta.addIndex(definition);
             }
         } else if (StringKit.isEmpty(tableMeta.table())) {

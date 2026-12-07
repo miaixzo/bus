@@ -689,6 +689,45 @@ public abstract class AbstractDialect implements Dialect {
     }
 
     /**
+     * Indicates whether this dialect permits identical index names on different tables in one schema.
+     *
+     * @return whether names are unique only within a table
+     */
+    protected boolean tableLocalIndexNames() {
+        return false;
+    }
+
+    /**
+     * Resolves the index schema from the physical owner by default.
+     *
+     * @param connection active schema connection
+     * @param target     resolved physical table
+     * @return schema owning an unqualified index name
+     * @throws SQLException when a dialect cannot resolve its index schema
+     */
+    protected String indexSchema(Connection connection, MetadataTarget target) throws SQLException {
+        return target.schema();
+    }
+
+    /**
+     * Returns a normalized name in the dialect's table, schema or catalog scope.
+     *
+     * @param connection active schema connection
+     * @param table      index target
+     * @param index      the expected index
+     * @return the physical uniqueness key for the index name
+     * @throws SQLException when the scope cannot be read
+     */
+    @Override
+    public IndexName indexName(Connection connection, TableMeta table, IndexMeta index) throws SQLException {
+        var metadata = connection.getMetaData();
+        var rules = IdentifierValidator.metadataRules(metadata);
+        MetadataTarget target = metadataTarget(metadata, table);
+        return new IndexName(rules.actualKey(target.catalog()), rules.actualKey(indexSchema(connection, target)),
+                tableLocalIndexNames() ? rules.actualKey(target.table()) : null, rules.key(index.name()));
+    }
+
+    /**
      * Reads index metadata for the supplied mapper table. Columns are ordered by JDBC ordinal position; definitions
      * with unsupported filters, expression members, missing ordinals, or unknown uniqueness retain an empty column list
      * so the table snapshot can diagnose incomplete information instead of automatically replacing those indexes.
@@ -757,6 +796,7 @@ public abstract class AbstractDialect implements Dialect {
                 index.predicate(predicate);
                 SortedMap<Integer, String> cols = ordered.computeIfAbsent(name, key -> new TreeMap<>());
                 if (column == null || missingOrdinal || missingUniqueness || filtered && predicate == null
+                        || type == DatabaseMetaData.tableIndexHashed || "D".equals(rs.getString("ASC_OR_DESC"))
                         || cols.putIfAbsent(ordinal, column) != null)
                     incomplete.add(name);
             }
@@ -764,6 +804,58 @@ public abstract class AbstractDialect implements Dialect {
         for (var entry : ordered.entrySet()) {
             if (!incomplete.contains(entry.getKey()))
                 indexes.get(entry.getKey()).columns().addAll(entry.getValue().values());
+        }
+    }
+
+    /**
+     * Checks schema-scoped index names using standard JDBC when a dialect has no native catalogue lookup.
+     *
+     * @param connection active schema connection
+     * @param table      index target
+     * @param index      expected index name
+     * @throws SQLException when another table owns the name or metadata cannot be read
+     */
+    @Override
+    public void validateIndexName(Connection connection, TableMeta table, IndexMeta index) throws SQLException {
+        if (tableLocalIndexNames())
+            return;
+        var metadata = connection.getMetaData();
+        var rules = IdentifierValidator.metadataRules(metadata);
+        MetadataTarget target = metadataTarget(metadata, table);
+        String schema = indexSchema(connection, target);
+        String name = rules.key(index.name());
+        List<MetadataTarget> candidates = new ArrayList<>();
+        String[] kinds = indexNamesShareTableNamespace()
+                ? new String[] { "TABLE", "BASE TABLE", "VIEW", "MATERIALIZED VIEW", "SEQUENCE", "SYNONYM" }
+                : new String[] { "TABLE", "BASE TABLE", "MATERIALIZED VIEW" };
+        try (var rows = metadata.getTables(target.catalog(), metadataPattern(metadata, schema), null, kinds)) {
+            while (rows.next()) {
+                String catalog = rows.getString("TABLE_CAT");
+                String ownerSchema = rows.getString("TABLE_SCHEM");
+                if ((target.catalog() == null || rules.actualKey(target.catalog()).equals(rules.actualKey(catalog)))
+                        && (schema == null || rules.actualKey(schema).equals(rules.actualKey(ownerSchema)))) {
+                    String owner = rows.getString("TABLE_NAME");
+                    if (indexNamesShareTableNamespace() && name.equals(rules.actualKey(owner)))
+                        throw new SQLException("Index name conflict: schema=" + schema + ", index=" + index.name()
+                                + ", target=" + table.tableName() + ", occupied by relation " + owner);
+                    String kind = rows.getString("TABLE_TYPE");
+                    if ("TABLE".equals(kind) || "BASE TABLE".equals(kind) || "MATERIALIZED VIEW".equals(kind))
+                        candidates.add(new MetadataTarget(catalog, ownerSchema, owner));
+                }
+            }
+        }
+        for (MetadataTarget candidate : candidates) {
+            if (candidate.equals(target))
+                continue;
+            try (var rows = metadata
+                    .getIndexInfo(candidate.catalog(), candidate.schema(), candidate.table(), false, true)) {
+                while (rows.next()) {
+                    if (rows.getShort("TYPE") != DatabaseMetaData.tableIndexStatistic
+                            && name.equals(rules.actualKey(rows.getString("INDEX_NAME")))) {
+                        throw indexOwnerConflict(table, index, schema, candidate.schema(), candidate.table());
+                    }
+                }
+            }
         }
     }
 
@@ -907,7 +999,7 @@ public abstract class AbstractDialect implements Dialect {
      */
     @Override
     public String createIndex(TableMeta table, IndexMeta index) {
-        return "CREATE INDEX " + identifier(index.name()) + " ON " + tableName(table) + " ("
+        return "CREATE INDEX " + identifier(index.name()) + " ON " + indexTarget(table) + " ("
                 + columnList(index.columns()) + Symbol.PARENTHESE_RIGHT + indexOptions(index);
     }
 
@@ -952,7 +1044,7 @@ public abstract class AbstractDialect implements Dialect {
      */
     @Override
     public String createUnique(TableMeta table, IndexMeta index) {
-        return "CREATE UNIQUE INDEX " + identifier(index.name()) + " ON " + tableName(table) + " ("
+        return "CREATE UNIQUE INDEX " + identifier(index.name()) + " ON " + indexTarget(table) + " ("
                 + columnList(index.columns()) + Symbol.PARENTHESE_RIGHT + indexOptions(index);
     }
 
@@ -1343,6 +1435,16 @@ public abstract class AbstractDialect implements Dialect {
     }
 
     /**
+     * Renders the indexed table in create-index statements.
+     *
+     * @param table mapped table
+     * @return the rendered index target
+     */
+    protected String indexTarget(TableMeta table) {
+        return tableName(table);
+    }
+
+    /**
      * Builds the primary key constraint name.
      *
      * @param table      the table metadata
@@ -1598,7 +1700,7 @@ public abstract class AbstractDialect implements Dialect {
      * @param schema  the resolved physical schema, or null for drivers without schema scope
      * @param table   the resolved physical table component
      */
-    private record MetadataTarget(String catalog, String schema, String table) {
+    protected record MetadataTarget(String catalog, String schema, String table) {
 
     }
 
@@ -1612,7 +1714,7 @@ public abstract class AbstractDialect implements Dialect {
      * @return exact catalog/schema/table coordinates
      * @throws SQLException when metadata access fails, qualification is unsupported, or required namespace is absent
      */
-    private MetadataTarget metadataTarget(DatabaseMetaData metadata, TableMeta table) throws SQLException {
+    protected MetadataTarget metadataTarget(DatabaseMetaData metadata, TableMeta table) throws SQLException {
         var rules = IdentifierValidator.metadataRules(metadata);
         List<String> parts = rules.parts(table.table());
         if (parts.size() > 3)
@@ -1640,6 +1742,64 @@ public abstract class AbstractDialect implements Dialect {
                     "Schema metadata lookup requires an explicit or active catalog: " + table.tableName());
         }
         return new MetadataTarget(actualCatalog, actualSchema, rules.key(name));
+    }
+
+    /**
+     * Checks ownership in a native catalogue returning table schema and name for the requested index.
+     *
+     * @param connection   active schema connection
+     * @param table        index target
+     * @param index        expected index name
+     * @param sql          owner query accepting schema and name, or only the index name
+     * @param schemaScoped whether the query accepts a schema parameter
+     * @throws SQLException when another table owns the name or metadata cannot be read
+     */
+    protected void validateIndexOwner(
+            Connection connection,
+            TableMeta table,
+            IndexMeta index,
+            String sql,
+            boolean schemaScoped) throws SQLException {
+        var metadata = connection.getMetaData();
+        var rules = IdentifierValidator.metadataRules(metadata);
+        MetadataTarget target = metadataTarget(metadata, table);
+        String schema = indexSchema(connection, target);
+        try (var statement = connection.prepareStatement(sql)) {
+            if (schemaScoped)
+                statement.setString(1, schema);
+            statement.setString(schemaScoped ? 2 : 1, rules.key(index.name()));
+            try (var rows = statement.executeQuery()) {
+                while (rows.next()) {
+                    String ownerSchema = rows.getString(1);
+                    String ownerTable = rows.getString(2);
+                    if (!rules.actualKey(target.table()).equals(rules.actualKey(ownerTable))
+                            || schemaScoped && !rules.actualKey(target.schema()).equals(rules.actualKey(ownerSchema))) {
+                        throw indexOwnerConflict(table, index, schema, ownerSchema, ownerTable);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Builds a conflict that identifies the planned and actual owners of the same index name.
+     *
+     * @param table       intended table owner
+     * @param index       requested index
+     * @param schema      schema owning the index name
+     * @param ownerSchema schema of the existing index's table
+     * @param ownerTable  actual table owner
+     * @return the conflict to raise before DDL
+     */
+    protected SQLException indexOwnerConflict(
+            TableMeta table,
+            IndexMeta index,
+            String schema,
+            String ownerSchema,
+            String ownerTable) {
+        String owner = ownerSchema == null ? ownerTable : ownerSchema + Symbol.DOT + ownerTable;
+        return new SQLException("Index name conflict: schema=" + schema + ", index=" + index.name() + ", target="
+                + table.tableName() + ", occupied by index on " + owner);
     }
 
     /**

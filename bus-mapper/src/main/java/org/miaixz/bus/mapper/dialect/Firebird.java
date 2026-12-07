@@ -19,7 +19,10 @@
 */
 package org.miaixz.bus.mapper.dialect;
 
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.EnumSet;
+import java.util.List;
 
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.mapper.Charter.Behavior;
@@ -27,6 +30,7 @@ import org.miaixz.bus.mapper.feature.paging.Pageable;
 import org.miaixz.bus.mapper.feature.schema.ColumnSnapshot;
 import org.miaixz.bus.mapper.feature.schema.SqlTypeDescriptor;
 import org.miaixz.bus.mapper.parsing.ColumnMeta;
+import org.miaixz.bus.mapper.parsing.IndexMeta;
 import org.miaixz.bus.mapper.parsing.TableMeta;
 
 /**
@@ -40,6 +44,23 @@ import org.miaixz.bus.mapper.parsing.TableMeta;
  * @author Kimi Liu
  */
 public class Firebird extends AbstractDialect {
+
+    /**
+     * Resolves an index anywhere in the Firebird database.
+     */
+    private static final String INDEX_OWNER = """
+            SELECT CAST(NULL AS VARCHAR(63)), TRIM(TRAILING FROM RDB$RELATION_NAME)
+              FROM RDB$INDICES WHERE RDB$INDEX_NAME = ?
+            """;
+
+    /**
+     * Finds indexes which cannot be accepted as a normal active ascending index.
+     */
+    private static final String INCOMPLETE_INDEXES = """
+            SELECT TRIM(TRAILING FROM RDB$INDEX_NAME) FROM RDB$INDICES WHERE RDB$RELATION_NAME = ?
+               AND (COALESCE(RDB$INDEX_INACTIVE, 0) <> 0 OR COALESCE(RDB$INDEX_TYPE, 0) <> 0
+                    OR RDB$EXPRESSION_SOURCE IS NOT NULL)
+            """;
 
     /**
      * Creates the Firebird dialect.
@@ -66,6 +87,46 @@ public class Firebird extends AbstractDialect {
     @Override
     public EnumSet<Behavior> types() {
         return schemaTypes(getUpsertType());
+    }
+
+    /**
+     * Reads Firebird index metadata and marks inactive, descending and expression indexes as incomplete.
+     *
+     * @param connection active database connection
+     * @param table      physical table to inspect
+     * @return table indexes with unsupported definitions marked incomplete
+     * @throws SQLException when index metadata cannot be read
+     */
+    @Override
+    public List<IndexMeta> readIndexes(Connection connection, TableMeta table) throws SQLException {
+        List<IndexMeta> indexes = super.readIndexes(connection, table);
+        if (indexes.isEmpty())
+            return indexes;
+        MetadataTarget target = metadataTarget(connection.getMetaData(), table);
+        try (var query = connection.prepareStatement(INCOMPLETE_INDEXES)) {
+            query.setString(1, target.table());
+            try (var rows = query.executeQuery()) {
+                while (rows.next()) {
+                    String name = rows.getString(1);
+                    indexes.stream().filter(index -> name.equals(index.name()))
+                            .forEach(index -> index.columns().clear());
+                }
+            }
+        }
+        return indexes;
+    }
+
+    /**
+     * Checks the database-wide Firebird index namespace for another table using the proposed name.
+     *
+     * @param connection active database connection
+     * @param table      target of the proposed index
+     * @param index      proposed index definition
+     * @throws SQLException when another table owns the name or the catalogue cannot be read
+     */
+    @Override
+    public void validateIndexName(Connection connection, TableMeta table, IndexMeta index) throws SQLException {
+        validateIndexOwner(connection, table, index, INDEX_OWNER, false);
     }
 
     /**

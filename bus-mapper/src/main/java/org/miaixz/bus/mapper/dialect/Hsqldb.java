@@ -19,6 +19,8 @@
 */
 package org.miaixz.bus.mapper.dialect;
 
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.EnumSet;
 
 import org.miaixz.bus.mapper.Charter.Behavior;
@@ -26,6 +28,7 @@ import org.miaixz.bus.mapper.Charter.Modify;
 import org.miaixz.bus.mapper.feature.paging.Pageable;
 import org.miaixz.bus.mapper.feature.schema.SqlTypeDescriptor;
 import org.miaixz.bus.mapper.parsing.ColumnMeta;
+import org.miaixz.bus.mapper.parsing.IndexMeta;
 import org.miaixz.bus.mapper.parsing.TableMeta;
 
 /**
@@ -39,6 +42,15 @@ import org.miaixz.bus.mapper.parsing.TableMeta;
  * @author Kimi Liu
  */
 public class Hsqldb extends AbstractDialect {
+
+    /**
+     * Looks up physical index ownership in the HSQLDB catalogue.
+     */
+    private static final String INDEX_OWNER = """
+            SELECT TABLE_SCHEM, TABLE_NAME
+              FROM INFORMATION_SCHEMA.SYSTEM_INDEXINFO
+             WHERE TABLE_SCHEM = ? AND INDEX_NAME = ? AND TYPE <> 0
+            """;
 
     /**
      * Creates the HSQLDB dialect.
@@ -65,6 +77,31 @@ public class Hsqldb extends AbstractDialect {
     @Override
     public EnumSet<Behavior> types() {
         return schemaTypes(getUpsertType());
+    }
+
+    /**
+     * Checks HSQLDB's schema-wide index namespace before DDL.
+     *
+     * @param connection active HSQLDB connection
+     * @param table      index target
+     * @param index      expected index
+     * @throws SQLException when another table owns the name
+     */
+    @Override
+    public void validateIndexName(Connection connection, TableMeta table, IndexMeta index) throws SQLException {
+        validateIndexOwner(connection, table, index, INDEX_OWNER, true);
+    }
+
+    /**
+     * Recognizes HSQLDB's duplicate schema-object error for index creation.
+     *
+     * @param failure index DDL failure
+     * @return whether the name may have been concurrently occupied
+     */
+    @Override
+    public boolean isDuplicateIndexName(SQLException failure) {
+        return "42504".equals(failure.getSQLState()) && failure.getErrorCode() == -5504
+                || super.isDuplicateIndexName(failure);
     }
 
     /**

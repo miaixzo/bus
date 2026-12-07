@@ -20,18 +20,23 @@
 package org.miaixz.bus.mapper.feature.schema;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Savepoint;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 
 import javax.sql.DataSource;
 
@@ -43,9 +48,11 @@ import org.miaixz.bus.mapper.Charter.Behavior;
 import org.miaixz.bus.mapper.Charter.Risk;
 import org.miaixz.bus.mapper.Charter.Schema;
 import org.miaixz.bus.mapper.behavior.SchemaBehavior;
+import org.miaixz.bus.mapper.behavior.SchemaBehavior.IndexName;
 import org.miaixz.bus.mapper.dialect.Dialect;
 import org.miaixz.bus.mapper.dialect.DialectRegistry;
 import org.miaixz.bus.mapper.feature.affix.AffixRuleConfig;
+import org.miaixz.bus.mapper.feature.identifier.IdentifierValidator;
 import org.miaixz.bus.mapper.feature.schema.SchemaReport.Stage;
 import org.miaixz.bus.mapper.feature.schema.SchemaReport.Status;
 import org.miaixz.bus.mapper.parsing.*;
@@ -61,6 +68,11 @@ import org.miaixz.bus.mapper.parsing.*;
  * @author Kimi Liu
  */
 public class EntitySchemaInitializer {
+
+    /**
+     * Length of the stable digest included when a generated index name must be shortened or sanitized.
+     */
+    private static final int INDEX_DIGEST_LENGTH = 16;
 
     /**
      * Constructs a new EntitySchemaInitializer instance.
@@ -111,6 +123,7 @@ public class EntitySchemaInitializer {
         try (Connection connection = dataSource.getConnection()) {
             Dialect dialect = DialectRegistry.getDialect(connection);
             SchemaBehavior operations = dialect;
+            boolean applying = config.mode() != Schema.VALIDATE && config.mode() != Schema.SCRIPT && !config.dryRun();
             List<AutoCloseable> locks = new ArrayList<>();
             List<SchemaPlan> plans = new ArrayList<>();
             Throwable initializationFailure = null;
@@ -144,6 +157,7 @@ public class EntitySchemaInitializer {
                         }
                         applyNamespace(connection, config, table);
                         table.columns(new ColumnOrderResolver().resolve(table));
+                        applyIndexNames(connection, table);
                         locks.add(SchemaInitializationLock.acquire(dataSource, table));
                         locks.add(operations.acquireSchemaInitializationLock(connection, table));
                         TableSnapshot snapshot = operations.readTable(connection, table);
@@ -158,6 +172,8 @@ public class EntitySchemaInitializer {
                             continue;
                         }
                         SchemaDiffer differ = new SchemaDiffer(operations, config);
+                        if (applying)
+                            validateIndexes(connection, dialect, config, report, table, snapshot, differ);
                         plans.add(new SchemaPlan(table, differ.diff(table, snapshot)));
                         report.unknowns().addAll(differ.unknowns());
                         for (String reason : differ.unknowns())
@@ -166,8 +182,9 @@ public class EntitySchemaInitializer {
                         String context = "entity=" + (entityClass == null ? null : entityClass.getName()) + ", table="
                                 + (table == null ? null : table.tableName());
                         Logger.error(false, "Mapper", e, "Schema entity initialization failed: {}", context);
-                        throw new SQLException("Schema entity initialization failed: " + context, e.getSQLState(),
-                                e.getErrorCode(), e);
+                        throw new SQLException(
+                                "Schema entity initialization failed: " + context + ", reason=" + e.getMessage(),
+                                e.getSQLState(), e.getErrorCode(), e);
                     } catch (RuntimeException e) {
                         String context = "entity=" + (entityClass == null ? null : entityClass.getName()) + ", table="
                                 + (table == null ? null : table.tableName());
@@ -176,8 +193,6 @@ public class EntitySchemaInitializer {
                     }
                 }
                 executePlans(connection, dialect, operations, config, report, scriptSqls, plans);
-                boolean applying = config.mode() != Schema.VALIDATE && config.mode() != Schema.SCRIPT
-                        && !config.dryRun();
                 if (applying) {
                     report.unknowns().clear();
                     for (SchemaPlan plan : plans) {
@@ -348,10 +363,156 @@ public class EntitySchemaInitializer {
         }
         for (IndexMeta index : indexes) {
             copies.add(
-                    new IndexMeta().name(index.name()).unique(index.unique()).predicate(index.predicate())
+                    new IndexMeta().name(index.name()).generated(index.generated()).unique(index.unique())
+                            .predicate(index.predicate())
                             .columns(index.columns() == null ? new ArrayList<>() : new ArrayList<>(index.columns())));
         }
         return copies;
+    }
+
+    /**
+     * Resolves generated index names in schema-local metadata after table affixes have been applied.
+     *
+     * @param connection active JDBC connection
+     * @param table      the copied physical table
+     * @throws SQLException when driver identifier rules cannot be read
+     */
+    private void applyIndexNames(Connection connection, TableMeta table) throws SQLException {
+        var metadata = connection.getMetaData();
+        var names = IdentifierValidator.metadataRules(metadata);
+        String physicalTable = names.key(names.parts(table.table()).getLast());
+        int limit = metadata.getMaxTableNameLength();
+        for (IndexMeta index : table.indexes()) {
+            if (index.generated()) {
+                String suffix = index.name().endsWith("_uk") ? "_uk" : "_idx";
+                String columns = String.join(Symbol.UNDERLINE, index.columns().stream().map(names::key).toList());
+                String predicate = index.predicate() == null ? Normal.EMPTY : Symbol.UNDERLINE + index.predicate();
+                index.name(generatedIndexName(physicalTable + Symbol.UNDERLINE + columns + predicate, suffix, limit));
+            }
+        }
+        for (ColumnMeta column : table.columns()) {
+            if (Boolean.TRUE.equals(column.unique())) {
+                String name = generatedIndexName(
+                        physicalTable + Symbol.UNDERLINE + names.key(column.column()),
+                        "_uk",
+                        limit);
+                table.addIndex(IndexMeta.of(name, true, column.column()));
+            }
+        }
+    }
+
+    /**
+     * Generates a legal identifier with a stable digest when names would otherwise truncate or normalize together.
+     *
+     * @param base   resolved physical table, columns, and optional predicate
+     * @param suffix ordinary index or unique index suffix
+     * @param limit  driver-reported relation name limit, or zero when unavailable
+     * @return the generated index identifier
+     */
+    private String generatedIndexName(String base, String suffix, int limit) {
+        String safe = base.replaceAll("[^A-Za-z0-9_]", Symbol.UNDERLINE);
+        if (!safe.isEmpty() && Character.isDigit(safe.charAt(0)))
+            safe = Symbol.UNDERLINE + safe;
+        if (base.equals(safe) && (limit <= 0 || safe.length() + suffix.length() <= limit))
+            return safe + suffix;
+        String digest = UUID.nameUUIDFromBytes((base + suffix).getBytes(StandardCharsets.UTF_8)).toString()
+                .replace(Symbol.MINUS, Normal.EMPTY).substring(0, INDEX_DIGEST_LENGTH);
+        int prefixLength = limit <= 0 ? safe.length() : limit - digest.length() - suffix.length() - 1;
+        if (prefixLength <= 0)
+            return ("i" + digest).substring(0, Math.min(limit, digest.length() + 1));
+        return safe.substring(0, Math.min(safe.length(), prefixLength)) + Symbol.UNDERLINE + digest + suffix;
+    }
+
+    /**
+     * Checks existing, conflicting and renamed indexes before executing any requested index DDL.
+     *
+     * @param connection active schema connection
+     * @param dialect    the current database's schema behavior and capabilities
+     * @param config     schema execution permissions
+     * @param report     the initialization report
+     * @param table      target physical table
+     * @param snapshot   metadata observed under the table lock
+     * @param differ     the schema differ used to resolve expected indexes
+     * @throws SQLException when a managed index conflicts with existing metadata
+     */
+    private void validateIndexes(
+            Connection connection,
+            Dialect dialect,
+            SchemaConfig config,
+            SchemaReport report,
+            TableMeta table,
+            TableSnapshot snapshot,
+            SchemaDiffer differ) throws SQLException {
+        List<IndexMeta> expected = differ.expectedIndexes(table);
+        Set<String> expectedNames = new HashSet<>();
+        for (IndexMeta index : expected) {
+            if (!expectedNames.add(snapshot.key(index.name())))
+                throw new SQLException(
+                        "Duplicate mapped index name: table=" + table.tableName() + ", index=" + index.name());
+        }
+        for (IndexMeta index : expected) {
+            Behavior operation = index.unique() ? Behavior.CREATE_UNIQUE : Behavior.CREATE_INDEX;
+            if (!dialect.supports(operation)
+                    || !(index.unique() ? config.allowCreateUnique() : config.allowCreateIndex()))
+                continue;
+            IndexMeta actual = differ.findIndex(snapshot, index);
+            if (actual != null) {
+                requireMatchingIndex(table, snapshot, actual, index);
+                warnIndexPresent(report, table, index, Stage.READ);
+            } else {
+                dialect.validateIndexName(connection, table, index);
+                IndexMeta legacy = SchemaDiffer.legacyIndex(snapshot, index, expectedNames);
+                if (legacy != null)
+                    throw new SQLException("Equivalent index requires an explicit rename: table=" + table.tableName()
+                            + ", existing=" + legacy.name() + ", expected=" + index.name());
+            }
+        }
+    }
+
+    /**
+     * Rejects invalid, incomplete or differently defined indexes before accepting an existing object.
+     *
+     * @param table    target physical table
+     * @param snapshot current table metadata
+     * @param actual   observed index with the expected name
+     * @param expected the mapped definition
+     * @throws SQLException when equality cannot be confirmed
+     */
+    private void requireMatchingIndex(TableMeta table, TableSnapshot snapshot, IndexMeta actual, IndexMeta expected)
+            throws SQLException {
+        String name = snapshot.actualKey(actual.name());
+        String namespace = snapshot.schema() == null ? snapshot.catalog() : snapshot.schema();
+        String target = "namespace=" + namespace + ", table=" + table.tableName() + ", index=" + expected.name();
+        if (snapshot.incompleteIndexes().contains(name))
+            throw new SQLException("Index definition is invalid or incomplete: " + target);
+        if (snapshot.primaryKey() != null && name.equals(snapshot.actualKey(snapshot.primaryKey().name())))
+            throw new SQLException("Index name belongs to the primary key: " + target);
+        if (!snapshot.matchesIndex(actual, expected)) {
+            throw new SQLException("Index definition differs: " + target + ", expected columns=" + expected.columns()
+                    + ", unique=" + expected.unique() + ", predicate=" + expected.predicate() + ", found columns="
+                    + actual.columns() + ", unique=" + actual.unique() + ", predicate=" + actual.predicate());
+        }
+    }
+
+    /**
+     * Reports an existing verified index as a skipped creation rather than as executed DDL.
+     *
+     * @param report the initialization report
+     * @param table  target physical table
+     * @param index  verified index definition
+     * @param stage  the metadata read or creation phase that identified the existing index
+     */
+    private void warnIndexPresent(SchemaReport report, TableMeta table, IndexMeta index, Stage stage) {
+        String message = "Index creation skipped because an equivalent index already exists: table=" + table.tableName()
+                + ", index=" + index.name();
+        Logger.warn(false, "Mapper", "{}", message);
+        report.skippedSqls().add(message);
+        report.diagnose(
+                table.tableName(),
+                index.unique() ? Behavior.CREATE_UNIQUE.name() : Behavior.CREATE_INDEX.name(),
+                stage,
+                Status.ALREADY_PRESENT,
+                message);
     }
 
     /**
@@ -458,13 +619,15 @@ public class EntitySchemaInitializer {
                 }
             }
         }
+        validatePlannedIndexNames(connection, operations, prepared);
         for (SchemaDiff diff : prepared) {
             String table = diff.tableMeta().tableName();
+            boolean creatingIndex = diff.type() == Behavior.CREATE_INDEX || diff.type() == Behavior.CREATE_UNIQUE;
             boolean dependent = blocked.contains(table) || blocked.contains(dependencyKey(diff));
             if (diff.foreignKey() != null) {
                 dependent |= blocked.contains(diff.foreignKey().referencedTable());
             }
-            if (diff.type() == Behavior.CREATE_INDEX || diff.type() == Behavior.CREATE_UNIQUE) {
+            if (creatingIndex) {
                 for (String column : diff.index().columns())
                     dependent |= blocked.contains(table + ".column." + column);
             }
@@ -496,7 +659,10 @@ public class EntitySchemaInitializer {
                 if (diff.verification() != null && diff.type() == Behavior.DROP_COLUMN_DEFAULT) {
                     operations.prepareMaintenance(connection, diff);
                 }
-                executeDifference(connection, diff);
+                if (creatingIndex)
+                    executeIndexDifference(connection, diff);
+                else
+                    executeDifference(connection, diff);
                 report.executedSqls().addAll(diff.statements());
                 report.diagnose(
                         table,
@@ -505,6 +671,10 @@ public class EntitySchemaInitializer {
                         Status.APPLIED,
                         "SQL executed; final structure is checked separately");
             } catch (SQLException e) {
+                if (creatingIndex && e.getSuppressed().length == 0
+                        && verifyConcurrentIndex(connection, operations, report, diff, e)) {
+                    continue;
+                }
                 report.skippedSqls().addAll(diff.statements());
                 report.failedDiffs().add(diff);
                 blocked.add(diff.type() == Behavior.CREATE_TABLE ? table : dependencyKey(diff));
@@ -514,10 +684,138 @@ public class EntitySchemaInitializer {
                         Stage.EXECUTE,
                         Status.FAILED,
                         "SQL execution failed: SQLState=" + e.getSQLState());
-                if (config.failFast() || !config.continueOnError())
+                if (creatingIndex && operations.isDuplicateIndexName(e) || config.failFast()
+                        || !config.continueOnError())
                     throw e;
             }
         }
+    }
+
+    /**
+     * Validates names reserved by the complete batch before the first DDL statement is run.
+     *
+     * @param connection active schema connection
+     * @param operations the database's index naming rules
+     * @param prepared   the complete, permitted DDL plan
+     * @throws SQLException when two planned objects compete for one physical name
+     */
+    private void validatePlannedIndexNames(Connection connection, SchemaBehavior operations, List<SchemaDiff> prepared)
+            throws SQLException {
+        if (prepared.stream()
+                .noneMatch(diff -> diff.type() == Behavior.CREATE_INDEX || diff.type() == Behavior.CREATE_UNIQUE))
+            return;
+        Map<IndexName, SchemaDiff> names = new LinkedHashMap<>();
+        Map<IndexName, TableMeta> relations = new LinkedHashMap<>();
+        boolean sharedRelations = operations.indexNamesShareTableNamespace();
+        var rules = IdentifierValidator.metadataRules(connection.getMetaData());
+        for (SchemaDiff diff : prepared) {
+            TableMeta table = diff.tableMeta();
+            if (sharedRelations && diff.type() == Behavior.CREATE_TABLE) {
+                String tableName = rules.parts(table.table()).getLast();
+                relations.put(operations.indexName(connection, table, new IndexMeta().name(tableName)), table);
+            } else if (sharedRelations && diff.type() == Behavior.CREATE_PRIMARY_KEY && diff.primaryKey() != null
+                    && StringKit.isNotBlank(diff.primaryKey().name())) {
+                relations.put(
+                        operations.indexName(connection, table, new IndexMeta().name(diff.primaryKey().name())),
+                        table);
+            } else if (diff.type() == Behavior.CREATE_INDEX || diff.type() == Behavior.CREATE_UNIQUE) {
+                IndexName name = operations.indexName(connection, table, diff.index());
+                SchemaDiff previous = names.putIfAbsent(name, diff);
+                if (previous != null)
+                    throw plannedIndexConflict(diff, previous.tableMeta());
+            }
+        }
+        for (Map.Entry<IndexName, SchemaDiff> entry : names.entrySet()) {
+            TableMeta owner = relations.get(entry.getKey());
+            if (owner != null)
+                throw plannedIndexConflict(entry.getValue(), owner);
+        }
+    }
+
+    /**
+     * Describes competing names in one schema plan.
+     *
+     * @param diff  the requested index
+     * @param owner the other planned owner
+     * @return the preflight failure
+     */
+    private SQLException plannedIndexConflict(SchemaDiff diff, TableMeta owner) {
+        return new SQLException("Planned index name conflict: index=" + diff.index().name() + ", target="
+                + diff.tableMeta().tableName() + ", also planned for " + owner.tableName());
+    }
+
+    /**
+     * Rereads the target after an index DDL failure and only accepts a confirmed, equivalent index.
+     *
+     * @param connection active schema connection
+     * @param operations schema behavior for the current database
+     * @param report     the execution report
+     * @param diff       the failed index creation
+     * @param failure    the original creation failure
+     * @return whether another writer established the exact intended definition
+     * @throws SQLException when a different owner or definition is found or metadata cannot be read
+     */
+    private boolean verifyConcurrentIndex(
+            Connection connection,
+            SchemaBehavior operations,
+            SchemaReport report,
+            SchemaDiff diff,
+            SQLException failure) throws SQLException {
+        TableMeta table = diff.tableMeta();
+        IndexMeta index = diff.index();
+        String state = failure.getSQLState();
+        boolean duplicate = operations.isDuplicateIndexName(failure);
+        if (!duplicate && state != null && (state.startsWith("23") || state.startsWith("28") || state.startsWith("08")
+                || "42501".equals(state)))
+            return false;
+        try {
+            operations.validateIndexName(connection, table, index);
+            TableSnapshot snapshot = operations.readTable(connection, table);
+            IndexMeta actual = new SchemaDiffer(operations).findIndex(snapshot, index);
+            if (actual == null) {
+                if (duplicate)
+                    throw new SQLException("Duplicate index name could not be verified: schema=" + snapshot.schema()
+                            + ", table=" + table.tableName() + ", index=" + index.name());
+                return false;
+            }
+            requireMatchingIndex(table, snapshot, actual, index);
+        } catch (SQLException conflict) {
+            conflict.addSuppressed(failure);
+            throw conflict;
+        }
+        warnIndexPresent(report, table, index, Stage.EXECUTE);
+        return true;
+    }
+
+    /**
+     * Keeps an open transactional DDL session usable for a metadata reread after a failed index creation.
+     *
+     * @param connection active schema connection
+     * @param diff       the index creation to execute
+     * @throws SQLException if the DDL or savepoint handling fails
+     */
+    private void executeIndexDifference(Connection connection, SchemaDiff diff) throws SQLException {
+        Savepoint savepoint = null;
+        if (!connection.getAutoCommit()) {
+            var metadata = connection.getMetaData();
+            if (metadata.supportsDataDefinitionAndDataManipulationTransactions() && metadata.supportsSavepoints())
+                savepoint = connection.setSavepoint();
+        }
+        try {
+            executeDifference(connection, diff);
+        } catch (SQLException failure) {
+            if (savepoint != null) {
+                try {
+                    connection.rollback(savepoint);
+                    connection.releaseSavepoint(savepoint);
+                } catch (SQLException recoveryFailure) {
+                    failure.addSuppressed(recoveryFailure);
+                }
+            }
+            throw failure;
+        }
+        if (savepoint != null)
+            connection.releaseSavepoint(savepoint);
     }
 
     /**

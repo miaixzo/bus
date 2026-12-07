@@ -19,7 +19,10 @@
 */
 package org.miaixz.bus.mapper.dialect;
 
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.EnumSet;
+import java.util.List;
 
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.mapper.Charter.Behavior;
@@ -27,6 +30,7 @@ import org.miaixz.bus.mapper.feature.paging.Pageable;
 import org.miaixz.bus.mapper.feature.schema.ColumnSnapshot;
 import org.miaixz.bus.mapper.feature.schema.SqlTypeDescriptor;
 import org.miaixz.bus.mapper.parsing.ColumnMeta;
+import org.miaixz.bus.mapper.parsing.IndexMeta;
 import org.miaixz.bus.mapper.parsing.TableMeta;
 
 /**
@@ -40,6 +44,23 @@ import org.miaixz.bus.mapper.parsing.TableMeta;
  * @author Kimi Liu
  */
 public class H2 extends AbstractDialect {
+
+    /**
+     * Looks up the owner of an H2 index in its schema.
+     */
+    private static final String INDEX_OWNER = """
+            SELECT TABLE_SCHEMA, TABLE_NAME
+              FROM INFORMATION_SCHEMA.INDEXES
+             WHERE INDEX_SCHEMA = ? AND INDEX_NAME = ?
+            """;
+
+    /**
+     * Identifies hash indexes, which are incompatible with Bus's ordered index definition.
+     */
+    private static final String HASH_INDEXES = """
+            SELECT INDEX_NAME FROM INFORMATION_SCHEMA.INDEXES
+             WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND INDEX_TYPE_NAME LIKE '%HASH%'
+            """;
 
     /**
      * Creates the H2 dialect.
@@ -66,6 +87,52 @@ public class H2 extends AbstractDialect {
     @Override
     public EnumSet<Behavior> types() {
         return schemaTypes(getUpsertType());
+    }
+
+    /**
+     * Reads H2 index metadata and marks hash indexes as incomplete on H2 2 and later.
+     *
+     * @param connection active database connection
+     * @param table      physical table to inspect
+     * @return table indexes with recognized hash definitions marked incomplete
+     * @throws SQLException when index metadata cannot be read
+     */
+    @Override
+    public List<IndexMeta> readIndexes(Connection connection, TableMeta table) throws SQLException {
+        List<IndexMeta> indexes = super.readIndexes(connection, table);
+        var metadata = connection.getMetaData();
+        if (indexes.isEmpty() || metadata.getDatabaseMajorVersion() < 2)
+            return indexes;
+        MetadataTarget target = metadataTarget(metadata, table);
+        try (var query = connection.prepareStatement(HASH_INDEXES)) {
+            query.setString(1, target.schema());
+            query.setString(2, target.table());
+            try (var rows = query.executeQuery()) {
+                while (rows.next()) {
+                    String name = rows.getString(1);
+                    indexes.stream().filter(index -> name.equals(index.name()))
+                            .forEach(index -> index.columns().clear());
+                }
+            }
+        }
+        return indexes;
+    }
+
+    /**
+     * Checks H2's schema-wide index namespace before DDL.
+     *
+     * @param connection active H2 connection
+     * @param table      index target
+     * @param index      expected index
+     * @throws SQLException when another table owns the name
+     */
+    @Override
+    public void validateIndexName(Connection connection, TableMeta table, IndexMeta index) throws SQLException {
+        if (connection.getMetaData().getDatabaseMajorVersion() < 2) {
+            super.validateIndexName(connection, table, index);
+            return;
+        }
+        validateIndexOwner(connection, table, index, INDEX_OWNER, true);
     }
 
     /**

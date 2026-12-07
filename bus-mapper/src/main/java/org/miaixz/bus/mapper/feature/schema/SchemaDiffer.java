@@ -524,14 +524,21 @@ public class SchemaDiffer {
     private void diffIndexes(TableMeta table, TableSnapshot snapshot, List<SchemaDiff> diffs) {
         List<IndexMeta> expected = expectedIndexes(table);
         Set<String> expectedNames = new HashSet<>();
-        for (IndexMeta index : expected) {
+        Set<String> legacyNames = new HashSet<>();
+        for (IndexMeta index : expected)
             expectedNames.add(snapshot.key(index.name()));
-            IndexMeta actual = snapshot.indexes().stream()
-                    .filter(item -> operations.sameIdentifier(snapshot, item.name(), index.name())).findFirst()
-                    .orElse(null);
+        for (IndexMeta index : expected) {
+            IndexMeta actual = findIndex(snapshot, index);
             if (actual != null && snapshot.incompleteIndexes().contains(snapshot.actualKey(actual.name())))
                 continue;
             if (actual == null) {
+                IndexMeta legacy = legacyIndex(snapshot, index, expectedNames);
+                if (legacy != null) {
+                    legacyNames.add(snapshot.actualKey(legacy.name()));
+                    unknowns.add(
+                            "Equivalent index requires an explicit rename: " + legacy.name() + " -> " + index.name());
+                    continue;
+                }
                 diffs.add(
                         SchemaDiff.of(
                                 index.unique() ? Behavior.CREATE_UNIQUE : Behavior.CREATE_INDEX,
@@ -539,26 +546,16 @@ public class SchemaDiffer {
                                 table,
                                 "Index does not exist: " + index.name()).index(index));
             } else if (!snapshot.matchesIndex(actual, index)) {
-                diffs.add(
-                        SchemaDiff.of(
-                                actual.unique() ? Behavior.DROP_UNIQUE : Behavior.DROP_INDEX,
-                                Risk.DANGEROUS,
-                                table,
-                                "Index differs: " + actual.name()).index(actual));
-                diffs.add(
-                        SchemaDiff.of(
-                                index.unique() ? Behavior.CREATE_UNIQUE : Behavior.CREATE_INDEX,
-                                Risk.DANGEROUS,
-                                table,
-                                "Index differs: " + index.name()).index(index));
+                unknowns.add("Different index definition requires an explicit migration: " + actual.name());
             }
         }
         for (IndexMeta actual : snapshot.indexes()) {
-            if (snapshot.incompleteIndexes().contains(snapshot.actualKey(actual.name()))
+            String name = snapshot.actualKey(actual.name());
+            if (snapshot.incompleteIndexes().contains(name) || legacyNames.contains(name)
                     || primaryKeyIndex(table, actual)) {
                 continue;
             }
-            if (actual.predicate() == null && !expectedNames.contains(snapshot.actualKey(actual.name()))) {
+            if (actual.predicate() == null && !expectedNames.contains(name)) {
                 diffs.add(
                         SchemaDiff.of(
                                 actual.unique() ? Behavior.DROP_UNIQUE : Behavior.DROP_INDEX,
@@ -567,6 +564,39 @@ public class SchemaDiffer {
                                 "Database index is not mapped: " + actual.name()).index(actual));
             }
         }
+    }
+
+    /**
+     * Finds an index by name using the active dialect's identifier comparison.
+     *
+     * @param snapshot the table snapshot
+     * @param expected the mapped index
+     * @return the index using the mapped name, or null when the name is absent
+     */
+    IndexMeta findIndex(TableSnapshot snapshot, IndexMeta expected) {
+        return snapshot.indexes().stream()
+                .filter(actual -> operations.sameIdentifier(snapshot, actual.name(), expected.name())).findFirst()
+                .orElse(null);
+    }
+
+    /**
+     * Finds a complete, equivalent index owned by the target table under an undeclared name.
+     *
+     * @param snapshot      the table snapshot
+     * @param expected      the missing index
+     * @param expectedNames physical names already declared on the target table
+     * @return the equivalent index, or null when no explicit rename candidate exists
+     */
+    static IndexMeta legacyIndex(TableSnapshot snapshot, IndexMeta expected, Set<String> expectedNames) {
+        String primary = snapshot.primaryKey() == null ? null : snapshot.actualKey(snapshot.primaryKey().name());
+        for (IndexMeta actual : snapshot.indexes()) {
+            String name = snapshot.actualKey(actual.name());
+            if (!name.equals(primary) && !expectedNames.contains(name) && !snapshot.incompleteIndexes().contains(name)
+                    && snapshot.matchesIndexDefinition(actual, expected)) {
+                return actual;
+            }
+        }
+        return null;
     }
 
     /**

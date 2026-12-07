@@ -19,13 +19,20 @@
 */
 package org.miaixz.bus.mapper.dialect;
 
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
 
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.mapper.Charter.Behavior;
 import org.miaixz.bus.mapper.feature.paging.Pageable;
 import org.miaixz.bus.mapper.feature.schema.SqlTypeDescriptor;
 import org.miaixz.bus.mapper.parsing.ColumnMeta;
+import org.miaixz.bus.mapper.parsing.IndexMeta;
 import org.miaixz.bus.mapper.parsing.TableMeta;
 
 /**
@@ -39,6 +46,29 @@ import org.miaixz.bus.mapper.parsing.TableMeta;
  * @author Kimi Liu
  */
 public class Oracle extends AbstractDialect {
+
+    /**
+     * Resolves the owner of an unqualified Oracle index name.
+     */
+    private static final String CURRENT_INDEX_SCHEMA = "SELECT SYS_CONTEXT('USERENV','CURRENT_SCHEMA') FROM DUAL";
+
+    /**
+     * Looks up a schema-scoped Oracle index, even when its table is owned by another schema.
+     */
+    private static final String INDEX_OWNER = """
+            SELECT TABLE_OWNER, TABLE_NAME FROM ALL_INDEXES WHERE OWNER = ? AND INDEX_NAME = ?
+            """;
+
+    /**
+     * Reads ordered Oracle index columns together with the native index type and validity.
+     */
+    private static final String INDEX_STATE = """
+            SELECT i.INDEX_NAME, i.UNIQUENESS, i.STATUS, i.INDEX_TYPE, c.COLUMN_NAME, c.DESCEND
+              FROM ALL_INDEXES i LEFT JOIN ALL_IND_COLUMNS c
+                ON c.INDEX_OWNER = i.OWNER AND c.INDEX_NAME = i.INDEX_NAME
+             WHERE i.OWNER = ? AND i.TABLE_OWNER = ? AND i.TABLE_NAME = ?
+             ORDER BY i.INDEX_NAME, c.COLUMN_POSITION
+            """;
 
     /**
      * Creates the Oracle dialect.
@@ -65,6 +95,84 @@ public class Oracle extends AbstractDialect {
     @Override
     public EnumSet<Behavior> types() {
         return schemaTypes(getUpsertType());
+    }
+
+    /**
+     * Uses the session's current schema, which owns an unqualified CREATE INDEX name.
+     *
+     * @param connection active Oracle connection
+     * @param target     the indexed table, which may be in a different schema
+     * @return the current index schema
+     * @throws SQLException when the current schema cannot be established
+     */
+    @Override
+    protected String indexSchema(Connection connection, MetadataTarget target) throws SQLException {
+        try (var query = connection.createStatement(); var rows = query.executeQuery(CURRENT_INDEX_SCHEMA)) {
+            if (rows.next() && rows.getString(1) != null)
+                return rows.getString(1);
+        }
+        throw new SQLException("Oracle current schema is unavailable for index initialization");
+    }
+
+    /**
+     * Reads Oracle index definitions in the scope that an unqualified CREATE INDEX uses.
+     *
+     * @param connection active Oracle connection
+     * @param table      physical table
+     * @return indexes with unsupported or unusable definitions marked incomplete
+     * @throws SQLException when the Oracle catalogue cannot be read
+     */
+    @Override
+    public List<IndexMeta> readIndexes(Connection connection, TableMeta table) throws SQLException {
+        MetadataTarget target = metadataTarget(connection.getMetaData(), table);
+        var indexes = new LinkedHashMap<String, IndexMeta>();
+        var incomplete = new HashSet<String>();
+        try (var query = connection.prepareStatement(INDEX_STATE)) {
+            query.setString(1, indexSchema(connection, target));
+            query.setString(2, target.schema());
+            query.setString(3, target.table());
+            try (var rows = query.executeQuery()) {
+                while (rows.next()) {
+                    String name = rows.getString(1);
+                    boolean unique = "UNIQUE".equals(rows.getString(2));
+                    var index = indexes.computeIfAbsent(name, key -> new IndexMeta().name(key).unique(unique));
+                    String column = rows.getString(5);
+                    if (!"VALID".equals(rows.getString(3)) || !"NORMAL".equals(rows.getString(4)) || column == null
+                            || !"ASC".equals(rows.getString(6))) {
+                        incomplete.add(name);
+                    } else {
+                        index.columns().add(column);
+                    }
+                }
+            }
+        }
+        for (String name : incomplete)
+            indexes.get(name).columns().clear();
+        return new ArrayList<>(indexes.values());
+    }
+
+    /**
+     * Checks Oracle's index owner namespace before applying index DDL.
+     *
+     * @param connection active Oracle connection
+     * @param table      index target
+     * @param index      mapped index name
+     * @throws SQLException when another table already uses the name
+     */
+    @Override
+    public void validateIndexName(Connection connection, TableMeta table, IndexMeta index) throws SQLException {
+        validateIndexOwner(connection, table, index, INDEX_OWNER, true);
+    }
+
+    /**
+     * Recognizes Oracle's duplicate database-object diagnostic.
+     *
+     * @param failure index creation error
+     * @return whether the index name may already be in use
+     */
+    @Override
+    public boolean isDuplicateIndexName(SQLException failure) {
+        return failure.getErrorCode() == 955 || super.isDuplicateIndexName(failure);
     }
 
     /**

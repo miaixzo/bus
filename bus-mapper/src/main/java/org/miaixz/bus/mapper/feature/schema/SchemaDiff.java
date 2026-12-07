@@ -111,19 +111,19 @@ public class SchemaDiff {
     private List<String> cutover = List.of();
 
     /**
+     * Constructs a new SchemaDiff instance.
+     */
+    public SchemaDiff() {
+        // No initialization required.
+    }
+
+    /**
      * Lists all structural statements prepared for this difference.
      *
      * @return structural SQL in execution order
      */
     public List<String> statements() {
         return Stream.concat(preparation.stream(), cutover.stream()).toList();
-    }
-
-    /**
-     * Constructs a new SchemaDiff instance.
-     */
-    public SchemaDiff() {
-        // No initialization required.
     }
 
     /**

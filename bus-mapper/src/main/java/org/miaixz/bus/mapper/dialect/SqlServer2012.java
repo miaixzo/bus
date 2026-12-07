@@ -75,26 +75,22 @@ public class SqlServer2012 extends AbstractDialect {
     }
 
     /**
-     * Looks up the SQL Server default constraint attached to the selected physical column.
-     *
-     * @param connection active connection in the target catalog
-     * @param table      mapped physical table
-     * @param column     actual column name
-     * @return SQL to remove the exact default constraint, or null when none is attached
-     * @throws SQLException when the system catalogue cannot be read
-     */
-    @Override
-    public String dropColumnDefault(Connection connection, TableMeta table, String column) throws SQLException {
-        return SqlServer.sqlServerDropColumnDefault(connection, table, column);
-    }
-
-    /**
      * Reports native support for filtered indexes in SQL Server 2012.
      *
      * @return true when the dialect can generate and inspect integer equality filters
      */
     @Override
     public boolean supportsPartialIndexes() {
+        return true;
+    }
+
+    /**
+     * Reports the SQL Server 2012 table-local naming scope.
+     *
+     * @return true for SQL Server 2012
+     */
+    @Override
+    protected boolean tableLocalIndexNames() {
         return true;
     }
 
@@ -108,7 +104,45 @@ public class SqlServer2012 extends AbstractDialect {
      */
     @Override
     public List<IndexMeta> readIndexes(Connection connection, TableMeta table) throws SQLException {
-        return SqlServer.filteredIndexes(connection, table, super.readIndexes(connection, table));
+        return SqlServer.catalogIndexes(connection, table);
+    }
+
+    /**
+     * Checks whether standalone statistics already occupy the index name.
+     *
+     * @param connection active SQL Server connection
+     * @param table      index target
+     * @param index      expected name
+     * @throws SQLException when the name is occupied by statistics
+     */
+    @Override
+    public void validateIndexName(Connection connection, TableMeta table, IndexMeta index) throws SQLException {
+        SqlServer.validateIndexStatistics(connection, table, index);
+    }
+
+    /**
+     * Recognizes a duplicate SQL Server index or statistics name.
+     *
+     * @param failure index creation failure
+     * @return whether the name could have been concurrently occupied
+     */
+    @Override
+    public boolean isDuplicateIndexName(SQLException failure) {
+        return failure.getErrorCode() == 1913 || super.isDuplicateIndexName(failure);
+    }
+
+    /**
+     * Looks up the SQL Server default constraint attached to the selected physical column.
+     *
+     * @param connection active connection in the target catalog
+     * @param table      mapped physical table
+     * @param column     actual column name
+     * @return SQL to remove the exact default constraint, or null when none is attached
+     * @throws SQLException when the system catalogue cannot be read
+     */
+    @Override
+    public String dropColumnDefault(Connection connection, TableMeta table, String column) throws SQLException {
+        return SqlServer.sqlServerDropColumnDefault(connection, table, column);
     }
 
     /**

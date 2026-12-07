@@ -19,6 +19,8 @@
 */
 package org.miaixz.bus.mapper.dialect;
 
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.EnumSet;
 
 import org.miaixz.bus.core.lang.Symbol;
@@ -28,6 +30,7 @@ import org.miaixz.bus.mapper.Charter.Modify;
 import org.miaixz.bus.mapper.feature.paging.Pageable;
 import org.miaixz.bus.mapper.feature.schema.SqlTypeDescriptor;
 import org.miaixz.bus.mapper.parsing.ColumnMeta;
+import org.miaixz.bus.mapper.parsing.IndexMeta;
 import org.miaixz.bus.mapper.parsing.TableMeta;
 
 /**
@@ -41,6 +44,28 @@ import org.miaixz.bus.mapper.parsing.TableMeta;
  * @author Kimi Liu
  */
 public class Informix extends AbstractDialect {
+
+    /**
+     * Reads whether the connected database uses ANSI owner-qualified names.
+     */
+    private static final String INDEX_SCHEMA = """
+            SELECT is_ansi, USER FROM sysmaster:sysdatabases WHERE name = DBINFO('dbname')
+            """;
+
+    /**
+     * Reads an index owner in an ANSI database.
+     */
+    private static final String ANSI_INDEX_OWNER = """
+            SELECT t.owner, t.tabname FROM sysindexes i JOIN systables t ON t.tabid = i.tabid
+            WHERE i.owner = ? AND i.idxname = ?
+            """;
+
+    /**
+     * Reads an index owner in a database with unqualified index names.
+     */
+    private static final String INDEX_OWNER = """
+            SELECT t.owner, t.tabname FROM sysindexes i JOIN systables t ON t.tabid = i.tabid WHERE i.idxname = ?
+            """;
 
     /**
      * Creates the Informix dialect.
@@ -82,6 +107,49 @@ public class Informix extends AbstractDialect {
     @Override
     public EnumSet<Behavior> types() {
         return schemaTypes(getUpsertType());
+    }
+
+    /**
+     * Determines whether the Informix database uses owner-scoped or database-wide index names.
+     *
+     * @param connection active database connection
+     * @param target     physical coordinates of the indexed table
+     * @return the session owner in ANSI mode, or {@code null} for database-wide names
+     * @throws SQLException when the database naming mode cannot be read
+     */
+    @Override
+    protected String indexSchema(Connection connection, MetadataTarget target) throws SQLException {
+        try (var query = connection.createStatement(); var rows = query.executeQuery(INDEX_SCHEMA)) {
+            if (rows.next())
+                return rows.getInt(1) == 0 ? null : rows.getString(2).stripTrailing();
+        }
+        throw new SQLException("Informix database owner scope is unavailable for index initialization");
+    }
+
+    /**
+     * Checks Informix index ownership within the ANSI owner scope or the database-wide namespace.
+     *
+     * @param connection active database connection
+     * @param table      target of the proposed index
+     * @param index      proposed index definition
+     * @throws SQLException when another table owns the name or the catalogue cannot be read
+     */
+    @Override
+    public void validateIndexName(Connection connection, TableMeta table, IndexMeta index) throws SQLException {
+        MetadataTarget target = metadataTarget(connection.getMetaData(), table);
+        boolean ansi = indexSchema(connection, target) != null;
+        validateIndexOwner(connection, table, index, ansi ? ANSI_INDEX_OWNER : INDEX_OWNER, ansi);
+    }
+
+    /**
+     * Recognizes Informix duplicate-index diagnostics for index creation.
+     *
+     * @param failure error reported by the index creation statement
+     * @return whether the error indicates an existing index name
+     */
+    @Override
+    public boolean isDuplicateIndexName(SQLException failure) {
+        return failure.getErrorCode() == -316 || super.isDuplicateIndexName(failure);
     }
 
     /**

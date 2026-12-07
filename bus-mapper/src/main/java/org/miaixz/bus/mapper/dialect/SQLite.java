@@ -23,6 +23,7 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -34,6 +35,7 @@ import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.mapper.Charter.Behavior;
 import org.miaixz.bus.mapper.Charter.Modify;
+import org.miaixz.bus.mapper.feature.identifier.IdentifierValidator;
 import org.miaixz.bus.mapper.feature.paging.Pageable;
 import org.miaixz.bus.mapper.feature.schema.ColumnSnapshot;
 import org.miaixz.bus.mapper.feature.schema.SchemaDiff;
@@ -55,6 +57,11 @@ import org.miaixz.bus.mapper.parsing.TableMeta;
 public class SQLite extends AbstractDialect {
 
     /**
+     * SQLite reports duplicate index names as a general SQL error with a specific diagnostic.
+     */
+    private static final Pattern DUPLICATE_INDEX = Pattern.compile("(?is)\\bindex\\s+.+\\s+already exists\\b");
+
+    /**
      * Reads a main-database SQLite table definition without matching a temporary table.
      */
     private static final String TABLE_DEFINITION_QUERY = "SELECT sql FROM main.sqlite_schema WHERE type='table' AND name=? COLLATE NOCASE";
@@ -68,12 +75,14 @@ public class SQLite extends AbstractDialect {
             """;
 
     /**
-     * Reads whether a SQLite index has a partial filter from the real table catalogue.
+     * Reads only SQLite index key columns, in key order, from the selected database.
      */
-    private static final String PARTIAL_INDEXES_QUERY = """
-            SELECT s.name, s.sql FROM main.sqlite_schema s
-            JOIN pragma_index_list(?,'main') i ON i.name=s.name
-            WHERE s.type='index' AND i.partial=1
+    private static final String INDEX_CATALOG_QUERY = """
+            SELECT i.name, i."unique", i.partial, s.sql, x.name, x."desc", x.coll, x.cid
+              FROM pragma_index_list(?, ?) i
+              LEFT JOIN pragma_index_xinfo(i.name, ?) x ON x."key" = 1
+              LEFT JOIN %s.sqlite_schema s ON s.type='index' AND s.name=i.name COLLATE NOCASE
+             ORDER BY i.seq, x.seqno
             """;
 
     /**
@@ -153,6 +162,35 @@ public class SQLite extends AbstractDialect {
     private static final String RENAME_TO = "RENAME TO";
 
     /**
+     * Extracts the predicate after the enclosing key list of a SQLite partial index.
+     */
+    private static final Pattern PARTIAL_FILTER = Pattern.compile("(?is)\\)\\s+WHERE\\s+(.*)$");
+
+    /**
+     * Matches an ordinary table definition followed by its parenthesized column and constraint body.
+     */
+    private static final Pattern TABLE_START = Pattern.compile(
+            "(?is)^CREATE\\s+TABLE\\s+(?:\"(?:[^\"]|\"\")*\"|`(?:[^`]|``)*`|\\[[^]]+]|[a-z_][a-z_0-9]*)\\s*\\(");
+
+    /**
+     * Locates the column identifier in table definition fragments.
+     */
+    private static final Pattern COLUMN_START = Pattern
+            .compile("(?s)^(\"(?:[^\"]|\"\")*\"|`(?:[^`]|``)*`|\\[[^]]+]|[a-zA-Z_][a-zA-Z_0-9]*)\\s");
+
+    /**
+     * Locates a default modifier after lexical masking has removed nested expressions and quoted strings.
+     */
+    private static final Pattern DEFAULT_KEYWORD = Pattern.compile("(?i)(?<![a-z_0-9])DEFAULT(?![a-z_0-9])");
+
+    /**
+     * Reads a single unparenthesized SQLite constant default.
+     */
+    private static final Pattern DEFAULT_CONSTANT = Pattern.compile(
+            "(?i)^(?:NULL|TRUE|FALSE|CURRENT_TIME|CURRENT_DATE|CURRENT_TIMESTAMP|[+-]?\\s*"
+                    + "(?:0x[0-9a-f]+|(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:e[+-]?[0-9]+)?))(?=\\s|$)");
+
+    /**
      * Creates the SQLite dialect.
      */
     public SQLite() {
@@ -195,6 +233,130 @@ public class SQLite extends AbstractDialect {
     }
 
     /**
+     * Reports support for native SQLite filtered indexes.
+     *
+     * @return true because SQLite generates and reads mapped partial indexes
+     */
+    @Override
+    public boolean supportsPartialIndexes() {
+        return true;
+    }
+
+    /**
+     * Tests whether tables and indexes compete for names in one attached database.
+     *
+     * @return true because tables, views, and indexes share SQLite's relation namespace
+     */
+    @Override
+    public boolean indexNamesShareTableNamespace() {
+        return true;
+    }
+
+    /**
+     * Resolves a name in the selected SQLite database using the same ASCII case folding as its catalogue.
+     *
+     * @param connection active SQLite connection
+     * @param table      index target
+     * @param index      mapped index
+     * @return the scoped physical index name
+     * @throws SQLException when JDBC metadata cannot be read
+     */
+    @Override
+    public IndexName indexName(Connection connection, TableMeta table, IndexMeta index) throws SQLException {
+        return new IndexName(null, sqliteName(database(connection, table)), null, sqliteName(unquote(index.name())));
+    }
+
+    /**
+     * Reads complete, ascending SQLite index keys and resolves supported native partial filters.
+     *
+     * @param connection active SQLite connection
+     * @param table      physical table whose indexes are inspected
+     * @return indexes with recognized equality predicates or incomplete metadata for unknown predicates
+     * @throws SQLException when SQLite index metadata cannot be read
+     */
+    @Override
+    public List<IndexMeta> readIndexes(Connection connection, TableMeta table) throws SQLException {
+        var rules = IdentifierValidator.metadataRules(connection.getMetaData());
+        String name = unquote(rules.parts(table.table()).getLast());
+        String database = database(connection, table);
+        var indexes = new LinkedHashMap<String, IndexMeta>();
+        var incomplete = new HashSet<String>();
+        String statement = INDEX_CATALOG_QUERY.formatted(quotePhysicalIdentifier(database, schemaQuote()));
+        try (var sql = connection.prepareStatement(statement)) {
+            sql.setString(1, name);
+            sql.setString(2, database);
+            sql.setString(3, database);
+            try (var rows = sql.executeQuery()) {
+                while (rows.next()) {
+                    String indexName = rows.getString(1);
+                    IndexMeta index = indexes.get(indexName);
+                    boolean partial = rows.getBoolean(3);
+                    if (index == null) {
+                        String definition = rows.getString(4);
+                        var filter = PARTIAL_FILTER.matcher(definition == null ? Normal.EMPTY : definition);
+                        String predicate = partial && filter.find() ? IndexMeta.integerEquality(filter.group(1)) : null;
+                        index = new IndexMeta().name(indexName).unique(rows.getBoolean(2)).predicate(predicate);
+                        indexes.put(indexName, index);
+                    }
+                    String column = rows.getString(5);
+                    if (partial && index.predicate() == null || column == null || rows.getBoolean(6)
+                            || !"BINARY".equalsIgnoreCase(rows.getString(7)) || rows.getInt(8) < 0) {
+                        incomplete.add(indexName);
+                    } else {
+                        index.columns().add(column);
+                    }
+                }
+            }
+        }
+        for (String index : incomplete)
+            indexes.get(index).columns().clear();
+        return new ArrayList<>(indexes.values());
+    }
+
+    /**
+     * Checks both index ownership and other objects occupying the SQLite relation name.
+     *
+     * @param connection active SQLite connection
+     * @param table      index target
+     * @param index      expected index name
+     * @throws SQLException when the name is already in use by another object
+     */
+    @Override
+    public void validateIndexName(Connection connection, TableMeta table, IndexMeta index) throws SQLException {
+        var rules = IdentifierValidator.metadataRules(connection.getMetaData());
+        String owner = unquote(rules.parts(table.table()).getLast());
+        IndexName name = indexName(connection, table, index);
+        String sql = "SELECT type, tbl_name FROM " + quotePhysicalIdentifier(name.schema(), schemaQuote())
+                + ".sqlite_schema WHERE name = ? COLLATE NOCASE AND type IN ('table','view','index')";
+        try (var query = connection.prepareStatement(sql)) {
+            query.setString(1, name.name());
+            try (var rows = query.executeQuery()) {
+                while (rows.next()) {
+                    String type = rows.getString(1);
+                    String actual = rows.getString(2);
+                    if (!"index".equals(type) || !sqliteName(owner).equals(sqliteName(actual))) {
+                        throw new SQLException(
+                                "SQLite index name conflict: database=" + name.schema() + ", index=" + index.name()
+                                        + ", target=" + table.tableName() + ", occupied by " + type + " " + actual);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Recognizes the SQLite driver's duplicate-index diagnostic.
+     *
+     * @param failure index creation failure
+     * @return whether the failure is a duplicate index name
+     */
+    @Override
+    public boolean isDuplicateIndexName(SQLException failure) {
+        return failure.getErrorCode() == 1 && failure.getMessage() != null
+                && DUPLICATE_INDEX.matcher(failure.getMessage()).find() || super.isDuplicateIndexName(failure);
+    }
+
+    /**
      * Indicates that a new table's primary key is emitted inside CREATE TABLE, because SQLite cannot add it to an
      * existing table with the generic ALTER TABLE operation.
      *
@@ -219,59 +381,6 @@ public class SQLite extends AbstractDialect {
             return base;
         return base.substring(0, base.length() - 1) + ", PRIMARY KEY (" + columnList(table.primaryKey().columns())
                 + "))";
-    }
-
-    /**
-     * Extracts the predicate after the enclosing key list of a SQLite partial index.
-     */
-    private static final Pattern PARTIAL_FILTER = Pattern.compile("(?is)\\)\\s+WHERE\\s+(.*)$");
-
-    /**
-     * Reports support for native SQLite filtered indexes.
-     *
-     * @return true because SQLite generates and reads mapped partial indexes
-     */
-    @Override
-    public boolean supportsPartialIndexes() {
-        return true;
-    }
-
-    /**
-     * Reads ordinary indexes and resolves SQLite's native partial filter expressions.
-     *
-     * @param connection active SQLite connection
-     * @param table      physical table whose indexes are inspected
-     * @return indexes with recognized equality predicates or incomplete metadata for unknown predicates
-     * @throws SQLException when SQLite index metadata cannot be read
-     */
-    @Override
-    public List<IndexMeta> readIndexes(Connection connection, TableMeta table) throws SQLException {
-        List<IndexMeta> indexes = super.readIndexes(connection, table);
-        String name = unquote(table.table());
-        if (name.indexOf(Symbol.C_DOT) >= 0
-                || table.schema() != null && !MAIN_SCHEMA.equalsIgnoreCase(unquote(table.schema()))) {
-            return indexes;
-        }
-        try (var sql = connection.prepareStatement(PARTIAL_INDEXES_QUERY)) {
-            sql.setString(1, name);
-            try (var rows = sql.executeQuery()) {
-                while (rows.next()) {
-                    String indexName = rows.getString(1);
-                    String definition = rows.getString(2);
-                    var filter = PARTIAL_FILTER.matcher(definition == null ? Normal.EMPTY : definition);
-                    String predicate = filter.find() ? IndexMeta.integerEquality(filter.group(1)) : null;
-                    for (IndexMeta index : indexes) {
-                        if (index.name().equals(indexName)) {
-                            index.predicate(predicate);
-                            if (predicate == null) {
-                                index.columns().clear();
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        return indexes;
     }
 
     /**
@@ -363,28 +472,33 @@ public class SQLite extends AbstractDialect {
     }
 
     /**
-     * Matches an ordinary table definition followed by its parenthesized column and constraint body.
+     * Resolves the declared attached database, defaulting to the main database.
+     *
+     * @param connection active SQLite connection
+     * @param table      index target
+     * @return attached database name
+     * @throws SQLException when JDBC naming metadata cannot be read
      */
-    private static final Pattern TABLE_START = Pattern.compile(
-            "(?is)^CREATE\\s+TABLE\\s+(?:\"(?:[^\"]|\"\")*\"|`(?:[^`]|``)*`|\\[[^]]+]|[a-z_][a-z_0-9]*)\\s*\\(");
+    private String database(Connection connection, TableMeta table) throws SQLException {
+        var rules = IdentifierValidator.metadataRules(connection.getMetaData());
+        var parts = rules.parts(table.table());
+        return unquote(parts.size() == 2 ? parts.getFirst() : table.schema() == null ? MAIN_SCHEMA : table.schema());
+    }
 
     /**
-     * Locates the column identifier in table definition fragments.
+     * Folds only ASCII letters, matching SQLite's identifier comparison.
+     *
+     * @param name physical identifier
+     * @return case-normalized identifier
      */
-    private static final Pattern COLUMN_START = Pattern
-            .compile("(?s)^(\"(?:[^\"]|\"\")*\"|`(?:[^`]|``)*`|\\[[^]]+]|[a-zA-Z_][a-zA-Z_0-9]*)\\s");
-
-    /**
-     * Locates a default modifier after lexical masking has removed nested expressions and quoted strings.
-     */
-    private static final Pattern DEFAULT_KEYWORD = Pattern.compile("(?i)(?<![a-z_0-9])DEFAULT(?![a-z_0-9])");
-
-    /**
-     * Reads a single unparenthesized SQLite constant default.
-     */
-    private static final Pattern DEFAULT_CONSTANT = Pattern.compile(
-            "(?i)^(?:NULL|TRUE|FALSE|CURRENT_TIME|CURRENT_DATE|CURRENT_TIMESTAMP|[+-]?\\s*"
-                    + "(?:0x[0-9a-f]+|(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:e[+-]?[0-9]+)?))(?=\\s|$)");
+    private String sqliteName(String name) {
+        StringBuilder folded = new StringBuilder(name.length());
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            folded.append(c >= 'A' && c <= 'Z' ? (char) (c + 'a' - 'A') : c);
+        }
+        return folded.toString();
+    }
 
     /**
      * Defines the approved ordinary table forms and dependencies before data can be changed.

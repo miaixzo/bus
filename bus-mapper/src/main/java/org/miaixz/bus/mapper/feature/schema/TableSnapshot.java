@@ -315,7 +315,18 @@ public class TableSnapshot {
      */
     public boolean matchesIndex(IndexMeta actual, IndexMeta expected) {
         return actual != null && expected != null && matches(actual.name(), expected.name())
-                && actual.unique() == expected.unique() && Objects.equals(actual.predicate(), expected.predicate())
+                && matchesIndexDefinition(actual, expected);
+    }
+
+    /**
+     * Compares the represented index definition independently of its name for detecting an explicit rename.
+     *
+     * @param actual   the observed index
+     * @param expected the mapped index
+     * @return whether unique enforcement, predicate, and ordered columns agree
+     */
+    public boolean matchesIndexDefinition(IndexMeta actual, IndexMeta expected) {
+        return actual.unique() == expected.unique() && Objects.equals(actual.predicate(), expected.predicate())
                 && matchesColumns(actual.columns(), expected.columns());
     }
 

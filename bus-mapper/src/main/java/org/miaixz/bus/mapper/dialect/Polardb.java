@@ -19,7 +19,10 @@
 */
 package org.miaixz.bus.mapper.dialect;
 
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.EnumSet;
+import java.util.List;
 
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.mapper.Charter.Behavior;
@@ -42,6 +45,16 @@ import org.miaixz.bus.mapper.parsing.TableMeta;
  * @author Kimi Liu
  */
 public class Polardb extends AbstractDialect {
+
+    /**
+     * Reuses the corresponding engine's index catalogue and name scope.
+     */
+    private static final MySql MYSQL_INDEXES = new MySql();
+
+    /**
+     * Reuses PostgreSQL's relation namespace and index validity checks.
+     */
+    private static final PostgreSql POSTGRESQL_INDEXES = new PostgreSql();
 
     /**
      * Internal engine family resolved from the JDBC URL.
@@ -114,6 +127,137 @@ public class Polardb extends AbstractDialect {
     @Override
     public EnumSet<Behavior> types() {
         return engine == Engine.UNKNOWN ? EnumSet.noneOf(Behavior.class) : schemaTypes(getUpsertType());
+    }
+
+    /**
+     * Checks whether the resolved PolarDB engine supports index predicates.
+     *
+     * @return whether the resolved engine supports native partial indexes
+     */
+    @Override
+    public boolean supportsPartialIndexes() {
+        return engine != Engine.UNKNOWN && indexes().supportsPartialIndexes();
+    }
+
+    /**
+     * Checks whether the resolved PolarDB engine can enforce conditional uniqueness.
+     *
+     * @return whether the engine supports a native filter or equivalent expression
+     */
+    @Override
+    public boolean supportsConditionalUniqueIndexes() {
+        return engine != Engine.UNKNOWN && indexes().supportsConditionalUniqueIndexes();
+    }
+
+    /**
+     * Checks whether table names can occupy index names on the resolved PolarDB engine.
+     *
+     * @return whether index and table names share the same namespace
+     */
+    @Override
+    public boolean indexNamesShareTableNamespace() {
+        return engine != Engine.UNKNOWN && indexes().indexNamesShareTableNamespace();
+    }
+
+    /**
+     * Resolves the physical index name and its uniqueness scope using the selected PolarDB engine.
+     *
+     * @param connection active database connection
+     * @param table      target of the proposed index
+     * @param index      proposed index definition
+     * @return physical index name and its table or schema scope
+     * @throws SQLException          when the identifier rules or active namespace cannot be read
+     * @throws IllegalStateException when the PolarDB engine has not been resolved
+     */
+    @Override
+    public IndexName indexName(Connection connection, TableMeta table, IndexMeta index) throws SQLException {
+        return indexes().indexName(connection, table, index);
+    }
+
+    /**
+     * Reads existing index definitions using the catalogue of the resolved PolarDB engine.
+     *
+     * @param connection active database connection
+     * @param table      physical table to inspect
+     * @return table indexes reported by the engine
+     * @throws SQLException          when index metadata cannot be read
+     * @throws IllegalStateException when the PolarDB engine has not been resolved
+     */
+    @Override
+    public List<IndexMeta> readIndexes(Connection connection, TableMeta table) throws SQLException {
+        return indexes().readIndexes(connection, table);
+    }
+
+    /**
+     * Checks index ownership using the catalogue and naming scope of the resolved PolarDB engine.
+     *
+     * @param connection active database connection
+     * @param table      target of the proposed index
+     * @param index      proposed index definition
+     * @throws SQLException          when the name is occupied or metadata cannot be read
+     * @throws IllegalStateException when the PolarDB engine has not been resolved
+     */
+    @Override
+    public void validateIndexName(Connection connection, TableMeta table, IndexMeta index) throws SQLException {
+        indexes().validateIndexName(connection, table, index);
+    }
+
+    /**
+     * Recognizes duplicate-name diagnostics from the resolved PolarDB engine.
+     *
+     * @param failure error reported by the index creation statement
+     * @return whether the resolved engine reports a duplicate index or relation name
+     */
+    @Override
+    public boolean isDuplicateIndexName(SQLException failure) {
+        return engine != Engine.UNKNOWN && indexes().isDuplicateIndexName(failure);
+    }
+
+    /**
+     * Builds nonunique index DDL using the syntax of the resolved PolarDB engine.
+     *
+     * @param table physical table to index
+     * @param index mapped index definition
+     * @return the index creation SQL
+     * @throws IllegalStateException         when the PolarDB engine has not been resolved
+     * @throws UnsupportedOperationException when a requested predicate is unsupported
+     * @throws IllegalArgumentException      when a supported predicate cannot be rendered
+     */
+    @Override
+    public String createIndex(TableMeta table, IndexMeta index) {
+        return indexes().createIndex(table, index);
+    }
+
+    /**
+     * Builds unique index DDL using the resolved PolarDB engine. A conditional index uses a native filter or an
+     * equivalent expression where supported.
+     *
+     * @param table physical table to index
+     * @param index mapped index definition
+     * @return the unique index creation SQL
+     * @throws IllegalStateException         when the PolarDB engine has not been resolved
+     * @throws UnsupportedOperationException when a requested predicate is unsupported
+     * @throws IllegalArgumentException      when a supported predicate cannot be rendered
+     */
+    @Override
+    public String createUnique(TableMeta table, IndexMeta index) {
+        return indexes().createUnique(table, index);
+    }
+
+    /**
+     * Builds the DDL used to drop an index from a table.
+     *
+     * @param table the mapper table metadata
+     * @param index the mapper index metadata
+     * @return the generated drop-index SQL
+     */
+    @Override
+    public String dropIndex(TableMeta table, IndexMeta index) {
+        return switch (engine) {
+            case MYSQL -> mysqlDropIndex(table, index);
+            case POSTGRESQL -> super.dropIndex(table, index);
+            case UNKNOWN -> throw unresolved();
+        };
     }
 
     /**
@@ -223,22 +367,6 @@ public class Polardb extends AbstractDialect {
     }
 
     /**
-     * Builds the DDL used to drop an index from a table.
-     *
-     * @param table the mapper table metadata
-     * @param index the mapper index metadata
-     * @return the generated drop-index SQL
-     */
-    @Override
-    public String dropIndex(TableMeta table, IndexMeta index) {
-        return switch (engine) {
-            case MYSQL -> mysqlDropIndex(table, index);
-            case POSTGRESQL -> super.dropIndex(table, index);
-            case UNKNOWN -> throw unresolved();
-        };
-    }
-
-    /**
      * Builds the dialect-specific DDL used to replace or modify a column definition.
      *
      * @param table  the mapper table metadata
@@ -267,6 +395,19 @@ public class Polardb extends AbstractDialect {
             throw new IllegalStateException("Polardb template instance must be resolved from a JDBC URL before use");
         }
         return buildPaginatedSql(originalSql, pageable);
+    }
+
+    /**
+     * Resolves the server implementation used by index DDL and metadata.
+     *
+     * @return the index-capable engine dialect
+     */
+    private Dialect indexes() {
+        return switch (engine) {
+            case MYSQL -> MYSQL_INDEXES;
+            case POSTGRESQL -> POSTGRESQL_INDEXES;
+            case UNKNOWN -> throw unresolved();
+        };
     }
 
     /**

@@ -104,6 +104,62 @@ public interface SchemaBehavior {
     }
 
     /**
+     * Rejects an index name occupied outside its target table on databases with shared object namespaces.
+     *
+     * @param connection the active schema connection
+     * @param table      the index target
+     * @param index      the expected index
+     * @throws SQLException when the name is occupied by another object or metadata cannot be read
+     */
+    default void validateIndexName(Connection connection, TableMeta table, IndexMeta index) throws SQLException {
+        // Table-local index names are checked in the table snapshot.
+    }
+
+    /**
+     * Resolves the physical namespace used to compare names in the same schema plan.
+     *
+     * @param connection active schema connection
+     * @param table      target table
+     * @param index      mapped index name
+     * @return physical index name and its uniqueness scope
+     * @throws SQLException when identifier metadata cannot be read
+     */
+    default IndexName indexName(Connection connection, TableMeta table, IndexMeta index) throws SQLException {
+        return new IndexName(table.catalog(), table.schema(), table.table(), index.name());
+    }
+
+    /**
+     * Indicates whether a table or view can occupy a name that would otherwise be available for an index.
+     *
+     * @return whether physical table and index names share the same namespace
+     */
+    default boolean indexNamesShareTableNamespace() {
+        return false;
+    }
+
+    /**
+     * Exact physical coordinates of an index name in an initialization plan.
+     *
+     * @param catalog the database catalog
+     * @param schema  the index schema
+     * @param table   the table component when the name is table-local, otherwise null
+     * @param name    the index name in that scope
+     */
+    record IndexName(String catalog, String schema, String table, String name) {
+
+    }
+
+    /**
+     * Identifies a DDL error that requires rereading the index after a possible concurrent creation.
+     *
+     * @param failure the creation error
+     * @return whether the driver reported a duplicate index or relation name
+     */
+    default boolean isDuplicateIndexName(SQLException failure) {
+        return "42S11".equals(failure.getSQLState());
+    }
+
+    /**
      * Reads primary key metadata for a table.
      *
      * @param connection the active database connection

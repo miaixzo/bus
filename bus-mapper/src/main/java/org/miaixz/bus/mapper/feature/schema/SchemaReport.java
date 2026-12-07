@@ -185,6 +185,11 @@ public class SchemaReport {
         APPLIED,
 
         /**
+         * Index creation skipped after the existing definition was verified.
+         */
+        ALREADY_PRESENT,
+
+        /**
          * Available metadata cannot establish the required comparison fact.
          */
         UNKNOWN

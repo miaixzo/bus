@@ -23,15 +23,19 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.EnumSet;
+import java.util.List;
+import java.util.Objects;
 
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.mapper.Charter.Behavior;
+import org.miaixz.bus.mapper.feature.identifier.IdentifierValidator;
 import org.miaixz.bus.mapper.feature.paging.Pageable;
 import org.miaixz.bus.mapper.feature.schema.ColumnSnapshot;
 import org.miaixz.bus.mapper.feature.schema.SqlTypeDescriptor;
 import org.miaixz.bus.mapper.parsing.ColumnMeta;
+import org.miaixz.bus.mapper.parsing.IndexMeta;
 import org.miaixz.bus.mapper.parsing.TableMeta;
 
 /**
@@ -46,20 +50,53 @@ import org.miaixz.bus.mapper.parsing.TableMeta;
 public class PostgreSql extends AbstractDialect {
 
     /**
+     * Checks properties that JDBC cannot use to prove equivalence with the default btree definition Bus creates.
+     */
+    private static final String INDEX_STATE = """
+            SELECT index_relation.relname,
+                   i.indisvalid AND i.indisready AND i.indislive
+                   AND (NOT i.indisunique OR i.indimmediate)
+                   AND NOT i.indisexclusion
+                   AND access_method.amname = 'btree'
+                   AND i.indexprs IS NULL
+                   AND i.indnatts = COALESCE((to_jsonb(i) ->> 'indnkeyatts')::smallint, i.indnatts)
+                   AND NOT COALESCE((to_jsonb(i) ->> 'indnullsnotdistinct')::boolean, false)
+                   AND NOT EXISTS (
+                       SELECT 1
+                         FROM generate_series(0, i.indnatts - 1) AS key_position(position)
+                         LEFT JOIN pg_catalog.pg_attribute a
+                           ON a.attrelid = i.indrelid AND a.attnum = i.indkey[key_position.position]
+                         LEFT JOIN pg_catalog.pg_opclass op ON op.oid = i.indclass[key_position.position]
+                        WHERE i.indoption[key_position.position] <> 0
+                           OR i.indcollation[key_position.position] IS DISTINCT FROM a.attcollation
+                           OR op.opcdefault IS DISTINCT FROM true
+                   )
+              FROM pg_catalog.pg_class target
+              JOIN pg_catalog.pg_namespace scope ON scope.oid = target.relnamespace
+              JOIN pg_catalog.pg_index i ON i.indrelid = target.oid
+              JOIN pg_catalog.pg_class index_relation ON index_relation.oid = i.indexrelid
+              JOIN pg_catalog.pg_am access_method ON access_method.oid = index_relation.relam
+             WHERE scope.nspname = ? AND target.relname = ?
+            """;
+
+    /**
+     * Looks up the object that occupies an exact relation name in the target schema.
+     */
+    private static final String INDEX_NAME_OWNER = """
+            SELECT relation.relkind, owner_scope.nspname, owner.relname
+              FROM pg_catalog.pg_class relation
+              JOIN pg_catalog.pg_namespace scope ON scope.oid = relation.relnamespace
+              LEFT JOIN pg_catalog.pg_index i ON i.indexrelid = relation.oid
+              LEFT JOIN pg_catalog.pg_class owner ON owner.oid = i.indrelid
+              LEFT JOIN pg_catalog.pg_namespace owner_scope ON owner_scope.oid = owner.relnamespace
+             WHERE scope.nspname = ? AND relation.relname = ?
+            """;
+
+    /**
      * Creates the PostgreSQL dialect.
      */
     public PostgreSql() {
         super("PostgreSQL", "jdbc:postgresql:");
-    }
-
-    /**
-     * Identifies dialects that generate and introspect supported partial indexes.
-     *
-     * @return whether the supported index predicates are available
-     */
-    @Override
-    public boolean supportsPartialIndexes() {
-        return true;
     }
 
     /**
@@ -127,31 +164,6 @@ public class PostgreSql extends AbstractDialect {
     }
 
     /**
-     * Qualifies the table with its explicit schema in the current PostgreSQL database.
-     *
-     * @param table physical table coordinate used for a migration
-     * @return quoted schema and table names
-     */
-    private String migrationTable(TableMeta table) {
-        return (table.schema() == null ? Normal.EMPTY : migrationIdentifier(unquote(table.schema())) + Symbol.DOT)
-                + migrationIdentifier(unquote(table.table()));
-    }
-
-    /**
-     * Quotes one unqualified PostgreSQL identifier supplied by maintenance configuration.
-     *
-     * @param value unqualified identifier
-     * @return quoted identifier
-     */
-    private String migrationIdentifier(String value) {
-        if (StringKit.isBlank(value) || value.indexOf(0) >= 0) {
-            throw new IllegalArgumentException("A PostgreSQL migration identifier is required.");
-        }
-        return Symbol.DOUBLE_QUOTES + value.replace(Symbol.DOUBLE_QUOTES, Symbol.DOUBLE_QUOTES + Symbol.DOUBLE_QUOTES)
-                + Symbol.DOUBLE_QUOTES;
-    }
-
-    /**
      * Reports PostgreSQL support for direct default removal during schema synchronization.
      *
      * @return true when native default removal is available
@@ -179,6 +191,100 @@ public class PostgreSql extends AbstractDialect {
     @Override
     public EnumSet<Behavior> types() {
         return schemaTypes(getUpsertType());
+    }
+
+    /**
+     * Identifies dialects that generate and introspect supported partial indexes.
+     *
+     * @return whether the supported index predicates are available
+     */
+    @Override
+    public boolean supportsPartialIndexes() {
+        return true;
+    }
+
+    /**
+     * Indicates that indexes and tables share the PostgreSQL relation namespace.
+     *
+     * @return true for PostgreSQL
+     */
+    @Override
+    public boolean indexNamesShareTableNamespace() {
+        return true;
+    }
+
+    /**
+     * Marks indexes with invalid or unsupported physical definitions as incomplete.
+     *
+     * @param connection active PostgreSQL connection
+     * @param table      physical table whose index metadata is read
+     * @return JDBC indexes supplemented with PostgreSQL catalogue checks
+     * @throws SQLException when index metadata cannot be read
+     */
+    @Override
+    public List<IndexMeta> readIndexes(Connection connection, TableMeta table) throws SQLException {
+        List<IndexMeta> indexes = super.readIndexes(connection, table);
+        MetadataTarget target = metadataTarget(connection.getMetaData(), table);
+        try (var statement = connection.prepareStatement(INDEX_STATE)) {
+            statement.setString(1, target.schema());
+            statement.setString(2, target.table());
+            try (var rows = statement.executeQuery()) {
+                while (rows.next()) {
+                    String name = rows.getString(1);
+                    IndexMeta existing = indexes.stream().filter(index -> name.equals(index.name())).findFirst()
+                            .orElse(null);
+                    if (existing == null) {
+                        indexes.add(new IndexMeta().name(name));
+                    } else if (!rows.getBoolean(2)) {
+                        existing.columns().clear();
+                    }
+                }
+            }
+        }
+        return indexes;
+    }
+
+    /**
+     * Verifies that the target schema's relation name is available or belongs to an index on the exact target table.
+     *
+     * @param connection active PostgreSQL connection
+     * @param table      mapped index owner
+     * @param index      requested index name
+     * @throws SQLException when a different object already uses the name
+     */
+    @Override
+    public void validateIndexName(Connection connection, TableMeta table, IndexMeta index) throws SQLException {
+        var metadata = connection.getMetaData();
+        MetadataTarget target = metadataTarget(metadata, table);
+        String name = IdentifierValidator.metadataRules(metadata).key(index.name());
+        try (var statement = connection.prepareStatement(INDEX_NAME_OWNER)) {
+            statement.setString(1, target.schema());
+            statement.setString(2, name);
+            try (var rows = statement.executeQuery()) {
+                if (!rows.next())
+                    return;
+                String ownerSchema = rows.getString(2);
+                String ownerTable = rows.getString(3);
+                if (!Objects.equals(target.schema(), ownerSchema) || !target.table().equals(ownerTable)) {
+                    String occupant = ownerTable == null ? "relation type " + rows.getString(1)
+                            : "index on " + ownerSchema + Symbol.DOT + ownerTable;
+                    throw new SQLException("Index name conflict: schema=" + target.schema() + ", index=" + name
+                            + ", target=" + target.table() + ", occupied by " + occupant, "42P07");
+                }
+            }
+        }
+    }
+
+    /**
+     * Recognizes PostgreSQL relation-name collisions, including a concurrent insert into the name catalogue.
+     *
+     * @param failure the index creation error
+     * @return whether the failure concerns an occupied relation name
+     */
+    @Override
+    public boolean isDuplicateIndexName(SQLException failure) {
+        return "42P07".equals(failure.getSQLState()) || "23505".equals(failure.getSQLState())
+                && failure.getMessage() != null && failure.getMessage().contains("pg_class_relname_nsp_index");
     }
 
     /**
@@ -289,6 +395,31 @@ public class PostgreSql extends AbstractDialect {
                 statement.execute();
             }
         };
+    }
+
+    /**
+     * Qualifies the table with its explicit schema in the current PostgreSQL database.
+     *
+     * @param table physical table coordinate used for a migration
+     * @return quoted schema and table names
+     */
+    private String migrationTable(TableMeta table) {
+        return (table.schema() == null ? Normal.EMPTY : migrationIdentifier(unquote(table.schema())) + Symbol.DOT)
+                + migrationIdentifier(unquote(table.table()));
+    }
+
+    /**
+     * Quotes one unqualified PostgreSQL identifier supplied by maintenance configuration.
+     *
+     * @param value unqualified identifier
+     * @return quoted identifier
+     */
+    private String migrationIdentifier(String value) {
+        if (StringKit.isBlank(value) || value.indexOf(0) >= 0) {
+            throw new IllegalArgumentException("A PostgreSQL migration identifier is required.");
+        }
+        return Symbol.DOUBLE_QUOTES + value.replace(Symbol.DOUBLE_QUOTES, Symbol.DOUBLE_QUOTES + Symbol.DOUBLE_QUOTES)
+                + Symbol.DOUBLE_QUOTES;
     }
 
     /**
