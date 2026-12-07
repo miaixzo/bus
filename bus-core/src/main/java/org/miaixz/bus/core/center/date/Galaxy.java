@@ -1011,6 +1011,12 @@ public class Galaxy {
      */
     private static final Map<Double, Double> QI_CACHE = new LinkedHashMap<Double, Double>(18, 0.75f, true) {
 
+        /**
+         * Returns whether the eldest entry should be removed from this map.
+         *
+         * @param eldest the eldest entry
+         * @return {@code true} if the eldest entry should be removed
+         */
         @Override
         protected boolean removeEldestEntry(Map.Entry<Double, Double> eldest) {
             return size() > 13;
@@ -1023,6 +1029,12 @@ public class Galaxy {
      */
     private static final Map<Double, Double> SHUO_CACHE = new LinkedHashMap<Double, Double>(18, 0.75f, true) {
 
+        /**
+         * Returns whether the eldest entry should be removed from this map.
+         *
+         * @param eldest the eldest entry
+         * @return {@code true} if the eldest entry should be removed
+         */
         @Override
         protected boolean removeEldestEntry(Map.Entry<Double, Double> eldest) {
             return size() > 13;

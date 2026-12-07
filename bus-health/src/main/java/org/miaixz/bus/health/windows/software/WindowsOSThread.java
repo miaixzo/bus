@@ -39,7 +39,9 @@ import org.miaixz.bus.health.windows.driver.registry.ThreadPerformanceData.PerfC
 @ThreadSafe
 public class WindowsOSThread extends AbstractOSThread {
 
-    /** Operating-system instance supplying the cached thread counters, when available. */
+    /**
+     * Operating-system instance supplying the cached thread counters, when available.
+     */
     private final WindowsOperatingSystem os;
 
     /**

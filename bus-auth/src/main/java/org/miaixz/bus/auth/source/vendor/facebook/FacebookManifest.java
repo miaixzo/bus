@@ -142,7 +142,6 @@ public class FacebookManifest implements VendorManifest<FacebookOptions> {
      */
     public FacebookManifest() {
         // No initialization required.
-        // All manifest state is held by immutable class constants.
     }
 
     /**

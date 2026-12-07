@@ -329,11 +329,24 @@ public class Decompressor {
 
         dataset.setValue(Tag.PixelData, VR.OW, new Value() {
 
+            /**
+             * Returns whether this value has no content.
+             *
+             * @return {@code true} if the value has no content
+             */
             @Override
             public boolean isEmpty() {
                 return false;
             }
 
+            /**
+             * Returns the encoded form of this value.
+             *
+             * @param vr the value representation
+             * @param bigEndian whether the bytes are big-endian
+             * @return the encoded bytes
+             * @throws IOException if an I/O error occurs
+             */
             @Override
             public byte[] toBytes(VR vr, boolean bigEndian) throws IOException {
                 ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -341,16 +354,39 @@ public class Decompressor {
                 return out.toByteArray();
             }
 
+            /**
+             * Writes this value to the output stream.
+             *
+             * @param out the output stream
+             * @param vr the value representation
+             * @throws IOException if an I/O error occurs
+             */
             @Override
             public void writeTo(ImageOutputStream out, VR vr) throws IOException {
                 Decompressor.this.writeTo(out);
             }
 
+            /**
+             * Calculates the number of bytes required to encode this value.
+             *
+             * @param encOpts the encoding options
+             * @param explicitVR whether the value representation is explicit
+             * @param vr the value representation
+             * @return the calculated length in bytes
+             */
             @Override
             public int calcLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr) {
                 return getEncodedLength(encOpts, explicitVR, vr);
             }
 
+            /**
+             * Returns the number of bytes required to encode this value.
+             *
+             * @param encOpts the encoding options
+             * @param explicitVR whether the value representation is explicit
+             * @param vr the value representation
+             * @return the encoded length in bytes
+             */
             @Override
             public int getEncodedLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr) {
                 return (length + 1) & ~1;

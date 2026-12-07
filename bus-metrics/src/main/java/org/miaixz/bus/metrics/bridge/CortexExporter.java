@@ -297,6 +297,9 @@ public class CortexExporter implements AutoCloseable {
         }
     }
 
+    /**
+     * Closes this {@code CortexExporter} and releases any resources it holds.
+     */
     @Override
     public void close() {
         if (!closed.compareAndSet(false, true)) {

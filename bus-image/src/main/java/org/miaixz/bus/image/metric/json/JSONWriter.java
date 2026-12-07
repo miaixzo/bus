@@ -192,6 +192,16 @@ public class JSONWriter implements ImageInputHandler {
         try {
             attrs.accept(new Visitor() {
 
+                /**
+                 * Visits one attribute value.
+                 *
+                 * @param attrs the attributes
+                 * @param tag the tag
+                 * @param vr the value representation
+                 * @param value the value
+                 * @return whether traversal should continue
+                 * @throws Exception if the visit fails
+                 */
                 @Override
                 public boolean visit(Attributes attrs, int tag, VR vr, Object value) throws Exception {
                     writeAttribute(tag, vr, value, cs, attrs);

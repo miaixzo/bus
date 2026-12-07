@@ -31,11 +31,23 @@ public enum YBR {
      */
     FULL {
 
+        /**
+         * Converts the given YBR color triplet to RGB.
+         *
+         * @param ybr the YBR color triplet
+         * @return the RGB color triplet
+         */
         @Override
         public float[] toRGB(float[] ybr) {
             return convert(ybr, FROM_YBR_FULL);
         }
 
+        /**
+         * Converts the given RGB color triplet to YBR.
+         *
+         * @param rgb the RGB color triplet
+         * @return the YBR color triplet
+         */
         @Override
         public float[] fromRGB(float[] rgb) {
             return convert(rgb, TO_YBR_FULL);
@@ -47,11 +59,23 @@ public enum YBR {
      */
     PARTIAL {
 
+        /**
+         * Converts the given YBR color triplet to RGB.
+         *
+         * @param ybr the YBR color triplet
+         * @return the RGB color triplet
+         */
         @Override
         public float[] toRGB(float[] ybr) {
             return convert(ybr, FROM_YBR_PARTIAL);
         }
 
+        /**
+         * Converts the given RGB color triplet to YBR.
+         *
+         * @param rgb the RGB color triplet
+         * @return the YBR color triplet
+         */
         @Override
         public float[] fromRGB(float[] rgb) {
             return convert(rgb, TO_YBR_PARTIAL);

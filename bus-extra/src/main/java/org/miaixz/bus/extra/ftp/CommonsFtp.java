@@ -1130,6 +1130,11 @@ public class CommonsFtp extends AbstractFtp {
             super(inputStream);
         }
 
+        /**
+         * Closes this stream and completes the pending FTP transfer, preserving any I/O failure.
+         *
+         * @throws IOException if an I/O error occurs
+         */
         @Override
         public void close() throws IOException {
             IOException failure = null;

@@ -133,6 +133,9 @@ public class StreamSCU {
      */
     private final TimerTask closeAssociationTask = new TimerTask() {
 
+        /**
+         * Runs this streaming service until the association is closed.
+         */
         @Override
         public void run() {
             close(false);
@@ -145,6 +148,13 @@ public class StreamSCU {
      */
     private final RSPHandlerFactory rspHandlerFactory = () -> new DimseRSPHandler(this.as.nextMessageID()) {
 
+        /**
+         * Handles a DIMSE response received from the peer.
+         *
+         * @param as the association
+         * @param cmd the attributes
+         * @param data the data set
+         */
         @Override
         public void onDimseRSP(Association as, Attributes cmd, Attributes data) {
             super.onDimseRSP(as, cmd, data);

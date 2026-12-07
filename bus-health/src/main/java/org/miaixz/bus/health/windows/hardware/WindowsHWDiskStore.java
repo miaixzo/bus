@@ -80,7 +80,9 @@ import org.miaixz.bus.logger.Logger;
 @ThreadSafe
 public class WindowsHWDiskStore extends AbstractHWDiskStore {
 
-    /** Shared, briefly cached performance counters for all disks. */
+    /**
+     * Shared, briefly cached performance counters for all disks.
+     */
     private static final SupplierX<DiskStats> DISK_STATS = Memoizer
             .memoize(WindowsHWDiskStore::queryReadWriteStats, Memoizer.defaultExpiration());
 

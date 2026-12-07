@@ -122,16 +122,33 @@ public class CsvRow extends ListWrapper<String> {
         return BeanKit.toBean(getFieldMap(), clazz, CopyOptions.of().setIgnoreError(true));
     }
 
+    /**
+     * Returns whether this {@code CsvRow} contains all elements of the given collection.
+     *
+     * @param c the collection
+     * @return {@code true} if all elements are present
+     */
     @Override
     public boolean containsAll(final Collection<?> c) {
         return new HashSet<>(this.raw).containsAll(c);
     }
 
+    /**
+     * Returns the value at the given column index.
+     *
+     * @param index the index
+     * @return the value at the given column index
+     */
     @Override
     public String get(final int index) {
         return index < 0 || index >= size() ? null : super.get(index);
     }
 
+    /**
+     * Returns a string representation of this {@code CsvRow}.
+     *
+     * @return a string representation of this {@code CsvRow}
+     */
     @Override
     public String toString() {
         final StringBuilder sb = new StringBuilder("CsvRow{");

@@ -181,7 +181,6 @@ public class WeiboManifest implements VendorManifest<WeiboOptions> {
      */
     public WeiboManifest() {
         // No initialization required.
-        // Immutable manifest state is retained by class constants.
     }
 
     /**

@@ -102,6 +102,9 @@ public final class ProviderLease implements AutoCloseable {
         return closed.get();
     }
 
+    /**
+     * Closes this {@code ProviderLease} and releases any resources it holds.
+     */
     @Override
     public void close() {
         if (closed.compareAndSet(false, true)) {

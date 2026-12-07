@@ -148,7 +148,12 @@ public class MacOperatingSystemJNA extends MacOperatingSystem {
         return queryProcesses(Arrays.stream(queryPids(SystemB.PROC_ALL_PIDS, Normal._0)));
     }
 
-    /** {@inheritDoc} */
+    /**
+     * Returns the identifiers of the child processes of the given process.
+     *
+     * @param parentPid the parent process identifier
+     * @return the child process identifiers
+     */
     @Override
     protected int[] queryChildPids(int parentPid) {
         return queryPids(Normal._6, parentPid);

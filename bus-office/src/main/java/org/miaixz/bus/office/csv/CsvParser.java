@@ -131,6 +131,11 @@ public class CsvParser extends ComputeIterator<CsvRow> implements Closeable, Ser
         return header.getRaw();
     }
 
+    /**
+     * Computes the next CSV row.
+     *
+     * @return the next row
+     */
     @Override
     protected CsvRow computeNext() {
         return nextRow();
@@ -356,6 +361,11 @@ public class CsvParser extends ComputeIterator<CsvRow> implements Closeable, Ser
         return currentFields;
     }
 
+    /**
+     * Closes this {@code CsvParser} and releases any resources it holds.
+     *
+     * @throws IOException if an I/O error occurs
+     */
     @Override
     public void close() throws IOException {
         tokener.close();

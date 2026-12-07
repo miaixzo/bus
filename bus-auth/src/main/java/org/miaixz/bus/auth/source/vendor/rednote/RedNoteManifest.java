@@ -183,7 +183,6 @@ public class RedNoteManifest implements VendorManifest<RedNoteOptions> {
      */
     public RedNoteManifest() {
         // No initialization required.
-        // Immutable manifest state is retained by class constants.
     }
 
     /**

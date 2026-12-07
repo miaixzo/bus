@@ -52,6 +52,12 @@ public class FunctionProvider {
     public static String updateByPrimaryKeySelectiveWithForceFields(ProviderContext context) {
         return SqlScript.caching(context, new SqlScript() {
 
+            /**
+             * Returns the SQL statement for the given table metadata.
+             *
+             * @param entity the table metadata
+             * @return the SQL statement
+             */
             @Override
             public String getSql(TableMeta entity) {
                 return "UPDATE " + entity.tableName() + set(
@@ -82,6 +88,12 @@ public class FunctionProvider {
     public static String updateForFieldListByPrimaryKey(ProviderContext context) {
         return SqlScript.caching(context, new SqlScript() {
 
+            /**
+             * Returns the SQL statement for the given table metadata.
+             *
+             * @param entity the table metadata
+             * @return the SQL statement
+             */
             @Override
             public String getSql(TableMeta entity) {
                 return "UPDATE " + entity.tableName() + set(
@@ -111,6 +123,12 @@ public class FunctionProvider {
     public static String selectColumns(ProviderContext context) {
         return SqlScript.caching(context, new SqlScript() {
 
+            /**
+             * Returns the SQL statement for the given table metadata.
+             *
+             * @param entity the table metadata
+             * @return the SQL statement
+             */
             @Override
             public String getSql(TableMeta entity) {
                 return "SELECT " + choose(

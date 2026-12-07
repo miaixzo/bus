@@ -296,7 +296,6 @@ public class MapperOptions {
          * Creates pagination options with the documented defaults.
          */
         public PageOptions() {
-            // Default values are declared on the fields below.
             // No initialization required.
         }
 

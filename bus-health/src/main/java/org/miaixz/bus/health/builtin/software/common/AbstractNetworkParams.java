@@ -57,10 +57,14 @@ public abstract class AbstractNetworkParams implements NetworkParams {
      */
     private final BoundedLookup<InetAddress> localHost = new BoundedLookup<>("bus-health-hostname");
 
-    /** Canonical name lookup with a resolved address. */
+    /**
+     * Canonical name lookup with a resolved address.
+     */
     private final BoundedLookup<String> canonicalName = new BoundedLookup<>("bus-health-canonical-name");
 
-    /** Independent lookup for platforms that can resolve the name without a local address. */
+    /**
+     * Independent lookup for platforms that can resolve the name without a local address.
+     */
     private final BoundedLookup<String> canonicalNameWithoutHost = new BoundedLookup<>("bus-health-canonical-name");
 
     /**
@@ -217,17 +221,29 @@ public abstract class AbstractNetworkParams implements NetworkParams {
      */
     private static final class BoundedLookup<T> {
 
-        /** Name of the daemon thread used for resolver calls. */
+        /**
+         * Name of the daemon thread used for resolver calls.
+         */
         private final String threadName;
-        /** In-flight resolver call, guarded by this instance. */
+        /**
+         * In-flight resolver call, guarded by this instance.
+         */
         private FutureTask<T> pending;
-        /** Last cached answer, guarded by this instance. */
+        /**
+         * Last cached answer, guarded by this instance.
+         */
         private T result;
-        /** Expiration timestamp of the last answer, guarded by this instance. */
+        /**
+         * Expiration timestamp of the last answer, guarded by this instance.
+         */
         private long expiresAt;
-        /** Whether the cache has an answer, including {@code null}. */
+        /**
+         * Whether the cache has an answer, including {@code null}.
+         */
         private boolean cached;
-        /** Whether the completed answer is cached indefinitely. */
+        /**
+         * Whether the completed answer is cached indefinitely.
+         */
         private boolean keepForever;
 
         /**

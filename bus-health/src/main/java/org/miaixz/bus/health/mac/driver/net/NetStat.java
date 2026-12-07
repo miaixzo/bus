@@ -42,7 +42,9 @@ import org.miaixz.bus.logger.Logger;
 @ThreadSafe
 public class NetStat {
 
-    /** The size of the Darwin ifmibdata record in bytes. */
+    /**
+     * The size of the Darwin ifmibdata record in bytes.
+     */
     private static final int IFMIBDATA_SIZE = 180;
 
     /**
@@ -139,7 +141,9 @@ public class NetStat {
          */
         private final int ifType;
 
-        /** The low 16 bits of the interface flags. */
+        /**
+         * The low 16 bits of the interface flags.
+         */
         private final int flags;
 
         /**

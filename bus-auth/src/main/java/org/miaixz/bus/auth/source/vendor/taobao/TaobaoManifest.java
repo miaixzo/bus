@@ -126,7 +126,6 @@ public class TaobaoManifest implements VendorManifest<TaobaoOptions> {
      */
     public TaobaoManifest() {
         // No initialization required.
-        // Immutable manifest state is retained by class constants.
     }
 
     /**

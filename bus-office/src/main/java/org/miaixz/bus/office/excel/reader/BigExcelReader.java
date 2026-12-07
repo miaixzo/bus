@@ -343,6 +343,13 @@ public class BigExcelReader implements AutoCloseable {
 
         final RowHandler filterHandler = new RowHandler() {
 
+            /**
+             * Handles one sheet row read from the workbook.
+             *
+             * @param sheetIndex the sheet index
+             * @param rowIndex the row index
+             * @param rowCells the cell values of the row
+             */
             @Override
             public void handle(final int sheetIndex, final long rowIndex, final List<Object> rowCells) {
                 switchSheetIfNecessary(
@@ -427,6 +434,15 @@ public class BigExcelReader implements AutoCloseable {
                 }
             }
 
+            /**
+             * Handles one cell value read from the workbook.
+             *
+             * @param sheetIndex the sheet index
+             * @param rowIndex the row index
+             * @param cellIndex the cell index
+             * @param value the value
+             * @param xssfCellStyle the cell style
+             */
             @Override
             public void handleCell(
                     final int sheetIndex,
@@ -439,6 +455,9 @@ public class BigExcelReader implements AutoCloseable {
                 }
             }
 
+            /**
+             * Performs post-processing after the whole workbook has been read.
+             */
             @Override
             public void doAfterAllAnalysed() {
                 finishSheet(

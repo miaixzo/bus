@@ -995,6 +995,11 @@ public class SmbFileProvider extends AbstractProvider {
             this.file = file;
         }
 
+        /**
+         * Closes this {@code SmbFileInputStream} and releases any resources it holds.
+         *
+         * @throws IOException if an I/O error occurs
+         */
         @Override
         public void close() throws IOException {
             IOException failure = null;

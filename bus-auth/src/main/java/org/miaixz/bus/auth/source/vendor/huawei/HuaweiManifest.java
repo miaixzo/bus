@@ -217,7 +217,6 @@ public class HuaweiManifest implements VendorManifest<HuaweiOptions> {
      */
     public HuaweiManifest() {
         // No initialization required.
-        // All manifest state is frozen in immutable constants.
     }
 
     /**

@@ -61,6 +61,16 @@ public class IanSCP extends Device {
      */
     private final ImageService ianSCP = new AbstractImageService(UID.InstanceAvailabilityNotification.uid) {
 
+        /**
+         * Handles a DIMSE request received from the peer.
+         *
+         * @param as the association
+         * @param pc the presentation context
+         * @param dimse the DIMSE command
+         * @param cmd the attributes
+         * @param data the data set
+         * @throws IOException if an I/O error occurs
+         */
         @Override
         public void onDimseRQ(Association as, PresentationContext pc, Dimse dimse, Attributes cmd, Attributes data)
                 throws IOException {

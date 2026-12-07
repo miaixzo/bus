@@ -37,6 +37,12 @@ public class LocalMadeInOffice extends AbstractOffice {
         // No initialization required.
     }
 
+    /**
+     * Executes the conversion.
+     *
+     * @param context the context
+     * @throws InternalException if the conversion fails
+     */
     @Override
     public void execute(Context context) throws InternalException {
         Logger.debug(

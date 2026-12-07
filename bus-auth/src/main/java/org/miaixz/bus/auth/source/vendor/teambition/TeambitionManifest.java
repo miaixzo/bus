@@ -140,7 +140,6 @@ public class TeambitionManifest implements VendorManifest<TeambitionOptions> {
      */
     public TeambitionManifest() {
         // No initialization required.
-        // Immutable manifest state is retained by class constants.
     }
 
     /**

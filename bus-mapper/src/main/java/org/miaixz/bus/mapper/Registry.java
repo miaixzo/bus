@@ -47,6 +47,13 @@ public interface Registry {
          */
         private final List<Registry> registries = ListKit.of(NormalSpiLoader.loadList(Registry.class));
 
+        /**
+         * Customizes the mapped statement for the given table metadata.
+         *
+         * @param entity the table metadata
+         * @param ms the mapped statement
+         * @param context the context
+         */
         @Override
         public void customize(TableMeta entity, MappedStatement ms, ProviderContext context) {
             for (Registry registry : registries) {

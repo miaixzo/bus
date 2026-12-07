@@ -97,6 +97,13 @@ public class Transcoder implements Closeable {
      */
     private final ImageInputHandler imageInputHandler = new ImageInputHandler() {
 
+        /**
+         * Reads the value from the input stream.
+         *
+         * @param dis the input stream
+         * @param attrs the attributes
+         * @throws IOException if an I/O error occurs
+         */
         @Override
         public void readValue(ImageInputStream dis, Attributes attrs) throws IOException {
             int tag = dis.tag();
@@ -115,11 +122,25 @@ public class Transcoder implements Closeable {
             }
         }
 
+        /**
+         * Reads the value from the input stream.
+         *
+         * @param dis the input stream
+         * @param seq the sequence
+         * @throws IOException if an I/O error occurs
+         */
         @Override
         public void readValue(ImageInputStream dis, Sequence seq) throws IOException {
             dis.readValue(dis, seq);
         }
 
+        /**
+         * Reads the value from the input stream.
+         *
+         * @param dis the input stream
+         * @param frags the fragments
+         * @throws IOException if an I/O error occurs
+         */
         @Override
         public void readValue(ImageInputStream dis, Fragments frags) throws IOException {
             if (dos == null) {
@@ -143,11 +164,21 @@ public class Transcoder implements Closeable {
             encapsulatedPixelDataValueTotalLength += dis.unsignedLength();
         }
 
+        /**
+         * Notifies this value that a data set has started.
+         *
+         * @param dis the input stream
+         */
         @Override
         public void startDataset(ImageInputStream dis) {
 
         }
 
+        /**
+         * Notifies this value that a data set has ended.
+         *
+         * @param dis the input stream
+         */
         @Override
         public void endDataset(ImageInputStream dis) {
 

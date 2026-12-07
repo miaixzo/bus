@@ -47,11 +47,16 @@ public final class SolarisInstalledApps {
      */
     private static final Pattern FMRI = Pattern
             .compile("pkg://([^/]++)/([^@\\s]++)@([^:\\s]++):(\\d{8}T\\d{6}Z)\\s++(\\S++)");
-    /** The FMRI's timestamp, in ISO 8601 basic format and UTC. */
+    /**
+     * The FMRI's timestamp, in ISO 8601 basic format and UTC.
+     */
     private static final DateTimeFormatter FMRI_TIME = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmssX", Locale.ROOT);
 
-    /** Prevents instantiation of this utility class. */
+    /**
+     * Prevents instantiation of this utility class.
+     */
     private SolarisInstalledApps() {
+        // No initialization required.
     }
 
     /**

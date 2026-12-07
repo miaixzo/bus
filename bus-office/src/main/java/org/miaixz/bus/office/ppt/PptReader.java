@@ -230,6 +230,9 @@ public class PptReader implements Closeable {
         return new PptWriter(this.ppt);
     }
 
+    /**
+     * Closes this {@code PptReader} and releases any resources it holds.
+     */
     @Override
     public void close() {
         IoKit.closeQuietly(this.ppt);

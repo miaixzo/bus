@@ -67,6 +67,11 @@ public class AlwaysTrueMatcher implements PartMatcher {
         return value;
     }
 
+    /**
+     * Returns a string representation of this {@code AlwaysTrueMatcher}.
+     *
+     * @return a string representation of this {@code AlwaysTrueMatcher}
+     */
     @Override
     public String toString() {
         return StringKit.format("[Matcher]: always true.");

@@ -66,12 +66,32 @@ public class MppsSCP {
      */
     private final BasicMPPSSCP mppsSCP = new BasicMPPSSCP() {
 
+        /**
+         * Creates the response attributes for the given request.
+         *
+         * @param as the association
+         * @param rq the request command
+         * @param rqAttrs the request attributes
+         * @param rsp the response attributes
+         * @return the response attributes
+         * @throws ImageServiceException if the request cannot be processed
+         */
         @Override
         protected Attributes create(Association as, Attributes rq, Attributes rqAttrs, Attributes rsp)
                 throws ImageServiceException {
             return MppsSCP.this.create(as, rq, rqAttrs);
         }
 
+        /**
+         * Sets the response attributes for the given request.
+         *
+         * @param as the association
+         * @param rq the request command
+         * @param rqAttrs the request attributes
+         * @param rsp the response attributes
+         * @return the response attributes
+         * @throws ImageServiceException if the request cannot be processed
+         */
         @Override
         protected Attributes set(Association as, Attributes rq, Attributes rqAttrs, Attributes rsp)
                 throws ImageServiceException {

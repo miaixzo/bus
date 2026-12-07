@@ -32,10 +32,22 @@ public interface AttributesCoercion {
      */
     AttributesCoercion NONE = new AttributesCoercion() {
 
+        /**
+         * Applies this coercion to the given attributes.
+         *
+         * @param attrs the attributes
+         * @param modified the modified attributes
+         */
         @Override
         public void coerce(Attributes attrs, Attributes modified) {
         }
 
+        /**
+         * Returns the coerced form of the given UID.
+         *
+         * @param uid the UID
+         * @return the coerced UID
+         */
         @Override
         public String remapUID(String uid) {
             return uid;

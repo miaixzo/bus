@@ -68,17 +68,23 @@ import org.miaixz.bus.logger.Logger;
 @ThreadSafe
 final class LinuxCentralProcessor extends AbstractCentralProcessor {
 
-    /** One snapshot of system and per-CPU counters shared by the proc stat accessors. */
+    /**
+     * One snapshot of system and per-CPU counters shared by the proc stat accessors.
+     */
     private final SupplierX<List<String>> procStat = Memoizer
             .memoize(() -> Builder.readFile(ProcPath.STAT), Memoizer.defaultExpiration());
 
-    /** Cached sysfs CPU paths, retried when udev returns no devices. */
+    /**
+     * Cached sysfs CPU paths, retried when udev returns no devices.
+     */
     private static final SupplierX<List<String>> CPU_FREQ_PATHS = Memoizer.memoizeOnceValid(
             LinuxCentralProcessor::queryCpuFrequencyPaths,
             paths -> !paths.isEmpty(),
             Memoizer.defaultExpiration());
 
-    /** Rated capacity, retried at most once per minute until available. */
+    /**
+     * Rated capacity, retried at most once per minute until available.
+     */
     private static final SupplierX<Long> LSHW_CAPACITY = Memoizer.memoizeOnceValid(
             Lshw::queryCpuCapacity,
             capacity -> capacity > Normal._0,

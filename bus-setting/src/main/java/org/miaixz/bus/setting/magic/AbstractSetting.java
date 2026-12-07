@@ -63,6 +63,13 @@ public abstract class AbstractSetting
         // No initialization required.
     }
 
+    /**
+     * Returns the object value for the given key, or the default value when absent.
+     *
+     * @param key the key
+     * @param defaultValue the default value
+     * @return the object value, or the default value
+     */
     @Override
     public Object getObject(final CharSequence key, final Object defaultValue) {
         return ObjectKit.defaultIfNull(getObjectByGroup(key, DEFAULT_GROUP), defaultValue);
@@ -156,11 +163,24 @@ public abstract class AbstractSetting
     public <T> T toBean(final CharSequence group, final T bean) {
         return BeanKit.fillBean(bean, new ValueProvider<>() {
 
+            /**
+             * Returns the value of the given key converted to the given type.
+             *
+             * @param key the key
+             * @param valueType the value type
+             * @return the converted value
+             */
             @Override
             public Object value(final String key, final Type valueType) {
                 return getObjectByGroup(key, group);
             }
 
+            /**
+             * Returns whether this setting contains the given key.
+             *
+             * @param key the key
+             * @return {@code true} if the key is present
+             */
             @Override
             public boolean containsKey(final String key) {
                 return null != getObjectByGroup(key, group);

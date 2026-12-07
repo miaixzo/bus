@@ -144,11 +144,21 @@ public class AffixRewriteHandler extends ScopedProviderHandler<Object, AffixRule
             String configuredSuffix = suffixValue;
             resolvedProvider = new AffixValueProvider() {
 
+                /**
+                 * Returns the configured table-name prefix.
+                 *
+                 * @return the table-name prefix
+                 */
                 @Override
                 public String getPrefix() {
                     return configuredPrefix;
                 }
 
+                /**
+                 * Returns the configured table-name suffix.
+                 *
+                 * @return the table-name suffix
+                 */
                 @Override
                 public String getSuffix() {
                     return configuredSuffix;

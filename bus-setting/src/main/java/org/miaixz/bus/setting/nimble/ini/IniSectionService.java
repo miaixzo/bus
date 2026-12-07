@@ -180,6 +180,11 @@ public class IniSectionService extends AbstractElement implements IniSection {
         return properties;
     }
 
+    /**
+     * Returns whether this {@code IniSectionService} is empty.
+     *
+     * @return {@code true} if this {@code IniSectionService} holds no elements or content
+     */
     @Override
     public boolean isEmpty() {
         return super.isEmpty();

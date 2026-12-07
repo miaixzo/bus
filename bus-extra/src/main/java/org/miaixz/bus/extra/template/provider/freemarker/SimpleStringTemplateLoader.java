@@ -94,6 +94,11 @@ public class SimpleStringTemplateLoader implements TemplateLoader {
         return new StringReader((String) templateSource);
     }
 
+    /**
+     * Releases the given template source.
+     *
+     * @param templateSource the template source
+     */
     @Override
     public void closeTemplateSource(final Object templateSource) {
         // ignore

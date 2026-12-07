@@ -378,6 +378,11 @@ public class Archive {
             this.finished = true;
         }
 
+        /**
+         * Closes this {@code Writer} and releases any resources it holds.
+         *
+         * @throws IOException if an I/O error occurs
+         */
         @Override
         public void close() throws IOException {
             for (SegmentState state : this.states.values()) {

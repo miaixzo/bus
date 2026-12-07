@@ -394,6 +394,13 @@ public class OpenTelemetryProvider implements Provider {
         return counter(MetricDescriptor.counter(name, attributes), attributes);
     }
 
+    /**
+     * Returns the counter with the given name and tags, creating it when absent.
+     *
+     * @param descriptor the metric descriptor
+     * @param attributes the attributes
+     * @return the counter
+     */
     @Override
     public Counter counter(MetricDescriptor descriptor, org.miaixz.bus.metrics.observe.tag.Attributes attributes) {
         validate(descriptor, InstrumentKind.COUNTER, NumberKind.LONG);
@@ -410,11 +417,19 @@ public class OpenTelemetryProvider implements Provider {
                  */
                 private long total;
 
+                /**
+                 * Increments this counter by one.
+                 */
                 @Override
                 public void increment() {
                     increment(1);
                 }
 
+                /**
+                 * Increments this counter by the given amount.
+                 *
+                 * @param amount the recorded amount
+                 */
                 @Override
                 public synchronized void increment(long amount) {
                     if (amount < 0) {
@@ -424,6 +439,11 @@ public class OpenTelemetryProvider implements Provider {
                     total += amount;
                 }
 
+                /**
+                 * Returns the number of recorded events.
+                 *
+                 * @return the number of recorded events
+                 */
                 @Override
                 public synchronized long count() {
                     return total;
@@ -483,6 +503,15 @@ public class OpenTelemetryProvider implements Provider {
         return gauge(MetricDescriptor.gauge(name, attributes), attributes, stateObj, fn);
     }
 
+    /**
+     * Returns the gauge with the given name and tags, creating it when absent.
+     *
+     * @param descriptor the metric descriptor
+     * @param attributes the attributes
+     * @param stateObj the object supplying the observed value
+     * @param fn the function reading the observed value
+     * @return the gauge
+     */
     @Override
     public <T> Gauge gauge(
             MetricDescriptor descriptor,
@@ -527,6 +556,13 @@ public class OpenTelemetryProvider implements Provider {
         return timer(MetricDescriptor.timer(name, attributes), attributes);
     }
 
+    /**
+     * Returns the timer with the given name and tags, creating it when absent.
+     *
+     * @param descriptor the metric descriptor
+     * @param attributes the attributes
+     * @return the timer
+     */
     @Override
     public Timer timer(MetricDescriptor descriptor, org.miaixz.bus.metrics.observe.tag.Attributes attributes) {
         validate(descriptor, InstrumentKind.TIMER, NumberKind.DOUBLE);
@@ -539,6 +575,11 @@ public class OpenTelemetryProvider implements Provider {
             NativeTimer mirror = new NativeTimer(descriptor.name(), guarded.toTags());
             return new Timer() {
 
+                /**
+                 * Starts a new timing sample.
+                 *
+                 * @return the started sample
+                 */
                 @Override
                 public Sample start() {
                     long t0 = System.nanoTime();
@@ -549,6 +590,12 @@ public class OpenTelemetryProvider implements Provider {
                     };
                 }
 
+                /**
+                 * Records the given amount.
+                 *
+                 * @param amount the recorded amount
+                 * @param unit the time unit
+                 */
                 @Override
                 public void record(long amount, TimeUnit unit) {
                     if (amount < 0) {
@@ -559,31 +606,73 @@ public class OpenTelemetryProvider implements Provider {
                     mirror.record(amount, unit);
                 }
 
+                /**
+                 * Returns the number of recorded events.
+                 *
+                 * @return the number of recorded events
+                 */
                 @Override
                 public long count() {
                     return mirror.count();
                 }
 
+                /**
+                 * Returns the total recorded time in the given time unit.
+                 *
+                 * @param unit the time unit
+                 * @return the total recorded time
+                 */
                 @Override
                 public double totalTime(TimeUnit unit) {
                     return mirror.totalTime(unit);
                 }
 
+                /**
+                 * Returns the maximum recorded amount in the given time unit.
+                 *
+                 * @param unit the time unit
+                 * @return the maximum recorded amount
+                 */
                 @Override
                 public double max(TimeUnit unit) {
                     return mirror.max(unit);
                 }
 
+                /**
+                 * Returns the requested percentile of the recorded amounts in the given time unit.
+                 *
+                 * @param p the percentile to compute
+                 * @param unit the time unit
+                 * @return the requested percentile
+                 */
                 @Override
                 public double percentile(double p, TimeUnit unit) {
                     return mirror.percentile(p, unit);
                 }
 
+                /**
+                 * Returns the requested percentile of the recorded amounts in the given time unit.
+                 *
+                 * @param p the percentile to compute
+                 * @param unit the time unit
+                 * @param window the time window
+                 * @return the requested percentile
+                 */
                 @Override
                 public double percentile(double p, TimeUnit unit, Window window) {
                     return mirror.percentile(p, unit, window);
                 }
 
+                /**
+                 * Configures a percentile violation check for this timer.
+                 *
+                 * @param percentile the percentile to compute
+                 * @param threshold the threshold value
+                 * @param unit the time unit
+                 * @param checkEvery the number of samples between checks
+                 * @param callback the consumer notified when a violation is detected
+                 * @return this timer for chaining
+                 */
                 @Override
                 public Timer onViolation(
                         double percentile,
@@ -595,6 +684,11 @@ public class OpenTelemetryProvider implements Provider {
                     return this;
                 }
 
+                /**
+                 * Returns a point-in-time snapshot of this timer.
+                 *
+                 * @return the snapshot
+                 */
                 @Override
                 public TimerSnapshot snapshot() {
                     return mirror.snapshot();
@@ -619,6 +713,13 @@ public class OpenTelemetryProvider implements Provider {
         return histogram(MetricDescriptor.histogram(name, attributes), attributes);
     }
 
+    /**
+     * Returns the histogram with the given name and tags, creating it when absent.
+     *
+     * @param descriptor the metric descriptor
+     * @param attributes the attributes
+     * @return the histogram
+     */
     @Override
     public Histogram histogram(MetricDescriptor descriptor, org.miaixz.bus.metrics.observe.tag.Attributes attributes) {
         validate(descriptor, InstrumentKind.HISTOGRAM, NumberKind.DOUBLE);
@@ -631,6 +732,11 @@ public class OpenTelemetryProvider implements Provider {
             NativeHistogram mirror = new NativeHistogram(descriptor.name(), guarded.toTags());
             return new Histogram() {
 
+                /**
+                 * Records the given amount.
+                 *
+                 * @param value the value
+                 */
                 @Override
                 public void record(double value) {
                     if (!Double.isFinite(value)) {
@@ -640,26 +746,52 @@ public class OpenTelemetryProvider implements Provider {
                     mirror.record(value);
                 }
 
+                /**
+                 * Returns the number of recorded events.
+                 *
+                 * @return the number of recorded events
+                 */
                 @Override
                 public long count() {
                     return mirror.count();
                 }
 
+                /**
+                 * Returns the total of all recorded amounts.
+                 *
+                 * @return the total of all recorded amounts
+                 */
                 @Override
                 public double totalAmount() {
                     return mirror.totalAmount();
                 }
 
+                /**
+                 * Returns the maximum recorded amount.
+                 *
+                 * @return the maximum recorded amount
+                 */
                 @Override
                 public double max() {
                     return mirror.max();
                 }
 
+                /**
+                 * Returns the requested percentile of the recorded amounts in the given time unit.
+                 *
+                 * @param p the percentile to compute
+                 * @return the requested percentile
+                 */
                 @Override
                 public double percentile(double p) {
                     return mirror.percentile(p);
                 }
 
+                /**
+                 * Returns a point-in-time snapshot of this timer.
+                 *
+                 * @return the snapshot
+                 */
                 @Override
                 public TimerSnapshot snapshot() {
                     return mirror.snapshot();
@@ -684,6 +816,13 @@ public class OpenTelemetryProvider implements Provider {
         return llmTimers.computeIfAbsent(key, ignored -> new NativeLlmTimer(name, guarded, this));
     }
 
+    /**
+     * Registers an observable metric backed by the given callback.
+     *
+     * @param descriptor the metric descriptor
+     * @param callback the callback producing observed values
+     * @return the registration, which can be used to cancel observation
+     */
     @Override
     public MetricRegistration registerObservable(MetricDescriptor descriptor, ObservableCallback callback) {
         ensureOpen();
@@ -704,16 +843,29 @@ public class OpenTelemetryProvider implements Provider {
         }
     }
 
+    /**
+     * Returns the diagnostics sink of this {@code OpenTelemetryProvider}.
+     *
+     * @return the diagnostics sink
+     */
     @Override
     public MetricDiagnostics diagnostics() {
         return diagnostics;
     }
 
+    /**
+     * Returns the capabilities supported by this {@code OpenTelemetryProvider}.
+     *
+     * @return the supported capabilities
+     */
     @Override
     public ProviderCapabilities capabilities() {
         return capabilities;
     }
 
+    /**
+     * Closes this {@code OpenTelemetryProvider} and releases any resources it holds.
+     */
     @Override
     public void close() {
         if (!closed.compareAndSet(false, true)) {
@@ -854,11 +1006,19 @@ public class OpenTelemetryProvider implements Provider {
             this.attributes = attributes;
         }
 
+        /**
+         * Increments this {@code MeterAdapter} by one.
+         */
         @Override
         public void increment() {
             increment(1);
         }
 
+        /**
+         * Increments this {@code MeterAdapter} by the given amount.
+         *
+         * @param amount the recorded amount
+         */
         @Override
         public void increment(long amount) {
             if (amount < 0) {
@@ -868,26 +1028,51 @@ public class OpenTelemetryProvider implements Provider {
             rates.increment(amount);
         }
 
+        /**
+         * Returns the number of recorded events.
+         *
+         * @return the number of recorded events
+         */
         @Override
         public long count() {
             return rates.count();
         }
 
+        /**
+         * Returns the one-minute exponentially weighted moving average rate.
+         *
+         * @return the one-minute rate
+         */
         @Override
         public double oneMinuteRate() {
             return rates.oneMinuteRate();
         }
 
+        /**
+         * Returns the five-minute exponentially weighted moving average rate.
+         *
+         * @return the five-minute rate
+         */
         @Override
         public double fiveMinuteRate() {
             return rates.fiveMinuteRate();
         }
 
+        /**
+         * Returns the fifteen-minute exponentially weighted moving average rate.
+         *
+         * @return the fifteen-minute rate
+         */
         @Override
         public double fifteenMinuteRate() {
             return rates.fifteenMinuteRate();
         }
 
+        /**
+         * Returns the mean rate since this meter was created.
+         *
+         * @return the mean rate
+         */
         @Override
         public double meanRate() {
             return rates.meanRate();
@@ -1016,6 +1201,9 @@ public class OpenTelemetryProvider implements Provider {
             }
         }
 
+        /**
+         * Closes this {@code OtelRegistration} and releases any resources it holds.
+         */
         @Override
         public void close() {
             if (registrationClosed.compareAndSet(false, true)) {
@@ -1076,6 +1264,12 @@ public class OpenTelemetryProvider implements Provider {
             this.doubleMeasurement = doubleMeasurement;
         }
 
+        /**
+         * Records the given long value.
+         *
+         * @param value the value
+         * @param attributes the attributes
+         */
         @Override
         public void recordLong(long value, org.miaixz.bus.metrics.observe.tag.Attributes attributes) {
             if (descriptor.numberKind() != NumberKind.LONG) {
@@ -1087,6 +1281,12 @@ public class OpenTelemetryProvider implements Provider {
             }
         }
 
+        /**
+         * Records the given double value.
+         *
+         * @param value the value
+         * @param attributes the attributes
+         */
         @Override
         public void recordDouble(double value, org.miaixz.bus.metrics.observe.tag.Attributes attributes) {
             if (descriptor.numberKind() != NumberKind.DOUBLE || !Double.isFinite(value)) {

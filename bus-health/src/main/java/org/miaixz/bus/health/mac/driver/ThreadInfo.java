@@ -46,7 +46,9 @@ import org.miaixz.bus.health.builtin.software.OSProcess;
 @ThreadSafe
 public class ThreadInfo {
 
-    /** Size of macOS's native {@code proc_threadinfo} structure. */
+    /**
+     * Size of macOS's native {@code proc_threadinfo} structure.
+     */
     public static final int PROC_THREADINFO_SIZE = 112;
 
     /**

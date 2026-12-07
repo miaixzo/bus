@@ -167,7 +167,6 @@ public class LineManifest implements VendorManifest<LineOptions> {
      */
     public LineManifest() {
         // No initialization required.
-        // All manifest state is frozen in immutable constants.
     }
 
     /**

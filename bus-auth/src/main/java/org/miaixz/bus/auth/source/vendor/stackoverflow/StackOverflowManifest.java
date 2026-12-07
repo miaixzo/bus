@@ -147,7 +147,6 @@ public class StackOverflowManifest implements VendorManifest<StackOverflowOption
      */
     public StackOverflowManifest() {
         // No initialization required.
-        // Immutable manifest state is retained by class constants.
     }
 
     /**

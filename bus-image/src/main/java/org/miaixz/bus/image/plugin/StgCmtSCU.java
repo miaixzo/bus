@@ -82,6 +82,16 @@ public class StgCmtSCU {
      */
     private final ImageService stgcmtResultHandler = new AbstractImageService(UID.StorageCommitmentPushModel.uid) {
 
+        /**
+         * Handles a DIMSE request received from the peer.
+         *
+         * @param as the association
+         * @param pc the presentation context
+         * @param dimse the DIMSE command
+         * @param cmd the attributes
+         * @param data the data set
+         * @throws IOException if an I/O error occurs
+         */
         @Override
         public void onDimseRQ(Association as, PresentationContext pc, Dimse dimse, Attributes cmd, Attributes data)
                 throws IOException {
@@ -402,6 +412,13 @@ public class StgCmtSCU {
         final String tuid = actionInfo.getString(Tag.TransactionUID);
         DimseRSPHandler rspHandler = new DimseRSPHandler(as.nextMessageID()) {
 
+            /**
+             * Handles a DIMSE response received from the peer.
+             *
+             * @param as the association
+             * @param cmd the attributes
+             * @param data the data set
+             */
             @Override
             public void onDimseRSP(Association as, Attributes cmd, Attributes data) {
                 if (cmd.getInt(Tag.Status, -1) != Status.Success)

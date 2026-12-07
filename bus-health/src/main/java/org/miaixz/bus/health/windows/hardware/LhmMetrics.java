@@ -60,40 +60,63 @@ import org.miaixz.bus.logger.Logger;
 @ThreadSafe
 final class LhmMetrics {
 
-    /** The processor's temperature sensors, in degrees Celsius. */
+    /**
+     * The processor's temperature sensors, in degrees Celsius.
+     */
     public static final String CPU_TEMPERATURE = "lhm_cpu_temperature_celsius";
-    /** The processor's voltage sensors, in volts. */
+    /**
+     * The processor's voltage sensors, in volts.
+     */
     public static final String CPU_VOLTAGE = "lhm_cpu_voltage_volts";
     /**
      * Fan sensors on the motherboard, in RPM. A Super I/O chip is a child of the motherboard, and the server names its
      * sensors after the parent's hardware type.
      */
     public static final String MOTHERBOARD_FAN = "lhm_motherboard_fan_rpm";
-    /** Voltage sensors on the motherboard, including the Super I/O chip's {@code Vcore}, in volts. */
+    /**
+     * Voltage sensors on the motherboard, including the Super I/O chip's {@code Vcore}, in volts.
+     */
     public static final String MOTHERBOARD_VOLTAGE = "lhm_motherboard_voltage_volts";
 
-    /** The metrics endpoint path. */
+    /**
+     * The metrics endpoint path.
+     */
     private static final String ENDPOINT = "/metrics";
 
-    /** The HTTP connection timeout in milliseconds. */
+    /**
+     * The HTTP connection timeout in milliseconds.
+     */
     private static final int CONNECT_TIMEOUT_MS = 500;
-    /** The HTTP read timeout in milliseconds. */
+    /**
+     * The HTTP read timeout in milliseconds.
+     */
     private static final int READ_TIMEOUT_MS = 500;
-    /** The total response body deadline in milliseconds. */
+    /**
+     * The total response body deadline in milliseconds.
+     */
     private static final int BODY_DEADLINE_MS = 2000;
-    /** The maximum response body length in characters. */
+    /**
+     * The maximum response body length in characters.
+     */
     private static final int MAX_BODY_CHARS = 1 << 20;
 
     // lhm_cpu_temperature_celsius {"sensorName"="CPU Package", ..., "hardwareId"="/intelcpu/0", ...} 45.5
     // A timestamp in milliseconds follows the value in 0.9.5, which lists up to five samples per sensor, and in
     // later versions when the request asks for one.
-    /** A sensor sample and its optional timestamp. */
+    /**
+     * A sensor sample and its optional timestamp.
+     */
     private static final Pattern SAMPLE = Pattern.compile("^(lhm_\\w++)\\s*+\\{(.*)\\}\\s++(\\S++)(?:\\s++(\\d++))?$");
-    /** A key and quoted value in the sample labels. */
+    /**
+     * A key and quoted value in the sample labels.
+     */
     private static final Pattern LABEL = Pattern.compile("\"(\\w++)\"=\"([^\"]*+)\"");
 
-    /** Prevents instantiation of this utility class. */
+    /**
+     * Prevents instantiation of this utility class.
+     */
     private LhmMetrics() {
+        // No initialization required.
     }
 
     /**
@@ -262,13 +285,21 @@ final class LhmMetrics {
     @Immutable
     public static final class Reading {
 
-        /** The reading's metric. */
+        /**
+         * The reading's metric.
+         */
         private final String metric;
-        /** The reading's hardwareId. */
+        /**
+         * The reading's hardwareId.
+         */
         private final String hardwareId;
-        /** The reading's sensorName. */
+        /**
+         * The reading's sensorName.
+         */
         private final String sensorName;
-        /** The reading's value. */
+        /**
+         * The reading's value.
+         */
         private final double value;
 
         /**
@@ -322,7 +353,11 @@ final class LhmMetrics {
             return value;
         }
 
-        /** {@inheritDoc} */
+        /**
+         * Returns a string representation of this {@code Reading}.
+         *
+         * @return a string representation of this {@code Reading}
+         */
         @Override
         public String toString() {
             return metric + '{' + hardwareId + Symbol.C_SPACE + sensorName + "}=" + value;

@@ -480,6 +480,13 @@ public class FindSCU implements AutoCloseable {
              */
             int numMatches;
 
+            /**
+             * Handles a DIMSE response received from the peer.
+             *
+             * @param as the association
+             * @param cmd the attributes
+             * @param data the data set
+             */
             @Override
             public void onDimseRSP(Association as, Attributes cmd, Attributes data) {
                 super.onDimseRSP(as, cmd, data);

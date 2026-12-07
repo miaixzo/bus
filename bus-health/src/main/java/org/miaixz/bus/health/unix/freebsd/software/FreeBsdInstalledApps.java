@@ -42,8 +42,11 @@ public final class FreeBsdInstalledApps {
      */
     private static final String PKG_QUERY = "pkg query %n|%v|%t|%o|%sb|%q|%w|%m|%c";
 
-    /** Prevents instantiation of this utility class. */
+    /**
+     * Prevents instantiation of this utility class.
+     */
     private FreeBsdInstalledApps() {
+        // No initialization required.
     }
 
     /**

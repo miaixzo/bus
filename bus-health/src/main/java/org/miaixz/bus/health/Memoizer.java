@@ -169,10 +169,16 @@ public class Memoizer {
         SupplierX<T> retrying = memoize(original, retryNanos);
         return new SupplierX<>() {
 
-            /** The first valid result, once available. */
+            /**
+             * The first valid result, once available.
+             */
             private volatile T retained;
 
-            /** {@inheritDoc} */
+            /**
+             * Returns the memoized value, computing it when no valid value is retained yet.
+             *
+             * @return the memoized value
+             */
             @Override
             public T getting() {
                 T value = retained;

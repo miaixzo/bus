@@ -42,7 +42,6 @@ public class ScimErrorMapper {
      */
     public ScimErrorMapper() {
         // No initialization required.
-        // The complete mapping is fixed and contains no deployment state.
     }
 
     /**

@@ -244,11 +244,24 @@ public class MppsSCU {
      */
     private RSPHandlerFactory rspHandlerFactory = new RSPHandlerFactory() {
 
+        /**
+         * Creates the DIMSE response handler for an N-CREATE request.
+         *
+         * @param mppsWithUID the MPPS instance with its UID
+         * @return the response handler
+         */
         @Override
         public DimseRSPHandler createDimseRSPHandlerForNCreate(final MppsWithIUID mppsWithUID) {
 
             return new DimseRSPHandler(as.nextMessageID()) {
 
+                /**
+                 * Handles a DIMSE response received from the peer.
+                 *
+                 * @param as the association
+                 * @param cmd the attributes
+                 * @param data the data set
+                 */
                 @Override
                 public void onDimseRSP(Association as, Attributes cmd, Attributes data) {
                     switch (cmd.getInt(Tag.Status, -1)) {
@@ -264,6 +277,11 @@ public class MppsSCU {
             };
         }
 
+        /**
+         * Creates the DIMSE response handler for an N-SET request.
+         *
+         * @return the response handler
+         */
         @Override
         public DimseRSPHandler createDimseRSPHandlerForNSet() {
 

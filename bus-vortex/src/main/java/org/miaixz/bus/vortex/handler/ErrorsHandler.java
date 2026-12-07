@@ -30,8 +30,9 @@ import org.springframework.web.server.WebExceptionHandler;
 
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.xyz.ExceptionKit;
-import org.miaixz.bus.cortex.registry.ServiceRoutes;
+import org.miaixz.bus.errors.ClassifiedException;
 import org.miaixz.bus.errors.ErrorBoundary;
+import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.errors.transport.http.HttpErrorPolicy;
 import org.miaixz.bus.errors.transport.reactive.ReactiveErrorHandler;
 import org.miaixz.bus.vortex.Context;
@@ -87,10 +88,11 @@ public class ErrorsHandler implements WebExceptionHandler {
     @Override
     public Mono<Void> handle(ServerWebExchange exchange, Throwable failure) {
         if (ExceptionKit.getThrowableList(failure).stream()
-                .anyMatch(ServiceRoutes.InstanceUnavailableException.class::isInstance)) {
+                .anyMatch(cause -> cause instanceof ClassifiedException classified
+                        && ErrorType.DEPENDENCY_UNAVAILABLE.equals(classified.error().type()))) {
             return this.delegate.handle(
                     exchange,
-                    new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "No ready service instance", failure));
+                    new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Upstream service unavailable", failure));
         }
         return this.delegate.handle(exchange, failure);
     }

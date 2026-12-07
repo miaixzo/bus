@@ -249,6 +249,12 @@ public class Setting extends AbstractSetting implements Map<String, String> {
             @Serial
             private static final long serialVersionUID = 2552502252501L;
 
+            /**
+             * Handles a change event for the watched settings file.
+             *
+             * @param event the file change event
+             * @param key the key
+             */
             @Override
             public void onModify(final WatchEvent<?> event, final WatchKey key) {
                 Logger.info(
@@ -310,11 +316,24 @@ public class Setting extends AbstractSetting implements Map<String, String> {
         return (null == settingUrl) ? null : settingUrl.getPath();
     }
 
+    /**
+     * Returns the number of elements in this {@code Setting}.
+     *
+     * @return the number of elements
+     */
     @Override
     public int size() {
         return this.groupedMap.size();
     }
 
+    /**
+     * Returns the object value for the given key and group, or the default value when absent.
+     *
+     * @param key the key
+     * @param group the group name
+     * @param defaultValue the default value
+     * @return the object value, or the default value
+     */
     @Override
     public Object getObjectByGroup(final CharSequence key, final CharSequence group, final Object defaultValue) {
         // Gets an object value for the specified key in the specified group.
@@ -716,26 +735,56 @@ public class Setting extends AbstractSetting implements Map<String, String> {
         return this;
     }
 
+    /**
+     * Returns whether this {@code Setting} is empty.
+     *
+     * @return {@code true} if this {@code Setting} holds no elements or content
+     */
     @Override
     public boolean isEmpty() {
         return this.groupedMap.isEmpty();
     }
 
+    /**
+     * Returns whether this {@code Setting} contains the given key.
+     *
+     * @param key the key
+     * @return {@code true} if the key is present
+     */
     @Override
     public boolean containsKey(final Object key) {
         return this.groupedMap.containsKey(DEFAULT_GROUP, Convert.toString(key));
     }
 
+    /**
+     * Returns whether this {@code Setting} contains the given value.
+     *
+     * @param value the value
+     * @return {@code true} if the value is present
+     */
     @Override
     public boolean containsValue(final Object value) {
         return this.groupedMap.containsValue(DEFAULT_GROUP, Convert.toString(value));
     }
 
+    /**
+     * Returns the value associated with the given key.
+     *
+     * @param key the key
+     * @return the associated value, or {@code null} when absent
+     */
     @Override
     public String get(final Object key) {
         return getString((String) key);
     }
 
+    /**
+     * Associates the given value with the given key.
+     *
+     * @param key the key
+     * @param value the value
+     * @return the previous value, or {@code null} when none was present
+     */
     @Override
     public String put(final String key, final String value) {
         Logger.debug(true, "Setting", "Setting default put requested: key={}", key);
@@ -744,11 +793,22 @@ public class Setting extends AbstractSetting implements Map<String, String> {
         return previous;
     }
 
+    /**
+     * Removes the mapping for the given key.
+     *
+     * @param key the key
+     * @return the previous value, or {@code null} when absent
+     */
     @Override
     public String remove(final Object key) {
         return remove(DEFAULT_GROUP, key);
     }
 
+    /**
+     * Copies all entries of the given map into this {@code Setting}.
+     *
+     * @param m the entries to add
+     */
     @Override
     public void putAll(final Map<? extends String, ? extends String> m) {
         Logger.debug(true, "Setting", "Setting default putAll requested: keyCount={}", m == null ? 0 : m.size());
@@ -761,6 +821,9 @@ public class Setting extends AbstractSetting implements Map<String, String> {
                 this.groupedMap.size());
     }
 
+    /**
+     * Removes all elements from this {@code Setting}.
+     */
     @Override
     public void clear() {
         Logger.debug(
@@ -776,26 +839,52 @@ public class Setting extends AbstractSetting implements Map<String, String> {
                 this.groupedMap.size());
     }
 
+    /**
+     * Returns the keys of this {@code Setting}.
+     *
+     * @return the keys
+     */
     @Override
     public Set<String> keySet() {
         return this.groupedMap.keySet(DEFAULT_GROUP);
     }
 
+    /**
+     * Returns the values of this {@code Setting}.
+     *
+     * @return the values
+     */
     @Override
     public Collection<String> values() {
         return this.groupedMap.values(DEFAULT_GROUP);
     }
 
+    /**
+     * Returns the entries of this {@code Setting}.
+     *
+     * @return the entries
+     */
     @Override
     public Set<Entry<String, String>> entrySet() {
         return this.groupedMap.entrySet(DEFAULT_GROUP);
     }
 
+    /**
+     * Returns the hash code of this {@code Setting}.
+     *
+     * @return the hash code of this {@code Setting}
+     */
     @Override
     public int hashCode() {
         return Objects.hash(groupedMap, resource);
     }
 
+    /**
+     * Compares this {@code Setting} with the given object for equality.
+     *
+     * @param obj the object to compare with
+     * @return {@code true} if the given object is equal to this {@code Setting}
+     */
     @Override
     public boolean equals(final Object obj) {
         if (this == obj) {
@@ -808,6 +897,11 @@ public class Setting extends AbstractSetting implements Map<String, String> {
         return Objects.equals(groupedMap, other.groupedMap) && Objects.equals(resource, other.resource);
     }
 
+    /**
+     * Returns a string representation of this {@code Setting}.
+     *
+     * @return a string representation of this {@code Setting}
+     */
     @Override
     public String toString() {
         return groupedMap.toString();

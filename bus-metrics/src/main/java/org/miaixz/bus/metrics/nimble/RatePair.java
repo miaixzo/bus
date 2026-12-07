@@ -66,40 +66,71 @@ public interface RatePair {
         Meter checkedSuccesses = Objects.requireNonNull(successes, "Success meter must not be null");
         return new RatePair() {
 
+            /**
+             * Records one successful operation.
+             */
             @Override
             public void recordSuccess() {
                 checkedTotal.increment();
                 checkedSuccesses.increment();
             }
 
+            /**
+             * Records one failed operation.
+             */
             @Override
             public void recordError() {
                 checkedTotal.increment();
                 checkedErrors.increment();
             }
 
+            /**
+             * Returns the ratio of failed operations.
+             *
+             * @return the ratio of failed operations
+             */
             @Override
             public double errorRate() {
                 double totalRate = checkedTotal.oneMinuteRate();
                 return totalRate <= 0 ? 0.0 : checkedErrors.oneMinuteRate() / totalRate;
             }
 
+            /**
+             * Returns the ratio of successful operations.
+             *
+             * @return the ratio of successful operations
+             */
             @Override
             public double successRate() {
                 double totalRate = checkedTotal.oneMinuteRate();
                 return totalRate <= 0 ? 1.0 : checkedSuccesses.oneMinuteRate() / totalRate;
             }
 
+            /**
+             * Returns the meter counting all operations.
+             *
+             * @return the meter counting all operations
+             */
             @Override
             public Meter total() {
                 return checkedTotal;
             }
 
+            /**
+             * Returns the meter counting failed operations.
+             *
+             * @return the meter counting failed operations
+             */
             @Override
             public Meter errors() {
                 return checkedErrors;
             }
 
+            /**
+             * Returns the meter counting successful operations.
+             *
+             * @return the meter counting successful operations
+             */
             @Override
             public Meter successes() {
                 return checkedSuccesses;

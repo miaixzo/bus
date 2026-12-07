@@ -51,6 +51,11 @@ public abstract class AbstractLeapMonth extends AbstractMonth {
         return leap;
     }
 
+    /**
+     * Returns the month value.
+     *
+     * @return the month value
+     */
     @Override
     public int getMonthValue() {
         return leap ? -month : month;
@@ -74,6 +79,12 @@ public abstract class AbstractLeapMonth extends AbstractMonth {
         return index;
     }
 
+    /**
+     * Returns the {@code AbstractLeapMonth} that is the given number of steps from this one.
+     *
+     * @param n the number of steps
+     * @return the resulting {@code AbstractLeapMonth}
+     */
     @Override
     public AbstractLeapMonth next(final int n) {
         int ty = year;

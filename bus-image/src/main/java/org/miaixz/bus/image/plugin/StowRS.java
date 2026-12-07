@@ -1588,7 +1588,10 @@ public class StowRS {
         JPEG {
 
             /**
-             * {@inheritDoc}
+             * Parses the compressed pixel data from the given channel.
+             *
+             * @param channel the channel
+             * @throws IOException if an I/O error occurs
              */
             @Override
             void parse(SeekableByteChannel channel) throws IOException {
@@ -1602,7 +1605,10 @@ public class StowRS {
         MPEG {
 
             /**
-             * {@inheritDoc}
+             * Parses the compressed pixel data from the given channel.
+             *
+             * @param channel the channel
+             * @throws IOException if an I/O error occurs
              */
             @Override
             void parse(SeekableByteChannel channel) throws IOException {
@@ -1616,7 +1622,10 @@ public class StowRS {
         MP4 {
 
             /**
-             * {@inheritDoc}
+             * Parses the compressed pixel data from the given channel.
+             *
+             * @param channel the channel
+             * @throws IOException if an I/O error occurs
              */
             @Override
             void parse(SeekableByteChannel channel) throws IOException {

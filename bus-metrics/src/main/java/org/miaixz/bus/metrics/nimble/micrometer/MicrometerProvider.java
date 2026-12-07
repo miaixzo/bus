@@ -294,7 +294,9 @@ public class MicrometerProvider implements Provider {
             return Optional.of(new ScrapeSupport() {
 
                 /**
-                 * {@inheritDoc}
+                 * Renders the current metrics in a provider-specific text format.
+                 *
+                 * @return the rendered metrics
                  */
                 @Override
                 public String scrape() {
@@ -306,7 +308,9 @@ public class MicrometerProvider implements Provider {
                 }
 
                 /**
-                 * {@inheritDoc}
+                 * Returns the content type of the rendered metrics.
+                 *
+                 * @return the content type
                  */
                 @Override
                 public String contentType() {
@@ -332,7 +336,9 @@ public class MicrometerProvider implements Provider {
         return new Timer() {
 
             /**
-             * {@inheritDoc}
+             * Starts a new timing sample.
+             *
+             * @return the started sample
              */
             @Override
             public Sample start() {
@@ -345,7 +351,10 @@ public class MicrometerProvider implements Provider {
             }
 
             /**
-             * {@inheritDoc}
+             * Records the given amount.
+             *
+             * @param amount the recorded amount
+             * @param unit the time unit
              */
             @Override
             public void record(long amount, TimeUnit unit) {
@@ -358,7 +367,9 @@ public class MicrometerProvider implements Provider {
             }
 
             /**
-             * {@inheritDoc}
+             * Returns the number of recorded events.
+             *
+             * @return the number of recorded events
              */
             @Override
             public long count() {
@@ -366,7 +377,10 @@ public class MicrometerProvider implements Provider {
             }
 
             /**
-             * {@inheritDoc}
+             * Returns the total recorded time in the given time unit.
+             *
+             * @param unit the time unit
+             * @return the total recorded time
              */
             @Override
             public double totalTime(TimeUnit unit) {
@@ -374,7 +388,10 @@ public class MicrometerProvider implements Provider {
             }
 
             /**
-             * {@inheritDoc}
+             * Returns the maximum recorded amount in the given time unit.
+             *
+             * @param unit the time unit
+             * @return the maximum recorded amount
              */
             @Override
             public double max(TimeUnit unit) {
@@ -382,7 +399,11 @@ public class MicrometerProvider implements Provider {
             }
 
             /**
-             * {@inheritDoc}
+             * Returns the requested percentile of the recorded amounts in the given time unit.
+             *
+             * @param percentile the percentile to compute
+             * @param unit the time unit
+             * @return the requested percentile
              */
             @Override
             public double percentile(double percentile, TimeUnit unit) {
@@ -390,7 +411,12 @@ public class MicrometerProvider implements Provider {
             }
 
             /**
-             * {@inheritDoc}
+             * Returns the requested percentile of the recorded amounts in the given time unit.
+             *
+             * @param percentile the percentile to compute
+             * @param unit the time unit
+             * @param window the time window
+             * @return the requested percentile
              */
             @Override
             public double percentile(double percentile, TimeUnit unit, Window window) {
@@ -398,7 +424,14 @@ public class MicrometerProvider implements Provider {
             }
 
             /**
-             * {@inheritDoc}
+             * Configures a percentile violation check for this timer.
+             *
+             * @param percentile the percentile to compute
+             * @param threshold the threshold value
+             * @param unit the time unit
+             * @param checkEvery the number of samples between checks
+             * @param callback the consumer notified when a violation is detected
+             * @return this timer for chaining
              */
             @Override
             public Timer onViolation(
@@ -412,7 +445,9 @@ public class MicrometerProvider implements Provider {
             }
 
             /**
-             * {@inheritDoc}
+             * Returns a point-in-time snapshot of this timer.
+             *
+             * @return the snapshot
              */
             @Override
             public TimerSnapshot snapshot() {
@@ -435,7 +470,9 @@ public class MicrometerProvider implements Provider {
         return new Histogram() {
 
             /**
-             * {@inheritDoc}
+             * Records the given amount.
+             *
+             * @param value the value
              */
             @Override
             public void record(double value) {
@@ -447,7 +484,9 @@ public class MicrometerProvider implements Provider {
             }
 
             /**
-             * {@inheritDoc}
+             * Returns the number of recorded events.
+             *
+             * @return the number of recorded events
              */
             @Override
             public long count() {
@@ -455,7 +494,9 @@ public class MicrometerProvider implements Provider {
             }
 
             /**
-             * {@inheritDoc}
+             * Returns the total of all recorded amounts.
+             *
+             * @return the total of all recorded amounts
              */
             @Override
             public double totalAmount() {
@@ -463,7 +504,9 @@ public class MicrometerProvider implements Provider {
             }
 
             /**
-             * {@inheritDoc}
+             * Returns the maximum recorded amount.
+             *
+             * @return the maximum recorded amount
              */
             @Override
             public double max() {
@@ -471,7 +514,10 @@ public class MicrometerProvider implements Provider {
             }
 
             /**
-             * {@inheritDoc}
+             * Returns the requested percentile of the recorded amounts in the given time unit.
+             *
+             * @param percentile the percentile to compute
+             * @return the requested percentile
              */
             @Override
             public double percentile(double percentile) {
@@ -479,7 +525,9 @@ public class MicrometerProvider implements Provider {
             }
 
             /**
-             * {@inheritDoc}
+             * Returns a point-in-time snapshot of this timer.
+             *
+             * @return the snapshot
              */
             @Override
             public TimerSnapshot snapshot() {
@@ -490,7 +538,11 @@ public class MicrometerProvider implements Provider {
     }
 
     /**
-     * {@inheritDoc}
+     * Returns the counter with the given name and tags, creating it when absent.
+     *
+     * @param name the metric name
+     * @param tags the metric tags
+     * @return the counter
      */
     @Override
     public Counter counter(String name, Tag... tags) {
@@ -500,7 +552,11 @@ public class MicrometerProvider implements Provider {
     }
 
     /**
-     * {@inheritDoc}
+     * Returns the counter with the given name and tags, creating it when absent.
+     *
+     * @param descriptor the metric descriptor
+     * @param attributes the attributes
+     * @return the counter
      */
     @Override
     public Counter counter(MetricDescriptor descriptor, Attributes attributes) {
@@ -514,7 +570,7 @@ public class MicrometerProvider implements Provider {
             Counter counter = new Counter() {
 
                 /**
-                 * {@inheritDoc}
+                 * Increments this counter by one.
                  */
                 @Override
                 public void increment() {
@@ -522,7 +578,9 @@ public class MicrometerProvider implements Provider {
                 }
 
                 /**
-                 * {@inheritDoc}
+                 * Increments this counter by the given amount.
+                 *
+                 * @param amount the recorded amount
                  */
                 @Override
                 public void increment(long amount) {
@@ -533,7 +591,9 @@ public class MicrometerProvider implements Provider {
                 }
 
                 /**
-                 * {@inheritDoc}
+                 * Returns the number of recorded events.
+                 *
+                 * @return the number of recorded events
                  */
                 @Override
                 public long count() {
@@ -546,7 +606,11 @@ public class MicrometerProvider implements Provider {
     }
 
     /**
-     * {@inheritDoc}
+     * Returns the meter with the given name and tags, creating it when absent.
+     *
+     * @param name the metric name
+     * @param tags the metric tags
+     * @return the meter
      */
     @Override
     public Meter meter(String name, Tag... tags) {
@@ -562,7 +626,11 @@ public class MicrometerProvider implements Provider {
     }
 
     /**
-     * {@inheritDoc}
+     * Returns the success/error rate pair with the given name and tags, creating it when absent.
+     *
+     * @param name the metric name
+     * @param tags the metric tags
+     * @return the rate pair
      */
     @Override
     public RatePair ratePair(String name, Tag... tags) {
@@ -572,7 +640,13 @@ public class MicrometerProvider implements Provider {
     }
 
     /**
-     * {@inheritDoc}
+     * Returns the gauge with the given name and tags, creating it when absent.
+     *
+     * @param name the metric name
+     * @param stateObj the object supplying the observed value
+     * @param fn the function reading the observed value
+     * @param tags the metric tags
+     * @return the gauge
      */
     @Override
     public <T> Gauge gauge(String name, T stateObj, ToDoubleFunction<T> fn, Tag... tags) {
@@ -582,7 +656,13 @@ public class MicrometerProvider implements Provider {
     }
 
     /**
-     * {@inheritDoc}
+     * Returns the gauge with the given name and tags, creating it when absent.
+     *
+     * @param descriptor the metric descriptor
+     * @param attributes the attributes
+     * @param stateObj the object supplying the observed value
+     * @param fn the function reading the observed value
+     * @return the gauge
      */
     @Override
     public <T> Gauge gauge(MetricDescriptor descriptor, Attributes attributes, T stateObj, ToDoubleFunction<T> fn) {
@@ -602,7 +682,11 @@ public class MicrometerProvider implements Provider {
     }
 
     /**
-     * {@inheritDoc}
+     * Returns the timer with the given name and tags, creating it when absent.
+     *
+     * @param name the metric name
+     * @param tags the metric tags
+     * @return the timer
      */
     @Override
     public Timer timer(String name, Tag... tags) {
@@ -612,7 +696,11 @@ public class MicrometerProvider implements Provider {
     }
 
     /**
-     * {@inheritDoc}
+     * Returns the timer with the given name and tags, creating it when absent.
+     *
+     * @param descriptor the metric descriptor
+     * @param attributes the attributes
+     * @return the timer
      */
     @Override
     public Timer timer(MetricDescriptor descriptor, Attributes attributes) {
@@ -629,7 +717,11 @@ public class MicrometerProvider implements Provider {
     }
 
     /**
-     * {@inheritDoc}
+     * Returns the histogram with the given name and tags, creating it when absent.
+     *
+     * @param name the metric name
+     * @param tags the metric tags
+     * @return the histogram
      */
     @Override
     public Histogram histogram(String name, Tag... tags) {
@@ -639,7 +731,11 @@ public class MicrometerProvider implements Provider {
     }
 
     /**
-     * {@inheritDoc}
+     * Returns the histogram with the given name and tags, creating it when absent.
+     *
+     * @param descriptor the metric descriptor
+     * @param attributes the attributes
+     * @return the histogram
      */
     @Override
     public Histogram histogram(MetricDescriptor descriptor, Attributes attributes) {
@@ -656,7 +752,11 @@ public class MicrometerProvider implements Provider {
     }
 
     /**
-     * {@inheritDoc}
+     * Returns the LLM timer with the given name and tags, creating it when absent.
+     *
+     * @param name the metric name
+     * @param tags the metric tags
+     * @return the LLM timer
      */
     @Override
     public LlmTimer llmTimer(String name, Tag... tags) {
@@ -666,7 +766,11 @@ public class MicrometerProvider implements Provider {
     }
 
     /**
-     * {@inheritDoc}
+     * Registers an observable metric backed by the given callback.
+     *
+     * @param descriptor the metric descriptor
+     * @param callback the callback producing observed values
+     * @return the registration, which can be used to cancel observation
      */
     @Override
     public MetricRegistration registerObservable(MetricDescriptor descriptor, ObservableCallback callback) {
@@ -688,7 +792,9 @@ public class MicrometerProvider implements Provider {
     }
 
     /**
-     * {@inheritDoc}
+     * Returns the diagnostics sink of this {@code MicrometerProvider}.
+     *
+     * @return the diagnostics sink
      */
     @Override
     public MetricDiagnostics diagnostics() {
@@ -696,7 +802,9 @@ public class MicrometerProvider implements Provider {
     }
 
     /**
-     * {@inheritDoc}
+     * Returns the capabilities supported by this {@code MicrometerProvider}.
+     *
+     * @return the supported capabilities
      */
     @Override
     public ProviderCapabilities capabilities() {
@@ -704,7 +812,9 @@ public class MicrometerProvider implements Provider {
     }
 
     /**
-     * {@inheritDoc}
+     * Returns the SLO tracker of this {@code MicrometerProvider}.
+     *
+     * @return the SLO tracker
      */
     @Override
     public SloTracker sloTracker() {
@@ -712,7 +822,9 @@ public class MicrometerProvider implements Provider {
     }
 
     /**
-     * {@inheritDoc}
+     * Returns the counters known to this {@code MicrometerProvider}.
+     *
+     * @return the known counters
      */
     @Override
     public Iterable<Counter> counters() {
@@ -720,7 +832,9 @@ public class MicrometerProvider implements Provider {
     }
 
     /**
-     * {@inheritDoc}
+     * Returns the meters known to this {@code MicrometerProvider}.
+     *
+     * @return the known meters
      */
     @Override
     public Iterable<Meter> meters() {
@@ -728,7 +842,9 @@ public class MicrometerProvider implements Provider {
     }
 
     /**
-     * {@inheritDoc}
+     * Returns the gauges known to this {@code MicrometerProvider}.
+     *
+     * @return the known gauges
      */
     @Override
     public Iterable<Gauge> gauges() {
@@ -736,7 +852,9 @@ public class MicrometerProvider implements Provider {
     }
 
     /**
-     * {@inheritDoc}
+     * Returns the timers known to this {@code MicrometerProvider}.
+     *
+     * @return the known timers
      */
     @Override
     public Iterable<Timer> timers() {
@@ -744,7 +862,9 @@ public class MicrometerProvider implements Provider {
     }
 
     /**
-     * {@inheritDoc}
+     * Returns the histograms known to this {@code MicrometerProvider}.
+     *
+     * @return the known histograms
      */
     @Override
     public Iterable<Histogram> histograms() {
@@ -752,7 +872,9 @@ public class MicrometerProvider implements Provider {
     }
 
     /**
-     * {@inheritDoc}
+     * Returns the LLM timers known to this {@code MicrometerProvider}.
+     *
+     * @return the known LLM timers
      */
     @Override
     public Iterable<LlmTimer> llmTimers() {
@@ -760,7 +882,7 @@ public class MicrometerProvider implements Provider {
     }
 
     /**
-     * {@inheritDoc}
+     * Closes this {@code MicrometerProvider} and releases any resources it holds.
      */
     @Override
     public void close() {
@@ -871,7 +993,7 @@ public class MicrometerProvider implements Provider {
         }
 
         /**
-         * {@inheritDoc}
+         * Increments this {@code MeterAdapter} by one.
          */
         @Override
         public void increment() {
@@ -879,7 +1001,9 @@ public class MicrometerProvider implements Provider {
         }
 
         /**
-         * {@inheritDoc}
+         * Increments this {@code MeterAdapter} by the given amount.
+         *
+         * @param amount the recorded amount
          */
         @Override
         public void increment(long amount) {
@@ -891,7 +1015,9 @@ public class MicrometerProvider implements Provider {
         }
 
         /**
-         * {@inheritDoc}
+         * Returns the number of recorded events.
+         *
+         * @return the number of recorded events
          */
         @Override
         public long count() {
@@ -899,7 +1025,9 @@ public class MicrometerProvider implements Provider {
         }
 
         /**
-         * {@inheritDoc}
+         * Returns the one-minute exponentially weighted moving average rate.
+         *
+         * @return the one-minute rate
          */
         @Override
         public double oneMinuteRate() {
@@ -907,7 +1035,9 @@ public class MicrometerProvider implements Provider {
         }
 
         /**
-         * {@inheritDoc}
+         * Returns the five-minute exponentially weighted moving average rate.
+         *
+         * @return the five-minute rate
          */
         @Override
         public double fiveMinuteRate() {
@@ -915,7 +1045,9 @@ public class MicrometerProvider implements Provider {
         }
 
         /**
-         * {@inheritDoc}
+         * Returns the fifteen-minute exponentially weighted moving average rate.
+         *
+         * @return the fifteen-minute rate
          */
         @Override
         public double fifteenMinuteRate() {
@@ -923,7 +1055,9 @@ public class MicrometerProvider implements Provider {
         }
 
         /**
-         * {@inheritDoc}
+         * Returns the mean rate since this meter was created.
+         *
+         * @return the mean rate
          */
         @Override
         public double meanRate() {
@@ -988,7 +1122,9 @@ public class MicrometerProvider implements Provider {
         }
 
         /**
-         * {@inheritDoc}
+         * Returns the current gauge value.
+         *
+         * @return the current gauge value
          */
         @Override
         public double value() {
@@ -1127,7 +1263,7 @@ public class MicrometerProvider implements Provider {
         }
 
         /**
-         * {@inheritDoc}
+         * Closes this {@code ObservableRegistration} and releases any resources it holds.
          */
         @Override
         public void close() {
@@ -1175,7 +1311,10 @@ public class MicrometerProvider implements Provider {
         }
 
         /**
-         * {@inheritDoc}
+         * Records the given long value.
+         *
+         * @param value the value
+         * @param attributes the attributes
          */
         @Override
         public void recordLong(long value, Attributes attributes) {
@@ -1190,7 +1329,10 @@ public class MicrometerProvider implements Provider {
         }
 
         /**
-         * {@inheritDoc}
+         * Records the given double value.
+         *
+         * @param value the value
+         * @param attributes the attributes
          */
         @Override
         public void recordDouble(double value, Attributes attributes) {

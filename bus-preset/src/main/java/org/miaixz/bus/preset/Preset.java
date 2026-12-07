@@ -19,6 +19,16 @@
 */
 package org.miaixz.bus.preset;
 
+/**
+ * Marker class that provides a public type for Javadoc generation in the {@code bus-preset} module.
+ *
+ * <p>
+ * The module packages supplemental GraalVM Native Image configuration for third-party libraries used by Bus. The
+ * configuration lives under {@code META-INF/native-image} and includes reachability metadata for reflection, proxies,
+ * JNI, and resources, as well as class initialization settings.
+ *
+ * @author Kimi Liu
+ */
 public class Preset {
 
 }

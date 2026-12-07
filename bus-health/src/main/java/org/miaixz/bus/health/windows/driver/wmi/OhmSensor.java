@@ -145,7 +145,9 @@ public class OhmSensor {
      * @author Kimi Liu
      */
     public enum ValueProperty {
-        /** The monitor's name for this sensor. */
+        /**
+         * The monitor's name for this sensor.
+         */
         NAME,
 
         /**

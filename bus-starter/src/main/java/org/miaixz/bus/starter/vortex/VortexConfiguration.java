@@ -566,11 +566,6 @@ public class VortexConfiguration {
     }
 
     /**
-     * Provides the service discovery and configuration executor.
-     *
-     * @return SDC executor
-     */
-    /**
      * Provides the public slug forwarding executor bean.
      *
      * @param matcher The slug route matcher.

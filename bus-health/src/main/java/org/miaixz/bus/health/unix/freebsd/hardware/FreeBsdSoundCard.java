@@ -41,15 +41,25 @@ import org.miaixz.bus.health.builtin.hardware.common.AbstractSoundCard;
 @Immutable
 final class FreeBsdSoundCard extends AbstractSoundCard {
 
-    /** A device-tree sysctl line, {@code dev.pcm.0.%desc: Dummy Audio Device}. */
+    /**
+     * A device-tree sysctl line, {@code dev.pcm.0.%desc: Dummy Audio Device}.
+     */
     private static final Pattern DEV_SYSCTL = Pattern.compile("dev\\.(\\w+)\\.(\\d+)\\.%(desc|parent): ?(.*)");
-    /** A device name, {@code hdaa0}: the driver, then the unit. */
+    /**
+     * A device name, {@code hdaa0}: the driver, then the unit.
+     */
     private static final Pattern DEVICE_NAME = Pattern.compile("([a-z_]\\w*?)(\\d+)");
-    /** The buses a sound controller sits on, which end the walk up the tree. */
+    /**
+     * The buses a sound controller sits on, which end the walk up the tree.
+     */
     private static final Pattern BUS = Pattern.compile("(nexus|pci|uhub|usbus|acpi|isa|ofwbus|simplebus)\\d*");
-    /** The kernel release, which is the version of the in-kernel sound drivers. */
+    /**
+     * The kernel release, which is the version of the in-kernel sound drivers.
+     */
     private static final String OSRELEASE = "kern.osrelease";
-    /** Bounds the walk: HDA is pcm, hdaa, hdacc, hdac. */
+    /**
+     * Bounds the walk: HDA is pcm, hdaa, hdacc, hdac.
+     */
     private static final int MAX_DEPTH = Normal._4;
 
     /**
@@ -170,11 +180,23 @@ final class FreeBsdSoundCard extends AbstractSoundCard {
         return pending;
     }
 
+    /**
+     * Extracts the unit number from a device name such as {@code hdaa0}.
+     *
+     * @param device the sound device name
+     * @return the unit number, or {@code 0} when the name does not match
+     */
     private static int unit(String device) {
         Matcher m = DEVICE_NAME.matcher(device);
         return m.matches() ? Parsing.parseIntOrDefault(m.group(2), 0) : 0;
     }
 
+    /**
+     * Extracts the kernel release from the lines of a {@code sysctl} value.
+     *
+     * @param lines the lines to inspect
+     * @return the kernel release, or {@link Normal#UNKNOWN} when no release line is present
+     */
     private static String version(List<String> lines) {
         for (String line : lines) {
             if (line.startsWith(OSRELEASE + ":")) {

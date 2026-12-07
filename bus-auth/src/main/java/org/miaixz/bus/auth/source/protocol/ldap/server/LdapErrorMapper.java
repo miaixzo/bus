@@ -59,7 +59,6 @@ public class LdapErrorMapper {
      */
     public LdapErrorMapper() {
         // No initialization required.
-        // The complete mapping is fixed and contains no deployment state.
     }
 
     /**

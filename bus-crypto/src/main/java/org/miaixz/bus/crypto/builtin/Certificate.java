@@ -157,6 +157,12 @@ public class Certificate implements Serializable {
      */
     private static class CertificateGenerator {
 
+        /**
+         * Builds the self-signed X.509 certificate from the supplied certificate definition.
+         *
+         * @param certificate the certificate definition to encode
+         * @return the generated X.509 certificate
+         */
         private static X509Certificate build(final Certificate certificate) {
             X500NameBuilder issuer = new X500NameBuilder(BCStyle.INSTANCE);
             issuer.addRDN(BCStyle.CN, certificate.issuerCN);

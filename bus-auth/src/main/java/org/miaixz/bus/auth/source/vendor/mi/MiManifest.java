@@ -163,7 +163,6 @@ public class MiManifest implements VendorManifest<MiOptions> {
      */
     public MiManifest() {
         // No initialization required.
-        // All manifest state is held by immutable class constants.
     }
 
     /**

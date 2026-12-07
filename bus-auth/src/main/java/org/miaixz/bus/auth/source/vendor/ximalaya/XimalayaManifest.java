@@ -176,7 +176,6 @@ public class XimalayaManifest implements VendorManifest<XimalayaOptions> {
      */
     public XimalayaManifest() {
         // No initialization required.
-        // Immutable manifest state is retained by class constants.
     }
 
     /**

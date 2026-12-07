@@ -91,6 +91,11 @@ public final class GeneralHostMetrics implements MetricBinder {
         return MetricDescriptor.of(name, kind, number, unit, Normal.EMPTY, attributes);
     }
 
+    /**
+     * Binds this {@code GeneralHostMetrics} to the given provider.
+     *
+     * @param provider the provider
+     */
     @Override
     public synchronized void bind(Provider provider) {
         if (registrations != null) {
@@ -126,6 +131,9 @@ public final class GeneralHostMetrics implements MetricBinder {
         }
     }
 
+    /**
+     * Closes this {@code GeneralHostMetrics} and releases any resources it holds.
+     */
     @Override
     public synchronized void close() {
         if (registrations != null) {

@@ -133,7 +133,6 @@ public class CodingManifest implements VendorManifest<CodingOptions> {
      */
     public CodingManifest() {
         // No initialization required.
-        // All manifest state is held by immutable class constants.
     }
 
     /**

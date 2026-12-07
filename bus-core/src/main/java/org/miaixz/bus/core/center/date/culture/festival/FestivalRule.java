@@ -119,6 +119,11 @@ public enum FestivalRule {
         return name;
     }
 
+    /**
+     * Returns a string representation of this {@code FestivalRule}.
+     *
+     * @return a string representation of this {@code FestivalRule}
+     */
     @Override
     public String toString() {
         return getName();

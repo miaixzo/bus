@@ -100,6 +100,16 @@ public class StoreSCP {
      */
     private final BasicCStoreSCP cstoreSCP = new BasicCStoreSCP(Symbol.STAR) {
 
+        /**
+         * Stores one received DICOM instance.
+         *
+         * @param as the association
+         * @param pc the presentation context
+         * @param rq the request command
+         * @param data the data set
+         * @param rsp the response attributes
+         * @throws IOException if an I/O error occurs
+         */
         @Override
         protected void store(Association as, PresentationContext pc, Attributes rq, PDVInputStream data, Attributes rsp)
                 throws IOException {

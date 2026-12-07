@@ -125,7 +125,6 @@ public class AppleManifest implements VendorManifest<AppleOptions> {
      */
     public AppleManifest() {
         // No initialization required.
-        // All manifest state is held by immutable class constants.
     }
 
     /**

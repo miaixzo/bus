@@ -64,6 +64,9 @@ import org.miaixz.bus.pay.nimble.wechat.WechatPayBuilder;
  */
 public class Builder {
 
+    /**
+     * The signature algorithm identifier used for SM2 signing.
+     */
     private static final String SM2_SIGNATURE_ALGORITHM = "SM3withSM2";
 
     /**

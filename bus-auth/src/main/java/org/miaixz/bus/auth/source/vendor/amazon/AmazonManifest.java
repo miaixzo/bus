@@ -101,7 +101,6 @@ public class AmazonManifest implements VendorManifest<AmazonOptions> {
      */
     public AmazonManifest() {
         // No initialization required.
-        // All manifest state is held by immutable class constants.
     }
 
     /**

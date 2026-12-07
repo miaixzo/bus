@@ -109,21 +109,42 @@ public class IniPropertyService extends AbstractElement implements IniProperty {
         return this.section;
     }
 
+    /**
+     * Sets the section that owns this property.
+     *
+     * @param section the section
+     */
     @Override
     public void setSection(IniSection section) {
         this.section = section;
     }
 
+    /**
+     * Returns the property key.
+     *
+     * @return the property key
+     */
     @Override
     public String key() {
         return this.key;
     }
 
+    /**
+     * Changes the property key.
+     *
+     * @param newKey the new key
+     */
     @Override
     public void changeKey(String newKey) {
         this.key = newKey;
     }
 
+    /**
+     * Sets the property key.
+     *
+     * @param newKey the new key
+     * @return the previous key
+     */
     @Override
     public String setKey(String newKey) {
         String old = key;

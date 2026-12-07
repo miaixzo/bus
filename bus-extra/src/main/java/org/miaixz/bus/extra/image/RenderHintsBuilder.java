@@ -236,6 +236,11 @@ public class RenderHintsBuilder implements Builder<RenderingHints> {
         return this;
     }
 
+    /**
+     * Builds the rendering hints from the configured entries.
+     *
+     * @return the rendering hints
+     */
     @Override
     public RenderingHints build() {
         return new RenderingHints(this.hintsMap);

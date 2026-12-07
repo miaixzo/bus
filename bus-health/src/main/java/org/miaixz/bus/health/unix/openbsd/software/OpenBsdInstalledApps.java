@@ -40,10 +40,14 @@ import org.miaixz.bus.health.builtin.software.ApplicationInfo;
 @ThreadSafe
 public final class OpenBsdInstalledApps {
 
-    /** OpenBSD's package database: one directory per installed package, named for it. */
+    /**
+     * OpenBSD's package database: one directory per installed package, named for it.
+     */
     private static final String OPENBSD_PKG_DB = "/var/db/pkg";
 
-    /** A {@code pkg_info} line: the full package name, then its comment after one or more spaces. */
+    /**
+     * A {@code pkg_info} line: the full package name, then its comment after one or more spaces.
+     */
     private static final Pattern PKG_INFO_LINE = Pattern.compile("(\\S++)\\s++(.*+)");
     /**
      * OpenBSD's rule from packages-specs(7): the version starts at the first dash followed by a digit, and may carry a
@@ -51,8 +55,11 @@ public final class OpenBsdInstalledApps {
      */
     private static final Pattern OPENBSD_NAME = Pattern.compile("([^-]++(?:-(?!\\d)[^-]*+)*+)-(\\d.*+)");
 
-    /** Prevents instantiation of this utility class. */
+    /**
+     * Prevents instantiation of this utility class.
+     */
     private OpenBsdInstalledApps() {
+        // No initialization required.
     }
 
     /**

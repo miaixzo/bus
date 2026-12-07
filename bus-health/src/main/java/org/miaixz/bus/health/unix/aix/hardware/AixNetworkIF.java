@@ -41,10 +41,14 @@ import org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatNetInterface;
 @ThreadSafe
 public class AixNetworkIF extends AbstractNetworkIF {
 
-    /** The interface type reported by perfstat. */
+    /**
+     * The interface type reported by perfstat.
+     */
     private volatile int ifType;
 
-    /** The interface state from the kernel flags. */
+    /**
+     * The interface state from the kernel flags.
+     */
     private volatile IfOperStatus ifOperStatus = IfOperStatus.UNKNOWN;
 
     /**

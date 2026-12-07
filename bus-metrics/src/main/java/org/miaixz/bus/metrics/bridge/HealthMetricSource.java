@@ -205,11 +205,21 @@ final class HealthMetricSource implements HostMetricSource {
         return left > Long.MAX_VALUE - right ? Long.MAX_VALUE : left + right;
     }
 
+    /**
+     * Returns the capabilities supported by this {@code HealthMetricSource}.
+     *
+     * @return the supported capabilities
+     */
     @Override
     public HostMetricCapabilities capabilities() {
         return capabilities;
     }
 
+    /**
+     * Returns the general system snapshot.
+     *
+     * @return the general snapshot
+     */
     @Override
     public GeneralSnapshot general() {
         OperatingSystem os = collector.getOperatingSystem();
@@ -222,6 +232,11 @@ final class HealthMetricSource implements HostMetricSource {
         return new GeneralSnapshot(nonNegative(os.getSystemUptime()), counts);
     }
 
+    /**
+     * Returns the processor snapshot.
+     *
+     * @return the processor snapshot
+     */
     @Override
     public CpuSnapshot cpu() {
         CentralProcessor processor = collector.getProcessor();
@@ -255,6 +270,11 @@ final class HealthMetricSource implements HostMetricSource {
         return new CpuSnapshot(nonNegative(processor.getPhysicalProcessorCount()), count, times, frequencies);
     }
 
+    /**
+     * Returns the physical memory snapshot.
+     *
+     * @return the memory snapshot
+     */
     @Override
     public MemorySnapshot memory() {
         GlobalMemory memory = collector.getHardware().getMemory();
@@ -263,6 +283,11 @@ final class HealthMetricSource implements HostMetricSource {
         return new MemorySnapshot(total, total - available, available);
     }
 
+    /**
+     * Returns the paging and swap snapshot.
+     *
+     * @return the paging snapshot
+     */
     @Override
     public PagingSnapshot paging() {
         VirtualMemory paging = collector.getHardware().getMemory().getVirtualMemory();
@@ -272,6 +297,11 @@ final class HealthMetricSource implements HostMetricSource {
                 optional(paging.getSwapPagesOut()));
     }
 
+    /**
+     * Returns the snapshots of the attached disks.
+     *
+     * @return the disk snapshots
+     */
     @Override
     public List<DiskSnapshot> disks() {
         List<DiskSnapshot> snapshots = new ArrayList<>();
@@ -294,6 +324,11 @@ final class HealthMetricSource implements HostMetricSource {
         return List.copyOf(snapshots);
     }
 
+    /**
+     * Returns the snapshots of the mounted file systems.
+     *
+     * @return the file system snapshots
+     */
     @Override
     public List<FileSystemSnapshot> fileSystems() {
         List<FileSystemSnapshot> snapshots = new ArrayList<>();
@@ -318,6 +353,11 @@ final class HealthMetricSource implements HostMetricSource {
         return List.copyOf(snapshots);
     }
 
+    /**
+     * Returns the network snapshot.
+     *
+     * @return the network snapshot
+     */
     @Override
     public NetworkSnapshot network() {
         List<NetworkSnapshot.InterfaceSnapshot> interfaces = new ArrayList<>();
@@ -344,6 +384,11 @@ final class HealthMetricSource implements HostMetricSource {
         return new NetworkSnapshot(interfaces, connections);
     }
 
+    /**
+     * Returns the snapshot of the current process when available.
+     *
+     * @return the current process snapshot, or an empty optional
+     */
     @Override
     public Optional<ProcessSnapshot> currentProcess() {
         OSProcess process = collector.getOperatingSystem().getCurrentProcess();
@@ -371,6 +416,11 @@ final class HealthMetricSource implements HostMetricSource {
                         handles, minor, major, voluntary, involuntary));
     }
 
+    /**
+     * Returns the container snapshot when available.
+     *
+     * @return the container snapshot, or an empty optional
+     */
     @Override
     public Optional<ContainerSnapshot> container() {
         CgroupInfo cgroup = collector.getOperatingSystem().getCgroupInfo();

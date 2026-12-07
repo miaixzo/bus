@@ -116,6 +116,11 @@ public class MutableEntry<K, V> extends AbstractEntry<K, V> implements Mutable<M
         return oldValue;
     }
 
+    /**
+     * Returns this entry.
+     *
+     * @return this entry
+     */
     @Override
     public Map.Entry<K, V> get() {
         return this;

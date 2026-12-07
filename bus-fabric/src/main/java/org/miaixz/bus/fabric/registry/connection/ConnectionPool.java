@@ -140,16 +140,10 @@ public class ConnectionPool implements AutoCloseable {
     private final Object lock;
 
     /**
-     * Multiplex capacity listener registrations.
-     */
-    /**
      * Reserved connection creations by destination.
      */
     private final Map<Destination, Integer> creatingByDestination;
 
-    /**
-     * O(1) total idle connection count.
-     */
     /**
      * Fair first-in-first-out acquisition waiters.
      */

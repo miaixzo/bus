@@ -53,6 +53,7 @@ import org.miaixz.bus.cortex.Assets;
 import org.miaixz.bus.cortex.Type;
 import org.miaixz.bus.cortex.registry.RegistryAssets;
 import org.miaixz.bus.cortex.registry.ServiceRoutes;
+import org.miaixz.bus.errors.ClassifiedException;
 import org.miaixz.bus.errors.ComponentFailure;
 import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.errors.transport.http.PublicHttpError;
@@ -314,9 +315,11 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
             String targetUrl = joinPath(routeBaseUrl, rawRemainingPath);
             String rawQuery = buildForwardQuery(request);
             return UrlKit.toURI(StringKit.isBlank(rawQuery) ? targetUrl : targetUrl + Symbol.QUESTION_MARK + rawQuery);
-        } catch (ServiceRoutes.InstanceUnavailableException unavailable) {
-            throw unavailable;
         } catch (RuntimeException ex) {
+            if (ex instanceof ClassifiedException classified
+                    && ErrorType.DEPENDENCY_UNAVAILABLE.equals(classified.error().type())) {
+                throw classified;
+            }
             return null;
         }
     }

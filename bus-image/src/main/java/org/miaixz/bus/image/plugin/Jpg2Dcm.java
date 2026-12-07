@@ -329,17 +329,36 @@ public class Jpg2Dcm {
          */
         IMAGE_JPEG {
 
+            /**
+             * Returns the sample metadata resource for this content type.
+             *
+             * @param photo whether the content is a photograph
+             * @return the metadata resource path
+             */
             @Override
             String getSampleMetadataFile(boolean photo) {
                 return photo ? "resource:vlPhotographicImageMetadata.xml"
                         : "resource:secondaryCaptureImageMetadata.xml";
             }
 
+            /**
+             * Returns the SOP Class UID for this content type.
+             *
+             * @param photo whether the content is a photograph
+             * @return the SOP Class UID
+             */
             @Override
             String getSOPClassUID(boolean photo) {
                 return photo ? UID.VLPhotographicImageStorage.uid : UID.SecondaryCaptureImageStorage.uid;
             }
 
+            /**
+             * Creates a parser for the given channel.
+             *
+             * @param channel the channel
+             * @return the parser
+             * @throws IOException if an I/O error occurs
+             */
             @Override
             XPEGParser newParser(SeekableByteChannel channel) throws IOException {
                 return new JPEGParser(channel);
@@ -351,6 +370,13 @@ public class Jpg2Dcm {
          */
         VIDEO_MPEG {
 
+            /**
+             * Creates a parser for the given channel.
+             *
+             * @param channel the channel
+             * @return the parser
+             * @throws IOException if an I/O error occurs
+             */
             @Override
             XPEGParser newParser(SeekableByteChannel channel) throws IOException {
                 return new MPEG2Parser(channel);
@@ -362,6 +388,13 @@ public class Jpg2Dcm {
          */
         VIDEO_MP4 {
 
+            /**
+             * Creates a parser for the given channel.
+             *
+             * @param channel the channel
+             * @return the parser
+             * @throws IOException if an I/O error occurs
+             */
             @Override
             XPEGParser newParser(SeekableByteChannel channel) throws IOException {
                 return new MP4Parser(channel);

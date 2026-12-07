@@ -174,6 +174,16 @@ public class CGetForward implements AutoCloseable {
      */
     private final BasicCStoreSCP storageSCP = new BasicCStoreSCP(Symbol.STAR) {
 
+        /**
+         * Stores one received DICOM instance.
+         *
+         * @param as the association
+         * @param pc the presentation context
+         * @param rq the request command
+         * @param data the data set
+         * @param rsp the response attributes
+         * @throws IOException if an I/O error occurs
+         */
         @Override
         protected void store(Association as, PresentationContext pc, Attributes rq, PDVInputStream data, Attributes rsp)
                 throws IOException {
@@ -739,6 +749,13 @@ public class CGetForward implements AutoCloseable {
     private void retrieve(Attributes keys) throws IOException, InterruptedException {
         DimseRSPHandler rspHandler = new DimseRSPHandler(as.nextMessageID()) {
 
+            /**
+             * Handles a DIMSE response received from the peer.
+             *
+             * @param as the association
+             * @param cmd the attributes
+             * @param data the data set
+             */
             @Override
             public void onDimseRSP(Association as, Attributes cmd, Attributes data) {
                 super.onDimseRSP(as, cmd, data);

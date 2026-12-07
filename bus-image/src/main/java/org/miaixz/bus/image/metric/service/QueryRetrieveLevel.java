@@ -38,6 +38,13 @@ public enum QueryRetrieveLevel {
      */
     PATIENT {
 
+        /**
+         * Returns the query key information object for the given root level.
+         *
+         * @param rootLevel the root query/retrieve level
+         * @param relational whether a relational query is requested
+         * @return the query key information object
+         */
         @Override
         protected IOD queryKeysIOD(QueryRetrieveLevel rootLevel, boolean relational) {
             IOD iod = new IOD();
@@ -47,6 +54,13 @@ public enum QueryRetrieveLevel {
             return iod;
         }
 
+        /**
+         * Returns the retrieve key information object for the given root level.
+         *
+         * @param rootLevel the root query/retrieve level
+         * @param relational whether a relational query is requested
+         * @return the retrieve key information object
+         */
         @Override
         protected IOD retrieveKeysIOD(QueryRetrieveLevel rootLevel, boolean relational) {
             IOD iod = queryKeysIOD(rootLevel, relational);
@@ -60,6 +74,13 @@ public enum QueryRetrieveLevel {
      */
     STUDY {
 
+        /**
+         * Returns the query key information object for the given root level.
+         *
+         * @param rootLevel the root query/retrieve level
+         * @param relational whether a relational query is requested
+         * @return the query key information object
+         */
         @Override
         protected IOD queryKeysIOD(QueryRetrieveLevel rootLevel, boolean relational) {
             IOD iod = new IOD();
@@ -73,6 +94,13 @@ public enum QueryRetrieveLevel {
             return iod;
         }
 
+        /**
+         * Returns the retrieve key information object for the given root level.
+         *
+         * @param rootLevel the root query/retrieve level
+         * @param relational whether a relational query is requested
+         * @return the retrieve key information object
+         */
         @Override
         protected IOD retrieveKeysIOD(QueryRetrieveLevel rootLevel, boolean relational) {
             IOD iod = queryKeysIOD(rootLevel, relational);
@@ -86,6 +114,13 @@ public enum QueryRetrieveLevel {
      */
     SERIES {
 
+        /**
+         * Returns the query key information object for the given root level.
+         *
+         * @param rootLevel the root query/retrieve level
+         * @param relational whether a relational query is requested
+         * @return the query key information object
+         */
         @Override
         protected IOD queryKeysIOD(QueryRetrieveLevel rootLevel, boolean relational) {
             IOD iod = new IOD();
@@ -101,6 +136,13 @@ public enum QueryRetrieveLevel {
             return iod;
         }
 
+        /**
+         * Returns the retrieve key information object for the given root level.
+         *
+         * @param rootLevel the root query/retrieve level
+         * @param relational whether a relational query is requested
+         * @return the retrieve key information object
+         */
         @Override
         protected IOD retrieveKeysIOD(QueryRetrieveLevel rootLevel, boolean relational) {
             IOD iod = queryKeysIOD(rootLevel, relational);
@@ -114,6 +156,13 @@ public enum QueryRetrieveLevel {
      */
     IMAGE {
 
+        /**
+         * Returns the query key information object for the given root level.
+         *
+         * @param rootLevel the root query/retrieve level
+         * @param relational whether a relational query is requested
+         * @return the query key information object
+         */
         @Override
         protected IOD queryKeysIOD(QueryRetrieveLevel rootLevel, boolean relational) {
             IOD iod = new IOD();
@@ -131,6 +180,13 @@ public enum QueryRetrieveLevel {
             return iod;
         }
 
+        /**
+         * Returns the retrieve key information object for the given root level.
+         *
+         * @param rootLevel the root query/retrieve level
+         * @param relational whether a relational query is requested
+         * @return the retrieve key information object
+         */
         @Override
         protected IOD retrieveKeysIOD(QueryRetrieveLevel rootLevel, boolean relational) {
             IOD iod = queryKeysIOD(rootLevel, relational);
@@ -144,11 +200,25 @@ public enum QueryRetrieveLevel {
      */
     FRAME {
 
+        /**
+         * Returns the query key information object for the given root level.
+         *
+         * @param rootLevel the root query/retrieve level
+         * @param relational whether a relational query is requested
+         * @return the query key information object
+         */
         @Override
         protected IOD queryKeysIOD(QueryRetrieveLevel rootLevel, boolean relational) {
             throw new UnsupportedOperationException();
         }
 
+        /**
+         * Returns the retrieve key information object for the given root level.
+         *
+         * @param rootLevel the root query/retrieve level
+         * @param relational whether a relational query is requested
+         * @return the retrieve key information object
+         */
         @Override
         protected IOD retrieveKeysIOD(QueryRetrieveLevel rootLevel, boolean relational) {
             return IMAGE.retrieveKeysIOD(rootLevel, relational);

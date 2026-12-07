@@ -101,7 +101,7 @@ public class FastJsonProvider extends AbstractJsonProvider {
      * Creates a Fastjson2 provider with its own Bus reader and writer metadata.
      */
     public FastJsonProvider() {
-        // Field exclusions are installed in the scoped metadata providers.
+        // No initialization required.
     }
 
     /**
@@ -649,7 +649,7 @@ public class FastJsonProvider extends AbstractJsonProvider {
          * Creates the reader installed in Fastjson2's property metadata.
          */
         public ExactValueReader() {
-            // The active native context supplies the source document.
+            // No initialization required.
         }
 
         /**

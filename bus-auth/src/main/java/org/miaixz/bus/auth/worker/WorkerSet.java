@@ -315,7 +315,6 @@ public class WorkerSet {
          */
         public Builder() {
             // No initialization required.
-            // Created through WorkerSet.builder().
         }
 
         /**

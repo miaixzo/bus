@@ -225,7 +225,6 @@ public class MeituanManifest implements VendorManifest<MeituanOptions> {
      */
     public MeituanManifest() {
         // No initialization required.
-        // All manifest state is frozen in immutable constants.
     }
 
     /**

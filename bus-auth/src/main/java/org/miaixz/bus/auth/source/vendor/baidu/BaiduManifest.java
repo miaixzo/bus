@@ -133,7 +133,6 @@ public class BaiduManifest implements VendorManifest<BaiduOptions> {
      */
     public BaiduManifest() {
         // No initialization required.
-        // All manifest state is held by immutable class constants.
     }
 
     /**

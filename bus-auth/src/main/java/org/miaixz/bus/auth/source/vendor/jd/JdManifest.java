@@ -175,7 +175,6 @@ public class JdManifest implements VendorManifest<JdOptions> {
      */
     public JdManifest() {
         // No initialization required.
-        // All manifest state is frozen in immutable constants.
     }
 
     /**

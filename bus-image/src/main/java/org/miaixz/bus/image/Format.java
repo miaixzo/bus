@@ -1496,6 +1496,17 @@ public class Format extends java.text.Format {
          */
         none {
 
+            /**
+             * Converts the DICOM attribute value into an argument for message formatting.
+             *
+             * @param attrs the attributes
+             * @param tag the tag
+             * @param index the value index
+             * @param offset the offset
+             * @param dateTimeOffset the date-time offset context
+             * @param splice the function applied to the formatted text
+             * @return the formatted argument
+             */
             @Override
             Object toArg(
                     Attributes attrs,
@@ -1513,6 +1524,17 @@ public class Format extends java.text.Format {
          */
         upper {
 
+            /**
+             * Converts the DICOM attribute value into an argument for message formatting.
+             *
+             * @param attrs the attributes
+             * @param tag the tag
+             * @param index the value index
+             * @param offset the offset
+             * @param dateTimeOffset the date-time offset context
+             * @param splice the function applied to the formatted text
+             * @return the formatted argument
+             */
             @Override
             Object toArg(
                     Attributes attrs,
@@ -1531,6 +1553,17 @@ public class Format extends java.text.Format {
          */
         slice {
 
+            /**
+             * Converts the DICOM attribute value into an argument for message formatting.
+             *
+             * @param attrs the attributes
+             * @param tag the tag
+             * @param index the value index
+             * @param offset the offset
+             * @param dateTimeOffset the date-time offset context
+             * @param slice the function applied to the formatted text
+             * @return the formatted argument
+             */
             @Override
             Object toArg(
                     Attributes attrs,
@@ -1549,6 +1582,17 @@ public class Format extends java.text.Format {
          */
         number {
 
+            /**
+             * Converts the DICOM attribute value into an argument for message formatting.
+             *
+             * @param attrs the attributes
+             * @param tag the tag
+             * @param index the value index
+             * @param offset the offset
+             * @param dateTimeOffset the date-time offset context
+             * @param splice the function applied to the formatted text
+             * @return the formatted argument
+             */
             @Override
             Object toArg(
                     Attributes attrs,
@@ -1566,6 +1610,17 @@ public class Format extends java.text.Format {
          */
         offset {
 
+            /**
+             * Converts the DICOM attribute value into an argument for message formatting.
+             *
+             * @param attrs the attributes
+             * @param tag the tag
+             * @param index the value index
+             * @param offset the offset
+             * @param dateTimeOffset the date-time offset context
+             * @param splice the function applied to the formatted text
+             * @return the formatted argument
+             */
             @Override
             Object toArg(
                     Attributes attrs,
@@ -1583,6 +1638,17 @@ public class Format extends java.text.Format {
          */
         date {
 
+            /**
+             * Converts the DICOM attribute value into an argument for message formatting.
+             *
+             * @param attrs the attributes
+             * @param tag the tag
+             * @param index the value index
+             * @param offset the offset
+             * @param dateTimeOffset the date-time offset context
+             * @param splice the function applied to the formatted text
+             * @return the formatted argument
+             */
             @Override
             Object toArg(
                     Attributes attrs,
@@ -1608,6 +1674,17 @@ public class Format extends java.text.Format {
          */
         time {
 
+            /**
+             * Converts the DICOM attribute value into an argument for message formatting.
+             *
+             * @param attrs the attributes
+             * @param tag the tag
+             * @param index the value index
+             * @param offset the offset
+             * @param dateTimeOffset the date-time offset context
+             * @param splice the function applied to the formatted text
+             * @return the formatted argument
+             */
             @Override
             Object toArg(
                     Attributes attrs,
@@ -1631,6 +1708,17 @@ public class Format extends java.text.Format {
          */
         choice {
 
+            /**
+             * Converts the DICOM attribute value into an argument for message formatting.
+             *
+             * @param attrs the attributes
+             * @param tag the tag
+             * @param index the value index
+             * @param offset the offset
+             * @param dateTimeOffset the date-time offset context
+             * @param splice the function applied to the formatted text
+             * @return the formatted argument
+             */
             @Override
             Object toArg(
                     Attributes attrs,
@@ -1648,6 +1736,17 @@ public class Format extends java.text.Format {
          */
         hash {
 
+            /**
+             * Converts the DICOM attribute value into an argument for message formatting.
+             *
+             * @param attrs the attributes
+             * @param tag the tag
+             * @param index the value index
+             * @param offset the offset
+             * @param dateTimeOffset the date-time offset context
+             * @param splice the function applied to the formatted text
+             * @return the formatted argument
+             */
             @Override
             Object toArg(
                     Attributes attrs,
@@ -1666,6 +1765,17 @@ public class Format extends java.text.Format {
          */
         md5 {
 
+            /**
+             * Converts the DICOM attribute value into an argument for message formatting.
+             *
+             * @param attrs the attributes
+             * @param tag the tag
+             * @param index the value index
+             * @param offset the offset
+             * @param dateTimeOffset the date-time offset context
+             * @param splice the function applied to the formatted text
+             * @return the formatted argument
+             */
             @Override
             Object toArg(
                     Attributes attrs,
@@ -1684,6 +1794,17 @@ public class Format extends java.text.Format {
          */
         urlencoded {
 
+            /**
+             * Converts the DICOM attribute value into an argument for message formatting.
+             *
+             * @param attrs the attributes
+             * @param tag the tag
+             * @param index the value index
+             * @param offset the offset
+             * @param dateTimeOffset the date-time offset context
+             * @param splice the function applied to the formatted text
+             * @return the formatted argument
+             */
             @Override
             Object toArg(
                     Attributes attrs,
@@ -1702,6 +1823,17 @@ public class Format extends java.text.Format {
          */
         rnd {
 
+            /**
+             * Converts the DICOM attribute value into an argument for message formatting.
+             *
+             * @param attrs the attributes
+             * @param tag the tag
+             * @param index the value index
+             * @param offset the offset
+             * @param dateTimeOffset the date-time offset context
+             * @param splice the function applied to the formatted text
+             * @return the formatted argument
+             */
             @Override
             Object toArg(
                     Attributes attrs,
@@ -1719,6 +1851,17 @@ public class Format extends java.text.Format {
          */
         uuid {
 
+            /**
+             * Converts the DICOM attribute value into an argument for message formatting.
+             *
+             * @param attrs the attributes
+             * @param tag the tag
+             * @param index the value index
+             * @param offset the offset
+             * @param dateTimeOffset the date-time offset context
+             * @param splice the function applied to the formatted text
+             * @return the formatted argument
+             */
             @Override
             Object toArg(
                     Attributes attrs,
@@ -1736,6 +1879,17 @@ public class Format extends java.text.Format {
          */
         uid {
 
+            /**
+             * Converts the DICOM attribute value into an argument for message formatting.
+             *
+             * @param attrs the attributes
+             * @param tag the tag
+             * @param index the value index
+             * @param offset the offset
+             * @param dateTimeOffset the date-time offset context
+             * @param splice the function applied to the formatted text
+             * @return the formatted argument
+             */
             @Override
             Object toArg(
                     Attributes attrs,

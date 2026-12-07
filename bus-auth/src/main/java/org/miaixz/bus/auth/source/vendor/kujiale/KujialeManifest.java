@@ -228,7 +228,6 @@ public class KujialeManifest implements VendorManifest<KujialeOptions> {
      */
     public KujialeManifest() {
         // No initialization required.
-        // All manifest state is frozen in immutable constants.
     }
 
     /**

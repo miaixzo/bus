@@ -207,7 +207,6 @@ public class DouyinManifest implements VendorManifest<DouyinOptions> {
      */
     public DouyinManifest() {
         // No initialization required.
-        // All manifest state is held by immutable class constants.
     }
 
     /**

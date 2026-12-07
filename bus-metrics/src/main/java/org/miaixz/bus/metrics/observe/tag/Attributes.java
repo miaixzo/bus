@@ -163,16 +163,32 @@ public final class Attributes {
         return values.isEmpty();
     }
 
+    /**
+     * Compares this {@code Attributes} with the given object for equality.
+     *
+     * @param object the object to compare with
+     * @return {@code true} if the given object is equal to this {@code Attributes}
+     */
     @Override
     public boolean equals(Object object) {
         return this == object || object instanceof Attributes that && values.equals(that.values);
     }
 
+    /**
+     * Returns the hash code of this {@code Attributes}.
+     *
+     * @return the hash code of this {@code Attributes}
+     */
     @Override
     public int hashCode() {
         return values.hashCode();
     }
 
+    /**
+     * Returns a string representation of this {@code Attributes}.
+     *
+     * @return a string representation of this {@code Attributes}
+     */
     @Override
     public String toString() {
         return values.toString();

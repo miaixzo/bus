@@ -60,6 +60,12 @@ public abstract class AbstractMonth extends MonthParts {
         return buildList(getDayCount(), i -> factory.apply(i + 1));
     }
 
+    /**
+     * Returns the {@code AbstractMonth} that is the given number of steps from this one.
+     *
+     * @param n the number of steps
+     * @return the resulting {@code AbstractMonth}
+     */
     @Override
     public abstract AbstractMonth next(int n);
 
@@ -99,6 +105,11 @@ public abstract class AbstractMonth extends MonthParts {
         throw new UnsupportedOperationException();
     }
 
+    /**
+     * Returns a string representation of this {@code AbstractMonth}.
+     *
+     * @return a string representation of this {@code AbstractMonth}
+     */
     @Override
     public String toString() {
         return getAbstractYear() + getName();

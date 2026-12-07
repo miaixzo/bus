@@ -73,7 +73,9 @@ final class WindowsSensors extends AbstractSensors {
      */
     private static final String FAN = "Fan";
 
-    /** Hardware type containing motherboard fan sensors in both monitor namespaces. */
+    /**
+     * Hardware type containing motherboard fan sensors in both monitor namespaces.
+     */
     private static final String SUPER_IO = "SuperIO";
 
     /**
@@ -312,13 +314,19 @@ final class WindowsSensors extends AbstractSensors {
         return ohmSensors;
     }
 
-    /** The last HTTP sensor sample. */
+    /**
+     * The last HTTP sensor sample.
+     */
     private List<Reading> lhmReadings = Collections.emptyList();
 
-    /** Monotonic expiration time of the sample. */
+    /**
+     * Monotonic expiration time of the sample.
+     */
     private long lhmExpiration;
 
-    /** Whether the HTTP source has been queried. */
+    /**
+     * Whether the HTTP source has been queried.
+     */
     private boolean lhmQueried;
 
     /**

@@ -664,9 +664,6 @@ public class HttpRunner {
         private final Context context;
 
         /**
-         * Most recent system proxy decision, keyed by selector identity and immutable URL text.
-         */
-        /**
          * Optional cache shared by pipeline exchanges.
          */
         private final HttpCache cache;

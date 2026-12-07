@@ -149,7 +149,6 @@ public class ToutiaoManifest implements VendorManifest<ToutiaoOptions> {
      */
     public ToutiaoManifest() {
         // No initialization required.
-        // Immutable manifest state is retained by class constants.
     }
 
     /**

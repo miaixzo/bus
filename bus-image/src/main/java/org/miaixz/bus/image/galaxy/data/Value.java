@@ -37,30 +37,69 @@ public interface Value {
      */
     Value NULL = new Value() {
 
+        /**
+         * Returns whether this value has no content.
+         *
+         * @return {@code true} if the value has no content
+         */
         @Override
         public boolean isEmpty() {
             return true;
         }
 
+        /**
+         * Returns the number of bytes required to encode this value.
+         *
+         * @param encOpts the encoding options
+         * @param explicitVR whether the value representation is explicit
+         * @param vr the value representation
+         * @return the encoded length in bytes
+         */
         @Override
         public int getEncodedLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr) {
             return vr == VR.SQ && encOpts.undefEmptySequenceLength ? -1 : 0;
         }
 
+        /**
+         * Writes this value to the output stream.
+         *
+         * @param dos the output stream
+         * @param vr the value representation
+         */
         @Override
         public void writeTo(ImageOutputStream dos, VR vr) {
         }
 
+        /**
+         * Calculates the number of bytes required to encode this value.
+         *
+         * @param encOpts the encoding options
+         * @param explicitVR whether the value representation is explicit
+         * @param vr the value representation
+         * @return the calculated length in bytes
+         */
         @Override
         public int calcLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr) {
             return vr == VR.SQ && encOpts.undefEmptySequenceLength ? 8 : 0;
         }
 
+        /**
+         * Returns a string representation of this value.
+         *
+         * @return a string representation of this value
+         */
         @Override
         public String toString() {
             return Normal.EMPTY;
         }
 
+        /**
+         * Returns the encoded form of this value.
+         *
+         * @param vr the value representation
+         * @param bigEndian whether the bytes are big-endian
+         * @return the encoded bytes
+         */
         @Override
         public byte[] toBytes(VR vr, boolean bigEndian) {
             return new byte[] {};

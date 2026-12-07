@@ -118,7 +118,6 @@ public class GiteeManifest implements VendorManifest<GiteeOptions> {
      */
     public GiteeManifest() {
         // No initialization required.
-        // All manifest state is held by immutable class constants.
     }
 
     /**

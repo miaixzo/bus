@@ -76,11 +76,22 @@ public abstract class AbstractYear extends YearParts {
         return months;
     }
 
+    /**
+     * Returns the name of this {@code AbstractYear}.
+     *
+     * @return the name
+     */
     @Override
     public String getName() {
         return year + "年";
     }
 
+    /**
+     * Returns the {@code AbstractYear} that is the given number of steps from this one.
+     *
+     * @param n the number of steps
+     * @return the resulting {@code AbstractYear}
+     */
     @Override
     public abstract AbstractYear next(int n);
 

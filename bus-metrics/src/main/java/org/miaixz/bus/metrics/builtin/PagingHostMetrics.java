@@ -89,6 +89,11 @@ public final class PagingHostMetrics implements MetricBinder {
         return MetricDescriptor.of(name, kind, number, unit, Normal.EMPTY, attributes);
     }
 
+    /**
+     * Binds this {@code PagingHostMetrics} to the given provider.
+     *
+     * @param provider the provider
+     */
     @Override
     public synchronized void bind(Provider provider) {
         if (registrations != null) {
@@ -148,6 +153,9 @@ public final class PagingHostMetrics implements MetricBinder {
         }
     }
 
+    /**
+     * Closes this {@code PagingHostMetrics} and releases any resources it holds.
+     */
     @Override
     public synchronized void close() {
         if (registrations != null) {

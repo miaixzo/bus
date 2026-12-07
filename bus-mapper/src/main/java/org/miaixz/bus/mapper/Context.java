@@ -216,11 +216,21 @@ public class Context extends org.miaixz.bus.core.Context {
         }
         AffixValueProvider provider = new AffixValueProvider() {
 
+            /**
+             * Returns the configured table-name prefix.
+             *
+             * @return the table-name prefix
+             */
             @Override
             public String getPrefix() {
                 return prefix;
             }
 
+            /**
+             * Returns the configured table-name suffix.
+             *
+             * @return the table-name suffix
+             */
             @Override
             public String getSuffix() {
                 return suffix;

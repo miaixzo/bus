@@ -166,7 +166,6 @@ public class PinterestManifest implements VendorManifest<PinterestOptions> {
      */
     public PinterestManifest() {
         // No initialization required.
-        // Immutable manifest state is retained by class constants.
     }
 
     /**

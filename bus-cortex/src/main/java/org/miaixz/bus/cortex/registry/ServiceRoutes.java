@@ -36,6 +36,9 @@ import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.cortex.Assets;
 import org.miaixz.bus.cortex.Builder;
 import org.miaixz.bus.cortex.Instance;
+import org.miaixz.bus.errors.ClassifiedException;
+import org.miaixz.bus.errors.ErrorEngine;
+import org.miaixz.bus.errors.ErrorType;
 
 /**
  * Combines a pre-maintained API contract with independently leased application service instances. No database, local
@@ -138,7 +141,9 @@ public final class ServiceRoutes {
      *
      * @param asset request-local bound API or an explicitly configured absolute protocol route
      * @return validated origin and deployment prefix
-     * @throws IllegalStateException when no unique current runtime selection or explicit absolute target exists
+     * @throws IllegalStateException when no unique runtime selection or explicit absolute target exists
+     * @throws ClassifiedException   with {@link ErrorType#DEPENDENCY_UNAVAILABLE} when the selected instance is no
+     *                               longer eligible
      */
     public static URI resolve(Assets asset) {
         Objects.requireNonNull(asset, "Route definition required");
@@ -152,7 +157,7 @@ public final class ServiceRoutes {
             throw new IllegalStateException("A unique selected service instance is required");
         Instance instance = asset.getInstances().getFirst();
         if (!eligible(asset, instance, DateKit.current()))
-            throw new IllegalStateException("Selected service instance is no longer eligible");
+            throw new ClassifiedException(ErrorEngine.descriptor(ErrorType.DEPENDENCY_UNAVAILABLE));
         URI address = address(instance);
         String path = address.getRawPath().replaceAll(Symbol.SLASH + Symbol.DOLLAR, Normal.EMPTY);
         return URI.create(origin(address) + path);

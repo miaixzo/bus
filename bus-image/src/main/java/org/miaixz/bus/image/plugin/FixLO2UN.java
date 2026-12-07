@@ -237,6 +237,14 @@ public class FixLO2UN extends SimpleFileVisitor<Path> {
          */
         DIRECTORY {
 
+            /**
+             * Resolves the destination file for the given source file.
+             *
+             * @param srcFile the source file
+             * @param srcPath the source path
+             * @param destPath the destination path
+             * @return the destination file
+             */
             @Override
             Path dstFile(Path srcFile, Path srcPath, Path destPath) {
                 return destPath.resolve(srcFile == srcPath ? srcFile.getFileName() : srcPath.relativize(srcFile));

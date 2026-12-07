@@ -90,6 +90,13 @@ public class LuminanceSource extends com.google.zxing.LuminanceSource {
         this.top = top;
     }
 
+    /**
+     * Returns one row of luminance values from the source image.
+     *
+     * @param y the row index
+     * @param row the row buffer to reuse, or {@code null} to allocate one
+     * @return the luminance values of the requested row
+     */
     @Override
     public byte[] getRow(final int y, byte[] row) {
         if (y < 0 || y >= getHeight()) {
@@ -103,6 +110,11 @@ public class LuminanceSource extends com.google.zxing.LuminanceSource {
         return row;
     }
 
+    /**
+     * Returns the full matrix of luminance values in row-major order.
+     *
+     * @return the luminance values of the whole image
+     */
     @Override
     public byte[] getMatrix() {
         final int width = getWidth();
@@ -113,21 +125,45 @@ public class LuminanceSource extends com.google.zxing.LuminanceSource {
         return matrix;
     }
 
+    /**
+     * Returns whether this source supports cropping.
+     *
+     * @return {@code true} as the image is fully buffered
+     */
     @Override
     public boolean isCropSupported() {
         return true;
     }
 
+    /**
+     * Returns a cropped view of this luminance source.
+     *
+     * @param left the left offset of the crop
+     * @param top the top offset of the crop
+     * @param width the width of the crop
+     * @param height the height of the crop
+     * @return the cropped luminance source
+     */
     @Override
     public com.google.zxing.LuminanceSource crop(final int left, final int top, final int width, final int height) {
         return new LuminanceSource(image, this.left + left, this.top + top, width, height);
     }
 
+    /**
+     * Returns whether this source supports rotation.
+     *
+     * @return {@code true} as the image is fully buffered
+     */
     @Override
     public boolean isRotateSupported() {
         return true;
     }
 
+    /**
+     * Returns a copy of this source rotated counter-clockwise by 90 degrees.
+     *
+     * @return the rotated luminance source
+     */
     @Override
     public com.google.zxing.LuminanceSource rotateCounterClockwise() {
 

@@ -128,6 +128,11 @@ public final class NetworkHostMetrics implements MetricBinder {
         return Attributes.builder().put(DEVICE, name).put(DIRECTION, direction).build();
     }
 
+    /**
+     * Binds this {@code NetworkHostMetrics} to the given provider.
+     *
+     * @param provider the provider
+     */
     @Override
     public synchronized void bind(Provider provider) {
         if (registrations != null) {
@@ -204,6 +209,9 @@ public final class NetworkHostMetrics implements MetricBinder {
         }
     }
 
+    /**
+     * Closes this {@code NetworkHostMetrics} and releases any resources it holds.
+     */
     @Override
     public synchronized void close() {
         if (registrations != null) {

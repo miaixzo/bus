@@ -73,6 +73,11 @@ public final class ContainerHostMetrics implements MetricBinder {
         return MetricDescriptor.of(name, kind, number, unit, Normal.EMPTY, List.of());
     }
 
+    /**
+     * Binds this {@code ContainerHostMetrics} to the given provider.
+     *
+     * @param provider the provider
+     */
     @Override
     public synchronized void bind(Provider provider) {
         if (registrations != null) {
@@ -108,6 +113,9 @@ public final class ContainerHostMetrics implements MetricBinder {
         return cache.get().flatMap(value -> value);
     }
 
+    /**
+     * Closes this {@code ContainerHostMetrics} and releases any resources it holds.
+     */
     @Override
     public synchronized void close() {
         if (registrations != null) {

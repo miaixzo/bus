@@ -84,6 +84,11 @@ public final class MemoryHostMetrics implements MetricBinder {
         return MetricDescriptor.of(name, kind, number, unit, Normal.EMPTY, attributes);
     }
 
+    /**
+     * Binds this {@code MemoryHostMetrics} to the given provider.
+     *
+     * @param provider the provider
+     */
     @Override
     public synchronized void bind(Provider provider) {
         if (registrations != null) {
@@ -139,6 +144,9 @@ public final class MemoryHostMetrics implements MetricBinder {
         }
     }
 
+    /**
+     * Closes this {@code MemoryHostMetrics} and releases any resources it holds.
+     */
     @Override
     public synchronized void close() {
         if (registrations != null) {

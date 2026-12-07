@@ -31,16 +31,39 @@ public enum ColorSubsampling {
      */
     YBR_XXX_422 {
 
+        /**
+         * Returns the number of bytes occupied by one frame of the given dimensions.
+         *
+         * @param w the width
+         * @param h the height
+         * @return the frame length in bytes
+         */
         @Override
         public int frameLength(int w, int h) {
             return w * h * 2;
         }
 
+        /**
+         * Returns the array index of the Y sample for the given pixel.
+         *
+         * @param x the x coordinate
+         * @param y the y coordinate
+         * @param w the width
+         * @return the index of the Y sample
+         */
         @Override
         public int indexOfY(int x, int y, int w) {
             return (w * y + x) * 2 - (x % 2);
         }
 
+        /**
+         * Returns the array index of the B/R sample pair for the given pixel.
+         *
+         * @param x the x coordinate
+         * @param y the y coordinate
+         * @param w the width
+         * @return the index of the B/R sample pair
+         */
         @Override
         public int indexOfBR(int x, int y, int w) {
             return (w * y * 2) + ((x >> 1) << 2) + 2;
@@ -52,11 +75,26 @@ public enum ColorSubsampling {
      */
     YBR_XXX_420 {
 
+        /**
+         * Returns the number of bytes occupied by one frame of the given dimensions.
+         *
+         * @param w the width
+         * @param h the height
+         * @return the frame length in bytes
+         */
         @Override
         public int frameLength(int w, int h) {
             return w * h / 2 * 3;
         }
 
+        /**
+         * Returns the array index of the Y sample for the given pixel.
+         *
+         * @param x the x coordinate
+         * @param y the y coordinate
+         * @param w the width
+         * @return the index of the Y sample
+         */
         @Override
         public int indexOfY(int x, int y, int w) {
             int withoutBR = y / 2;
@@ -64,6 +102,14 @@ public enum ColorSubsampling {
             return w * (withBR * 2 + withoutBR) + ((y % 2 == 0) ? (x * 2 - (x % 2)) : x);
         }
 
+        /**
+         * Returns the array index of the B/R sample pair for the given pixel.
+         *
+         * @param x the x coordinate
+         * @param y the y coordinate
+         * @param w the width
+         * @return the index of the B/R sample pair
+         */
         @Override
         public int indexOfBR(int x, int y, int w) {
             return w * (y / 2) * 3 + ((x >> 1) << 2) + 2;

@@ -43,10 +43,14 @@ import org.miaixz.bus.health.builtin.hardware.common.AbstractNetworkIF;
 @ThreadSafe
 public class BsdNetworkIF extends AbstractNetworkIF {
 
-    /** The interface description, when published by the administrator. */
+    /**
+     * The interface description, when published by the administrator.
+     */
     private volatile String ifAlias = Normal.EMPTY;
 
-    /** The interface operational state. */
+    /**
+     * The interface operational state.
+     */
     private volatile IfOperStatus ifOperStatus = IfOperStatus.UNKNOWN;
 
     /**

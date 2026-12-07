@@ -398,6 +398,9 @@ public class CsvWriter implements Closeable, Flushable, Serializable {
         return this;
     }
 
+    /**
+     * Closes this {@code CsvWriter} and releases any resources it holds.
+     */
     @Override
     public void close() {
         if (this.config.endingLineBreak) {
@@ -406,6 +409,11 @@ public class CsvWriter implements Closeable, Flushable, Serializable {
         IoKit.closeQuietly(this.writer);
     }
 
+    /**
+     * Flushes any buffered output.
+     *
+     * @throws InternalException if the conversion fails
+     */
     @Override
     public void flush() throws InternalException {
         try {

@@ -113,7 +113,6 @@ public class TwitterManifest implements VendorManifest<TwitterOptions> {
      */
     public TwitterManifest() {
         // No initialization required.
-        // All manifest state is held by immutable class constants.
     }
 
     /**

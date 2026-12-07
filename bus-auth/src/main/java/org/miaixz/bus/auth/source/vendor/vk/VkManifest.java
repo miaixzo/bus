@@ -156,7 +156,6 @@ public class VkManifest implements VendorManifest<VkOptions> {
      */
     public VkManifest() {
         // No initialization required.
-        // Immutable manifest state is retained by class constants.
     }
 
     /**

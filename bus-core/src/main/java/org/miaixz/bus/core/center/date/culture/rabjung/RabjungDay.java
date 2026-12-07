@@ -51,6 +51,11 @@ public class RabjungDay extends AbstractDay {
         this.leap = day < 0;
     }
 
+    /**
+     * Returns the week of this day.
+     *
+     * @return the week
+     */
     @Override
     public Week getWeek() {
         return getSolarDay().getWeek();

@@ -87,6 +87,12 @@ public class GroupedMap extends LinkedHashMap<String, LinkedHashMap<String, Stri
         return null;
     }
 
+    /**
+     * Returns the group values associated with the given key.
+     *
+     * @param key the key
+     * @return the group values, or {@code null} when absent
+     */
     @Override
     public LinkedHashMap<String, String> get(final Object key) {
         readLock.lock();
@@ -262,6 +268,11 @@ public class GroupedMap extends LinkedHashMap<String, LinkedHashMap<String, Stri
         return this;
     }
 
+    /**
+     * Returns the keys of this {@code GroupedMap}.
+     *
+     * @return the keys
+     */
     @Override
     public Set<String> keySet() {
         readLock.lock();
@@ -312,6 +323,11 @@ public class GroupedMap extends LinkedHashMap<String, LinkedHashMap<String, Stri
         return Collections.emptyList();
     }
 
+    /**
+     * Returns the entries of this {@code GroupedMap}.
+     *
+     * @return the entries
+     */
     @Override
     public Set<Entry<String, LinkedHashMap<String, String>>> entrySet() {
         readLock.lock();
@@ -342,6 +358,11 @@ public class GroupedMap extends LinkedHashMap<String, LinkedHashMap<String, Stri
         return Collections.emptySet();
     }
 
+    /**
+     * Returns a string representation of this {@code GroupedMap}.
+     *
+     * @return a string representation of this {@code GroupedMap}
+     */
     @Override
     public String toString() {
         readLock.lock();

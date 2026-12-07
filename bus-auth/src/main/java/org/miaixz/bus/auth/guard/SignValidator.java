@@ -56,6 +56,9 @@ public final class SignValidator {
      */
     public static final int FORWARD_BODY_LIMIT = (int) Normal.MEBI;
 
+    /**
+     * Prevents instantiation of this utility class.
+     */
     private SignValidator() {
         // No initialization required.
     }

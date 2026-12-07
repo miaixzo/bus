@@ -100,7 +100,6 @@ public class SpringApplicationRunListener implements org.springframework.boot.Sp
      * @param application Spring Boot application
      */
     public SpringApplicationRunListener(SpringApplication application) {
-        // Spring Boot requires this constructor signature for run-listener discovery.
         // No initialization required.
     }
 

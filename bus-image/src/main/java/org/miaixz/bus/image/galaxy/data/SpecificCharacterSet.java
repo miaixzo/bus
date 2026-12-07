@@ -559,6 +559,12 @@ public class SpecificCharacterSet {
          */
         JIS_X_201(true, 0x284a, 0x2949, 1) {
 
+            /**
+             * Decodes the given text.
+             *
+             * @param s the string value
+             * @return the decoded text
+             */
             @Override
             public String toText(String s) {
                 return s.replace(Symbol.C_BACKSLASH, Symbol.C_CNY);

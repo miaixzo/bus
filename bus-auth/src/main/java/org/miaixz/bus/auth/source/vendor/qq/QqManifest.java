@@ -210,7 +210,6 @@ public class QqManifest implements VendorManifest<QqOptions> {
      */
     public QqManifest() {
         // No initialization required.
-        // Immutable manifest state is retained by class constants.
     }
 
     /**

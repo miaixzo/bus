@@ -245,12 +245,6 @@ public class WebSocketSession implements Session {
     private long queuedBytes;
 
     /**
-     * Guard allowing exactly one close entry.
-     */
-    /**
-     * Automatic ping awaiting pong flag.
-     */
-    /**
      * Creates a transport-less session for validated upgrade snapshots.
      *
      * @param address session address

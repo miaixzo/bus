@@ -51,6 +51,12 @@ public final class TransactionAnnotationSource extends AnnotationTransactionAttr
      */
     private static final class Parser implements TransactionAnnotationParser {
 
+        /**
+         * Parses the merged transactional declaration on the given element.
+         *
+         * @param element the annotated element
+         * @return the parsed transaction attribute, or {@code null} when no declaration is present
+         */
         @Override
         public TransactionAttribute parseTransactionAnnotation(AnnotatedElement element) {
             Transactional annotation = AnnotatedElementUtils.findMergedAnnotation(element, Transactional.class);

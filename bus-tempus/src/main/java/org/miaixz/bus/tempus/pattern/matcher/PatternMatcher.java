@@ -343,6 +343,11 @@ public class PatternMatcher {
         return calendar;
     }
 
+    /**
+     * Returns a string representation of this {@code PatternMatcher}.
+     *
+     * @return a string representation of this {@code PatternMatcher}
+     */
     @Override
     public String toString() {
         return StringKit.format("""

@@ -54,6 +54,16 @@ public class UpsSCU {
     private static final ImageService upsscuNEventRqHandler = new AbstractImageService(
             UID.UnifiedProcedureStepPush.uid) {
 
+        /**
+         * Handles a DIMSE request received from the peer.
+         *
+         * @param as the association
+         * @param pc the presentation context
+         * @param dimse the DIMSE command
+         * @param cmd the attributes
+         * @param data the data set
+         * @throws IOException if an I/O error occurs
+         */
         @Override
         public void onDimseRQ(Association as, PresentationContext pc, Dimse dimse, Attributes cmd, PDVInputStream data)
                 throws IOException {
@@ -78,6 +88,15 @@ public class UpsSCU {
             }
         }
 
+        /**
+         * Handles a DIMSE request received from the peer.
+         *
+         * @param as the association
+         * @param pc the presentation context
+         * @param dimse the DIMSE command
+         * @param cmd the attributes
+         * @param data the data set
+         */
         @Override
         protected void onDimseRQ(Association as, PresentationContext pc, Dimse dimse, Attributes cmd, Attributes data) {
             throw new UnsupportedOperationException();
@@ -110,10 +129,22 @@ public class UpsSCU {
      */
     private final RSPHandlerFactory rspHandlerFactory = new RSPHandlerFactory() {
 
+        /**
+         * Creates the DIMSE response handler for a C-FIND request.
+         *
+         * @return the response handler
+         */
         @Override
         public DimseRSPHandler createDimseRSPHandlerForCFind() {
             return new DimseRSPHandler(as.nextMessageID()) {
 
+                /**
+                 * Handles a DIMSE response received from the peer.
+                 *
+                 * @param as the association
+                 * @param cmd the attributes
+                 * @param data the data set
+                 */
                 @Override
                 public void onDimseRSP(Association as, Attributes cmd, Attributes data) {
                     // C-FIND response handling logic goes here.
@@ -122,10 +153,22 @@ public class UpsSCU {
             };
         }
 
+        /**
+         * Creates the DIMSE response handler for an N-CREATE request.
+         *
+         * @return the response handler
+         */
         @Override
         public DimseRSPHandler createDimseRSPHandlerForNCreate() {
             return new DimseRSPHandler(as.nextMessageID()) {
 
+                /**
+                 * Handles a DIMSE response received from the peer.
+                 *
+                 * @param as the association
+                 * @param cmd the attributes
+                 * @param data the data set
+                 */
                 @Override
                 public void onDimseRSP(Association as, Attributes cmd, Attributes data) {
                     super.onDimseRSP(as, cmd, data);
@@ -134,10 +177,22 @@ public class UpsSCU {
             };
         }
 
+        /**
+         * Creates the DIMSE response handler for an N-SET request.
+         *
+         * @return the response handler
+         */
         @Override
         public DimseRSPHandler createDimseRSPHandlerForNSet() {
             return new DimseRSPHandler(as.nextMessageID()) {
 
+                /**
+                 * Handles a DIMSE response received from the peer.
+                 *
+                 * @param as the association
+                 * @param cmd the attributes
+                 * @param data the data set
+                 */
                 @Override
                 public void onDimseRSP(Association as, Attributes cmd, Attributes data) {
                     super.onDimseRSP(as, cmd, data);
@@ -146,10 +201,22 @@ public class UpsSCU {
             };
         }
 
+        /**
+         * Creates the DIMSE response handler for an N-GET request.
+         *
+         * @return the response handler
+         */
         @Override
         public DimseRSPHandler createDimseRSPHandlerForNGet() {
             return new DimseRSPHandler(as.nextMessageID()) {
 
+                /**
+                 * Handles a DIMSE response received from the peer.
+                 *
+                 * @param as the association
+                 * @param cmd the attributes
+                 * @param data the data set
+                 */
                 @Override
                 public void onDimseRSP(Association as, Attributes cmd, Attributes data) {
                     super.onDimseRSP(as, cmd, data);
@@ -158,10 +225,22 @@ public class UpsSCU {
             };
         }
 
+        /**
+         * Creates the DIMSE response handler for an N-ACTION request.
+         *
+         * @return the response handler
+         */
         @Override
         public DimseRSPHandler createDimseRSPHandlerForNAction() {
             return new DimseRSPHandler(as.nextMessageID()) {
 
+                /**
+                 * Handles a DIMSE response received from the peer.
+                 *
+                 * @param as the association
+                 * @param cmd the attributes
+                 * @param data the data set
+                 */
                 @Override
                 public void onDimseRSP(Association as, Attributes cmd, Attributes data) {
                     super.onDimseRSP(as, cmd, data);

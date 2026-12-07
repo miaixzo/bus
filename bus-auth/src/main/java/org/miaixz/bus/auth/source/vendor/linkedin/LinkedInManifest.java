@@ -170,7 +170,6 @@ public class LinkedInManifest implements VendorManifest<LinkedInOptions> {
      */
     public LinkedInManifest() {
         // No initialization required.
-        // All manifest state is frozen in immutable constants.
     }
 
     /**

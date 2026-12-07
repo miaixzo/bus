@@ -333,6 +333,13 @@ public class TlsSocketChannel implements Conduit {
         return protocol == null ? Normal.EMPTY : protocol;
     }
 
+    /**
+     * Reads bytes from this {@code TlsSocketChannel} into the target buffer.
+     *
+     * @param target the target buffer
+     * @param byteCount the number of bytes
+     * @return a future completed with the number of bytes read
+     */
     @Override
     public CompletableFuture<Long> read(final Buffer target, final long byteCount) {
         try {
@@ -342,6 +349,14 @@ public class TlsSocketChannel implements Conduit {
         }
     }
 
+    /**
+     * Reads bytes from this {@code TlsSocketChannel} into the target synchronously.
+     *
+     * @param target the target buffer
+     * @param byteCount the number of bytes
+     * @return the number of bytes read
+     * @throws IOException if an I/O error occurs
+     */
     @Override
     public long readSynchronously(final Buffer target, final long byteCount) throws IOException {
         if (byteCount == 0L)
@@ -357,6 +372,13 @@ public class TlsSocketChannel implements Conduit {
         }
     }
 
+    /**
+     * Reads bytes from this {@code TlsSocketChannel} into the target synchronously.
+     *
+     * @param target the target buffer
+     * @return the number of bytes read
+     * @throws IOException if an I/O error occurs
+     */
     @Override
     public int readSynchronously(final ByteBuffer target) throws IOException {
         if (!target.hasRemaining())
@@ -373,6 +395,13 @@ public class TlsSocketChannel implements Conduit {
         }
     }
 
+    /**
+     * Writes bytes from the source buffer to this {@code TlsSocketChannel}.
+     *
+     * @param source the source buffer
+     * @param byteCount the number of bytes
+     * @return a future completed with the number of bytes written
+     */
     @Override
     public CompletableFuture<Long> write(final Buffer source, final long byteCount) {
         try {
@@ -382,6 +411,14 @@ public class TlsSocketChannel implements Conduit {
         }
     }
 
+    /**
+     * Writes bytes from the source to this {@code TlsSocketChannel} synchronously.
+     *
+     * @param source the source buffer
+     * @param byteCount the number of bytes
+     * @return the number of bytes written
+     * @throws IOException if an I/O error occurs
+     */
     @Override
     public long writeSynchronously(final Buffer source, final long byteCount) throws IOException {
         final byte[] scratch = borrowScratch();
@@ -399,6 +436,13 @@ public class TlsSocketChannel implements Conduit {
         }
     }
 
+    /**
+     * Writes bytes from the source to this {@code TlsSocketChannel} synchronously.
+     *
+     * @param source the source buffer
+     * @return the number of bytes written
+     * @throws IOException if an I/O error occurs
+     */
     @Override
     public int writeSynchronously(final ByteBuffer source) throws IOException {
         final byte[] scratch = borrowScratch();
@@ -415,21 +459,39 @@ public class TlsSocketChannel implements Conduit {
         }
     }
 
+    /**
+     * Returns the read-side source of this {@code TlsSocketChannel}.
+     *
+     * @return the read-side source
+     */
     @Override
     public Source source() {
         return source;
     }
 
+    /**
+     * Returns the write-side sink of this {@code TlsSocketChannel}.
+     *
+     * @return the write-side sink
+     */
     @Override
     public Sink sink() {
         return sink;
     }
 
+    /**
+     * Returns whether this {@code TlsSocketChannel} is open.
+     *
+     * @return {@code true} while the channel is open
+     */
     @Override
     public boolean opened() {
         return !closed.get() && !socket.isClosed();
     }
 
+    /**
+     * Closes this {@code TlsSocketChannel} and releases any resources it holds.
+     */
     @Override
     public void close() {
         if (!closed.compareAndSet(false, true))

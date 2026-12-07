@@ -38,18 +38,42 @@ enum TemporalType {
      */
     DA {
 
+        /**
+         * Parses the string into a temporal value.
+         *
+         * @param s the string value
+         * @param precision the date precision
+         * @return the parsed temporal value
+         */
         @Override
         public Temporal parseTemporal(String s, DatePrecision precision) {
             precision.lastField = Calendar.DAY_OF_MONTH;
             return Format.parseLocalDA(s);
         }
 
+        /**
+         * Parses the string into a date.
+         *
+         * @param tz the time zone
+         * @param s the string value
+         * @param ceil whether to round up
+         * @param precision the date precision
+         * @return the parsed date
+         */
         @Override
         public Date parse(TimeZone tz, String s, boolean ceil, DatePrecision precision) {
             precision.lastField = Calendar.DAY_OF_MONTH;
             return Format.parseDA(null, s, ceil);
         }
 
+        /**
+         * Formats the date according to this value type.
+         *
+         * @param tz the time zone
+         * @param date the date
+         * @param precision the date precision
+         * @return the formatted date
+         */
         @Override
         public String format(TimeZone tz, Date date, DatePrecision precision) {
             return Format.formatDA(tz, date);
@@ -72,11 +96,28 @@ enum TemporalType {
             return Format.parseTemporalDT(s, precision);
         }
 
+        /**
+         * Parses the string into a date.
+         *
+         * @param tz the time zone
+         * @param s the string value
+         * @param ceil whether to round up
+         * @param precision the date precision
+         * @return the parsed date
+         */
         @Override
         public Date parse(TimeZone tz, String s, boolean ceil, DatePrecision precision) {
             return Format.parseDT(tz, s, ceil, precision);
         }
 
+        /**
+         * Formats the date according to this value type.
+         *
+         * @param tz the time zone
+         * @param date the date
+         * @param precision the date precision
+         * @return the formatted date
+         */
         @Override
         public String format(TimeZone tz, Date date, DatePrecision precision) {
             return Format.formatDT(tz, date, precision);
@@ -88,16 +129,40 @@ enum TemporalType {
      */
     TM {
 
+        /**
+         * Parses the string into a temporal value.
+         *
+         * @param s the string value
+         * @param precision the date precision
+         * @return the parsed temporal value
+         */
         @Override
         public Temporal parseTemporal(String s, DatePrecision precision) {
             return Format.parseLocalTM(s, precision);
         }
 
+        /**
+         * Parses the string into a date.
+         *
+         * @param tz the time zone
+         * @param s the string value
+         * @param ceil whether to round up
+         * @param precision the date precision
+         * @return the parsed date
+         */
         @Override
         public Date parse(TimeZone tz, String s, boolean ceil, DatePrecision precision) {
             return Format.parseTM(null, s, ceil, precision);
         }
 
+        /**
+         * Formats the date according to this value type.
+         *
+         * @param tz the time zone
+         * @param date the date
+         * @param precision the date precision
+         * @return the formatted date
+         */
         @Override
         public String format(TimeZone tz, Date date, DatePrecision precision) {
             return Format.formatTM(tz, date, precision);

@@ -165,9 +165,6 @@ public class WebSocketServer implements Lifecycle {
     private final AtomicBoolean started;
 
     /**
-     * Terminal shutdown guard.
-     */
-    /**
      * Accepted transports, including TLS and HTTP handshakes still in progress.
      */
     private final Queue<AcceptedTransport> transports;
@@ -177,9 +174,6 @@ public class WebSocketServer implements Lifecycle {
      */
     private final Queue<SocketChannel> acceptedChannels;
 
-    /**
-     * Sessions registered only after successful HTTP upgrade.
-     */
     /**
      * Listening server channel.
      */

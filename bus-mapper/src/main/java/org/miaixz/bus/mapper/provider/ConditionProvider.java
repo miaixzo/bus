@@ -69,6 +69,12 @@ public class ConditionProvider extends BasicProvider {
     public static String updateByCondition(ProviderContext context) {
         return SqlScript.caching(context, new SqlScript() {
 
+            /**
+             * Returns the SQL statement for the given table metadata.
+             *
+             * @param entity the table metadata
+             * @return the SQL statement
+             */
             @Override
             public String getSql(TableMeta entity) {
                 return ifTest("condition.startSql != null and condition.startSql != ''", () -> "${condition.startSql}")
@@ -97,6 +103,12 @@ public class ConditionProvider extends BasicProvider {
     public static String updateByConditionSetValues(ProviderContext context) {
         return SqlScript.caching(context, new SqlScript() {
 
+            /**
+             * Returns the SQL statement for the given table metadata.
+             *
+             * @param entity the table metadata
+             * @return the SQL statement
+             */
             @Override
             public String getSql(TableMeta entity) {
                 return ifTest("condition.startSql != null and condition.startSql != ''", () -> "${condition.startSql}")
@@ -122,6 +134,12 @@ public class ConditionProvider extends BasicProvider {
     public static String updateByConditionSelective(ProviderContext context) {
         return SqlScript.caching(context, new SqlScript() {
 
+            /**
+             * Returns the SQL statement for the given table metadata.
+             *
+             * @param entity the table metadata
+             * @return the SQL statement
+             */
             @Override
             public String getSql(TableMeta entity) {
                 return ifTest("condition.startSql != null and condition.startSql != ''", () -> "${condition.startSql}")
@@ -153,6 +171,12 @@ public class ConditionProvider extends BasicProvider {
     public static String selectByCondition(ProviderContext context) {
         return SqlScript.caching(context, new SqlScript() {
 
+            /**
+             * Returns the SQL statement for the given table metadata.
+             *
+             * @param entity the table metadata
+             * @return the SQL statement
+             */
             @Override
             public String getSql(TableMeta entity) {
                 return ifTest("startSql != null and startSql != ''", () -> "${startSql}") + "SELECT "
@@ -177,6 +201,12 @@ public class ConditionProvider extends BasicProvider {
     public static String countByCondition(ProviderContext context) {
         return SqlScript.caching(context, new SqlScript() {
 
+            /**
+             * Returns the SQL statement for the given table metadata.
+             *
+             * @param entity the table metadata
+             * @return the SQL statement
+             */
             @Override
             public String getSql(TableMeta entity) {
                 return ifTest("startSql != null and startSql != ''", () -> "${startSql}") + "SELECT COUNT("

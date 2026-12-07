@@ -420,6 +420,13 @@ public class Props extends Properties implements TypeGetter<CharSequence> {
         }
     }
 
+    /**
+     * Returns the object value for the given key, or the default value when absent.
+     *
+     * @param key the key
+     * @param defaultValue the default value
+     * @return the object value, or the default value
+     */
     @Override
     public Object getObject(final CharSequence key, final Object defaultValue) {
         Assert.notNull(key, "Key must be not null!");

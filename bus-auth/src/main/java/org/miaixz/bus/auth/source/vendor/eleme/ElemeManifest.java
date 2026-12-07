@@ -136,7 +136,6 @@ public class ElemeManifest implements VendorManifest<ElemeOptions> {
      */
     public ElemeManifest() {
         // No initialization required.
-        // All manifest state is held by immutable class constants.
     }
 
     /**

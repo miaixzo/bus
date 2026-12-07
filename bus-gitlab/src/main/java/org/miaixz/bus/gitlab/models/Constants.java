@@ -3252,9 +3252,6 @@ public interface Constants {
         public static final SearchScope<SearchBlob> WIKI_BLOBS = new SearchScope<>("wiki_blobs", SearchBlob.class);
 
         /**
-         * The json lookup value.
-         */
-        /**
          * Lookup of JSON scope names to group-search scopes.
          */
         private static final Map jsonLookup = Arrays

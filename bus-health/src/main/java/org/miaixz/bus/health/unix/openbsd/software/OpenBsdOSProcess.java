@@ -57,7 +57,9 @@ import org.miaixz.bus.logger.Logger;
 @ThreadSafe
 public class OpenBsdOSProcess extends AbstractOSProcess {
 
-    /** Size of the fixed-width {@code kinfo_proc} prefix through the system time fields. */
+    /**
+     * Size of the fixed-width {@code kinfo_proc} prefix through the system time fields.
+     */
     private static final int KINFO_PROC_PREFIX_SIZE = 436;
 
     /**

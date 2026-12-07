@@ -118,6 +118,12 @@ public class ICCProfile {
          */
         none {
 
+            /**
+             * Converts the image to the color space of this option.
+             *
+             * @param bi the source image
+             * @return the converted image
+             */
             @Override
             protected BufferedImage convertColor(BufferedImage bi) {
                 return isCS_sRGB(bi) ? bi : BufferedImages.convertColor(bi, CM_sRGB);
@@ -129,6 +135,12 @@ public class ICCProfile {
          */
         no {
 
+            /**
+             * Converts the image to the color space of this option.
+             *
+             * @param bi the source image
+             * @return the converted image
+             */
             @Override
             protected BufferedImage convertColor(BufferedImage bi) {
                 return isCS_sRGB(bi) ? bi : BufferedImages.replaceColorModel(bi, CM_sRGB);
@@ -140,6 +152,12 @@ public class ICCProfile {
          */
         yes {
 
+            /**
+             * Converts the image to the color space of this option.
+             *
+             * @param bi the source image
+             * @return the converted image
+             */
             @Override
             protected BufferedImage convertColor(BufferedImage bi) {
                 ColorModel model = srgb.getColorModel() == null ? CM_sRGB : srgb.getColorModel();

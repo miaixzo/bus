@@ -98,6 +98,13 @@ public class DateConverter extends AbstractConverter implements MatcherConverter
         return Date.class.isAssignableFrom(rawType);
     }
 
+    /**
+     * Converts the value to the target type.
+     *
+     * @param targetClass the target class
+     * @param value the value
+     * @return the converted value
+     */
     @Override
     protected Date convertInternal(final Class<?> targetClass, final Object value) {
         if (value == null || (value instanceof CharSequence && StringKit.isBlank(value.toString()))) {

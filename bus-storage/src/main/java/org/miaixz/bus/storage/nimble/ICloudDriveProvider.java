@@ -129,6 +129,12 @@ public class ICloudDriveProvider extends AbstractProvider {
                 StringKit.isNotBlank(containerIdentifier));
     }
 
+    /**
+     * Downloads the requested file.
+     *
+     * @param fileName the file name
+     * @return the file content
+     */
     @Override
     public Message<byte[]> download(String fileName) {
         return download(this.context.getBucket(), fileName);
@@ -267,6 +273,13 @@ public class ICloudDriveProvider extends AbstractProvider {
         }
     }
 
+    /**
+     * Downloads the requested file.
+     *
+     * @param bucket the bucket name
+     * @param fileName the file name
+     * @return the file content
+     */
     @Override
     public Message<byte[]> download(String bucket, String fileName) {
         try {
@@ -306,11 +319,26 @@ public class ICloudDriveProvider extends AbstractProvider {
         }
     }
 
+    /**
+     * Downloads the requested file to the given destination.
+     *
+     * @param fileName the file name
+     * @param file the destination file
+     * @return the operation result
+     */
     @Override
     public Message<Void> download(String fileName, File file) {
         return download(this.context.getBucket(), fileName, file);
     }
 
+    /**
+     * Downloads the requested file to the given destination.
+     *
+     * @param bucket the bucket name
+     * @param fileName the file name
+     * @param file the destination file
+     * @return the operation result
+     */
     @Override
     public Message<Void> download(String bucket, String fileName, File file) {
         Message<byte[]> result = download(bucket, fileName);
@@ -338,6 +366,11 @@ public class ICloudDriveProvider extends AbstractProvider {
         return Message.<Void>builder().code(result.getCode()).desc(result.getDesc()).build();
     }
 
+    /**
+     * Lists the blobs in the cloud drive.
+     *
+     * @return the listed blobs
+     */
     @Override
     public Message<List<Blob>> list() {
         try {
@@ -365,16 +398,40 @@ public class ICloudDriveProvider extends AbstractProvider {
         }
     }
 
+    /**
+     * Renames the given file.
+     *
+     * @param oldName the current name
+     * @param newName the new name
+     * @return the operation result
+     */
     @Override
     public Message<Void> rename(String oldName, String newName) {
         return rename(this.context.getBucket(), Normal.EMPTY, oldName, newName);
     }
 
+    /**
+     * Renames the given file.
+     *
+     * @param path the path
+     * @param oldName the current name
+     * @param newName the new name
+     * @return the operation result
+     */
     @Override
     public Message<Void> rename(String path, String oldName, String newName) {
         return rename(this.context.getBucket(), path, oldName, newName);
     }
 
+    /**
+     * Renames the given file.
+     *
+     * @param bucket the bucket name
+     * @param path the path
+     * @param oldName the current name
+     * @param newName the new name
+     * @return the operation result
+     */
     @Override
     public Message<Void> rename(String bucket, String path, String oldName, String newName) {
         try {
@@ -410,16 +467,40 @@ public class ICloudDriveProvider extends AbstractProvider {
         }
     }
 
+    /**
+     * Uploads the given content.
+     *
+     * @param fileName the file name
+     * @param content the content
+     * @return the uploaded blob
+     */
     @Override
     public Message<Blob> upload(String fileName, byte[] content) {
         return upload(this.context.getBucket(), Normal.EMPTY, fileName, content);
     }
 
+    /**
+     * Uploads the given content.
+     *
+     * @param path the path
+     * @param fileName the file name
+     * @param content the content
+     * @return the uploaded blob
+     */
     @Override
     public Message<Blob> upload(String path, String fileName, byte[] content) {
         return upload(this.context.getBucket(), path, fileName, content);
     }
 
+    /**
+     * Uploads the given content.
+     *
+     * @param bucket the bucket name
+     * @param path the path
+     * @param fileName the file name
+     * @param content the content
+     * @return the uploaded blob
+     */
     @Override
     public Message<Blob> upload(String bucket, String path, String fileName, byte[] content) {
         try {
@@ -459,16 +540,40 @@ public class ICloudDriveProvider extends AbstractProvider {
         }
     }
 
+    /**
+     * Uploads the given content.
+     *
+     * @param fileName the file name
+     * @param content the content
+     * @return the uploaded blob
+     */
     @Override
     public Message<Blob> upload(String fileName, InputStream content) {
         return upload(this.context.getBucket(), Normal.EMPTY, fileName, content);
     }
 
+    /**
+     * Uploads the given content.
+     *
+     * @param path the path
+     * @param fileName the file name
+     * @param content the content
+     * @return the uploaded blob
+     */
     @Override
     public Message<Blob> upload(String path, String fileName, InputStream content) {
         return upload(this.context.getBucket(), path, fileName, content);
     }
 
+    /**
+     * Uploads the given content.
+     *
+     * @param bucket the bucket name
+     * @param path the path
+     * @param fileName the file name
+     * @param content the content
+     * @return the uploaded blob
+     */
     @Override
     public Message<Blob> upload(String bucket, String path, String fileName, InputStream content) {
         try {
@@ -489,16 +594,37 @@ public class ICloudDriveProvider extends AbstractProvider {
         }
     }
 
+    /**
+     * Removes the given file.
+     *
+     * @param fileName the file name
+     * @return the operation result
+     */
     @Override
     public Message<Void> remove(String fileName) {
         return remove(this.context.getBucket(), Normal.EMPTY, fileName);
     }
 
+    /**
+     * Removes the given file.
+     *
+     * @param path the path
+     * @param fileName the file name
+     * @return the operation result
+     */
     @Override
     public Message<Void> remove(String path, String fileName) {
         return remove(this.context.getBucket(), path, fileName);
     }
 
+    /**
+     * Removes the given file.
+     *
+     * @param bucket the bucket name
+     * @param path the path
+     * @param fileName the file name
+     * @return the operation result
+     */
     @Override
     public Message<Void> remove(String bucket, String path, String fileName) {
         try {
@@ -531,6 +657,13 @@ public class ICloudDriveProvider extends AbstractProvider {
         }
     }
 
+    /**
+     * Removes the given file.
+     *
+     * @param bucket the bucket name
+     * @param path the path
+     * @return the operation result
+     */
     @Override
     public Message<Void> remove(String bucket, Path path) {
         return Message.<Void>builder().code(ErrorCode._FAILURE.getKey())

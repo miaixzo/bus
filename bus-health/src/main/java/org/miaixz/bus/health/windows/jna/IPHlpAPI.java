@@ -45,39 +45,73 @@ public interface IPHlpAPI extends com.sun.jna.platform.win32.IPHlpAPI {
             "PhysicalAddress", "PhysicalAddressLength", "Flags", "Mtu", "IfType", "OperStatus" })
     class IP_ADAPTER_ADDRESSES extends Structure {
 
-        /** The native {@code Length} field. */
+        /**
+         * The native {@code Length} field.
+         */
         public int Length;
-        /** The native {@code IfIndex} field. */
+        /**
+         * The native {@code IfIndex} field.
+         */
         public int IfIndex;
-        /** The native {@code Next} field. */
+        /**
+         * The native {@code Next} field.
+         */
         public Pointer Next;
-        /** The native {@code AdapterName} field. */
+        /**
+         * The native {@code AdapterName} field.
+         */
         public Pointer AdapterName;
-        /** The native {@code FirstUnicastAddress} field. */
+        /**
+         * The native {@code FirstUnicastAddress} field.
+         */
         public Pointer FirstUnicastAddress;
-        /** The native {@code FirstAnycastAddress} field. */
+        /**
+         * The native {@code FirstAnycastAddress} field.
+         */
         public Pointer FirstAnycastAddress;
-        /** The native {@code FirstMulticastAddress} field. */
+        /**
+         * The native {@code FirstMulticastAddress} field.
+         */
         public Pointer FirstMulticastAddress;
-        /** The native {@code FirstDnsServerAddress} field. */
+        /**
+         * The native {@code FirstDnsServerAddress} field.
+         */
         public Pointer FirstDnsServerAddress;
-        /** The native {@code DnsSuffix} field. */
+        /**
+         * The native {@code DnsSuffix} field.
+         */
         public Pointer DnsSuffix;
-        /** The native {@code Description} field. */
+        /**
+         * The native {@code Description} field.
+         */
         public Pointer Description;
-        /** The native {@code FriendlyName} field. */
+        /**
+         * The native {@code FriendlyName} field.
+         */
         public Pointer FriendlyName;
-        /** The native {@code PhysicalAddress} field. */
+        /**
+         * The native {@code PhysicalAddress} field.
+         */
         public byte[] PhysicalAddress = new byte[Normal._8];
-        /** The native {@code PhysicalAddressLength} field. */
+        /**
+         * The native {@code PhysicalAddressLength} field.
+         */
         public int PhysicalAddressLength;
-        /** The native {@code Flags} field. */
+        /**
+         * The native {@code Flags} field.
+         */
         public int Flags;
-        /** The native {@code Mtu} field. */
+        /**
+         * The native {@code Mtu} field.
+         */
         public int Mtu;
-        /** The native {@code IfType} field. */
+        /**
+         * The native {@code IfType} field.
+         */
         public int IfType;
-        /** The native {@code OperStatus} field. */
+        /**
+         * The native {@code OperStatus} field.
+         */
         public int OperStatus;
 
         /**
@@ -92,19 +126,31 @@ public interface IPHlpAPI extends com.sun.jna.platform.win32.IPHlpAPI {
 
     }
 
-    /** One DNS server address of an adapter, in a linked list. */
+    /**
+     * One DNS server address of an adapter, in a linked list.
+     */
     @FieldOrder({ "Length", "Reserved", "Next", "lpSockaddr", "iSockaddrLength" })
     class IP_ADAPTER_DNS_SERVER_ADDRESS extends Structure {
 
-        /** The native {@code Length} field. */
+        /**
+         * The native {@code Length} field.
+         */
         public int Length;
-        /** The native {@code Reserved} field. */
+        /**
+         * The native {@code Reserved} field.
+         */
         public int Reserved;
-        /** The native {@code Next} field. */
+        /**
+         * The native {@code Next} field.
+         */
         public Pointer Next;
-        /** The native {@code lpSockaddr} field. */
+        /**
+         * The native {@code lpSockaddr} field.
+         */
         public Pointer lpSockaddr;
-        /** The native {@code iSockaddrLength} field. */
+        /**
+         * The native {@code iSockaddrLength} field.
+         */
         public int iSockaddrLength;
 
         /**
