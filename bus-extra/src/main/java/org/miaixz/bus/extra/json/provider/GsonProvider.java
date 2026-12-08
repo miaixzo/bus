@@ -105,16 +105,56 @@ public class GsonProvider extends AbstractJsonProvider {
      */
     public GsonProvider(Gson gson) {
         var exclusions = new FieldExclusions();
-        var builder = Objects.requireNonNull(gson, "gson").newBuilder()
+        this.gson = Objects.requireNonNull(gson, "gson").newBuilder()
                 .setObjectToNumberStrategy(ToNumberPolicy.BIG_DECIMAL)
                 .setNumberToNumberStrategy(ToNumberPolicy.BIG_DECIMAL).addSerializationExclusionStrategy(exclusions)
-                .addDeserializationExclusionStrategy(exclusions);
-        for (var type : BuilderCreator.types()) {
-            var factory = BuilderCreator.find(type);
-            builder.registerTypeAdapter(type, (InstanceCreator<?>) ignored -> factory.get());
-        }
-        this.gson = builder.create();
+                .addDeserializationExclusionStrategy(exclusions).registerTypeAdapterFactory(new BuilderAdapters())
+                .create();
         this.valueGson = this.gson.newBuilder().serializeNulls().create();
+    }
+
+    /**
+     * Supplies a Builder for each model when Gson first resolves its adapter.
+     *
+     * @author Kimi Liu
+     */
+    private static final class BuilderAdapters implements TypeAdapterFactory {
+
+        /**
+         * Derives one adapter with a Builder instance creator while preserving Gson's other adapters.
+         *
+         * @param gson configured engine
+         * @param type requested JSON type
+         * @param <T>  requested Java type
+         * @return an adapter for a Builder-backed model, or {@code null} for ordinary types
+         */
+        @Override
+        public <T> TypeAdapter<T> create(Gson gson, TypeToken<T> type) {
+            var factory = BuilderCreator.find(type.getRawType());
+            if (factory == null) {
+                return null;
+            }
+            var adapters = this;
+            return gson.newBuilder().registerTypeAdapter(type.getType(), (InstanceCreator<?>) ignored -> factory.get())
+                    .registerTypeAdapterFactory(new TypeAdapterFactory() {
+
+                        /**
+                         * Shares the original adapter cache for nested types, including recursive models.
+                         *
+                         * @param derived engine supplying the current model's Builder
+                         * @param token   model or nested type
+                         * @param <V>     adapter value type
+                         * @return the current model's delegate or the shared adapter for a nested type
+                         */
+                        @Override
+                        public <V> TypeAdapter<V> create(Gson derived, TypeToken<V> token) {
+                            return type.equals(token) ? derived.getDelegateAdapter(adapters, token)
+                                    : gson.getAdapter(token);
+                        }
+
+                    }).create().getAdapter(type);
+        }
+
     }
 
     /**

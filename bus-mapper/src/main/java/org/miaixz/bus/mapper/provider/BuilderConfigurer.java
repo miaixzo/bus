@@ -38,7 +38,7 @@ import org.miaixz.bus.core.lang.reflect.creator.BuilderCreator;
  *
  * <p>
  * MyBatis continues to use its configured factories for no-argument constructors, explicit constructor mappings, and
- * constructors selected with {@link AutomapConstructor}. A registered Builder supplies the initial object when MyBatis
+ * constructors selected with {@link AutomapConstructor}. A discovered Builder supplies the initial object when MyBatis
  * maps properties without constructor arguments.
  * </p>
  *
@@ -52,15 +52,13 @@ public final class BuilderConfigurer {
      * @param configuration MyBatis configuration being initialized
      */
     public static void configure(Configuration configuration) {
-        if (!BuilderCreator.types().isEmpty()) {
-            var reflectors = new BuilderReflectors(configuration.getReflectorFactory());
-            configuration.setObjectFactory(new BuilderObjects(configuration.getObjectFactory(), reflectors));
-            configuration.setReflectorFactory(reflectors);
-        }
+        var reflectors = new BuilderReflectors(configuration.getReflectorFactory());
+        configuration.setObjectFactory(new BuilderObjects(configuration.getObjectFactory(), reflectors));
+        configuration.setReflectorFactory(reflectors);
     }
 
     /**
-     * Selects property mapping for models whose default instance comes from a registered Builder.
+     * Selects property mapping for models whose default instance comes from a discovered Builder.
      *
      *
      * @param delegate existing reflector factory
@@ -102,14 +100,14 @@ public final class BuilderConfigurer {
         }
 
         /**
-         * Resolves a property descriptor using the original constructor policy or a registered Builder.
+         * Resolves a property descriptor using the original constructor policy or a discovered Builder.
          *
          * @param type mapped type
          * @return descriptor used by the MyBatis result mapper
          */
         @Override
         public Reflector findForClass(Type type) {
-            if (!(type instanceof Class<?> model) || !BuilderCreator.types().contains(model)) {
+            if (!(type instanceof Class<?> model) || BuilderCreator.find(model) == null) {
                 return delegate.findForClass(type);
             }
             return isClassCacheEnabled() ? cache.computeIfAbsent(type, ignored -> describe(model)) : describe(model);
@@ -159,7 +157,7 @@ public final class BuilderConfigurer {
     }
 
     /**
-     * Creates a result object from the registered Builder or the original constructor factory.
+     * Creates a result object from the discovered Builder or the original constructor factory.
      *
      * @param delegate   configured object factory
      * @param reflectors factory retaining the original constructor descriptors
@@ -185,8 +183,9 @@ public final class BuilderConfigurer {
          */
         @Override
         public <T> T create(Class<T> type) {
-            if (BuilderCreator.types().contains(type) && reflectors.findForClass(type) instanceof BuilderReflector) {
-                return BuilderCreator.find(type).get();
+            var factory = BuilderCreator.find(type);
+            if (factory != null && reflectors.findForClass(type) instanceof BuilderReflector) {
+                return factory.get();
             }
             return delegate.create(type);
         }
@@ -203,7 +202,7 @@ public final class BuilderConfigurer {
         @Override
         public <T> T create(Class<T> type, List<Class<?>> argumentTypes, List<Object> arguments) {
             if ((argumentTypes == null || argumentTypes.isEmpty()) && (arguments == null || arguments.isEmpty())
-                    && BuilderCreator.types().contains(type)) {
+                    && BuilderCreator.find(type) != null) {
                 return create(type);
             }
             return delegate.create(type, argumentTypes, arguments);

@@ -69,7 +69,7 @@ public class BeanKit {
     }
 
     /**
-     * Creates a Bean through its registered Builder or no-argument constructor.
+     * Creates a Bean through its discovered Builder or no-argument constructor.
      *
      * @param <T>       The Bean type.
      * @param beanClass The Bean class.

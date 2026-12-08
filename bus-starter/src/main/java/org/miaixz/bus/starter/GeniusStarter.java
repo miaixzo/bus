@@ -61,6 +61,16 @@ public class GeniusStarter {
     }
 
     /**
+     * Discovers Builder-backed models when Spring generates the application initializer.
+     *
+     * @return Builder processor used during ahead-of-time generation
+     */
+    @Bean
+    static NativeBuilder nativeBuilder() {
+        return new NativeBuilder();
+    }
+
+    /**
      * Registers the holder for the current Spring application context.
      *
      * @param applicationContext application context

@@ -19,72 +19,168 @@
 */
 package org.miaixz.bus.core.lang.reflect.creator;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.ServiceLoader;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.util.Collections;
+import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
+import org.miaixz.bus.core.lang.Keys;
+import org.miaixz.bus.core.lang.exception.InternalException;
+
 /**
- * Supplies explicitly registered Builder entry points to framework object creation.
+ * Discovers a model's public Builder without application registrations.
  *
  * @author Kimi Liu
  */
-public abstract class BuilderCreator {
+public class BuilderCreator {
 
     /**
-     * Returns the Builder entry points owned by the application.
-     *
-     * @return suppliers keyed by exact model type
+     * Model names installed by the generated ahead-of-time initializers.
      */
-    protected abstract Map<Class<?>, Supplier<?>> creators();
+    private static final Set<String> AOT_MODELS = ConcurrentHashMap.newKeySet();
 
     /**
-     * Returns the model types available for Builder-based construction.
-     *
-     * @return registered model types
+     * Caches the presence and absence of Builder entry points for JVM classes.
      */
-    public static Set<Class<?>> types() {
-        return Registrations.FACTORIES.keySet();
+    private static final ClassValue<Optional<Factory>> FACTORIES = new ClassValue<>() {
+
+        /**
+         * Finds the conventional Builder entry points declared by the model.
+         *
+         * @param type model class
+         * @return the Builder factory when supported
+         */
+        @Override
+        protected Optional<Factory> computeValue(Class<?> type) {
+            return Optional.ofNullable(inspect(type));
+        }
+
+    };
+
+    /**
+     * Prevents instantiation of this utility.
+     */
+    private BuilderCreator() {
+        // No initialization required.
     }
 
     /**
-     * Resolves the Builder for the exact type requested by the framework.
+     * Finds the Builder for a concrete model that has no no-argument constructor.
      *
      * @param <T>  model type
-     * @param type requested model class
-     * @return registered supplier, or null to use ordinary construction
+     * @param type model class
+     * @return factory producing the model or {@code null} when ordinary construction applies
      */
     public static <T> Supplier<T> find(Class<T> type) {
-        var factory = Registrations.FACTORIES.get(type);
-        return factory == null ? null : () -> type.cast(factory.get());
+        if (Keys.IS_GRAALVM_NATIVE && !AOT_MODELS.contains(type.getName())) {
+            return null;
+        }
+        var factory = FACTORIES.get(type).orElse(null);
+        return factory == null ? null : () -> type.cast(factory.create());
     }
 
     /**
-     * Loads application registrations on first use, including before Spring starts.
+     * Installs the model names discovered by a generated application initializer.
+     *
+     * @param names Builder-backed model classes known to the ahead-of-time build
      */
-    private static final class Registrations {
+    public static void registerAotModels(String... names) {
+        Collections.addAll(AOT_MODELS, names);
+    }
 
-        /**
-         * Immutable set of Builder entry points for the application class loader.
-         */
-        private static final Map<Class<?>, Supplier<?>> FACTORIES = load();
-
-        /**
-         * Discovers application factories and validates exclusive ownership of each model type.
-         *
-         * @return immutable factory map
-         */
-        private static Map<Class<?>, Supplier<?>> load() {
-            Map<Class<?>, Supplier<?>> factories = new HashMap<>();
-            for (var provider : ServiceLoader.load(BuilderCreator.class, BuilderCreator.class.getClassLoader())) {
-                provider.creators().forEach((type, factory) -> {
-                    if (factories.putIfAbsent(type, factory) != null) {
-                        throw new IllegalStateException("Multiple Builder factories for " + type.getName());
-                    }
-                });
+    /**
+     * Validates the model's own public static Builder entry point and its result type.
+     *
+     * @param type concrete model candidate
+     * @return validated entry points or {@code null} when the type uses ordinary construction
+     */
+    private static Factory inspect(Class<?> type) {
+        Method builder = builder(type);
+        if (builder == null || (!Keys.IS_GRAALVM_NATIVE && hasDefaultConstructor(type))) {
+            return null;
+        }
+        try {
+            Method build = builder.getReturnType().getMethod("build");
+            if (Modifier.isStatic(build.getModifiers()) || !type.isAssignableFrom(build.getReturnType())) {
+                return null;
             }
-            return Map.copyOf(factories);
+            return new Factory(builder, build);
+        } catch (NoSuchMethodException ignored) {
+            return null;
+        }
+    }
+
+    /**
+     * Finds a public static Builder owned by the model rather than inherited from a parent.
+     *
+     * @param type model candidate
+     * @return its Builder method or {@code null}
+     */
+    private static Method builder(Class<?> type) {
+        if (!candidate(type)) {
+            return null;
+        }
+        try {
+            Method method = type.getDeclaredMethod("builder");
+            int modifiers = method.getModifiers();
+            return Modifier.isStatic(modifiers) && Modifier.isPublic(modifiers)
+                    && method.getReturnType().getDeclaringClass() == type ? method : null;
+        } catch (NoSuchMethodException ignored) {
+            return null;
+        }
+    }
+
+    /**
+     * Determines whether a type may declare a conventional Builder.
+     *
+     * @param type model candidate
+     * @return whether a Builder lookup can apply to this type
+     */
+    private static boolean candidate(Class<?> type) {
+        return type.getClassLoader() != null && !type.isArray() && !type.isEnum() && !type.isRecord()
+                && !Modifier.isAbstract(type.getModifiers()) && !type.isSynthetic();
+    }
+
+    /**
+     * Detects a no-argument constructor available to the regular object creators.
+     *
+     * @param type model candidate
+     * @return whether the model declares a no-argument constructor
+     */
+    private static boolean hasDefaultConstructor(Class<?> type) {
+        try {
+            type.getDeclaredConstructor();
+            return true;
+        } catch (NoSuchMethodException ignored) {
+            return false;
+        }
+    }
+
+    /**
+     * Invokes the validated Builder entry points for one model.
+     *
+     * @param builder method creating the Builder
+     * @param build   method creating the model
+     * @author Kimi Liu
+     */
+    record Factory(Method builder, Method build) {
+
+        /**
+         * Creates a model with the Builder's default values.
+         *
+         * @return fresh model instance
+         */
+        Object create() {
+            try {
+                builder.trySetAccessible();
+                build.trySetAccessible();
+                return build.invoke(builder.invoke(null));
+            } catch (ReflectiveOperationException failure) {
+                throw new InternalException(failure);
+            }
         }
 
     }

@@ -110,6 +110,7 @@ public record AdaptiveObjectCreator<T>(Class<T> clazz) implements ObjectCreator<
      * <li>If it's an interface or abstract class, resolve to a default concrete implementation (e.g., {@code List} to
      * {@code ArrayList}).</li>
      * <li>Attempt to instantiate using a no-argument constructor.</li>
+     * <li>Use the model's discovered Builder when it provides one.</li>
      * <li>If it's an enum, return the first enum constant.</li>
      * <li>If it's an array, return an empty array of that component type.</li>
      * <li>Iterate through all available constructors and attempt to instantiate using default values for

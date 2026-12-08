@@ -245,14 +245,13 @@ public class RequestObjectArgumentResolver implements HandlerMethodArgumentResol
     }
 
     /**
-     * Supplies registered nested beans before Spring applies ordinary form field binding.
+     * Supplies nested beans with discovered Builders before Spring applies ordinary form field binding.
      *
      * @param binder configured binder for the current request
      * @param paths  submitted field paths
      */
     static void initializeNestedBuilders(WebDataBinder binder, Iterable<String> paths) {
-        if (BuilderCreator.types().isEmpty() || binder.getTarget() == null
-                || !(binder.getBindingResult() instanceof AbstractPropertyBindingResult result)
+        if (binder.getTarget() == null || !(binder.getBindingResult() instanceof AbstractPropertyBindingResult result)
                 || !result.getPropertyAccessor().isAutoGrowNestedPaths()) {
             return;
         }

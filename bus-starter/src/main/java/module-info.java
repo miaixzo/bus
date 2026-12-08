@@ -34,6 +34,7 @@ import org.miaixz.bus.starter.cortex.CortexContributor;
  */
 module bus.starter {
 
+    requires java.compiler;
     requires java.net.http;
     requires java.sql;
 

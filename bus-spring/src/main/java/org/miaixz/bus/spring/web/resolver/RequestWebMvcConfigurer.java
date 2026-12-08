@@ -130,7 +130,7 @@ public class RequestWebMvcConfigurer implements WebMvcConfigurer {
         }
 
         /**
-         * Selects explicit model attributes that require identity binding or a registered Builder.
+         * Selects explicit model attributes that require identity binding or a discovered Builder.
          *
          * @param parameter controller method parameter
          * @return whether this resolver owns native identity-bearing model-attribute binding
@@ -139,7 +139,7 @@ public class RequestWebMvcConfigurer implements WebMvcConfigurer {
         public boolean supportsParameter(MethodParameter parameter) {
             return parameter.hasParameterAnnotation(ModelAttribute.class)
                     && (Authorize.class.isAssignableFrom(parameter.getParameterType())
-                            || BuilderCreator.types().contains(parameter.getParameterType()));
+                            || BuilderCreator.find(parameter.getParameterType()) != null);
         }
 
         /**
