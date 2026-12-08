@@ -34,6 +34,7 @@ import com.google.gson.stream.JsonWriter;
 
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.exception.InternalException;
+import org.miaixz.bus.core.lang.reflect.creator.BuilderCreator;
 import org.miaixz.bus.core.xyz.BeanKit;
 import org.miaixz.bus.core.xyz.FieldKit;
 import org.miaixz.bus.extra.json.JsonAnnotationFilter;
@@ -104,10 +105,15 @@ public class GsonProvider extends AbstractJsonProvider {
      */
     public GsonProvider(Gson gson) {
         var exclusions = new FieldExclusions();
-        this.gson = Objects.requireNonNull(gson, "gson").newBuilder()
+        var builder = Objects.requireNonNull(gson, "gson").newBuilder()
                 .setObjectToNumberStrategy(ToNumberPolicy.BIG_DECIMAL)
                 .setNumberToNumberStrategy(ToNumberPolicy.BIG_DECIMAL).addSerializationExclusionStrategy(exclusions)
-                .addDeserializationExclusionStrategy(exclusions).create();
+                .addDeserializationExclusionStrategy(exclusions);
+        for (var type : BuilderCreator.types()) {
+            var factory = BuilderCreator.find(type);
+            builder.registerTypeAdapter(type, (InstanceCreator<?>) ignored -> factory.get());
+        }
+        this.gson = builder.create();
         this.valueGson = this.gson.newBuilder().serializeNulls().create();
     }
 

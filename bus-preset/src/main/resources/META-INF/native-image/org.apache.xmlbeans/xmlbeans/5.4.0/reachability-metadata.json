@@ -2917,38 +2917,6 @@
           ]
         }
       ]
-    },
-    {
-      "type": "org.apache.xmlbeans.metadata.system.sXMLCONFIG.TypeSystemHolder",
-      "fields": [
-        {
-          "name": "typeSystem"
-        }
-      ]
-    },
-    {
-      "type": "org.apache.xmlbeans.metadata.system.sXMLLANG.TypeSystemHolder",
-      "fields": [
-        {
-          "name": "typeSystem"
-        }
-      ]
-    },
-    {
-      "type": "org.apache.xmlbeans.metadata.system.sXMLSCHEMA.TypeSystemHolder",
-      "fields": [
-        {
-          "name": "typeSystem"
-        }
-      ]
-    },
-    {
-      "type": "org.apache.xmlbeans.metadata.system.sXMLTOOLS.TypeSystemHolder",
-      "fields": [
-        {
-          "name": "typeSystem"
-        }
-      ]
     }
   ],
   "resources": [

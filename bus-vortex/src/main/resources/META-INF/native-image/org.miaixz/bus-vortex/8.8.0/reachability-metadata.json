@@ -2918,10 +2918,6 @@
           ]
         },
         {
-          "name": "keying",
-          "parameterTypes": []
-        },
-        {
           "name": "lambda$destroy$0",
           "parameterTypes": [
             "java.lang.String",

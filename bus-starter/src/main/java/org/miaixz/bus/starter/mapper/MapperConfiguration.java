@@ -61,6 +61,7 @@ import org.miaixz.bus.core.xyz.ObjectKit;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.mapper.feature.tenant.TenantProvider;
+import org.miaixz.bus.mapper.provider.BuilderConfigurer;
 import org.miaixz.bus.mapper.provider.MyBatisConfigCustomizer;
 import org.miaixz.bus.spring.bean.BeanProvider;
 import org.miaixz.bus.spring.boot.condition.ConditionalOnEnabled;
@@ -272,7 +273,6 @@ public class MapperConfiguration implements InitializingBean {
                 customizer.customize(configuration);
             }
         }
-
         // Apply external properties.
         if (this.properties.getConfigurationProperties() != null) {
             factory.setConfigurationProperties(this.properties.getConfigurationProperties());
@@ -308,6 +308,9 @@ public class MapperConfiguration implements InitializingBean {
                 beanProvider);
 
         SqlSessionFactory sqlSessionFactory = factory.getObject();
+        if (sqlSessionFactory != null) {
+            BuilderConfigurer.configure(sqlSessionFactory.getConfiguration());
+        }
         Logger.info(
                 false,
                 "Starter",

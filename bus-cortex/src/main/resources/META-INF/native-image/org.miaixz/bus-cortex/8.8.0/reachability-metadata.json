@@ -105,10 +105,6 @@
           "parameterTypes": []
         },
         {
-          "name": "timeoutMs",
-          "parameterTypes": []
-        },
-        {
           "name": "hasLabel",
           "parameterTypes": [
             "java.lang.String",
@@ -7275,6 +7271,65 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.cortex.registry.Registry",
+      "fields": [
+        {
+          "name": "app_id"
+        },
+        {
+          "name": "configs"
+        },
+        {
+          "name": "instance"
+        },
+        {
+          "name": "routes"
+        }
+      ],
+      "methods": [
+        {
+          "name": "getApp_id",
+          "parameterTypes": []
+        },
+        {
+          "name": "getConfigs",
+          "parameterTypes": []
+        },
+        {
+          "name": "getInstance",
+          "parameterTypes": []
+        },
+        {
+          "name": "getRoutes",
+          "parameterTypes": []
+        },
+        {
+          "name": "setApp_id",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "setConfigs",
+          "parameterTypes": [
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "setInstance",
+          "parameterTypes": [
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "setRoutes",
+          "parameterTypes": [
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.cortex.registry.RegistryAssets",
       "methods": [
         {
@@ -11493,178 +11548,6 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.cortex.setting.flow.Flow",
-      "fields": [
-        {
-          "name": "serialVersionUID"
-        },
-        {
-          "name": "rollout_id"
-        },
-        {
-          "name": "target_id"
-        },
-        {
-          "name": "stage"
-        },
-        {
-          "name": "checksum"
-        },
-        {
-          "name": "decision"
-        },
-        {
-          "name": "comment"
-        }
-      ],
-      "methods": [
-        {
-          "name": "builder",
-          "parameterTypes": []
-        },
-        {
-          "name": "getRollout_id",
-          "parameterTypes": []
-        },
-        {
-          "name": "getTarget_id",
-          "parameterTypes": []
-        },
-        {
-          "name": "getStage",
-          "parameterTypes": []
-        },
-        {
-          "name": "getChecksum",
-          "parameterTypes": []
-        },
-        {
-          "name": "getDecision",
-          "parameterTypes": []
-        },
-        {
-          "name": "getComment",
-          "parameterTypes": []
-        },
-        {
-          "name": "setRollout_id",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "setTarget_id",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "setStage",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "setChecksum",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "setDecision",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "setComment",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.cortex.setting.flow.Flow$FlowBuilder"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.cortex.setting.flow.Flow$FlowBuilder",
-      "methods": [
-        {
-          "name": "rollout_id",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "target_id",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "stage",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "checksum",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "decision",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "comment",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "self",
-          "parameterTypes": []
-        },
-        {
-          "name": "build",
-          "parameterTypes": []
-        },
-        {
-          "name": "toString",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.cortex.setting.flow.Flow$FlowBuilderImpl",
-      "methods": [
-        {
-          "name": "self",
-          "parameterTypes": []
-        },
-        {
-          "name": "build",
-          "parameterTypes": []
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
       "type": "org.miaixz.bus.cortex.setting.curator.CacheRevisionStore",
       "fields": [
         {
@@ -12297,6 +12180,178 @@
     },
     {
       "type": "org.miaixz.bus.cortex.setting.event.Event$EventBuilderImpl",
+      "methods": [
+        {
+          "name": "self",
+          "parameterTypes": []
+        },
+        {
+          "name": "build",
+          "parameterTypes": []
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.cortex.setting.flow.Flow",
+      "fields": [
+        {
+          "name": "serialVersionUID"
+        },
+        {
+          "name": "rollout_id"
+        },
+        {
+          "name": "target_id"
+        },
+        {
+          "name": "stage"
+        },
+        {
+          "name": "checksum"
+        },
+        {
+          "name": "decision"
+        },
+        {
+          "name": "comment"
+        }
+      ],
+      "methods": [
+        {
+          "name": "builder",
+          "parameterTypes": []
+        },
+        {
+          "name": "getRollout_id",
+          "parameterTypes": []
+        },
+        {
+          "name": "getTarget_id",
+          "parameterTypes": []
+        },
+        {
+          "name": "getStage",
+          "parameterTypes": []
+        },
+        {
+          "name": "getChecksum",
+          "parameterTypes": []
+        },
+        {
+          "name": "getDecision",
+          "parameterTypes": []
+        },
+        {
+          "name": "getComment",
+          "parameterTypes": []
+        },
+        {
+          "name": "setRollout_id",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "setTarget_id",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "setStage",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "setChecksum",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "setDecision",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "setComment",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.cortex.setting.flow.Flow$FlowBuilder"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.cortex.setting.flow.Flow$FlowBuilder",
+      "methods": [
+        {
+          "name": "rollout_id",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "target_id",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "stage",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "checksum",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "decision",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "comment",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "self",
+          "parameterTypes": []
+        },
+        {
+          "name": "build",
+          "parameterTypes": []
+        },
+        {
+          "name": "toString",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.cortex.setting.flow.Flow$FlowBuilderImpl",
       "methods": [
         {
           "name": "self",
@@ -16915,6 +16970,5 @@
         }
       ]
     }
-  ],
-  "resources": []
+  ]
 }

@@ -272,6 +272,9 @@
       ]
     },
     {
+      "type": "org.apache.ibatis.javassist.util.proxy.ProxyFactory"
+    },
+    {
       "condition": {
         "typeReached": "org.miaixz.bus.mapper.Registry"
       },
@@ -364,6 +367,24 @@
       "fields": [
         {
           "name": "target"
+        }
+      ]
+    },
+    {
+      "type": "org.apache.ibatis.scripting.defaults.RawLanguageDriver",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.ibatis.scripting.xmltags.XMLLanguageDriver",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
         }
       ]
     },

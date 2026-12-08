@@ -59,6 +59,21 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.starter.auth.AuthProperties$Client",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "boolean",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.util.List"
+          ]
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.starter.auth.AuthProperties$Guard",
       "methods": [
         {
@@ -77,18 +92,6 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.starter.auth.AuthProperties$Guard$Bearer",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "boolean",
-            "java.lang.Integer"
-          ]
-        }
-      ]
-    },
-    {
       "type": "org.miaixz.bus.starter.auth.AuthProperties$Guard$ApiKey",
       "methods": [
         {
@@ -101,7 +104,7 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.starter.auth.AuthProperties$Guard$Signing",
+      "type": "org.miaixz.bus.starter.auth.AuthProperties$Guard$Bearer",
       "methods": [
         {
           "name": "<init>",
@@ -143,16 +146,13 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.starter.auth.AuthProperties$Client",
+      "type": "org.miaixz.bus.starter.auth.AuthProperties$Guard$Signing",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": [
             "boolean",
-            "java.lang.String",
-            "java.lang.String",
-            "java.lang.String",
-            "java.util.List"
+            "java.lang.Integer"
           ]
         }
       ]
@@ -182,6 +182,17 @@
             "org.miaixz.bus.cache.CacheX",
             "java.util.concurrent.Executor",
             "org.miaixz.bus.auth.source.SourceAggregate"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.starter.auth.ServiceGuardFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.auth.guard.GuardEvaluator"
           ]
         }
       ]
@@ -378,17 +389,6 @@
           "name": "<init>",
           "parameterTypes": [
             "boolean"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.starter.auth.ServiceGuardFilter",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.auth.guard.GuardEvaluator"
           ]
         }
       ]

@@ -49,6 +49,7 @@ import org.miaixz.bus.core.lang.annotation.Writables;
 import org.miaixz.bus.core.lang.exception.BeanException;
 import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.core.lang.mutable.MutableEntry;
+import org.miaixz.bus.core.lang.reflect.creator.BuilderCreator;
 
 /**
  * Reads, writes, and converts bean properties.
@@ -68,7 +69,7 @@ public class BeanKit {
     }
 
     /**
-     * Creates a Bean through its no-argument constructor.
+     * Creates a Bean through its registered Builder or no-argument constructor.
      *
      * @param <T>       The Bean type.
      * @param beanClass The Bean class.
@@ -76,7 +77,8 @@ public class BeanKit {
      * @throws InternalException If the Bean cannot be instantiated.
      */
     public static <T> T createBean(final Class<T> beanClass) throws InternalException {
-        return ReflectKit.newInstance(beanClass);
+        var factory = BuilderCreator.find(beanClass);
+        return factory == null ? ReflectKit.newInstance(beanClass) : factory.get();
     }
 
     /**

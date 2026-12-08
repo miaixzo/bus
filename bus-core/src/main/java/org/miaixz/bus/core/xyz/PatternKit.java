@@ -929,6 +929,41 @@ public class PatternKit extends RegexValidator {
     }
 
     /**
+     * Matches an entire value against a case-sensitive pattern where only {@code *} is a wildcard.
+     *
+     * @param pattern pattern with zero or more wildcards
+     * @param value   value to match
+     * @return true when the whole value matches the pattern
+     */
+    public static boolean matchWildcard(final CharSequence pattern, final CharSequence value) {
+        if (pattern == null || value == null) {
+            return false;
+        }
+        int patternIndex = 0;
+        int valueIndex = 0;
+        int lastStar = -1;
+        int starEnd = 0;
+        while (valueIndex < value.length()) {
+            if (patternIndex < pattern.length() && pattern.charAt(patternIndex) == Symbol.C_STAR) {
+                lastStar = patternIndex++;
+                starEnd = valueIndex;
+            } else if (patternIndex < pattern.length() && pattern.charAt(patternIndex) == value.charAt(valueIndex)) {
+                patternIndex++;
+                valueIndex++;
+            } else if (lastStar >= 0) {
+                patternIndex = lastStar + 1;
+                valueIndex = ++starEnd;
+            } else {
+                return false;
+            }
+        }
+        while (patternIndex < pattern.length() && pattern.charAt(patternIndex) == Symbol.C_STAR) {
+            patternIndex++;
+        }
+        return patternIndex == pattern.length();
+    }
+
+    /**
      * Escapes a single special character for use in a regex.
      *
      * @param c The character.

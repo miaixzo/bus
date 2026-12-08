@@ -137,6 +137,11 @@ public record AdaptiveObjectCreator<T>(Class<T> clazz) implements ObjectCreator<
             // ignore
         }
 
+        var factory = BuilderCreator.find(clazz);
+        if (factory != null) {
+            return factory.get();
+        }
+
         // Enums
         if (type.isEnum()) {
             return type.getEnumConstants()[0];

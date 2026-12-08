@@ -30,6 +30,7 @@ import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.support.WebDataBinderFactory;
 import org.springframework.web.context.request.NativeWebRequest;
+import org.springframework.web.method.annotation.ModelFactory;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -37,6 +38,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 import org.springframework.web.servlet.mvc.method.annotation.ServletModelAttributeMethodProcessor;
 
 import org.miaixz.bus.core.basic.entity.Authorize;
+import org.miaixz.bus.core.lang.reflect.creator.BuilderCreator;
 
 /**
  * Registers request-object binding and preserves native MVC model-attribute binding with context identity.
@@ -128,7 +130,7 @@ public class RequestWebMvcConfigurer implements WebMvcConfigurer {
         }
 
         /**
-         * Selects only explicitly annotated model attributes that inherit the identity contract.
+         * Selects explicit model attributes that require identity binding or a registered Builder.
          *
          * @param parameter controller method parameter
          * @return whether this resolver owns native identity-bearing model-attribute binding
@@ -136,7 +138,8 @@ public class RequestWebMvcConfigurer implements WebMvcConfigurer {
         @Override
         public boolean supportsParameter(MethodParameter parameter) {
             return parameter.hasParameterAnnotation(ModelAttribute.class)
-                    && Authorize.class.isAssignableFrom(parameter.getParameterType());
+                    && (Authorize.class.isAssignableFrom(parameter.getParameterType())
+                            || BuilderCreator.types().contains(parameter.getParameterType()));
         }
 
         /**
@@ -156,6 +159,13 @@ public class RequestWebMvcConfigurer implements WebMvcConfigurer {
                 NativeWebRequest webRequest,
                 WebDataBinderFactory binderFactory) throws Exception {
             RequestObjectArgumentResolver binder = this.resolver.getObject();
+            var factory = BuilderCreator.find(parameter.getParameterType());
+            if (factory != null) {
+                String name = ModelFactory.getNameForParameter(parameter);
+                if (!container.containsAttribute(name)) {
+                    container.addAttribute(name, factory.get());
+                }
+            }
             ModelAttributeProcessor processor = new ModelAttributeProcessor(binder);
             Object target = processor.resolveArgument(parameter, container, webRequest, binderFactory);
             if (!processor.bound) {
@@ -214,6 +224,7 @@ public class RequestWebMvcConfigurer implements WebMvcConfigurer {
         @Override
         protected void bindRequestParameters(WebDataBinder binder, NativeWebRequest request) {
             try {
+                RequestObjectArgumentResolver.initializeNestedBuilders(binder, request.getParameterMap().keySet());
                 super.bindRequestParameters(binder, request);
             } finally {
                 bindAuthorize(binder);

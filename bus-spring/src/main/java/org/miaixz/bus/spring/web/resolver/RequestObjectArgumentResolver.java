@@ -21,6 +21,7 @@ package org.miaixz.bus.spring.web.resolver;
 
 import java.io.IOException;
 import java.lang.annotation.Annotation;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -28,8 +29,7 @@ import java.util.Objects;
 
 import jakarta.servlet.http.HttpServletRequest;
 
-import org.springframework.beans.AbstractNestablePropertyAccessor;
-import org.springframework.beans.MutablePropertyValues;
+import org.springframework.beans.*;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.http.server.ServletServerHttpRequest;
@@ -48,9 +48,12 @@ import org.miaixz.bus.core.basic.entity.Authorize;
 import org.miaixz.bus.core.bean.copier.CopyOptions;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Normal;
+import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.lang.reflect.creator.BuilderCreator;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.xyz.BeanKit;
+import org.miaixz.bus.core.xyz.PatternKit;
 import org.miaixz.bus.extra.json.JsonKit;
 import org.miaixz.bus.spring.context.ContextBuilder;
 import org.miaixz.bus.spring.web.wrapper.CachedBodyRequestWrapper;
@@ -223,6 +226,9 @@ public class RequestObjectArgumentResolver implements HandlerMethodArgumentResol
         MutablePropertyValues values = new MutablePropertyValues(request.getParameterMap());
         addMultipartValues(values, webRequest.getNativeRequest(MultipartHttpServletRequest.class));
         try {
+            initializeNestedBuilders(
+                    binder,
+                    values.getPropertyValueList().stream().map(PropertyValue::getName).toList());
             binder.bind(values);
         } catch (RuntimeException failure) {
             binder.getBindingResult().reject("request.binding", "Invalid request object");
@@ -236,6 +242,60 @@ public class RequestObjectArgumentResolver implements HandlerMethodArgumentResol
             throw new MethodArgumentNotValidException(parameter, binder.getBindingResult());
         }
         return target;
+    }
+
+    /**
+     * Supplies registered nested beans before Spring applies ordinary form field binding.
+     *
+     * @param binder configured binder for the current request
+     * @param paths  submitted field paths
+     */
+    static void initializeNestedBuilders(WebDataBinder binder, Iterable<String> paths) {
+        if (BuilderCreator.types().isEmpty() || binder.getTarget() == null
+                || !(binder.getBindingResult() instanceof AbstractPropertyBindingResult result)
+                || !result.getPropertyAccessor().isAutoGrowNestedPaths()) {
+            return;
+        }
+        var accessor = result.getPropertyAccessor();
+        var allowed = binder.getAllowedFields();
+        boolean hasAllowedFields = allowed != null && allowed.length != 0;
+        if (binder.isDeclarativeBinding() && !hasAllowedFields) {
+            return;
+        }
+        for (String submitted : paths) {
+            PropertyPath path;
+            try {
+                path = PropertyPath.parse(submitted);
+            } catch (InvalidPropertyPathException invalid) {
+                continue;
+            }
+            String field = path.canonicalName();
+            if (hasAllowedFields
+                    && Arrays.stream(allowed).noneMatch(pattern -> PatternKit.matchWildcard(pattern, field))) {
+                continue;
+            }
+            var segments = path.segments();
+            String prefix = Normal.EMPTY;
+            for (int i = 0; i < segments.size() - 1; i++) {
+                if (!segments.get(i).keys().isEmpty()) {
+                    break;
+                }
+                prefix += (i == 0 ? Normal.EMPTY : Symbol.DOT) + segments.get(i).name();
+                try {
+                    if (accessor.getPropertyValue(prefix) == null) {
+                        var type = accessor.getPropertyType(prefix);
+                        var creator = type == null ? null : BuilderCreator.find(type);
+                        if (creator == null || !accessor.isWritableProperty(prefix)) {
+                            break;
+                        }
+                        accessor.setPropertyValue(prefix, creator.get());
+                    }
+                } catch (InvalidPropertyException invalid) {
+                    // Let the binder report invalid paths using its configured error policy.
+                    break;
+                }
+            }
+        }
     }
 
     /**
