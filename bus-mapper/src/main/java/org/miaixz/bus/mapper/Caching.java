@@ -45,6 +45,9 @@ import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.mapper.dialect.Dialect;
+import org.miaixz.bus.mapper.dialect.DialectRegistry;
+import org.miaixz.bus.mapper.feature.keygen.KeySqlRegistry;
+import org.miaixz.bus.mapper.parsing.ColumnMeta;
 import org.miaixz.bus.mapper.parsing.SqlMetaCache;
 import org.miaixz.bus.mapper.parsing.SqlSourceEnhancer;
 import org.miaixz.bus.mapper.parsing.TableMeta;
@@ -262,6 +265,7 @@ public class Caching extends XMLLanguageDriver {
                 cache.getTableMeta().initRuntimeContext(configuration, cache.getContext(), k);
                 MappedStatement ms = configuration.getMappedStatement(k);
                 Registry.SPI.customize(cache.getTableMeta(), ms, cache.getContext());
+                KeySqlRegistry.rememberColumns(ms, cache.getTableMeta());
 
                 // Check if this is dynamic SQL (depends on dialect)
                 if (cache.isDynamic()) {
@@ -293,13 +297,30 @@ public class Caching extends XMLLanguageDriver {
                                 k,
                                 sqlScript.length());
                     }
-                    SqlSource sqlSource = parseSqlSource(configuration, sqlScript, parameterType, resolver);
-                    sqlSource = SqlSourceEnhancer.SPI
-                            .customize(sqlSource, cache.getTableMeta(), ms, cache.getContext());
+                    SqlSource sqlSource = SqlSourceEnhancer.SPI.customize(
+                            parseSqlSource(configuration, sqlScript, parameterType, resolver),
+                            cache.getTableMeta(),
+                            ms,
+                            cache.getContext());
+                    Map<Dialect, SqlSource> dialectSources = new ConcurrentHashMap<>();
                     if (USE_ONCE) {
                         CACHE_SQL.put(k, SqlMetaCache.NULL);
                     }
-                    return sqlSource;
+                    return parameter -> {
+                        Dialect dialect = DialectRegistry.currentDialect(configuration);
+                        if (!dialect.rendersColumns()) {
+                            return sqlSource.getBoundSql(parameter);
+                        }
+                        return ColumnMeta.render(dialect, () -> dialectSources.computeIfAbsent(dialect, ignored -> {
+                            SqlSource rendered = parseSqlSource(
+                                    configuration,
+                                    cache.getSqlScript(),
+                                    parameterType,
+                                    resolver);
+                            return SqlSourceEnhancer.SPI
+                                    .customize(rendered, cache.getTableMeta(), ms, cache.getContext());
+                        }).getBoundSql(parameter));
+                    };
                 }
             });
         } else {

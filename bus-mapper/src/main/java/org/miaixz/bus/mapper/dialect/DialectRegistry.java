@@ -307,6 +307,20 @@ public class DialectRegistry {
     }
 
     /**
+     * Resolves the active route or the datasource of a standalone MyBatis configuration.
+     *
+     * @param configuration the MyBatis configuration for the operation
+     * @return the active database dialect
+     */
+    public static Dialect currentDialect(Configuration configuration) {
+        Dialect dialect = getDialect(configuration);
+        if (dialect != UNKNOWN || configuration == null || configuration.getEnvironment() == null) {
+            return dialect;
+        }
+        return getDialect(configuration.getEnvironment().getDataSource());
+    }
+
+    /**
      * Associates a read-only dialect provider with one MyBatis configuration.
      *
      * @param configuration MyBatis configuration that owns the provider

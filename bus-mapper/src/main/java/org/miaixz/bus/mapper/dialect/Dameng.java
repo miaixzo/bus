@@ -20,6 +20,8 @@
 package org.miaixz.bus.mapper.dialect;
 
 import java.util.EnumSet;
+import java.util.Locale;
+import java.util.Set;
 
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.mapper.Charter.Behavior;
@@ -40,10 +42,60 @@ import org.miaixz.bus.mapper.parsing.TableMeta;
 public class Dameng extends AbstractDialect {
 
     /**
+     * Dameng keywords that need delimiters when used as mapped physical column names.
+     */
+    private static final Set<String> DELIMITED_COLUMNS = Set
+            .of("COMMENT", "NEXT", "OVERLAY", "POLICY", "REFERENCE", "SCHEMA");
+
+    /**
      * Creates the Dameng dialect.
      */
     public Dameng() {
         super("Dameng", "jdbc:dm:");
+    }
+
+    /**
+     * Delimits mapped Dameng keywords while preserving the configured spelling.
+     *
+     * @param name physical column name
+     * @return the rendered column name
+     */
+    @Override
+    public String column(String name) {
+        return name != null && DELIMITED_COLUMNS.contains(name.toUpperCase(Locale.ROOT))
+                ? Symbol.DOUBLE_QUOTES + name + Symbol.DOUBLE_QUOTES
+                : name;
+    }
+
+    /**
+     * Enables keyword delimiters when the framework generates mapper SQL.
+     *
+     * @return true for Dameng
+     */
+    @Override
+    public boolean rendersColumns() {
+        return true;
+    }
+
+    /**
+     * Requests the primary key by column name because the default JDBC return value is ROWID.
+     *
+     * @return true for Dameng
+     */
+    @Override
+    public boolean requiresGeneratedKeyColumns() {
+        return true;
+    }
+
+    /**
+     * Applies the same identifier delimiters to generated schema statements.
+     *
+     * @param identifier physical identifier
+     * @return the rendered identifier
+     */
+    @Override
+    protected String identifier(String identifier) {
+        return column(identifier);
     }
 
     /**

@@ -22,7 +22,9 @@ package org.miaixz.bus.mapper.parsing;
 import static org.miaixz.bus.mapper.Args.DELIMITER;
 
 import java.util.Objects;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import jakarta.persistence.EnumType;
 import jakarta.persistence.GenerationType;
@@ -38,6 +40,7 @@ import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Optional;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.StringKit;
+import org.miaixz.bus.mapper.dialect.Dialect;
 import org.miaixz.bus.mapper.feature.keygen.GenId;
 
 /**
@@ -50,6 +53,23 @@ import org.miaixz.bus.mapper.feature.keygen.GenId;
 @Setter
 @Accessors(fluent = true)
 public class ColumnMeta extends PropertyMeta<ColumnMeta> {
+
+    /**
+     * Dialect scoped to the current SQL rendering operation.
+     */
+    private static final ThreadLocal<Dialect> SQL_DIALECT = new ThreadLocal<>();
+
+    /**
+     * Simple projected or sorted column names, with optional aliases and directions.
+     */
+    private static final Pattern COLUMN_LIST = Pattern.compile(
+            "(?i)\\s*[a-z_][a-z0-9_]*(?:\\s+(?:AS\\s+[a-z_][a-z0-9_]*|ASC|DESC))?"
+                    + "(?:\\s*,\\s*[a-z_][a-z0-9_]*(?:\\s+(?:AS\\s+[a-z_][a-z0-9_]*|ASC|DESC))?)*\\s*");
+
+    /**
+     * Finds a leading bare identifier without consuming the operator or suffix.
+     */
+    private static final Pattern LEADING_COLUMN = Pattern.compile("^\\s*([a-zA-Z_][a-zA-Z0-9_]*)(?=\\s|$)");
 
     /**
      * The entity class field.
@@ -225,6 +245,72 @@ public class ColumnMeta extends PropertyMeta<ColumnMeta> {
     public ColumnMeta column(String column) {
         this.column = column;
         return this;
+    }
+
+    /**
+     * Returns the physical column in the syntax of the active SQL rendering operation.
+     *
+     * @return mapped column name or its dialect-specific rendering
+     */
+    public String column() {
+        Dialect dialect = SQL_DIALECT.get();
+        return dialect == null ? column : dialect.column(column);
+    }
+
+    /**
+     * Uses the specified dialect only for the lifetime of one SQL rendering operation.
+     *
+     * @param <T>     operation result type
+     * @param dialect current datasource dialect
+     * @param action  SQL rendering or parameter binding operation
+     * @return operation result
+     */
+    public static <T> T render(Dialect dialect, Supplier<T> action) {
+        Dialect previous = SQL_DIALECT.get();
+        if (previous == null && !dialect.rendersColumns()) {
+            return action.get();
+        }
+        SQL_DIALECT.set(dialect);
+        try {
+            return action.get();
+        } finally {
+            if (previous == null) {
+                SQL_DIALECT.remove();
+            } else {
+                SQL_DIALECT.set(previous);
+            }
+        }
+    }
+
+    /**
+     * Renders the leading column of a simple predicate or assignment.
+     *
+     * @param sql predicate or assignment text
+     * @return rendered text
+     */
+    public static String renderLeadingColumn(String sql) {
+        Dialect dialect = SQL_DIALECT.get();
+        if (dialect == null || sql == null) {
+            return sql;
+        }
+        Matcher matcher = LEADING_COLUMN.matcher(sql);
+        return matcher.find()
+                ? sql.substring(0, matcher.start(1)) + dialect.column(matcher.group(1)) + sql.substring(matcher.end(1))
+                : sql;
+    }
+
+    /**
+     * Renders simple column lists without changing caller-supplied SQL expressions.
+     *
+     * @param sql projection or order clause
+     * @return rendered column list
+     */
+    public static String renderColumnList(String sql) {
+        if (SQL_DIALECT.get() == null || sql == null || !COLUMN_LIST.matcher(sql).matches()) {
+            return sql;
+        }
+        return java.util.Arrays.stream(sql.split(Symbol.COMMA)).map(ColumnMeta::renderLeadingColumn)
+                .collect(java.util.stream.Collectors.joining(Symbol.COMMA));
     }
 
     /**
@@ -592,7 +678,7 @@ public class ColumnMeta extends PropertyMeta<ColumnMeta> {
             return true;
         if (!(o instanceof ColumnMeta that))
             return false;
-        return column().equals(that.column());
+        return column.equals(that.column);
     }
 
     /**
@@ -602,7 +688,7 @@ public class ColumnMeta extends PropertyMeta<ColumnMeta> {
      */
     @Override
     public int hashCode() {
-        return Objects.hash(column());
+        return Objects.hash(column);
     }
 
     /**

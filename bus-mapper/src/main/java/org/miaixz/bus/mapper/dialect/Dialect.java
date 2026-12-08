@@ -38,6 +38,34 @@ public interface Dialect extends PagingBehavior, OptionsBehavior, SchemaBehavior
     String getDatabase();
 
     /**
+     * Renders a physical column name for generated SQL.
+     *
+     * @param name physical column name
+     * @return the column name in the dialect's identifier syntax
+     */
+    default String column(String name) {
+        return name;
+    }
+
+    /**
+     * Indicates whether generated SQL needs dialect-specific column rendering.
+     *
+     * @return whether column names may require delimiters
+     */
+    default boolean rendersColumns() {
+        return false;
+    }
+
+    /**
+     * Indicates whether JDBC requires explicit return columns for primary keys.
+     *
+     * @return whether to request generated keys by column name
+     */
+    default boolean requiresGeneratedKeyColumns() {
+        return false;
+    }
+
+    /**
      * Resolves the supplied JDBC URL to a final dialect instance.
      *
      * <p>

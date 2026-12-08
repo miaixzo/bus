@@ -21,7 +21,10 @@ package org.miaixz.bus.mapper.feature.keygen;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.stream.Collectors;
 
 import org.apache.ibatis.annotations.InsertProvider;
@@ -40,6 +43,7 @@ import org.apache.ibatis.session.Configuration;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.mapper.Caching;
 import org.miaixz.bus.mapper.Registry;
+import org.miaixz.bus.mapper.feature.identifier.IdentifierValidator;
 import org.miaixz.bus.mapper.parsing.ColumnMeta;
 import org.miaixz.bus.mapper.parsing.TableMeta;
 
@@ -56,10 +60,73 @@ import org.miaixz.bus.mapper.parsing.TableMeta;
 public class KeySqlRegistry implements Registry {
 
     /**
+     * Physical return columns resolved from each generated mapper statement.
+     */
+    private static final Map<MappedStatement, String> JDBC_COLUMNS = Collections.synchronizedMap(new WeakHashMap<>());
+
+    /**
      * Constructs a new KeySqlRegistry instance.
      */
     public KeySqlRegistry() {
         // No initialization required.
+    }
+
+    /**
+     * Records the physical primary key columns for a statement using JDBC-generated keys.
+     *
+     * @param statement original MyBatis statement
+     * @param table     mapped entity metadata
+     */
+    public static void rememberColumns(MappedStatement statement, TableMeta table) {
+        String[] properties = statement.getKeyProperties();
+        if (statement.getSqlCommandType() != SqlCommandType.INSERT
+                || !(statement.getKeyGenerator() instanceof Jdbc3KeyGenerator) || statement.getKeyColumns() != null
+                || properties == null || properties.length == 0) {
+            return;
+        }
+        List<String> columns = new ArrayList<>(properties.length);
+        for (String key : properties) {
+            String property = key.substring(key.lastIndexOf('.') + 1);
+            ColumnMeta column = table.columns().stream().filter(candidate -> candidate.property().equals(property))
+                    .findFirst().orElse(null);
+            if (column == null) {
+                return;
+            }
+            columns.add(IdentifierValidator.unquoteIdentifier(column.column()));
+        }
+        JDBC_COLUMNS.put(statement, String.join(",", columns));
+    }
+
+    /**
+     * Copies a statement with the physical return columns required by the JDBC driver.
+     *
+     * @param statement statement with an implicit generated-key column list
+     * @return equivalent statement requesting explicit generated-key columns
+     */
+    public static MappedStatement withNamedColumns(MappedStatement statement) {
+        String columns = JDBC_COLUMNS.get(statement);
+        if (columns == null) {
+            return statement;
+        }
+        var builder = new MappedStatement.Builder(statement.getConfiguration(), statement.getId(),
+                statement.getSqlSource(), statement.getSqlCommandType()).resource(statement.getResource())
+                        .parameterMap(statement.getParameterMap()).resultMaps(statement.getResultMaps())
+                        .fetchSize(statement.getFetchSize()).timeout(statement.getTimeout())
+                        .statementType(statement.getStatementType()).resultSetType(statement.getResultSetType())
+                        .cache(statement.getCache()).flushCacheRequired(statement.isFlushCacheRequired())
+                        .useCache(statement.isUseCache()).resultOrdered(statement.isResultOrdered())
+                        .keyGenerator(statement.getKeyGenerator())
+                        .keyProperty(String.join(",", statement.getKeyProperties())).keyColumn(columns)
+                        .databaseId(statement.getDatabaseId()).lang(statement.getLang());
+        if (statement.getResultSets() != null) {
+            builder.resultSets(String.join(",", statement.getResultSets()));
+        }
+        try {
+            builder.paramNameResolver(statement.getParamNameResolver());
+        } catch (NoSuchMethodError ignored) {
+            // MyBatis 3.5 does not store a parameter-name resolver on the statement.
+        }
+        return builder.build();
     }
 
     /**

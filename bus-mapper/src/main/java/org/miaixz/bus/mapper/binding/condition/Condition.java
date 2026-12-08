@@ -282,6 +282,33 @@ public class Condition<T> {
     }
 
     /**
+     * Returns the selected columns rendered for the active datasource.
+     *
+     * @return column projection
+     */
+    public String getSelectColumns() {
+        return ColumnMeta.renderColumnList(selectColumns);
+    }
+
+    /**
+     * Returns the selected columns without aliases, rendered for the active datasource.
+     *
+     * @return column projection without aliases
+     */
+    public String getSimpleSelectColumns() {
+        return ColumnMeta.renderColumnList(simpleSelectColumns);
+    }
+
+    /**
+     * Returns the sort columns rendered for the active datasource.
+     *
+     * @return order clause
+     */
+    public String getOrderByClause() {
+        return ColumnMeta.renderColumnList(orderByClause);
+    }
+
+    /**
      * Sets the starting SQL fragment.
      *
      * @param startSql The starting SQL string.

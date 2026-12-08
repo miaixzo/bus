@@ -34,6 +34,8 @@ import org.miaixz.bus.core.lang.exception.MapperException;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.mapper.Args;
 import org.miaixz.bus.mapper.Order;
+import org.miaixz.bus.mapper.dialect.Dialect;
+import org.miaixz.bus.mapper.dialect.DialectRegistry;
 import org.miaixz.bus.mapper.feature.affix.AffixRuleConfig;
 import org.miaixz.bus.mapper.feature.paging.Sort;
 import org.miaixz.bus.mapper.parsing.*;
@@ -455,11 +457,12 @@ public class IdentifierValidator {
         }
         try (Connection connection = dataSource.getConnection()) {
             Policy policy = policy(connection);
+            Dialect dialect = DialectRegistry.getDialect(connection);
             List<Entry> entries = new ArrayList<>();
             if (entityClasses != null) {
                 for (Class<?> entityClass : entityClasses) {
                     if (entityClass != null) {
-                        entries.addAll(entries(MapperFactory.of(entityClass), affixRuleConfig));
+                        entries.addAll(entries(MapperFactory.of(entityClass), affixRuleConfig, dialect));
                     }
                 }
             }
@@ -559,9 +562,10 @@ public class IdentifierValidator {
      *
      * @param table           the entity metadata containing physical identifiers
      * @param affixRuleConfig the effective physical table-name affix rules
+     * @param dialect         dialect used to render physical columns
      * @return validation entries for the table, columns, constraints and referenced identifiers
      */
-    private List<Entry> entries(TableMeta table, AffixRuleConfig affixRuleConfig) {
+    private List<Entry> entries(TableMeta table, AffixRuleConfig affixRuleConfig, Dialect dialect) {
         List<Entry> entries = new ArrayList<>();
         String entity = table.entityClass() == null ? null : table.entityClass().getName();
         addOptional(entries, "CATALOG", entity, table.table(), table.catalog(), "catalog", true);
@@ -571,8 +575,9 @@ public class IdentifierValidator {
                 new Entry("TABLE", entity, null, physicalTable, null, physicalTable, physicalTable, "record", true));
 
         for (ColumnMeta column : table.columns()) {
+            String identifier = dialect.column(column.column());
             entries.add(
-                    new Entry("COLUMN", entity, column.property(), physicalTable, column.column(), column.column(),
+                    new Entry("COLUMN", entity, column.property(), physicalTable, column.column(), identifier,
                             column.column(), "value", false));
         }
         for (IndexMeta index : table.indexes()) {

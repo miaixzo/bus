@@ -23,11 +23,13 @@ import java.sql.Connection;
 import java.sql.Statement;
 import java.text.DateFormat;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.apache.ibatis.cache.CacheKey;
 import org.apache.ibatis.executor.Executor;
+import org.apache.ibatis.executor.keygen.Jdbc3KeyGenerator;
 import org.apache.ibatis.executor.resultset.ResultSetHandler;
 import org.apache.ibatis.executor.statement.StatementHandler;
 import org.apache.ibatis.mapping.BoundSql;
@@ -52,6 +54,8 @@ import org.miaixz.bus.core.xyz.ReflectKit;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.mapper.Charter.Handler;
 import org.miaixz.bus.mapper.Context;
+import org.miaixz.bus.mapper.dialect.DialectRegistry;
+import org.miaixz.bus.mapper.feature.keygen.KeySqlRegistry;
 
 /**
  * A MyBatis SQL interceptor that applies custom logic to SQL execution by using registered handlers.
@@ -102,6 +106,11 @@ public class MybatisInterceptor extends AbstractSqlHandler implements Intercepto
     private final HandlerRegistry handlerRegistry = new HandlerRegistry();
 
     /**
+     * Insert statements with explicit JDBC key columns, reused for batch execution.
+     */
+    private final Map<MappedStatement, MappedStatement> namedKeyStatements = new ConcurrentHashMap<>();
+
+    /**
      * Constructs a new MybatisInterceptor instance.
      */
     public MybatisInterceptor() {
@@ -149,6 +158,11 @@ public class MybatisInterceptor extends AbstractSqlHandler implements Intercepto
             MappedStatement ms = (MappedStatement) args[0];
             Object parameter = args.length > 1 ? args[1] : null;
             BoundSql boundSql = initialBoundSql(ms, parameter, args);
+            if (ms.getSqlCommandType() == SqlCommandType.INSERT && ms.getKeyGenerator() instanceof Jdbc3KeyGenerator
+                    && ms.getKeyColumns() == null
+                    && DialectRegistry.currentDialect(ms.getConfiguration()).requiresGeneratedKeyColumns()) {
+                args[0] = namedKeyStatements.computeIfAbsent(ms, KeySqlRegistry::withNamedColumns);
+            }
             Object result = handleExecutor((Executor) target, args, invocation, boundSql);
             logging(ms, boundSql, start);
             return result;

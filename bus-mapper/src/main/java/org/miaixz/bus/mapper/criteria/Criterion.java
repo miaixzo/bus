@@ -202,6 +202,15 @@ public class Criterion {
     }
 
     /**
+     * Returns the predicate with its column rendered for the active datasource.
+     *
+     * @return the SQL condition expression
+     */
+    public String getCondition() {
+        return ColumnMeta.renderLeadingColumn(condition);
+    }
+
+    /**
      * Checks whether an IN predicate exceeds the portable expression count.
      *
      * @return whether bounded groups are required

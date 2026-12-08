@@ -174,7 +174,7 @@ public class SqlSource implements org.apache.ibatis.mapping.SqlSource {
         if (cache != null && cache.isDynamic()) {
             // Get dialect for current datasource and generate SQL dynamically
             Dialect dialect = resolveDialect();
-            String dynamicSql = cache.getSqlScript(dialect);
+            String dynamicSql = ColumnMeta.render(dialect, () -> cache.getSqlScript(dialect));
             Class<?> parameterType = parameterObject == null ? Object.class : parameterObject.getClass();
             DynamicSqlSourceKey key = new DynamicSqlSourceKey(configuration, cacheKey,
                     dialect == null ? "Unknown" : dialect.getDatabase(), parameterType,
@@ -187,7 +187,7 @@ public class SqlSource implements org.apache.ibatis.mapping.SqlSource {
                     });
 
             // Get BoundSql from the dynamically created SqlSource
-            return dynamicSqlSource.getBoundSql(parameterObject);
+            return ColumnMeta.render(dialect, () -> dynamicSqlSource.getBoundSql(parameterObject));
         }
 
         // For static SQL, use the actual SQL with parameter mappings from original
