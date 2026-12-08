@@ -29,6 +29,7 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
 
+import org.miaixz.bus.core.center.function.UnaryOperatorX;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.mapper.feature.identifier.IdentifierValidator;
@@ -290,17 +291,18 @@ public class TableSnapshot {
     }
 
     /**
-     * Compares ordered physical and mapped column lists; column order is significant for keys and indexes.
+     * Compares JDBC column names against mapped columns rendered as identifier tokens for the active dialect.
      *
-     * @param actual   the ordered physical column names
-     * @param expected the ordered mapped column names
-     * @return true when both non-null lists have the same size and matching components
+     * @param actual       the ordered physical column names
+     * @param expected     the ordered mapped column names
+     * @param renderColumn the renderer for mapped identifiers
+     * @return whether the rendered names match in order
      */
-    public boolean matchesColumns(List<String> actual, List<String> expected) {
+    boolean matchesColumns(List<String> actual, List<String> expected, UnaryOperatorX<String> renderColumn) {
         if (actual == null || expected == null || actual.size() != expected.size())
             return false;
         for (int i = 0; i < actual.size(); i++)
-            if (!matches(actual.get(i), expected.get(i)))
+            if (!matches(actual.get(i), renderColumn.apply(expected.get(i))))
                 return false;
         return true;
     }
@@ -309,25 +311,27 @@ public class TableSnapshot {
      * Compares an index's name, uniqueness, predicate and ordered columns using this snapshot's naming rules. The
      * caller must separately reject indexes listed as incomplete.
      *
-     * @param actual   the observed index
-     * @param expected the mapped index
+     * @param actual       the observed index
+     * @param expected     the mapped index
+     * @param renderColumn the renderer for mapped identifiers
      * @return true when both non-null definitions match in the represented dimensions
      */
-    public boolean matchesIndex(IndexMeta actual, IndexMeta expected) {
+    boolean matchesIndex(IndexMeta actual, IndexMeta expected, UnaryOperatorX<String> renderColumn) {
         return actual != null && expected != null && matches(actual.name(), expected.name())
-                && matchesIndexDefinition(actual, expected);
+                && matchesIndexDefinition(actual, expected, renderColumn);
     }
 
     /**
      * Compares the represented index definition independently of its name for detecting an explicit rename.
      *
-     * @param actual   the observed index
-     * @param expected the mapped index
+     * @param actual       the observed index
+     * @param expected     the mapped index
+     * @param renderColumn the renderer for mapped identifiers
      * @return whether unique enforcement, predicate, and ordered columns agree
      */
-    public boolean matchesIndexDefinition(IndexMeta actual, IndexMeta expected) {
+    boolean matchesIndexDefinition(IndexMeta actual, IndexMeta expected, UnaryOperatorX<String> renderColumn) {
         return actual.unique() == expected.unique() && Objects.equals(actual.predicate(), expected.predicate())
-                && matchesColumns(actual.columns(), expected.columns());
+                && matchesColumns(actual.columns(), expected.columns(), renderColumn);
     }
 
     /**

@@ -796,6 +796,15 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.mapper.behavior.OptionsBehavior",
+      "methods": [
+        {
+          "name": "requiresGeneratedKeyColumns",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.mapper.behavior.SchemaBehavior",
       "methods": [
         {
@@ -830,6 +839,16 @@
         {
           "name": "inlinePrimaryKey",
           "parameterTypes": []
+        },
+        {
+          "name": "rendersColumns",
+          "parameterTypes": []
+        },
+        {
+          "name": "column",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
         },
         {
           "name": "existsTable",
@@ -3357,6 +3376,10 @@
             "java.lang.String",
             "java.lang.String"
           ]
+        },
+        {
+          "name": "getDatabase",
+          "parameterTypes": []
         }
       ]
     },
@@ -3457,6 +3480,12 @@
           ]
         },
         {
+          "name": "column",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
           "name": "getLimitKeyword",
           "parameterTypes": []
         },
@@ -3470,6 +3499,14 @@
             "org.miaixz.bus.mapper.parsing.TableMeta",
             "org.miaixz.bus.mapper.parsing.ColumnMeta"
           ]
+        },
+        {
+          "name": "rendersColumns",
+          "parameterTypes": []
+        },
+        {
+          "name": "requiresGeneratedKeyColumns",
+          "parameterTypes": []
         },
         {
           "name": "resolveType",
@@ -3551,6 +3588,15 @@
           "parameterTypes": [
             "java.lang.String"
           ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.mapper.dialect.Dialect",
+      "methods": [
+        {
+          "name": "getDatabase",
+          "parameterTypes": []
         }
       ]
     },
@@ -5097,6 +5143,13 @@
           "name": "metadataRules",
           "parameterTypes": [
             "java.sql.DatabaseMetaData"
+          ]
+        },
+        {
+          "name": "metadataRules",
+          "parameterTypes": [
+            "java.sql.DatabaseMetaData",
+            "boolean"
           ]
         },
         {
@@ -6997,6 +7050,7 @@
           "name": "primaryKeyIndex",
           "parameterTypes": [
             "org.miaixz.bus.mapper.parsing.TableMeta",
+            "org.miaixz.bus.mapper.feature.schema.TableSnapshot",
             "org.miaixz.bus.mapper.parsing.IndexMeta"
           ]
         },
@@ -7005,7 +7059,7 @@
           "parameterTypes": [
             "org.miaixz.bus.mapper.parsing.TableMeta",
             "org.miaixz.bus.mapper.feature.schema.TableSnapshot",
-            "org.miaixz.bus.mapper.parsing.ColumnMeta"
+            "java.lang.String"
           ]
         },
         {
@@ -7703,14 +7757,16 @@
           "name": "matchesColumns",
           "parameterTypes": [
             "java.util.List",
-            "java.util.List"
+            "java.util.List",
+            "org.miaixz.bus.core.center.function.UnaryOperatorX"
           ]
         },
         {
           "name": "matchesIndex",
           "parameterTypes": [
             "org.miaixz.bus.mapper.parsing.IndexMeta",
-            "org.miaixz.bus.mapper.parsing.IndexMeta"
+            "org.miaixz.bus.mapper.parsing.IndexMeta",
+            "org.miaixz.bus.core.center.function.UnaryOperatorX"
           ]
         },
         {
@@ -9471,14 +9527,6 @@
           "name": "isResolvedDialect",
           "parameterTypes": [
             "org.miaixz.bus.mapper.dialect.Dialect"
-          ]
-        },
-        {
-          "name": "lambda$getBoundSql$0",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.Class",
-            "org.miaixz.bus.mapper.parsing.SqlSource$DynamicSqlSourceKey"
           ]
         },
         {

@@ -20,6 +20,7 @@
 package org.miaixz.bus.mapper.feature.schema;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 import lombok.RequiredArgsConstructor;
 
@@ -311,11 +312,11 @@ public class SchemaDiffer {
         }
         var actual = snapshot.columns().stream().map(ColumnSnapshot::name).toList();
         var expected = table.columns().stream().map(ColumnMeta::column).toList();
-        if (snapshot.matchesColumns(actual, expected)) {
+        if (snapshot.matchesColumns(actual, expected, operations::column)) {
             return;
         }
-        var actualKeys = actual.stream().map(snapshot::actualKey).collect(java.util.stream.Collectors.toSet());
-        var expectedKeys = expected.stream().map(snapshot::key).collect(java.util.stream.Collectors.toSet());
+        var actualKeys = actual.stream().map(snapshot::actualKey).collect(Collectors.toSet());
+        var expectedKeys = expected.stream().map(operations::column).map(snapshot::key).collect(Collectors.toSet());
         if (actual.size() != expected.size() || !actualKeys.equals(expectedKeys)) {
             unknowns.add("Physical reordering requires identical column coverage: " + table.tableName());
             return;
@@ -339,10 +340,12 @@ public class SchemaDiffer {
         Set<String> expected = new HashSet<>();
         Set<String> renamedActual = new HashSet<>();
         for (ColumnMeta column : table.columns()) {
-            expected.add(snapshot.key(column.column()));
-            ColumnSnapshot actual = findColumn(snapshot, column.column());
+            String mapped = operations.column(column.column());
+            String expectedKey = snapshot.key(mapped);
+            expected.add(expectedKey);
+            ColumnSnapshot actual = findColumn(snapshot, mapped);
             if (actual == null) {
-                ColumnSnapshot renameSource = renameSource(table, snapshot, column);
+                ColumnSnapshot renameSource = renameSource(table, snapshot, expectedKey);
                 if (renameSource != null) {
                     renamedActual.add(snapshot.actualKey(renameSource.name()));
                     diffs.add(
@@ -470,19 +473,20 @@ public class SchemaDiffer {
     /**
      * Finds the configured source column for a rename difference.
      *
-     * @param table    the entity table metadata
-     * @param snapshot the database table snapshot
-     * @param column   the target entity column metadata
+     * @param table       the entity table metadata
+     * @param snapshot    the database table snapshot
+     * @param expectedKey the key of the dialect-rendered target column
      * @return the source column snapshot, or {@code null}
      */
-    private ColumnSnapshot renameSource(TableMeta table, TableSnapshot snapshot, ColumnMeta column) {
+    private ColumnSnapshot renameSource(TableMeta table, TableSnapshot snapshot, String expectedKey) {
         if (config == null || config.renameMappings() == null || config.renameMappings().isEmpty()) {
             return null;
         }
         for (Map.Entry<String, String> entry : config.renameMappings().entrySet()) {
             String source = sourceColumn(entry.getKey(), table);
             String target = entry.getValue();
-            if (source != null && target != null && snapshot.key(target).equals(snapshot.key(column.column()))) {
+            if (source != null && target != null && expectedKey.equals(snapshot.key(operations.column(target)))) {
+                // A rename source identifies an existing column using the configured spelling and delimiters.
                 return findColumn(snapshot, source);
             }
         }
@@ -545,14 +549,14 @@ public class SchemaDiffer {
                                 Risk.SAFE,
                                 table,
                                 "Index does not exist: " + index.name()).index(index));
-            } else if (!snapshot.matchesIndex(actual, index)) {
+            } else if (!snapshot.matchesIndex(actual, index, operations::column)) {
                 unknowns.add("Different index definition requires an explicit migration: " + actual.name());
             }
         }
         for (IndexMeta actual : snapshot.indexes()) {
             String name = snapshot.actualKey(actual.name());
             if (snapshot.incompleteIndexes().contains(name) || legacyNames.contains(name)
-                    || primaryKeyIndex(table, actual)) {
+                    || primaryKeyIndex(table, snapshot, actual)) {
                 continue;
             }
             if (actual.predicate() == null && !expectedNames.contains(name)) {
@@ -587,12 +591,12 @@ public class SchemaDiffer {
      * @param expectedNames physical names already declared on the target table
      * @return the equivalent index, or null when no explicit rename candidate exists
      */
-    static IndexMeta legacyIndex(TableSnapshot snapshot, IndexMeta expected, Set<String> expectedNames) {
+    IndexMeta legacyIndex(TableSnapshot snapshot, IndexMeta expected, Set<String> expectedNames) {
         String primary = snapshot.primaryKey() == null ? null : snapshot.actualKey(snapshot.primaryKey().name());
         for (IndexMeta actual : snapshot.indexes()) {
             String name = snapshot.actualKey(actual.name());
             if (!name.equals(primary) && !expectedNames.contains(name) && !snapshot.incompleteIndexes().contains(name)
-                    && snapshot.matchesIndexDefinition(actual, expected)) {
+                    && snapshot.matchesIndexDefinition(actual, expected, operations::column)) {
                 return actual;
             }
         }
@@ -627,8 +631,7 @@ public class SchemaDiffer {
                             "Database primary key is not mapped: " + actual.name()).primaryKey(actual));
             return;
         }
-        if (expected != null
-                && !snapshot.matchesColumns(actual == null ? null : actual.columns(), expected.columns())) {
+        if (expected != null && !snapshot.matchesColumns(actual.columns(), expected.columns(), operations::column)) {
             diffs.add(
                     SchemaDiff.of(
                             Behavior.DROP_PRIMARY_KEY,
@@ -667,8 +670,11 @@ public class SchemaDiffer {
                                 table,
                                 "Foreign key does not exist: " + foreignKey.name()).foreignKey(foreignKey));
             } else if (!(snapshot.matchesTable(actual.referencedTable(), foreignKey.referencedTable())
-                    && snapshot.matchesColumns(actual.columns(), foreignKey.columns())
-                    && snapshot.matchesColumns(actual.referencedColumns(), foreignKey.referencedColumns()))) {
+                    && snapshot.matchesColumns(actual.columns(), foreignKey.columns(), operations::column)
+                    && snapshot.matchesColumns(
+                            actual.referencedColumns(),
+                            foreignKey.referencedColumns(),
+                            operations::column))) {
                 diffs.add(
                         SchemaDiff.of(
                                 Behavior.DROP_FOREIGN_KEY,
@@ -698,11 +704,12 @@ public class SchemaDiffer {
     /**
      * Tests whether a database index represents the table primary key.
      *
-     * @param table the table metadata
-     * @param index the database index metadata
+     * @param table    the table metadata
+     * @param snapshot the observed naming context
+     * @param index    the database index metadata
      * @return {@code true} when the index covers the primary key columns
      */
-    private boolean primaryKeyIndex(TableMeta table, IndexMeta index) {
+    private boolean primaryKeyIndex(TableMeta table, TableSnapshot snapshot, IndexMeta index) {
         if (index == null || index.columns() == null || index.columns().isEmpty()) {
             return false;
         }
@@ -710,9 +717,7 @@ public class SchemaDiffer {
         if (primaryKey == null) {
             return false;
         }
-        List<String> primaryKeys = primaryKey.columns().stream().map(TableSnapshot::normalizeIdentifier).toList();
-        List<String> indexColumns = index.columns().stream().map(TableSnapshot::normalizeIdentifier).toList();
-        return !primaryKeys.isEmpty() && primaryKeys.equals(indexColumns);
+        return snapshot.matchesColumns(index.columns(), primaryKey.columns(), operations::column);
     }
 
     /**

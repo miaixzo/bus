@@ -265,6 +265,25 @@ public interface SchemaBehavior {
     }
 
     /**
+     * Renders a physical column name for generated SQL.
+     *
+     * @param name physical column name
+     * @return the column name in the dialect's identifier syntax
+     */
+    default String column(String name) {
+        return name;
+    }
+
+    /**
+     * Indicates whether generated SQL needs dialect-specific column rendering.
+     *
+     * @return whether column names may require delimiters
+     */
+    default boolean rendersColumns() {
+        return false;
+    }
+
+    /**
      * Builds the operation that removes a persisted column default.
      *
      * @param table  physical table coordinate

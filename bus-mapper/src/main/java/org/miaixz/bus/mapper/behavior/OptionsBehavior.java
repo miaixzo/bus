@@ -67,4 +67,13 @@ public interface OptionsBehavior extends UpsertBehavior {
         return types().stream().filter(type -> type.group() == group).findFirst();
     }
 
+    /**
+     * Indicates whether JDBC requires explicit return columns for primary keys.
+     *
+     * @return whether to request generated keys by column name
+     */
+    default boolean requiresGeneratedKeyColumns() {
+        return false;
+    }
+
 }

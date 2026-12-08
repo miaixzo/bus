@@ -28,12 +28,14 @@ import java.util.stream.Collectors;
 
 import javax.sql.DataSource;
 
+import org.miaixz.bus.core.center.map.reference.WeakKeyConcurrentMap;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.MapperException;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.mapper.Args;
 import org.miaixz.bus.mapper.Order;
+import org.miaixz.bus.mapper.dialect.Dameng;
 import org.miaixz.bus.mapper.dialect.Dialect;
 import org.miaixz.bus.mapper.dialect.DialectRegistry;
 import org.miaixz.bus.mapper.feature.affix.AffixRuleConfig;
@@ -155,6 +157,11 @@ public class IdentifierValidator {
     private static final String POSTGRESQL_RESERVED_WORDS_SQL = "SELECT word FROM pg_get_keywords() WHERE catcode IN ('R', 'T')";
 
     /**
+     * Caches Dameng server rules per JDBC connection without retaining closed connections.
+     */
+    private static final Map<Connection, MetadataRules> DAMENG_METADATA_RULES = new WeakKeyConcurrentMap<>();
+
+    /**
      * Flattened identifier validation configuration.
      */
     private final Properties properties;
@@ -219,7 +226,42 @@ public class IdentifierValidator {
      * @throws SQLException when the driver cannot supply the required rules
      */
     public static MetadataRules metadataRules(DatabaseMetaData metadata) throws SQLException {
-        return new MetadataRules(metadata);
+        if (!(DialectRegistry.getDialectByUrl(metadata.getURL()) instanceof Dameng)) {
+            return metadataRules(metadata, false);
+        }
+
+        Connection connection = metadata.getConnection();
+        MetadataRules rules = DAMENG_METADATA_RULES.get(connection);
+        if (rules != null) {
+            return rules;
+        }
+
+        // The Dameng driver reports the same JDBC identifier flags in both server modes.
+        try (var statement = connection.createStatement();
+                var result = statement.executeQuery("SELECT CASE_SENSITIVE() FROM DUAL")) {
+            if (!result.next()) {
+                throw new SQLException("Dameng did not return its identifier case mode");
+            }
+            int mode = result.getInt(1);
+            if (result.wasNull() || mode != 0 && mode != 1) {
+                throw new SQLException("Dameng returned an invalid identifier case mode");
+            }
+            rules = metadataRules(metadata, mode == 0);
+        }
+        DAMENG_METADATA_RULES.put(connection, rules);
+        return rules;
+    }
+
+    /**
+     * Captures the JDBC naming rules with an explicit case-insensitive override and no server query.
+     *
+     * @param metadata        active JDBC metadata
+     * @param caseInsensitive whether to ignore case regardless of the JDBC flags
+     * @return immutable naming rules for this metadata read
+     * @throws SQLException when the driver cannot supply the required rules
+     */
+    public static MetadataRules metadataRules(DatabaseMetaData metadata, boolean caseInsensitive) throws SQLException {
+        return new MetadataRules(metadata, caseInsensitive);
     }
 
     /**
@@ -974,10 +1016,11 @@ public class IdentifierValidator {
         /**
          * Captures the current driver's quote and case rules without retaining its connection.
          *
-         * @param metadata the metadata for the active lookup connection
+         * @param metadata        the metadata for the active lookup connection
+         * @param caseInsensitive whether to ignore case even when JDBC reports identifier folding
          * @throws SQLException when quote or case capabilities cannot be read
          */
-        private MetadataRules(DatabaseMetaData metadata) throws SQLException {
+        private MetadataRules(DatabaseMetaData metadata, boolean caseInsensitive) throws SQLException {
             List<Quote> quotes = new ArrayList<>();
             String quote = metadata.getIdentifierQuoteString();
             if (quote != null && !quote.isBlank()) {
@@ -987,11 +1030,11 @@ public class IdentifierValidator {
                 quotes.add(new Quote(Symbol.BRACKET_LEFT, Symbol.BRACKET_RIGHT, "]]"));
             }
             policy = new Policy(metadata.getDatabaseProductName(), Set.of(), List.copyOf(quotes));
-            upper = metadata.storesUpperCaseIdentifiers();
-            lower = metadata.storesLowerCaseIdentifiers();
-            quotedUpper = metadata.storesUpperCaseQuotedIdentifiers();
-            quotedLower = metadata.storesLowerCaseQuotedIdentifiers();
-            insensitive = !upper && !lower && !metadata.supportsMixedCaseIdentifiers()
+            upper = !caseInsensitive && metadata.storesUpperCaseIdentifiers();
+            lower = !caseInsensitive && metadata.storesLowerCaseIdentifiers();
+            quotedUpper = !caseInsensitive && metadata.storesUpperCaseQuotedIdentifiers();
+            quotedLower = !caseInsensitive && metadata.storesLowerCaseQuotedIdentifiers();
+            insensitive = caseInsensitive || !upper && !lower && !metadata.supportsMixedCaseIdentifiers()
                     && !metadata.supportsMixedCaseQuotedIdentifiers();
         }
 

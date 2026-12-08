@@ -24,6 +24,7 @@ import java.util.Locale;
 import java.util.Set;
 
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.mapper.Charter.Behavior;
 import org.miaixz.bus.mapper.feature.paging.Pageable;
 import org.miaixz.bus.mapper.feature.schema.SqlTypeDescriptor;
@@ -62,7 +63,7 @@ public class Dameng extends AbstractDialect {
      */
     @Override
     public String column(String name) {
-        return name != null && DELIMITED_COLUMNS.contains(name.toUpperCase(Locale.ROOT))
+        return name != null && DELIMITED_COLUMNS.contains(StringKit.toUpperCase(name, Locale.ROOT))
                 ? Symbol.DOUBLE_QUOTES + name + Symbol.DOUBLE_QUOTES
                 : name;
     }

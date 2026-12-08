@@ -379,7 +379,8 @@ public class EntitySchemaInitializer {
      */
     private void applyIndexNames(Connection connection, TableMeta table) throws SQLException {
         var metadata = connection.getMetaData();
-        var names = IdentifierValidator.metadataRules(metadata);
+        // Keep generated names stable by using the driver's storage rules.
+        var names = IdentifierValidator.metadataRules(metadata, false);
         String physicalTable = names.key(names.parts(table.table()).getLast());
         int limit = metadata.getMaxTableNameLength();
         for (IndexMeta index : table.indexes()) {
@@ -457,11 +458,11 @@ public class EntitySchemaInitializer {
                 continue;
             IndexMeta actual = differ.findIndex(snapshot, index);
             if (actual != null) {
-                requireMatchingIndex(table, snapshot, actual, index);
+                requireMatchingIndex(table, snapshot, actual, index, dialect);
                 warnIndexPresent(report, table, index, Stage.READ);
             } else {
                 dialect.validateIndexName(connection, table, index);
-                IndexMeta legacy = SchemaDiffer.legacyIndex(snapshot, index, expectedNames);
+                IndexMeta legacy = differ.legacyIndex(snapshot, index, expectedNames);
                 if (legacy != null)
                     throw new SQLException("Equivalent index requires an explicit rename: table=" + table.tableName()
                             + ", existing=" + legacy.name() + ", expected=" + index.name());
@@ -472,14 +473,19 @@ public class EntitySchemaInitializer {
     /**
      * Rejects invalid, incomplete or differently defined indexes before accepting an existing object.
      *
-     * @param table    target physical table
-     * @param snapshot current table metadata
-     * @param actual   observed index with the expected name
-     * @param expected the mapped definition
+     * @param table      target physical table
+     * @param snapshot   current table metadata
+     * @param actual     observed index with the expected name
+     * @param expected   the mapped definition
+     * @param operations the dialect that renders mapped column names
      * @throws SQLException when equality cannot be confirmed
      */
-    private void requireMatchingIndex(TableMeta table, TableSnapshot snapshot, IndexMeta actual, IndexMeta expected)
-            throws SQLException {
+    private void requireMatchingIndex(
+            TableMeta table,
+            TableSnapshot snapshot,
+            IndexMeta actual,
+            IndexMeta expected,
+            SchemaBehavior operations) throws SQLException {
         String name = snapshot.actualKey(actual.name());
         String namespace = snapshot.schema() == null ? snapshot.catalog() : snapshot.schema();
         String target = "namespace=" + namespace + ", table=" + table.tableName() + ", index=" + expected.name();
@@ -487,7 +493,7 @@ public class EntitySchemaInitializer {
             throw new SQLException("Index definition is invalid or incomplete: " + target);
         if (snapshot.primaryKey() != null && name.equals(snapshot.actualKey(snapshot.primaryKey().name())))
             throw new SQLException("Index name belongs to the primary key: " + target);
-        if (!snapshot.matchesIndex(actual, expected)) {
+        if (!snapshot.matchesIndex(actual, expected, operations::column)) {
             throw new SQLException("Index definition differs: " + target + ", expected columns=" + expected.columns()
                     + ", unique=" + expected.unique() + ", predicate=" + expected.predicate() + ", found columns="
                     + actual.columns() + ", unique=" + actual.unique() + ", predicate=" + actual.predicate());
@@ -778,7 +784,7 @@ public class EntitySchemaInitializer {
                             + ", table=" + table.tableName() + ", index=" + index.name());
                 return false;
             }
-            requireMatchingIndex(table, snapshot, actual, index);
+            requireMatchingIndex(table, snapshot, actual, index, operations);
         } catch (SQLException conflict) {
             conflict.addSuppressed(failure);
             throw conflict;
