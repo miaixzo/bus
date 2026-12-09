@@ -1,4 +1,5 @@
 {
+  "comment": "The optional JavaBeans editor type lookups are registered for Spring property binding.",
   "reflection": [
     {
       "type": "org.miaixz.bus.starter.GeniusStarter",
@@ -1632,10 +1633,25 @@
     },
     {
       "type": "org.miaixz.bus.starter.vortex.VortexProperties",
+      "fields": [
+        {
+          "name": "grpc"
+        }
+      ],
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": []
+        },
+        {
+          "name": "getGrpc",
+          "parameterTypes": []
+        },
+        {
+          "name": "setGrpc",
+          "parameterTypes": [
+            "org.miaixz.bus.starter.vortex.VortexProperties$Grpc"
+          ]
         }
       ]
     },
@@ -1645,6 +1661,147 @@
         {
           "name": "<init>",
           "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.starter.vortex.VortexProperties$Grpc",
+      "fields": [
+        {
+          "name": "allowedFixedUpstreams"
+        },
+        {
+          "name": "authorizationTimeout"
+        },
+        {
+          "name": "enabled"
+        },
+        {
+          "name": "maxCallDuration"
+        },
+        {
+          "name": "maxConcurrentAuthorization"
+        },
+        {
+          "name": "maxConcurrentCalls"
+        },
+        {
+          "name": "maxHeaderListBytes"
+        },
+        {
+          "name": "maxStreamsPerConnection"
+        },
+        {
+          "name": "responseIdleTimeout"
+        },
+        {
+          "name": "snapshotMaxAge"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "getAllowedFixedUpstreams",
+          "parameterTypes": []
+        },
+        {
+          "name": "getAuthorizationTimeout",
+          "parameterTypes": []
+        },
+        {
+          "name": "getMaxCallDuration",
+          "parameterTypes": []
+        },
+        {
+          "name": "getMaxConcurrentAuthorization",
+          "parameterTypes": []
+        },
+        {
+          "name": "getMaxConcurrentCalls",
+          "parameterTypes": []
+        },
+        {
+          "name": "getMaxHeaderListBytes",
+          "parameterTypes": []
+        },
+        {
+          "name": "getMaxStreamsPerConnection",
+          "parameterTypes": []
+        },
+        {
+          "name": "getResponseIdleTimeout",
+          "parameterTypes": []
+        },
+        {
+          "name": "getSnapshotMaxAge",
+          "parameterTypes": []
+        },
+        {
+          "name": "isEnabled",
+          "parameterTypes": []
+        },
+        {
+          "name": "setAllowedFixedUpstreams",
+          "parameterTypes": [
+            "java.util.Map"
+          ]
+        },
+        {
+          "name": "setAuthorizationTimeout",
+          "parameterTypes": [
+            "java.time.Duration"
+          ]
+        },
+        {
+          "name": "setEnabled",
+          "parameterTypes": [
+            "boolean"
+          ]
+        },
+        {
+          "name": "setMaxCallDuration",
+          "parameterTypes": [
+            "java.time.Duration"
+          ]
+        },
+        {
+          "name": "setMaxConcurrentAuthorization",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "setMaxConcurrentCalls",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "setMaxHeaderListBytes",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "setMaxStreamsPerConnection",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "setResponseIdleTimeout",
+          "parameterTypes": [
+            "java.time.Duration"
+          ]
+        },
+        {
+          "name": "setSnapshotMaxAge",
+          "parameterTypes": [
+            "java.time.Duration"
+          ]
         }
       ]
     },

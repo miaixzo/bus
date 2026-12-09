@@ -43,7 +43,8 @@
  * <li>{@link org.miaixz.bus.vortex.routing.WsRouter}: Routes requests to WebSocket connections.</li>
  * <li>{@link org.miaixz.bus.vortex.routing.ws.WsExecutor}: Manages and executes WebSocket connections.</li>
  * <li>{@link org.miaixz.bus.vortex.routing.GrpcRouter}: Routes requests to gRPC services.</li>
- * <li>{@link org.miaixz.bus.vortex.routing.grpc.GrpcExecutor}: Executes gRPC methods via HTTP gateway.</li>
+ * <li>{@link org.miaixz.bus.vortex.routing.grpc.GrpcExecutor}: Relays native gRPC streams through
+ * {@link org.miaixz.bus.vortex.Egress} during the WebFlux response write.</li>
  * </ul>
  *
  * @author Kimi Liu

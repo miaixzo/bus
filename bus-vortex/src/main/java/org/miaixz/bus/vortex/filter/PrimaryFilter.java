@@ -42,6 +42,7 @@ import org.miaixz.bus.vortex.Strategy;
 import org.miaixz.bus.vortex.guard.IdentityGuard;
 import org.miaixz.bus.vortex.handler.ErrorsHandler;
 import org.miaixz.bus.vortex.magic.ErrorCode;
+import org.miaixz.bus.vortex.magic.GrpcCall;
 import org.miaixz.bus.vortex.strategy.StrategyFactory;
 
 import reactor.core.publisher.Mono;
@@ -150,7 +151,9 @@ public class PrimaryFilter extends AbstractFilter {
             if (strategies == null || strategies.isEmpty()) {
                 throw new RouteFailure(ErrorCode._BLOCKED, HttpStatus.NOT_FOUND, HttpHeaders.EMPTY);
             }
-            Context context = new Context(guard.getBearer(), guard.getApiKey(), guard.isSigningEnabled());
+            boolean grpc = GrpcCall.isCandidate(sanitized);
+            Context context = new Context(guard.getBearer(), grpc ? new GuardConfig.ApiKey(false) : guard.getApiKey(),
+                    !grpc && guard.isSigningEnabled());
             context.setX_request_id(sanitized.getRequest().getId());
             context.setTimestamp(DateKit.current());
             context.setHeaders(sanitized.getRequest().getHeaders().toSingleValueMap());
@@ -244,7 +247,8 @@ public class PrimaryFilter extends AbstractFilter {
 
         /**
          * Executes the current strategy in the chain or delegates to the main {@code WebFilterChain} if all strategies
-         * are complete.
+         * are complete. For native gRPC, the response writer issues next-hop identity after confirming the selected
+         * upstream.
          *
          * @param exchange The current server exchange.
          * @return A {@code Mono<Void>} that signals the completion of asynchronous processing.
@@ -266,7 +270,8 @@ public class PrimaryFilter extends AbstractFilter {
             }
             return Mono.defer(() -> {
                 Context context = exchange.getRequiredAttribute(Context.$);
-                return this.chain.filter(identities.outbound(exchange, context));
+                return this.chain
+                        .filter(GrpcCall.isCandidate(exchange) ? exchange : identities.outbound(exchange, context));
             });
         }
 

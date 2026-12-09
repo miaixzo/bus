@@ -26,34 +26,51 @@ import java.net.URI;
 import java.time.Duration;
 import java.util.Objects;
 import java.util.concurrent.*;
+import java.util.function.BiFunction;
+import java.util.function.Consumer;
+import java.util.function.Function;
 
+import org.reactivestreams.Publisher;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.MediaType;
+import org.springframework.http.client.reactive.JdkClientHttpConnector;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
+import org.springframework.web.reactive.function.client.ExchangeFilterFunction;
 import org.springframework.web.reactive.function.client.ExchangeStrategies;
 import org.springframework.web.reactive.function.client.WebClient;
 
 import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.cache.provider.LRUCache;
 import org.miaixz.bus.core.lang.Normal;
+import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.cortex.Assets;
 import org.miaixz.bus.errors.*;
 import org.miaixz.bus.errors.recovery.RecoveryCoordinator;
 import org.miaixz.bus.errors.recovery.RecoveryPlan;
 import org.miaixz.bus.extra.mq.*;
+import org.miaixz.bus.fabric.Context;
+import org.miaixz.bus.fabric.Fabric;
+import org.miaixz.bus.fabric.protocol.http.HttpResponse;
+import org.miaixz.bus.fabric.protocol.http.HttpX;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.magic.Performance;
 
+import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelOption;
+import io.netty.handler.codec.http.HttpHeaders;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.netty.ByteBufFlux;
+import reactor.netty.http.Http2SslContextSpec;
+import reactor.netty.http.HttpProtocol;
 import reactor.netty.http.client.HttpClient;
+import reactor.netty.http.client.HttpClientResponse;
 import reactor.netty.http.client.PrematureCloseException;
 import reactor.netty.resources.ConnectionProvider;
 import reactor.netty.resources.LoopResources;
 import reactor.util.retry.Retry;
 
 /**
- * Provides outbound HTTP, gRPC gateway and message broker resources for Vortex routes.
+ * Owns Vortex outbound transports for HTTP requests, native gRPC streams and message broker sends.
  *
  * @author Kimi Liu
  */
@@ -306,6 +323,34 @@ public class Egress {
         }
 
         /**
+         * Creates the signed gateway client's HTTP transport. Redirects are disabled to keep signed requests on the
+         * configured endpoint, and the response buffering limit is applied to the client's codecs.
+         *
+         * @param gateway          target base URI
+         * @param maxResponseBytes maximum buffered response size
+         * @param filter           request filter for signing and target validation
+         * @return gateway HTTP client
+         */
+        public static WebClient gatewayClient(URI gateway, int maxResponseBytes, ExchangeFilterFunction filter) {
+            var transport = java.net.http.HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(Normal._5))
+                    .followRedirects(java.net.http.HttpClient.Redirect.NEVER).build();
+            return WebClient.builder().baseUrl(gateway.toASCIIString())
+                    .clientConnector(new JdkClientHttpConnector(transport))
+                    .codecs(codecs -> codecs.defaultCodecs().maxInMemorySize(maxResponseBytes)).filter(filter).build();
+        }
+
+        /**
+         * Executes a direct HTTP request using an already owned Fabric context.
+         *
+         * @param transport HTTP transport that is available during early startup
+         * @param configure function that completes the request builder before execution
+         * @return response that the caller must close after consumption
+         */
+        public static HttpResponse direct(Context transport, Function<HttpX.Builder, HttpX.Builder> configure) {
+            return configure.apply(Fabric.http(transport)).execute();
+        }
+
+        /**
          * Returns the lazily initialized outbound HTTP client facade.
          *
          * @return The shared outbound WebClient.
@@ -324,8 +369,7 @@ public class Egress {
          * @return The newly created outbound WebClient.
          */
         private static WebClient create() {
-            HttpClient httpClient = HttpClient.create(Holder.connectionProvider()).runOn(Holder.loopResources(), false)
-                    .option(ChannelOption.ALLOCATOR, Holder.allocator());
+            HttpClient httpClient = reactorClient();
             ExchangeStrategies strategies = ExchangeStrategies.builder()
                     .codecs(
                             configurer -> configurer.defaultCodecs()
@@ -399,26 +443,112 @@ public class Egress {
     }
 
     /**
-     * Builds JSON requests to a gRPC gateway using the shared outbound HTTP client.
+     * Creates the shared Reactor Netty HTTP client from the gateway runtime resources.
+     */
+    private static HttpClient reactorClient() {
+        return HttpClient.create(Holder.connectionProvider()).runOn(Holder.loopResources(), false)
+                .option(ChannelOption.ALLOCATOR, Holder.allocator());
+    }
+
+    /**
+     * Owns the outbound HTTP/2 clients and connection pool used by native gRPC. Cleartext targets use h2c and HTTPS
+     * targets negotiate HTTP/2 with TLS. Each exchange opens one stream without automatic replay.
      */
     public static final class Grpc {
 
         /**
-         * Utility entry point for gRPC gateway requests.
+         * Keeps the gRPC transport on the shared static entry points.
          */
         private Grpc() {
-            // No initialization required.
         }
 
         /**
-         * Creates the HTTP POST used to invoke a gRPC gateway method.
+         * Opens one upstream HTTP/2 stream using the client for the endpoint scheme. The relay handles the upstream
+         * response while the stream is open, including any trailers after the DATA frames.
          *
-         * @param uri     gateway method URI
-         * @param payload serialized JSON request
-         * @return outbound request with its JSON body
+         * @param <T>      element type returned by the response relay
+         * @param endpoint authorized upstream origin and exact RPC path
+         * @param timeout  maximum interval between network reads from the upstream response
+         * @param headers  callback that supplies approved outbound metadata
+         * @param body     publisher of outbound gRPC DATA buffers
+         * @param relay    handler for upstream response headers, body and trailers
+         * @return publisher produced by the response relay for the exchange
          */
-        public static WebClient.RequestHeadersSpec<?> request(URI uri, String payload) {
-            return Http.request(HttpMethod.POST, uri).contentType(MediaType.APPLICATION_JSON).bodyValue(payload);
+        public static <T> Flux<T> exchange(
+                URI endpoint,
+                Duration timeout,
+                Consumer<HttpHeaders> headers,
+                Publisher<ByteBuf> body,
+                BiFunction<HttpClientResponse, ByteBufFlux, Publisher<T>> relay) {
+            Clients available = clients();
+            HttpClient client = Protocol.HTTPS.name.equals(endpoint.getScheme()) ? available.tls : available.cleartext;
+            return client.responseTimeout(timeout).headers(headers).post().uri(endpoint.toASCIIString()).send(body)
+                    .response(relay);
+        }
+
+        /**
+         * Lazily initialized clients and their pool, guarded by the class monitor.
+         */
+        private static Clients active;
+
+        /**
+         * Initializes the outbound clients on first use and returns the active pair.
+         */
+        private static synchronized Clients clients() {
+            if (active == null) {
+                active = new Clients();
+            }
+            return active;
+        }
+
+        /**
+         * Disposes the active gRPC pool and permits reinitialization on a later listener start.
+         */
+        static synchronized void close() {
+            if (active != null) {
+                active.pool.dispose();
+                active = null;
+            }
+        }
+
+        /**
+         * Owns the two HTTP/2 clients that share the dedicated gRPC connection provider.
+         */
+        private static final class Clients {
+
+            /**
+             * Dedicated gRPC pool managed independently of the general HTTP pool.
+             */
+            private final ConnectionProvider pool;
+            /**
+             * Client for HTTP/2 prior knowledge on cleartext origins.
+             */
+            private final HttpClient cleartext;
+            /**
+             * Client for HTTP/2 over TLS.
+             */
+            private final HttpClient tls;
+
+            /**
+             * Creates the pool from the runtime performance profile and disables request replay.
+             */
+            private Clients() {
+                var performance = Holder.get();
+                pool = ConnectionProvider.builder("vortex-grpc").maxConnections(performance.getMaxConnections())
+                        .pendingAcquireMaxCount(
+                                performance.getPendingAcquireMaxCount() > Normal._0
+                                        ? performance.getPendingAcquireMaxCount()
+                                        : performance.getMaxConnections())
+                        .pendingAcquireTimeout(Duration.ofSeconds(performance.getPendingAcquireTimeoutSeconds()))
+                        .maxIdleTime(Duration.ofSeconds(performance.getOutboundMaxIdleSeconds()))
+                        .maxLifeTime(Duration.ofMinutes(performance.getOutboundMaxLifeMinutes()))
+                        .evictInBackground(Duration.ofSeconds(performance.getOutboundEvictSeconds())).build();
+                HttpClient base = HttpClient.create(pool).runOn(Holder.loopResources(), false)
+                        .option(ChannelOption.ALLOCATOR, Holder.allocator()).disableRetry(true);
+                cleartext = base.protocol(HttpProtocol.H2C);
+                tls = base.protocol(HttpProtocol.H2).secure(ssl -> ssl.sslContext(Http2SslContextSpec.forClient()));
+            }
+
         }
 
     }

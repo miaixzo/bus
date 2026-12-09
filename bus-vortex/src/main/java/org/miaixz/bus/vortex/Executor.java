@@ -81,7 +81,7 @@ public interface Executor<I, O> {
      * <ul>
      * <li>REST/HTTP: {@code Executor<ServerRequest, ServerResponse>}</li>
      * <li>WebSocket: {@code Executor<WebSocketSession, Void>}</li>
-     * <li>gRPC: {@code Executor<String, String>}</li>
+     * <li>Native gRPC: {@code Executor<ServerRequest, ServerResponse>}</li>
      * <li>Message Queue: {@code Executor<String, Void>}</li>
      * <li>MCP: {@code Executor<Void, Object>}</li>
      * </ul>

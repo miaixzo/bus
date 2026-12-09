@@ -31,7 +31,7 @@ import reactor.netty.DisposableServer;
 import reactor.netty.http.server.HttpServer;
 
 /**
- * Manages the Reactor Netty HTTP listener for Vortex.
+ * Manages the Reactor Netty listener that serves Vortex HTTP routes and optional native gRPC.
  * <p>
  * The {@link SmartLifecycle} integration binds the listener on Spring startup and disposes it on shutdown. Applications
  * managing the lifecycle directly can call {@link #start()} and {@link #stop()} and use {@link #await()} to wait for
@@ -108,8 +108,8 @@ public class Vortex implements SmartLifecycle {
     /**
      * Disposes the gateway listener and releases shared runtime resources.
      * <p>
-     * Shutdown then closes the outbound HTTP resources, memory sampler, and byte budgets, which also ends any queued
-     * capacity waits.
+     * Shutdown disposes the gRPC connection pool before closing the shared outbound HTTP resources and event loops. It
+     * also releases the memory sampler and request capacity resources.
      */
     @Override
     public void stop() {
@@ -121,6 +121,7 @@ public class Vortex implements SmartLifecycle {
                 ErrorBoundary.diagnose(LIFECYCLE, "gateway-stop", e, null);
             }
 
+            Egress.Grpc.close();
             Egress.Http.close(LIFECYCLE);
 
             try {

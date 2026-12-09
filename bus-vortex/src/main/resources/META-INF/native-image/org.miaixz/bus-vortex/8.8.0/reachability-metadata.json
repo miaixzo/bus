@@ -20,12 +20,6 @@
           ]
         },
         {
-          "name": "isGrpcRequest",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
           "name": "isKnownRequest",
           "parameterTypes": [
             "java.lang.String"
@@ -703,6 +697,12 @@
           "parameterTypes": []
         }
       ]
+    },
+    {
+      "type": "org.miaixz.bus.vortex.guard.CredentialAuthorizer"
+    },
+    {
+      "type": "org.miaixz.bus.vortex.guard.IdentityGuard"
     },
     {
       "type": "org.miaixz.bus.vortex.magic.ErrorCode",
@@ -2751,10 +2751,6 @@
         },
         {
           "name": "getStats",
-          "parameterTypes": []
-        },
-        {
-          "name": "lambda$refresh$0",
           "parameterTypes": []
         },
         {

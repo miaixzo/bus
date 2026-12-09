@@ -22,7 +22,7 @@ package org.miaixz.bus.vortex.provider;
 import org.miaixz.bus.core.basic.entity.Authorize;
 import org.miaixz.bus.core.basic.entity.Message;
 import org.miaixz.bus.core.basic.normal.Consts;
-import org.miaixz.bus.core.lang.exception.ValidateException;
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.xyz.ObjectKit;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.magic.Delegate;
@@ -57,12 +57,12 @@ public interface AuthorizeProvider {
      * This method can be overridden to handle custom credential types or more complex dispatching logic.
      *
      * @param principal The {@link Principal} object containing the credential to be validated.
-     * @return A {@code Mono<Delegate>} emitting the authorization result.
+     * @return A {@code Mono<Delegate>} emitting verified attributes or an explicitly classified failure.
      */
     default Mono<Delegate> authorize(Principal principal) {
         if (ObjectKit.isEmpty(principal)) {
             Logger.warn(false, "Vortex", "Access validation failed: principal entity is null or empty.");
-            return Mono.error(new ValidateException(ErrorCode._100806));
+            return Mono.just(rejectCredential(Delegate.Failure.UNAUTHENTICATED));
         }
 
         final Integer type = principal.getType();
@@ -70,12 +70,7 @@ public interface AuthorizeProvider {
                 : principal.getContext().getAssets().getPolicy();
         if (policy != null && (policy < Consts.ONE || policy > Consts.THREE)) {
             Logger.warn(false, "Vortex", "Unsupported assets policy: {}. Route policy must be in range 1..3.", policy);
-            return Mono.just(
-                    Delegate.builder()
-                            .message(
-                                    Message.<Void>builder().code(ErrorCode._100160.getKey())
-                                            .desc("Unsupported policy: " + policy).build())
-                            .build());
+            return Mono.just(rejectCredential(Delegate.Failure.UNAUTHENTICATED));
         }
 
         final boolean isTokenBased = Consts.ONE.equals(type);
@@ -90,12 +85,33 @@ public interface AuthorizeProvider {
                 "Vortex",
                 "Unsupported principal type: {}. Override the 'authorize' method to handle it.",
                 principal.getType());
-        return Mono.just(
-                Delegate.builder()
-                        .message(
-                                Message.<Void>builder().code(ErrorCode._100160.getKey())
-                                        .desc("Unsupported credential type: " + principal.getType()).build())
-                        .build());
+        return Mono.just(rejectCredential(Delegate.Failure.UNAUTHENTICATED));
+    }
+
+    /**
+     * Supplies the public error for a credential rejection. Applications can provide their own registered errors.
+     *
+     * @param failure protocol-independent rejection category
+     * @return error code and description for the rejection
+     */
+    default Errors credentialError(Delegate.Failure failure) {
+        return switch (failure) {
+            case UNAUTHENTICATED -> ErrorCode._100160;
+            case PERMISSION_DENIED -> ErrorCode._100800;
+            case UNAVAILABLE -> ErrorCode._503;
+        };
+    }
+
+    /**
+     * Creates a rejected credential result using the provider's public error for the given category.
+     *
+     * @param failure protocol-independent rejection category
+     * @return a classified credential rejection
+     */
+    default Delegate rejectCredential(Delegate.Failure failure) {
+        Errors error = credentialError(failure);
+        return Delegate.builder().failure(failure)
+                .message(Message.<Void>builder().code(error.getKey()).desc(error.getValue()).build()).build();
     }
 
     /**
@@ -109,7 +125,7 @@ public interface AuthorizeProvider {
      * @return A {@code Mono<Delegate>} emitting the authorization result.
      */
     default Mono<Delegate> token(Principal principal) {
-        return Mono.error(new ValidateException(ErrorCode._100160));
+        return Mono.just(rejectCredential(Delegate.Failure.UNAUTHENTICATED));
     }
 
     /**
@@ -123,7 +139,7 @@ public interface AuthorizeProvider {
      * @return A {@code Mono<Delegate>} emitting the authorization result.
      */
     default Mono<Delegate> apiKey(Principal principal) {
-        return Mono.error(new ValidateException(ErrorCode._100160));
+        return Mono.just(rejectCredential(Delegate.Failure.UNAUTHENTICATED));
     }
 
     /**

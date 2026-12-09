@@ -34,13 +34,15 @@ import org.miaixz.bus.core.Order;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.*;
+import org.miaixz.bus.vortex.magic.GrpcCall;
 
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 /**
  * A filter strategy for response formatting. This strategy intercepts the response and serializes the body to the
- * format specified in the request context (e.g., XML).
+ * format specified in the request context (e.g., XML). Native gRPC keeps the response writer supplied by its executor
+ * so DATA and terminal trailers are relayed without response formatting.
  *
  * @author Kimi Liu
  */
@@ -70,6 +72,9 @@ public class ResponseStrategy extends AbstractStrategy {
      */
     @Override
     public Mono<Void> apply(ServerWebExchange exchange, Chain chain) {
+        if (GrpcCall.isCandidate(exchange)) {
+            return chain.apply(exchange);
+        }
         return Mono.deferContextual(contextView -> {
             final Context context = contextView.get(Context.class);
             ServerWebExchange newExchange = exchange;

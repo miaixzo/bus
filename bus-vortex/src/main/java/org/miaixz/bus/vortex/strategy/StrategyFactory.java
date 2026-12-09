@@ -33,13 +33,17 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.Args;
 import org.miaixz.bus.vortex.Strategy;
+import org.miaixz.bus.vortex.magic.GrpcCall;
 import org.miaixz.bus.vortex.strategy.qualifier.CstQualifierStrategy;
+import org.miaixz.bus.vortex.strategy.qualifier.GrpcQualifierStrategy;
 import org.miaixz.bus.vortex.strategy.qualifier.McpQualifierStrategy;
 import org.miaixz.bus.vortex.strategy.qualifier.RestQualifierStrategy;
 import org.miaixz.bus.vortex.strategy.request.CstRequestStrategy;
+import org.miaixz.bus.vortex.strategy.request.GrpcRequestStrategy;
 import org.miaixz.bus.vortex.strategy.request.McpRequestStrategy;
 import org.miaixz.bus.vortex.strategy.request.RestRequestStrategy;
 import org.miaixz.bus.vortex.strategy.vetting.CstVettingStrategy;
+import org.miaixz.bus.vortex.strategy.vetting.GrpcVettingStrategy;
 import org.miaixz.bus.vortex.strategy.vetting.McpVettingStrategy;
 import org.miaixz.bus.vortex.strategy.vetting.RestVettingStrategy;
 
@@ -70,6 +74,9 @@ public class StrategyFactory {
      */
     private final Map<Integer, List<Strategy>> dynamicChains;
 
+    /** Ordered native gRPC strategies and the shared limiter and response stages. */
+    private final List<Strategy> grpcChain;
+
     /**
      * Constructs a new {@code StrategyFactory} and pre-calculates the strategy chains.
      *
@@ -87,12 +94,12 @@ public class StrategyFactory {
                 && sdcStrategies.stream().anyMatch(QualifierStrategy.class::isInstance)
                 && chain.stream().anyMatch(LimiterStrategy.class::isInstance)
                 && chain.stream().anyMatch(ResponseStrategy.class::isInstance);
+        this.grpcChain = buildChain(chain, this::isGrpcStrategy);
         this.chainSpecs = List.of(
                 new ChainSpec(Args.REST_PATH_PREFIX, Args::isRestRequest, this::isRestStrategy),
                 new ChainSpec(Args.CST_PATH_PREFIX, Args::isCstRequest, this::isCstStrategy),
                 new ChainSpec(Args.MCP_PATH_PREFIX, Args::isMcpRequest, this::isMcpStrategy),
                 new ChainSpec(Args.MQ_PATH_PREFIX, Args::isMqRequest, this::isMqStrategy),
-                new ChainSpec(Args.GRPC_PATH_PREFIX, Args::isGrpcRequest, this::isGrpcStrategy),
                 new ChainSpec(Args.WS_PATH_PREFIX, Args::isWsRequest, this::isWsStrategy),
                 new ChainSpec(Args.LLM_PATH_PREFIX, Args::isLlmRequest, this::isLlmStrategy),
                 new ChainSpec(Args.SDC_PATH_PREFIX, Args::isSdcRequest,
@@ -133,13 +140,15 @@ public class StrategyFactory {
     /**
      * Returns the appropriate, pre-calculated list of strategies for the given request.
      * <p>
-     * This method efficiently selects a strategy chain by checking the request's path. It does not perform any
-     * real-time computation, instead returning a cached list.
+     * The listener's native gRPC marker selects the gRPC chain. Other exchanges select a chain by path.
      *
      * @param exchange The current server exchange.
      * @return An ordered, unmodifiable list of {@link Strategy} instances to be executed.
      */
     public List<Strategy> getStrategiesFor(ServerWebExchange exchange) {
+        if (GrpcCall.isCandidate(exchange)) {
+            return grpcChain;
+        }
         String path = exchange.getRequest().getPath().pathWithinApplication().value();
 
         final String ipTag = "N/A";
@@ -223,15 +232,14 @@ public class StrategyFactory {
     }
 
     /**
-     * Determines if a strategy is applicable to gRPC requests.
+     * Selects native request, vetting and qualification strategies and the shared limiter and response stages.
      *
      * @param strategy The strategy to check.
      * @return {@code true} when the strategy belongs to the gRPC chain.
      */
     public boolean isGrpcStrategy(Strategy strategy) {
-        return strategy.getClass() == RequestStrategy.class || strategy.getClass() == QualifierStrategy.class
-                || strategy.getClass() == VettingStrategy.class || strategy instanceof LimiterStrategy
-                || strategy instanceof ResponseStrategy;
+        return strategy instanceof GrpcRequestStrategy || strategy instanceof GrpcVettingStrategy
+                || strategy instanceof GrpcQualifierStrategy || isSharedStrategy(strategy);
     }
 
     /**

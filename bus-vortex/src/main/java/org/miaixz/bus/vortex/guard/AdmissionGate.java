@@ -21,6 +21,12 @@ package org.miaixz.bus.vortex.guard;
 
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
+import reactor.core.publisher.Mono;
 
 /**
  * Provides non-blocking, hierarchical admission for complete requests and long-lived response streams.
@@ -135,6 +141,22 @@ public class AdmissionGate {
             return null;
         }
         return new Lease(this.realtimeStreams, this.streams);
+    }
+
+    /**
+     * Acquires a permit on subscription and releases it on completion, failure or cancellation.
+     *
+     * @param permits caller-owned capacity limit
+     * @param action  deferred operation to run with the permit
+     * @return operation completion or a capacity rejection if no permit is available
+     */
+    public static Mono<Void> withPermit(Semaphore permits, Supplier<Mono<Void>> action) {
+        return Mono.defer(() -> {
+            if (!permits.tryAcquire()) {
+                return Mono.error(new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS));
+            }
+            return Mono.defer(action).doFinally(signal -> permits.release());
+        });
     }
 
     /**

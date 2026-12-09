@@ -19,18 +19,24 @@
 */
 package org.miaixz.bus.starter.vortex;
 
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+
 import lombok.Getter;
 import lombok.Setter;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.starter.GeniusBuilder;
 import org.miaixz.bus.vortex.Args;
 import org.miaixz.bus.vortex.magic.Performance;
+import org.miaixz.bus.vortex.registry.GrpcRegistry;
 
 /**
- * Configuration properties for the Vortex routing gateway.
+ * Binds the Vortex listener, native gRPC, routing registry and runtime capacity settings.
  *
  * @author Kimi Liu
  */
@@ -78,6 +84,11 @@ public class VortexProperties {
     private Assets assets = new Assets();
 
     /**
+     * Native gRPC forwarding on the existing listener.
+     */
+    private Grpc grpc = new Grpc();
+
+    /**
      * Initializes Vortex properties with the documented transport and asset refresh defaults.
      */
     public VortexProperties() {
@@ -89,7 +100,8 @@ public class VortexProperties {
      * <p>
      * In addition to positive ranges, this ensures child streaming limits fit under their parent limit, each byte
      * budget can hold one maximum body, and all logical byte budgets together remain within one-sixteenth of the JVM
-     * maximum heap.
+     * maximum heap. When native gRPC is enabled, it also validates listener limits, timeout values and permitted fixed
+     * upstream origins.
      */
     public void validate() {
         if (port < 1 || port > 65535) {
@@ -128,6 +140,19 @@ public class VortexProperties {
                 || performance.getSyncIntervalSeconds() <= 0 || performance.getStartupDelaySeconds() < 0) {
             throw new IllegalArgumentException("bus.vortex performance limits and timeouts are invalid");
         }
+        if (grpc == null || grpc.enabled && (grpc.maxHeaderListBytes <= Normal._0
+                || grpc.maxStreamsPerConnection <= Normal._0 || grpc.maxConcurrentCalls <= Normal._0
+                || grpc.maxConcurrentCalls > performance.getMaxInFlightRequests()
+                || grpc.maxConcurrentAuthorization <= Normal._0
+                || grpc.maxConcurrentAuthorization > grpc.maxConcurrentCalls
+                || invalid(grpc.authorizationTimeout) || invalid(grpc.responseIdleTimeout)
+                || invalid(grpc.maxCallDuration) || invalid(grpc.snapshotMaxAge)
+                || grpc.allowedFixedUpstreams == null)) {
+            throw new IllegalArgumentException("bus.vortex.grpc limits and durations are invalid");
+        }
+        if (grpc.enabled) {
+            grpc.allowedFixedUpstreams.values().forEach(origins -> origins.forEach(GrpcRegistry::parseOrigin));
+        }
         long logicalBufferedBytes = Math.addExact(
                 Math.addExact(performance.getRequestBufferBudgetBytes(), performance.getResponseBufferBudgetBytes()),
                 performance.getTransformBufferBudgetBytes());
@@ -142,6 +167,17 @@ public class VortexProperties {
                 || assets.getRefreshStartupDelaySeconds() < 0) {
             throw new IllegalArgumentException("bus.vortex.assets refresh limits are invalid");
         }
+    }
+
+    /**
+     * Checks whether a gRPC timeout is missing or outside the supported duration range.
+     *
+     * @param value configured duration
+     * @return whether the duration is invalid
+     */
+    private static boolean invalid(Duration value) {
+        return value == null || value.isNegative() || value.isZero()
+                || value.compareTo(Duration.ofDays(365)) > Normal._0;
     }
 
     /**
@@ -195,6 +231,61 @@ public class VortexProperties {
         public Assets() {
             // No initialization required.
         }
+
+    }
+
+    /**
+     * Settings for native gRPC forwarding on the shared listener. Transport limits and time budgets apply to each
+     * running listener, and the fixed-origin allowlist is keyed by canonical application ID.
+     */
+    @Getter
+    @Setter
+    public static class Grpc {
+
+        /**
+         * Maximum decoded HTTP/2 header list size in bytes.
+         */
+        private int maxHeaderListBytes = Normal._16384;
+        /**
+         * Maximum number of concurrent HTTP/2 streams on one client connection.
+         */
+        private int maxStreamsPerConnection = Normal._64;
+        /**
+         * Maximum number of simultaneous client credential checks on this listener.
+         */
+        private int maxConcurrentAuthorization = Normal._32;
+        /**
+         * Maximum time allowed for one client credential check.
+         */
+        private Duration authorizationTimeout = Duration.ofSeconds(Normal._2);
+        /**
+         * Maximum native call duration from request setup through response writing. A shorter client timeout takes
+         * precedence.
+         */
+        private Duration maxCallDuration = Duration.ofMinutes(Normal._10);
+        /**
+         * Maximum permitted age of the last asset publication at native route resolution and target confirmation.
+         */
+        private Duration snapshotMaxAge = Duration.ofMinutes(Normal._3);
+        /**
+         * Fixed upstream origins allowed for each canonical application ID.
+         */
+        private Map<String, List<String>> allowedFixedUpstreams = Map.of();
+
+        /**
+         * Whether the shared listener accepts native gRPC over cleartext HTTP/2. Defaults to disabled.
+         */
+        private boolean enabled;
+
+        /**
+         * Maximum number of concurrent native gRPC calls on this listener, including calls awaiting upstream DATA.
+         */
+        private int maxConcurrentCalls = Normal._128;
+
+        /**
+         * Maximum interval between network reads from an upstream gRPC response.
+         */
+        private Duration responseIdleTimeout = Duration.ofMinutes(Normal._2);
 
     }
 

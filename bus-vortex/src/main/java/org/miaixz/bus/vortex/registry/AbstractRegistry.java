@@ -205,10 +205,15 @@ public abstract class AbstractRegistry<T> implements Registry<T>, InitializingBe
      */
     @Override
     public Mono<Void> refresh() {
-        return Mono.fromRunnable(() -> {
-            this.registry.clear();
-            this.cacheManager.clear();
-        }).then(init());
+        return Mono.fromRunnable(this::clear).then(init());
+    }
+
+    /**
+     * Clears both levels of registry storage so subclasses can clear their indexes in the same publication boundary.
+     */
+    protected final void clear() {
+        this.registry.clear();
+        this.cacheManager.clear();
     }
 
     /**

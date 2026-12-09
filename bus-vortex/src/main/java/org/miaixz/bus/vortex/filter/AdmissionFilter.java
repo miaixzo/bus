@@ -25,9 +25,9 @@ import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.WebFilterChain;
 
 import org.miaixz.bus.errors.ErrorBoundary;
-import org.miaixz.bus.errors.transport.reactive.ReactiveErrorHandler;
 import org.miaixz.bus.vortex.Holder;
 import org.miaixz.bus.vortex.guard.AdmissionGate;
+import org.miaixz.bus.vortex.handler.ErrorsHandler;
 
 import reactor.core.publisher.Mono;
 
@@ -35,8 +35,8 @@ import reactor.core.publisher.Mono;
  * Enforces the process-wide limit for complete reactive request lifecycles.
  * <p>
  * A request permit is acquired before the remaining filter chain is subscribed and is retained until completion,
- * failure or cancellation of the response write. Emergency memory pressure and capacity exhaustion are rejected with
- * HTTP 503 and a short retry hint.
+ * failure or cancellation of the response write. Emergency memory pressure and capacity exhaustion produce HTTP 503
+ * with a retry hint for HTTP requests and {@code RESOURCE_EXHAUSTED} for native gRPC calls.
  *
  * @author Kimi Liu
  */
@@ -75,11 +75,11 @@ public class AdmissionFilter extends AbstractFilter {
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
         return Mono.defer(() -> {
             if (Holder.memoryPressure().rejectAll()) {
-                return ReactiveErrorHandler.rejectOverload(exchange, this.boundary);
+                return ErrorsHandler.rejectOverload(exchange, boundary);
             }
             AdmissionGate.Lease lease = Holder.admissionGate().tryAcquireRequest();
             if (lease == null) {
-                return ReactiveErrorHandler.rejectOverload(exchange, this.boundary);
+                return ErrorsHandler.rejectOverload(exchange, boundary);
             }
             try {
                 return chain.filter(exchange).doFinally(signal -> lease.close());

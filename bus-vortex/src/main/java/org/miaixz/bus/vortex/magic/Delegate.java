@@ -56,6 +56,11 @@ public class Delegate {
     private Authorize authorize;
 
     /**
+     * Explicit classification of a failed credential check. The message carries the provider's public error.
+     */
+    private Failure failure;
+
+    /**
      * Creates an empty provider response wrapper.
      */
     public Delegate() {
@@ -70,6 +75,28 @@ public class Delegate {
      */
     public boolean isOk() {
         return message != null && Consts.ZERO.toString().equals(message.getCode());
+    }
+
+    /**
+     * Classifies a rejected or unusable authorization outcome for protocol adapters.
+     */
+    public enum Failure {
+
+        /**
+         * The caller supplied no usable credential.
+         */
+        UNAUTHENTICATED,
+
+        /**
+         * The authorization provider explicitly denied access to the requested asset.
+         */
+        PERMISSION_DENIED,
+
+        /**
+         * The gateway could not obtain a trustworthy authorization decision.
+         */
+        UNAVAILABLE
+
     }
 
 }

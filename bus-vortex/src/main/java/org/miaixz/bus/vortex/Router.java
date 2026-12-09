@@ -62,7 +62,7 @@ public interface Router<I, O> {
      * <ul>
      * <li>REST/HTTP: {@code Router<ServerRequest, ServerResponse>}</li>
      * <li>WebSocket: {@code Router<ServerRequest, ServerResponse>}</li>
-     * <li>gRPC: {@code Router<ServerRequest, String>}</li>
+     * <li>Native gRPC: {@code Router<ServerRequest, ServerResponse>}</li>
      * <li>Message Queue: {@code Router<ServerRequest, String>}</li>
      * <li>MCP: {@code Router<ServerRequest, ServerResponse>}</li>
      * </ul>

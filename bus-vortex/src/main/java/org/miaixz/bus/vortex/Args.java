@@ -124,11 +124,6 @@ public class Args {
     public static final String MCP_PATH_PREFIX = Symbol.SLASH + "router" + Symbol.SLASH + "mcp";
 
     /**
-     * The base URI path for standard gRPC requests.
-     */
-    public static final String GRPC_PATH_PREFIX = Symbol.SLASH + "router" + Symbol.SLASH + "grpc";
-
-    /**
      * The base URI path for WebSocket connections.
      */
     public static final String WS_PATH_PREFIX = Symbol.SLASH + "router" + Symbol.SLASH + "ws";
@@ -164,7 +159,7 @@ public class Args {
     public static final int ROUTE_MCP = 3;
 
     /**
-     * Gateway route identifier for gRPC requests.
+     * Asset protocol identifier for native gRPC over HTTP/2.
      */
     public static final int ROUTE_GRPC = 4;
 
@@ -246,16 +241,6 @@ public class Args {
     }
 
     /**
-     * Checks if the given path is a gRPC request path.
-     *
-     * @param path The URL path string to check.
-     * @return {@code true} if the path starts with the gRPC prefix, {@code false} otherwise.
-     */
-    public static boolean isGrpcRequest(String path) {
-        return isPathPrefix(path, GRPC_PATH_PREFIX);
-    }
-
-    /**
      * Checks if the given path is an LLM (Large Language Model) proxy request path.
      *
      * @param path The URL path string to check.
@@ -276,14 +261,14 @@ public class Args {
     }
 
     /**
-     * Checks whether the path matches a built-in gateway route.
+     * Checks whether the path matches a built-in HTTP gateway route prefix.
      *
      * @param path request path
      * @return whether a built-in route matches
      */
     public static boolean isKnownRequest(String path) {
         return isRestRequest(path) || isMcpRequest(path) || isMqRequest(path) || isWsRequest(path) || isCstRequest(path)
-                || isGrpcRequest(path) || isLlmRequest(path) || isSdcRequest(path);
+                || isLlmRequest(path) || isSdcRequest(path);
     }
 
     /**

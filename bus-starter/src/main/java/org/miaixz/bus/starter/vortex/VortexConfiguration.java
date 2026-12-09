@@ -20,8 +20,6 @@
 package org.miaixz.bus.starter.vortex;
 
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -38,7 +36,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
-import org.springframework.http.client.reactive.JdkClientHttpConnector;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.codec.ServerCodecConfigurer;
 import org.springframework.http.codec.multipart.DefaultPartHttpMessageReader;
 import org.springframework.http.codec.multipart.MultipartHttpMessageReader;
@@ -54,8 +52,8 @@ import org.springframework.web.server.adapter.WebHttpHandlerBuilder;
 import org.miaixz.bus.auth.guard.GuardEvaluator;
 import org.miaixz.bus.core.center.function.BiConsumerX;
 import org.miaixz.bus.core.center.function.PredicateX;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
-import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Port;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.cortex.Assets;
@@ -84,17 +82,17 @@ import org.miaixz.bus.vortex.Strategy;
 import org.miaixz.bus.vortex.Vortex;
 import org.miaixz.bus.vortex.filter.AdmissionFilter;
 import org.miaixz.bus.vortex.filter.PrimaryFilter;
+import org.miaixz.bus.vortex.guard.CredentialAuthorizer;
 import org.miaixz.bus.vortex.guard.IdentityGuard;
 import org.miaixz.bus.vortex.handler.ErrorsHandler;
 import org.miaixz.bus.vortex.handler.VortexHandler;
 import org.miaixz.bus.vortex.magic.Delegate;
-import org.miaixz.bus.vortex.magic.ErrorCode;
+import org.miaixz.bus.vortex.magic.GrpcCall;
 import org.miaixz.bus.vortex.magic.Principal;
 import org.miaixz.bus.vortex.provider.AudienceResolver;
 import org.miaixz.bus.vortex.provider.AuthorizeProvider;
 import org.miaixz.bus.vortex.registry.AssetsRegistry;
 import org.miaixz.bus.vortex.registry.LimiterRegistry;
-import org.miaixz.bus.vortex.routing.GrpcRouter;
 import org.miaixz.bus.vortex.routing.LlmRouter;
 import org.miaixz.bus.vortex.routing.McpRouter;
 import org.miaixz.bus.vortex.routing.MqRouter;
@@ -102,7 +100,11 @@ import org.miaixz.bus.vortex.routing.RestRouter;
 import org.miaixz.bus.vortex.routing.SdcRouter;
 import org.miaixz.bus.vortex.routing.SlugRouter;
 import org.miaixz.bus.vortex.routing.WsRouter;
+import org.miaixz.bus.vortex.routing.GrpcRouter;
 import org.miaixz.bus.vortex.routing.grpc.GrpcExecutor;
+import org.miaixz.bus.vortex.strategy.qualifier.GrpcQualifierStrategy;
+import org.miaixz.bus.vortex.strategy.request.GrpcRequestStrategy;
+import org.miaixz.bus.vortex.strategy.vetting.GrpcVettingStrategy;
 import org.miaixz.bus.vortex.routing.llm.LlmExecutor;
 import org.miaixz.bus.vortex.routing.llm.LlmFactory;
 import org.miaixz.bus.vortex.routing.mcp.McpExecutor;
@@ -120,6 +122,7 @@ import org.miaixz.bus.vortex.strategy.vetting.*;
 import io.netty.channel.ChannelOption;
 import io.netty.channel.WriteBufferWaterMark;
 import reactor.core.publisher.Mono;
+import reactor.netty.http.HttpProtocol;
 import reactor.netty.http.server.HttpServer;
 
 /**
@@ -128,17 +131,17 @@ import reactor.netty.http.server.HttpServer;
  * This configuration class sets up the complete request processing pipeline for the Vortex API gateway, including:
  * </p>
  * <ul>
- * <li><b>Router Beans</b>: Protocol-specific routers (HTTP/REST, gRPC, WebSocket, MQ, MCP) that delegate to
- * executors</li>
+ * <li>WebFlux routers delegate REST, WebSocket, MQ and MCP requests to their respective executors.</li>
+ * <li>Native gRPC uses the shared WebFlux strategies, handler and protocol router when enabled.</li>
  * <li><b>Executor Beans</b>: Protocol executors that handle actual request execution and response formatting</li>
  * <li><b>Strategy Beans</b>: Request processing strategies (request parsing, vetting, qualification, rate limiting,
  * response formatting)</li>
  * <li><b>Core Component</b>: The main Vortex bean that integrates WebFlux, filters, and the HTTP server</li>
  * </ul>
  * <p>
- * <b>Architecture:</b> The gateway follows a clean separation of concerns where {@link Router} implementations
- * coordinate request handling, while {@link Executor} implementations perform protocol-specific execution. This design
- * enables easy extension with new protocols and consistent request processing across all protocols.
+ * {@link Router} implementations coordinate the WebFlux request flow and {@link Executor} implementations handle
+ * protocol-specific work. The native gRPC entry point shares the same service identity, credential authorization and
+ * quota components.
  * </p>
  * <p>
  * <b>Supported Protocols:</b>
@@ -146,7 +149,7 @@ import reactor.netty.http.server.HttpServer;
  * <li>HTTP/REST (protocol 1): Standard REST API proxying</li>
  * <li>MQ (protocol 2): Message Queue integration</li>
  * <li>MCP (protocol 3): Model Context Protocol Streamable HTTP proxying</li>
- * <li>gRPC (protocol 4): gRPC-Web and gRPC-HTTP proxying</li>
+ * <li>gRPC (protocol 4): native HTTP/2 forwarding</li>
  * <li>WebSocket (protocol 5): WebSocket connection management</li>
  * <li>LLM (protocol 6): Large language model proxying</li>
  * </ul>
@@ -163,6 +166,9 @@ import reactor.netty.http.server.HttpServer;
 @ConditionalOnClass(name = { "org.miaixz.bus.vortex.Context", "reactor.netty.http.server.HttpServer" })
 @ConditionalOnEnabled(annotation = EnableVortex.class, prefix = GeniusBuilder.VORTEX)
 public class VortexConfiguration {
+
+    /** The retired JSON gRPC route and its subpaths are never dispatched as REST. */
+    private static final String RETIRED_GRPC_PATH = Symbol.SLASH + "router" + Symbol.SLASH + "grpc";
 
     /**
      * Bound Vortex configuration properties.
@@ -223,19 +229,22 @@ public class VortexConfiguration {
      * threshold, and {@link AdmissionFilter} is installed before protocol filters. Inbound channels use the unified
      * allocator and configured write-buffer watermarks so downloads remain backpressure-aware.
      * <p>
+     * When native gRPC is enabled, the same listener accepts HTTP/1.1 and cleartext HTTP/2. The first WebFlux filter
+     * classifies native calls before admission, and the common strategy and handler chain dispatches protocol 4.
+     * <p>
      * Each call to {@link Factory#create()} wraps the configured Reactor Netty server in a new {@link Vortex} instance.
      * The listening socket is bound when {@link Vortex#start()} runs.
      *
-     * @param filters    A list of all available {@link Filter} beans, injected by Spring.
-     * @param handlers   A list of all available {@link Handler} beans, injected by Spring.
-     * @param restRouter The REST forwarding router bean.
-     * @param mqRouter   The MQ router bean.
-     * @param mcpRouter  The MCP router bean.
-     * @param grpcRouter The gRPC router bean.
-     * @param wsRouter   The WebSocket router bean.
-     * @param llmRouter  The LLM router bean.
-     * @param slugRouter The public slug forwarding router bean.
-     * @param sdcRouter  The service discovery and configuration router bean.
+     * @param filters        A list of all available {@link Filter} beans, injected by Spring.
+     * @param handlers       A list of all available {@link Handler} beans, injected by Spring.
+     * @param restRouter     The REST forwarding router bean.
+     * @param mqRouter       The MQ router bean.
+     * @param mcpRouter      The MCP router bean.
+     * @param grpcRouter     The native gRPC router bean.
+     * @param wsRouter       The WebSocket router bean.
+     * @param llmRouter      The LLM router bean.
+     * @param slugRouter     The public slug forwarding router bean.
+     * @param sdcRouter      The service discovery and configuration router bean.
      * @return factory for the gateway listener
      */
     @Bean
@@ -279,8 +288,10 @@ public class VortexConfiguration {
             }
         }
 
+        var grpc = this.properties.getGrpc();
         RouterFunction<ServerResponse> routerFunction = RouterFunctions
-                .route(RequestPredicates.path(routePath), vortexHandler::handle);
+                .route(request -> grpc.isEnabled() && GrpcCall.isCandidate(request.exchange()), vortexHandler::handle)
+                .and(RouterFunctions.route(RequestPredicates.path(routePath), vortexHandler::handle));
 
         ServerCodecConfigurer configurer = ServerCodecConfigurer.create();
         configurer.defaultCodecs()
@@ -299,6 +310,12 @@ public class VortexConfiguration {
                 if (policy != null) {
                     ReactiveErrorHandler.bindPolicy(exchange, policy);
                 }
+                String path = exchange.getRequest().getURI().getRawPath();
+                if (path.equals(RETIRED_GRPC_PATH) || path.startsWith(RETIRED_GRPC_PATH + Symbol.SLASH)
+                        || GrpcCall.markCandidate(exchange) && !grpc.isEnabled()) {
+                    exchange.getResponse().setStatusCode(HttpStatus.NOT_FOUND);
+                    return exchange.getResponse().setComplete();
+                }
                 return chain.filter(exchange);
             });
             list.add(admissionFilter);
@@ -314,10 +331,75 @@ public class VortexConfiguration {
         HttpServer server = HttpServer.create().option(ChannelOption.ALLOCATOR, Holder.allocator())
                 .childOption(ChannelOption.ALLOCATOR, Holder.allocator())
                 .childOption(ChannelOption.WRITE_BUFFER_WATER_MARK, writeWaterMark)
-                .port(this.properties.getPort() != 0 ? this.properties.getPort() : Port._8765.getPort())
-                .handle(adapter);
+                .port(this.properties.getPort() != Normal._0 ? this.properties.getPort() : Port._8765.getPort());
+        if (grpc.isEnabled()) {
+            server = server.protocol(HttpProtocol.HTTP11, HttpProtocol.H2C).http2Settings(settings -> settings
+                    .maxHeaderListSize(grpc.getMaxHeaderListBytes()).maxConcurrentStreams(grpc.getMaxStreamsPerConnection()));
+        }
+        HttpServer listener = server.handle(adapter);
+        return () -> new Vortex(listener);
+    }
 
-        return () -> new Vortex(server);
+    /**
+     * Registers the native gRPC router in the shared protocol dispatcher.
+     *
+     * @param executor native streaming executor
+     * @return router for protocol 4
+     */
+    @Bean(name = "grpc")
+    @ConditionalOnMissingBean(name = "grpc")
+    public Router<ServerRequest, ServerResponse> grpc(GrpcExecutor executor) {
+        return new GrpcRouter(executor);
+    }
+
+    /**
+     * Configures the native executor that confirms a target and streams through Egress.
+     *
+     * @param registry shared registry and instance selector
+     * @param identities shared service identity adapter
+     * @return configured native executor
+     */
+    @Bean
+    @ConditionalOnMissingBean(GrpcExecutor.class)
+    public GrpcExecutor grpcExecutor(AssetsRegistry registry, IdentityGuard identities) {
+        return new GrpcExecutor(registry, identities, properties.getGrpc().getResponseIdleTimeout());
+    }
+
+    /**
+     * Configures the native request stage with call timing and capacity limits.
+     *
+     * @return configured native request strategy
+     */
+    @Bean
+    public GrpcRequestStrategy grpcRequestStrategy() {
+        var grpc = properties.getGrpc();
+        return new GrpcRequestStrategy(grpc.getMaxConcurrentCalls(), grpc.getMaxCallDuration());
+    }
+
+    /**
+     * Registers the native transport and metadata checks before asset qualification.
+     *
+     * @return native vetting strategy
+     */
+    @Bean
+    public GrpcVettingStrategy grpcVettingStrategy() {
+        return new GrpcVettingStrategy();
+    }
+
+    /**
+     * Registers native asset qualification and shared authorization with listener-specific limits.
+     *
+     * @param registry shared registry and instance selector
+     * @param identities shared service identity adapter
+     * @param authorizer shared client credential authorizer
+     * @return configured native qualification strategy
+     */
+    @Bean
+    public GrpcQualifierStrategy grpcQualifierStrategy(AssetsRegistry registry, IdentityGuard identities,
+            CredentialAuthorizer authorizer) {
+        var grpc = properties.getGrpc();
+        return new GrpcQualifierStrategy(registry, identities, authorizer, grpc.getMaxConcurrentAuthorization(),
+                grpc.getAuthorizationTimeout());
     }
 
     /**
@@ -355,19 +437,6 @@ public class VortexConfiguration {
     @ConditionalOnMissingBean(ForwardedHeaderTransformer.class)
     public ForwardedHeaderTransformer forwardedHeaderTransformer() {
         return new ForwardedHeaderTransformer(false);
-    }
-
-    /**
-     * Configures and provides the gRPC router bean. This router is responsible for handling gRPC-specific routing
-     * logic.
-     *
-     * @param executor The GrpcExecutor instance to be used by the router.
-     * @return A new instance of GrpcRouter.
-     */
-    @Bean(name = "grpc")
-    @ConditionalOnMissingBean(name = "grpc")
-    public Router<ServerRequest, ServerResponse> grpc(GrpcExecutor executor) {
-        return new GrpcRouter(executor);
     }
 
     /**
@@ -460,17 +529,6 @@ public class VortexConfiguration {
     @ConditionalOnMissingBean(name = "slug")
     public Router<ServerRequest, ServerResponse> slug(SlugExecutor executor) {
         return new SlugRouter(executor);
-    }
-
-    /**
-     * Provides the GrpcExecutor bean. This executor is responsible for executing gRPC requests to downstream services.
-     *
-     * @return A new instance of GrpcExecutor.
-     */
-    @Bean
-    @ConditionalOnMissingBean(GrpcExecutor.class)
-    public GrpcExecutor grpcExecutor() {
-        return new GrpcExecutor();
     }
 
     /**
@@ -620,14 +678,26 @@ public class VortexConfiguration {
              * Rejects protected routes when no application-specific authorization provider is configured.
              *
              * @param principal The principal to authorize.
-             * @return A failed authorization signal.
+             * @return A classified authorization rejection.
              */
             @Override
             public Mono<Delegate> authorize(Principal principal) {
-                return Mono.error(new ValidateException(ErrorCode._100160));
+                return Mono.just(rejectCredential(Delegate.Failure.UNAUTHENTICATED));
             }
 
         };
+    }
+
+    /**
+     * Exposes the shared authorization provider adapter for native gRPC.
+     *
+     * @param provider configured client authorization provider
+     * @return adapter that classifies the provider response
+     */
+    @Bean
+    @ConditionalOnMissingBean(CredentialAuthorizer.class)
+    public CredentialAuthorizer credentialAuthorizer(AuthorizeProvider provider) {
+        return new CredentialAuthorizer(provider);
     }
 
     /**
@@ -828,35 +898,27 @@ public class VortexConfiguration {
     WebClient cortexGatewayWebClient(GuardEvaluator identity, AuthProperties auth, Environment environment) {
         String prefix = GeniusBuilder.AUTH_GUARD + ".outbound.";
         URI gateway = URI.create(environment.getRequiredProperty(prefix + "gateway-endpoint"));
-        var transport = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))
-                .followRedirects(HttpClient.Redirect.NEVER).build();
-        return WebClient.builder().baseUrl(gateway.toASCIIString())
-                .clientConnector(new JdkClientHttpConnector(transport))
-                .codecs(
-                        codecs -> codecs.defaultCodecs().maxInMemorySize(
-                                environment.getProperty(
-                                        prefix + "gateway-response-bytes",
-                                        Integer.class,
-                                        16 * 1024 * 1024)))
-                .filter((request, next) -> {
-                    URI target = request.url();
-                    if (!gateway.getScheme().equalsIgnoreCase(target.getScheme())
-                            || !gateway.getRawAuthority().equalsIgnoreCase(target.getRawAuthority())) {
-                        throw new IllegalArgumentException("The Cortex request must target the configured gateway");
-                    }
-                    String token = identity.outbound(
-                            null,
-                            auth.getGuard().getOutbound().gateway(),
-                            target.getPath(),
-                            GuardEvaluator.Mode.REQUIRED,
-                            null,
-                            false);
-                    var signed = ClientRequest.from(request).headers(
+        int responseBytes = environment.getProperty(prefix + "gateway-response-bytes", Integer.class, Normal._16 * Normal._1024 * Normal._1024);
+        return Egress.Http.gatewayClient(gateway, responseBytes, (request, next) -> {
+            URI target = request.url();
+            if (!gateway.getScheme().equalsIgnoreCase(target.getScheme())
+                    || !gateway.getRawAuthority().equalsIgnoreCase(target.getRawAuthority())) {
+                throw new IllegalArgumentException("The Cortex request must target the configured gateway");
+            }
+            String token = identity.outbound(
+                    null,
+                    auth.getGuard().getOutbound().gateway(),
+                    target.getPath(),
+                    GuardEvaluator.Mode.REQUIRED,
+                    null,
+                    false);
+            var signed = ClientRequest.from(request)
+                    .headers(
                             headers -> identity
                                     .forwardHeaders(null, token, headers.headerNames(), headers::remove, headers::set))
-                            .build();
-                    return next.exchange(signed);
-                }).build();
+                    .build();
+            return next.exchange(signed);
+        });
     }
 
     /**

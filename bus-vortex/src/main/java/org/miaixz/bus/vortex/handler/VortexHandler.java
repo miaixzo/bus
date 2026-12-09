@@ -26,6 +26,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.reactive.function.server.ServerRequest;
 import org.springframework.web.reactive.function.server.ServerResponse;
 import org.springframework.web.server.ServerWebExchange;
@@ -36,9 +38,11 @@ import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.cortex.Assets;
 import org.miaixz.bus.errors.ErrorBoundary;
 import org.miaixz.bus.errors.ErrorContext;
+import org.miaixz.bus.errors.transport.http.RouteFailure;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.*;
 import org.miaixz.bus.vortex.magic.ErrorCode;
+import org.miaixz.bus.vortex.magic.GrpcCall;
 
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -94,20 +98,21 @@ public class VortexHandler {
     }
 
     /**
-     * Handles client requests; this is the unified entry point for the Vortex gateway.
+     * Handles client requests through the common Vortex routing entry point.
      * <p>
      * This method orchestrates the entire request processing flow:
      * <ol>
      * <li>Retrieve and validate the request context</li>
      * <li>Validate the Assets configuration</li>
      * <li>Execute pre-handle logic for all interceptors</li>
-     * <li>Delegate actual forwarding or processing to the selected {@link Router}</li>
+     * <li>Delegate to the selected {@link Router} to prepare the response</li>
      * <li>Execute post-handle and after-completion logic for all interceptors</li>
      * <li>Log successful request duration and propagate failures to the gateway error boundary</li>
      * </ol>
      *
      * @param request the client's {@link ServerRequest} containing full request information
-     * @return {@link Mono<ServerResponse>} the response from the target service, returned reactively
+     * @return reactive response descriptor. For native gRPC, the response write opens the upstream after the
+     *         post-handle and after-completion callbacks. The request strategy enforces the call deadline.
      */
     public Mono<ServerResponse> handle(ServerRequest request) {
         return Mono.deferContextual(contextView -> {
@@ -151,6 +156,10 @@ public class VortexHandler {
                 throw new ValidateException(ErrorCode._116000);
             }
 
+            boolean grpc = GrpcCall.isCandidate(exchange);
+            if (grpc != Integer.valueOf(Args.ROUTE_GRPC).equals(protocol)) {
+                throw new RouteFailure(ErrorCode._100800, HttpStatus.FORBIDDEN, HttpHeaders.EMPTY);
+            }
             Router<ServerRequest, ?> router = routers.get(protocol);
             if (router == null) {
                 throw new ValidateException(ErrorCode._100800, "No router for protocol: " + protocol);
@@ -208,7 +217,8 @@ public class VortexHandler {
                                     error -> executePostHandlersThenError(exchange, router, error));
                 }
 
-                return router.route(request).timeout(Duration.ofSeconds(routeTimeoutSeconds(assets, request)))
+                Mono<?> routed = router.route(request);
+                return (grpc ? routed : routed.timeout(Duration.ofSeconds(routeTimeoutSeconds(assets, request))))
                         .cast(ServerResponse.class)
                         .flatMap(
                                 response -> executePostHandlers(exchange, router, response, null).thenReturn(response)
@@ -266,7 +276,8 @@ public class VortexHandler {
      *
      * @param exchange the current request/response context
      * @param router   the selected routing strategy instance (with wildcard return type)
-     * @param response the response returned from the target service (may be null if error occurred earlier)
+     * @param response response descriptor, or {@code null} if routing failed. A native gRPC descriptor has yet to open
+     *                 the upstream stream.
      * @param error    the error that occurred (may be null if request succeeded)
      * @return {@link Mono<Void>} that completes when all post handlers have finished
      */

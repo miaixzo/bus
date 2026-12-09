@@ -31,18 +31,25 @@ import org.miaixz.bus.auth.guard.GuardEvaluator;
 import org.miaixz.bus.auth.guard.GuardEvaluator.Mode;
 import org.miaixz.bus.auth.guard.GuardEvaluator.Target;
 import org.miaixz.bus.auth.guard.inbound.InboundDecision;
+import org.miaixz.bus.core.basic.normal.Consts;
 import org.miaixz.bus.core.center.function.BiConsumerX;
 import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.center.function.PredicateX;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.cortex.Assets;
 import org.miaixz.bus.cortex.registry.MetadataCodec;
 import org.miaixz.bus.vortex.Args;
 import org.miaixz.bus.vortex.Context;
+import org.miaixz.bus.vortex.registry.AssetsRegistry.GrpcTarget;
 import org.miaixz.bus.vortex.routing.slug.SlugRouteMatcher;
 
+import io.netty.handler.codec.http.HttpHeaders;
+
 /**
- * Supplies gateway route and destination information to Auth and applies the resulting decisions to the exchange.
+ * Applies service identity to Vortex routes. The shared ingress path collects service tokens, and route qualification
+ * verifies them against the matched asset. Native gRPC issues next-hop identity for the target confirmed during the
+ * response write.
  *
  * @author Kimi Liu
  */
@@ -159,6 +166,95 @@ public final class IdentityGuard {
     }
 
     /**
+     * Verifies the service token using the configured inbound guard, then applies the asset's subject allowlist and the
+     * gateway's application admission rule.
+     *
+     * @param exchange sanitized exchange carrying the captured credentials
+     * @param path     wire RPC path
+     * @param asset    selected route asset
+     * @return verified service caller or {@code null} when identity was optional and absent
+     * @throws ResponseStatusException if verification or admission fails or required verification is unavailable
+     */
+    public GuardEvaluator.Verified verifyGrpcInbound(ServerWebExchange exchange, String path, Assets asset) {
+        return verifyGrpcInbound(path, asset, takeTokens(exchange));
+    }
+
+    /**
+     * Validates the service identity metadata captured by the shared ingress filter.
+     *
+     * @param path   original RPC path
+     * @param asset  matched asset policy
+     * @param tokens captured service credentials
+     * @return verified caller, or {@code null} when one is not required
+     */
+    GuardEvaluator.Verified verifyGrpcInbound(String path, Assets asset, List<String> tokens) {
+        if (tokens.size() > Normal._1) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        }
+        GuardEvaluator.Asset policy = policy(asset, true, false);
+        boolean required = Consts.FALSE.equals(asset.getVisible()) || requiresIdentity.test(asset)
+                || policy != null && policy.inbound() == Mode.REQUIRED;
+        if (required && !identity.inboundEnabled()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
+        }
+        GuardEvaluator.Verified caller = requireAccepted(identity.accept(path, tokens, null, null, required))
+                .verified();
+        if (caller != null && policy != null && !policy.subjects().isEmpty()
+                && !policy.subjects().contains(caller.subject())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        if (required && caller == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        }
+        admission.accept(asset, caller);
+        return caller;
+    }
+
+    /**
+     * Issues a new service token for the bound upstream audience when the gRPC asset requires one.
+     *
+     * @param path   wire RPC path
+     * @param asset  selected route asset
+     * @param target selected destination and trusted application, when bound
+     * @param caller verified service caller, when present
+     * @return newly issued token or {@code null} if the asset does not require an outbound service token
+     * @throws ResponseStatusException if the required token cannot be issued for the selected target
+     */
+    public String issueGrpcOutbound(String path, Assets asset, GrpcTarget target, GuardEvaluator.Verified caller) {
+        GuardEvaluator.Asset policy = policy(asset, false, true);
+        if (policy == null || policy.outbound() != Mode.REQUIRED) {
+            return null;
+        }
+        if (target.audience() == null || target.audience().isBlank() || !identity.outboundEnabled()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
+        }
+        var decision = identity.forward(
+                path,
+                null,
+                true,
+                true,
+                () -> policy,
+                () -> new Target(target.audience(), path),
+                caller,
+                asset.getId());
+        return switch (decision.status()) {
+            case READY -> decision.token();
+            case REJECTED -> throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+            case UNAVAILABLE -> throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
+        };
+    }
+
+    /**
+     * Clears reserved service identity metadata and writes the newly issued next-hop token when present.
+     *
+     * @param headers outgoing gRPC metadata
+     * @param token   next-hop credential or null
+     */
+    public void grpcHeaders(HttpHeaders headers, String token) {
+        identity.forwardHeaders(null, token, headers.names(), headers::remove, headers::set);
+    }
+
+    /**
      * Evaluates service identity after route resolution, then applies control-channel and asset admission before
      * business authorization. These admission rules also apply when token verification is disabled. A route miss still
      * obeys the ingress identity rules and has no asset to admit.
@@ -254,12 +350,24 @@ public final class IdentityGuard {
             List<String> tokens,
             GuardEvaluator.Asset asset,
             boolean required) {
-        var result = identity.accept(path, tokens, fixed(path), asset, required);
-        switch (result.status()) {
+        exchange.getAttributes().put(
+                InboundDecision.ATTRIBUTE,
+                requireAccepted(identity.accept(path, tokens, fixed(path), asset, required)));
+    }
+
+    /**
+     * Returns an accepted guard decision or reports authentication rejection or dependency failure.
+     *
+     * @param result decision produced by the inbound guard
+     * @return accepted decision
+     * @throws ResponseStatusException if the request was rejected or verification was unavailable
+     */
+    private static InboundDecision requireAccepted(InboundDecision result) {
+        return switch (result.status()) {
             case REJECTED -> throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
             case UNAVAILABLE -> throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
-            case ACCEPTED -> exchange.getAttributes().put(InboundDecision.ATTRIBUTE, result);
-        }
+            case ACCEPTED -> result;
+        };
     }
 
     /**
