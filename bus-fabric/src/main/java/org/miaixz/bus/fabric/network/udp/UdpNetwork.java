@@ -38,7 +38,7 @@ import org.miaixz.bus.core.lang.exception.ProtocolException;
 import org.miaixz.bus.core.lang.exception.SocketException;
 import org.miaixz.bus.core.lang.exception.StatefulException;
 import org.miaixz.bus.core.lang.exception.ValidateException;
-import org.miaixz.bus.core.net.Protocol;
+import org.miaixz.bus.core.net.ip.IPv4;
 import org.miaixz.bus.core.xyz.NetKit;
 import org.miaixz.bus.fabric.Address;
 import org.miaixz.bus.fabric.Listener;
@@ -369,7 +369,8 @@ public class UdpNetwork implements AutoCloseable {
             final DatagramChannel datagram = DatagramChannel.open();
             datagram.bind(null);
             final InetSocketAddress local = (InetSocketAddress) datagram.getLocalAddress();
-            final Address localAddress = new Address(Transport.UDP.scheme(), Protocol.HOST_IPV4, local.getPort(), null);
+            final Address localAddress = new Address(Transport.UDP.scheme(), IPv4.LOOPBACK_ADDRESS, local.getPort(),
+                    null);
             final UdpChannel channel = new UdpChannel(localAddress, datagram, group.dispatcher());
             channels.add(channel);
             final Runnable checkedClose = Assert

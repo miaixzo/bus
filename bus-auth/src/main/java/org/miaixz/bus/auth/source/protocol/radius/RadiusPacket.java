@@ -23,8 +23,8 @@ import java.util.Arrays;
 import java.util.List;
 
 import org.miaixz.bus.core.lang.Assert;
-import org.miaixz.bus.core.lang.Enumers;
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.net.Protocol;
 
 /**
  * Defines the common contract of the six typed RADIUS packets implemented by the packet codecs.
@@ -59,49 +59,6 @@ public interface RadiusPacket {
     List<RadiusAttribute> attributes();
 
     /**
-     * Identifies the header semantics selected by the trusted transport boundary.
-     *
-     * @author Kimi Liu
-     */
-    enum Version implements Enumers<Version> {
-
-        /**
-         * Historic RADIUS header semantics used by UDP, TCP, and historic RADIUS/TLS.
-         */
-        RADIUS_1_0(10),
-
-        /**
-         * RFC 9765 Token header semantics negotiated with ALPN {@code radius/1.1}.
-         */
-        RADIUS_1_1(11);
-
-        /**
-         * Stable persistence code independent of declaration order.
-         */
-        private final int code;
-
-        /**
-         * Creates a RADIUS wire version.
-         *
-         * @param code stable persistence code
-         */
-        Version(final int code) {
-            this.code = code;
-        }
-
-        /**
-         * Returns the stable persistence code.
-         *
-         * @return version persistence code
-         */
-        @Override
-        public int code() {
-            return code;
-        }
-
-    }
-
-    /**
      * Marks the mutually exclusive historic and RADIUS/1.1 header representations.
      *
      * @author Kimi Liu
@@ -113,7 +70,7 @@ public interface RadiusPacket {
          *
          * @return exact RADIUS version
          */
-        Version version();
+        Protocol version();
 
     }
 
@@ -146,8 +103,8 @@ public interface RadiusPacket {
          * @return RADIUS 1.0 header semantics
          */
         @Override
-        public Version version() {
-            return Version.RADIUS_1_0;
+        public Protocol version() {
+            return Protocol.RADIUS_1_0;
         }
 
         /**
@@ -221,8 +178,8 @@ public interface RadiusPacket {
          * @return RADIUS 1.1 header semantics
          */
         @Override
-        public Version version() {
-            return Version.RADIUS_1_1;
+        public Protocol version() {
+            return Protocol.RADIUS_1_1;
         }
 
         /**

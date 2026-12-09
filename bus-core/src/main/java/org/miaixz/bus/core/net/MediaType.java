@@ -127,6 +127,26 @@ public class MediaType {
     public static final MediaType APPLICATION_X_PROTOBUF_TYPE = new MediaType("application", "x-protobuf");
 
     /**
+     * The base media type for native gRPC.
+     */
+    public static final String APPLICATION_GRPC = "application/grpc";
+
+    /**
+     * The typed representation of {@value #APPLICATION_GRPC}.
+     */
+    public static final MediaType APPLICATION_GRPC_TYPE = new MediaType("application", "grpc");
+
+    /**
+     * The media type for native gRPC with Protocol Buffers payloads.
+     */
+    public static final String APPLICATION_GRPC_PROTO = "application/grpc+proto";
+
+    /**
+     * The typed representation of {@value #APPLICATION_GRPC_PROTO}.
+     */
+    public static final MediaType APPLICATION_GRPC_PROTO_TYPE = new MediaType("application", "grpc+proto");
+
+    /**
      * A {@code String} constant representing {@value #MULTIPART_MIXED} media type.
      */
     public static final String MULTIPART_MIXED = "multipart/mixed";

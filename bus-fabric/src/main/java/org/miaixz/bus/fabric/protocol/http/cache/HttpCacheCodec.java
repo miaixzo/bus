@@ -251,7 +251,7 @@ final class HttpCacheCodec {
     }
 
     /**
-     * Reads the response protocol stored with the cached response.
+     * Reads the response protocol enum name stored with the cached response.
      *
      * @param metadata cache entry metadata
      * @return protocol, or {@code null} when older metadata did not store one

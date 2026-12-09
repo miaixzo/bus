@@ -25,14 +25,12 @@ import lombok.Getter;
 
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.net.ip.IPv4;
 import org.miaixz.bus.core.xyz.StringKit;
 
 /**
- * An enumeration of network protocols, used for identifying and handling various network protocols. The protocol names
- * correspond to the scheme returned by {@link java.net.URL#getProtocol()} or {@link java.net.URI#getScheme()} (e.g.,
- * http, https), not the specific protocol version (e.g., http/1.1, spdy/3.1). This class is used to differentiate how
- * HTTP messages are constructed and to handle protocol-specific features, supporting the identification and validation
- * of multiple communication protocols.
+ * Network protocol identifiers for URI schemes and protocol versions. An ALPN value represents a specific application
+ * protocol carried over TLS.
  *
  * @author Kimi Liu
  */
@@ -47,7 +45,7 @@ public enum Protocol {
     /**
      * DICOM protocol, used for the transmission and storage of medical imaging data, compliant with ISO 12052.
      */
-    DICOM("dicom"),
+    DICOM("dicom", "dicom"),
 
     /**
      * gRPC - High-performance RPC framework using Protocol Buffers.
@@ -80,25 +78,23 @@ public enum Protocol {
      * HTTP/1.0 protocol, an early plain text protocol that does not support persistent connections, compliant with RFC
      * 1945.
      */
-    HTTP_1_0("HTTP/1.0"),
+    HTTP_1_0("HTTP/1.0", "http/1.0"),
 
     /**
      * HTTP/1.1 protocol, a plain text protocol that supports persistent connections and pipelining, compliant with RFC
      * 7230.
      */
-    HTTP_1_1("HTTP/1.1"),
+    HTTP_1_1("HTTP/1.1", "http/1.1"),
 
     /**
-     * HTTP/2 protocol, a binary framing protocol that supports header compression, request multiplexing, and server
-     * push, based on HTTP/1.1 semantics, compliant with RFC 7540.
+     * HTTP/2 protocol with binary framing, header compression, and request multiplexing. RFC 9113.
      */
-    HTTP_2("h2"),
+    HTTP_2("HTTP/2", "h2"),
 
     /**
-     * HTTP/3 protocol, based on QUIC transport, supporting efficient multiplexing and low latency, compliant with RFC
-     * 9000.
+     * HTTP/3 over QUIC. RFC 9114.
      */
-    HTTP_3("h3"),
+    HTTP_3("HTTP/3", "h3"),
 
     /**
      * Custom binary protocol used by Apache Kafka.
@@ -128,7 +124,7 @@ public enum Protocol {
     /**
      * Message Queuing Telemetry Transport.
      */
-    MQTT("MQTT"),
+    MQTT("MQTT", "mqtt"),
 
     /**
      * OAuth 1.0a authorization protocol, including request-token and signed-resource flows.
@@ -163,7 +159,7 @@ public enum Protocol {
     QUIC("quic"),
 
     /**
-     * Remote Authentication Dial-In User Service protocol, identified by the lower-case transport name.
+     * Remote Authentication Dial-In User Service protocol family.
      */
     RADIUS("radius"),
 
@@ -200,10 +196,9 @@ public enum Protocol {
     SOCKET("socket"),
 
     /**
-     * SPDY/3.1 protocol, a binary framing protocol from Chromium that supports header compression and request
-     * multiplexing, based on HTTP/1.1 semantics (deprecated).
+     * Deprecated SPDY/3.1 protocol with Chromium's historical negotiation identifier.
      */
-    SPDY_3("spdy/3.1"),
+    SPDY_3("spdy/3.1", "spdy/3.1"),
 
     /**
      * Generic SSL protocol, supporting certain versions of SSL encryption (deprecated).
@@ -273,27 +268,17 @@ public enum Protocol {
      */
     WSS("wss"),
 
+    /**
+     * Historic RADIUS header semantics used by UDP, TCP, and historic RADIUS over TLS or DTLS.
+     */
+    RADIUS_1_0("RADIUS/1.0", "radius/1.0", 10),
+
+    /**
+     * Experimental RADIUS/1.1 transport profile with Token header semantics as defined in RFC 9765.
+     */
+    RADIUS_1_1("RADIUS/1.1", "radius/1.1", 11),
+
     ;
-
-    /**
-     * Local IPv4 address, with the value "127.0.0.1", representing the local loopback address.
-     */
-    public static final String HOST_IPV4 = "127.0.0.1";
-
-    /**
-     * IPv6 loopback address without URI brackets.
-     */
-    public static final String HOST_IPV6 = "::1";
-
-    /**
-     * IPv6 loopback address in URI host notation.
-     */
-    public static final String HOST_IPV6_BRACKETED = "[::1]";
-
-    /**
-     * Local hostname, with the value "localhost", used for local host access.
-     */
-    public static final String HOST_LOCAL = "localhost";
 
     /**
      * HTTPS prefix, formatted as "https://".
@@ -304,27 +289,6 @@ public enum Protocol {
      * HTTP prefix, formatted as "http://".
      */
     public static final String HTTP_PREFIX = HTTP.name + Symbol.COLON + Symbol.FORWARDSLASH;
-
-    /**
-     * Maximum IPv4 address in numerical form, with the value 0xffffffffL, representing the highest IP address.
-     */
-    public static final long IPV4_NUM_MAX = 0xffffffffL;
-
-    /**
-     * Maximum IPv4 address in string form, with the value "255.255.255.255", representing the broadcast address.
-     */
-    public static final String IPV4_STR_MAX = "255.255.255.255";
-
-    /**
-     * Minimum IPv4 address in string form, with the value "0.0.0.0", typically used to listen on all interfaces.
-     */
-    public static final String IPV4_STR_MIN = "0.0.0.0";
-
-    /**
-     * Maximum unused IPv4 address in string form, with the value "0.255.255.255", representing an unallocated address
-     * range.
-     */
-    public static final String IPV4_UNUSED_STR_MAX = "0.255.255.255";
 
     /**
      * Secure WebSocket prefix, formatted as "wss://".
@@ -342,18 +306,60 @@ public enum Protocol {
     public final String name;
 
     /**
+     * ALPN identifier for TLS negotiation, when defined by this enum member.
+     */
+    private final String alpn;
+
+    /**
+     * Stable version persistence code, or {@code null} for protocols without one.
+     */
+    private final Integer versionCode;
+
+    /**
      * Constructs a protocol value.
      *
      * @param name the protocol name
      */
     Protocol(String name) {
-        this.name = name;
+        this(name, null);
     }
 
     /**
-     * Gets the corresponding protocol enum instance from the protocol name.
+     * Constructs a protocol value with its ALPN identifier.
      *
-     * @param protocol The name of the protocol.
+     * @param name canonical protocol name
+     * @param alpn identifier used for TLS negotiation
+     */
+    Protocol(String name, String alpn) {
+        this(name, alpn, null);
+    }
+
+    /**
+     * Constructs a protocol value with negotiation and persistence identifiers.
+     *
+     * @param name        canonical protocol name
+     * @param alpn        identifier used for TLS or DTLS negotiation
+     * @param versionCode stable persistence code independent of declaration order
+     */
+    Protocol(String name, String alpn, Integer versionCode) {
+        this.name = name;
+        this.alpn = alpn;
+        this.versionCode = versionCode;
+    }
+
+    /**
+     * Checks whether this value identifies a concrete RADIUS wire version.
+     *
+     * @return whether this value selects historic RADIUS or RADIUS/1.1 header semantics
+     */
+    public boolean isRadiusVersion() {
+        return this == RADIUS_1_0 || this == RADIUS_1_1;
+    }
+
+    /**
+     * Resolves a supported protocol name or an exact ALPN identifier.
+     *
+     * @param protocol protocol name or ALPN identifier
      * @return The corresponding protocol enum instance.
      * @throws IOException If the protocol name is unknown.
      */
@@ -361,21 +367,14 @@ public enum Protocol {
         if (StringKit.isEmpty(protocol)) {
             throw new IOException("Protocol cannot be null or empty");
         }
+        for (Protocol candidate : values()) {
+            if (candidate.alpn != null && (candidate.name.equals(protocol) || candidate.alpn.equals(protocol))) {
+                return candidate;
+            }
+        }
         switch (protocol) {
-            case "HTTP/1.0":
-                return HTTP_1_0;
-
-            case "HTTP/1.1":
-                return HTTP_1_1;
-
             case "h2_prior_knowledge":
                 return H2_PRIOR_KNOWLEDGE;
-
-            case "h2":
-                return HTTP_2;
-
-            case "spdy/3.1":
-                return SPDY_3;
 
             case "quic":
                 return QUIC;
@@ -567,7 +566,7 @@ public enum Protocol {
      * @return {@code true} if it is a local host, {@code false} otherwise.
      */
     public static boolean isLocalHost(String url) {
-        return StringKit.isEmpty(url) || url.contains(HOST_IPV4) || url.contains(HOST_LOCAL);
+        return StringKit.isEmpty(url) || url.contains(IPv4.LOOPBACK_ADDRESS) || url.contains(Normal.LOCALHOST);
     }
 
     /**
@@ -603,8 +602,7 @@ public enum Protocol {
     }
 
     /**
-     * Returns the protocol name, used for ALPN (Application-Layer Protocol Negotiation) protocol identification, such
-     * as "http/1.1", "h2", etc.
+     * Returns the canonical protocol name.
      *
      * @return The protocol name.
      */

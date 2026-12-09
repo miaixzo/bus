@@ -1128,6 +1128,11 @@ public class Normal {
     public static final String UNDEFINED = "undefined";
 
     /**
+     * The special-use hostname for the local host.
+     */
+    public static final String LOCALHOST = "localhost";
+
+    /**
      * URL protocol for file resources: "file".
      */
     public static final String URL_PROTOCOL_FILE = "file";

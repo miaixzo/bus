@@ -36,7 +36,10 @@ import org.miaixz.bus.core.lang.Optional;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Protocol;
+import org.miaixz.bus.core.net.ip.IPv4;
+import org.miaixz.bus.core.net.ip.IPv6;
 import org.miaixz.bus.core.xyz.StringKit;
+import org.miaixz.bus.core.xyz.UrlKit;
 
 /**
  * Carries externally managed Okta login-client or service-app management selectors.
@@ -158,8 +161,8 @@ public record OktaOptions(Vendor.Id vendor, Vendor.Variant variant, String clien
      * @return {@code true} only for accepted loopback host spellings
      */
     private static boolean loopback(final String host) {
-        return host != null && (Protocol.HOST_LOCAL.equalsIgnoreCase(host) || Protocol.HOST_IPV4.equals(host)
-                || Protocol.HOST_IPV6.equals(host) || Protocol.HOST_IPV6_BRACKETED.equals(host));
+        return host != null && (Normal.LOCALHOST.equalsIgnoreCase(host) || IPv4.LOOPBACK_ADDRESS.equals(host)
+                || IPv6.LOOPBACK_ADDRESS.equals(UrlKit.stripIpv6HostBrackets(host)));
     }
 
     /**

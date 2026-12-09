@@ -240,7 +240,8 @@ public class Destination {
         }
         final String selected = options.get(Builder.OPTION_PROTOCOL);
         return selected != null && (Protocol.HTTP_2.name.equalsIgnoreCase(selected)
-                || "http/2".equalsIgnoreCase(selected) || Protocol.H2_PRIOR_KNOWLEDGE.name.equalsIgnoreCase(selected));
+                || Protocol.HTTP_2.getAlpn().equalsIgnoreCase(selected)
+                || Protocol.H2_PRIOR_KNOWLEDGE.name.equalsIgnoreCase(selected));
     }
 
     /**

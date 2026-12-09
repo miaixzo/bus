@@ -293,6 +293,20 @@ public class UrlKit {
     }
 
     /**
+     * Removes the brackets used around an IPv6 address in a URI host.
+     *
+     * @param host URI host, which may be {@code null} or already unbracketed
+     * @return host text with one enclosing pair of IPv6 brackets removed, when present
+     */
+    public static String stripIpv6HostBrackets(final String host) {
+        if (host != null && host.indexOf(Symbol.C_COLON) >= 0 && host.startsWith(Symbol.BRACKET_LEFT)
+                && host.endsWith(Symbol.BRACKET_RIGHT)) {
+            return host.substring(1, host.length() - 1);
+        }
+        return host;
+    }
+
+    /**
      * Completes a relative path to an absolute URL.
      *
      * @param baseUrl      The base URL.

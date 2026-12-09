@@ -36,7 +36,6 @@ import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.net.MaskBit;
-import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.core.text.CharsBacker;
 import org.miaixz.bus.core.xyz.*;
 
@@ -62,6 +61,31 @@ import org.miaixz.bus.core.xyz.*;
 public class IPv4 {
 
     /**
+     * The default IPv4 loopback address.
+     */
+    public static final String LOOPBACK_ADDRESS = "127.0.0.1";
+
+    /**
+     * The unspecified IPv4 address, also used for wildcard local binding.
+     */
+    public static final String UNSPECIFIED_ADDRESS = "0.0.0.0";
+
+    /**
+     * The IPv4 limited broadcast address.
+     */
+    public static final String LIMITED_BROADCAST_ADDRESS = "255.255.255.255";
+
+    /**
+     * The largest unsigned value in the IPv4 address space.
+     */
+    public static final long MAX_ADDRESS_VALUE = 0xffffffffL;
+
+    /**
+     * The last address in the special-purpose This Network block, {@code 0.0.0.0/8}.
+     */
+    public static final String THIS_NETWORK_MAX_ADDRESS = "0.255.255.255";
+
+    /**
      * Shape of a decimal IPv4 literal with one to four components.
      */
     private static final java.util.regex.Pattern LITERAL_PATTERN = java.util.regex.Pattern
@@ -76,22 +100,22 @@ public class IPv4 {
     /**
      * The numeric value of the default localhost IP address (127.0.0.1).
      */
-    public static final long LOCAL_IP_NUM = IPv4.ipv4ToLong(Protocol.HOST_IPV4);
+    public static final long LOCAL_IP_NUM = IPv4.ipv4ToLong(LOOPBACK_ADDRESS);
 
     /**
      * The minimum numeric value for an IPv4 address (0.0.0.0).
      */
-    public static final long IPV4_NUM_MIN = IPv4.ipv4ToLong(Protocol.IPV4_STR_MIN);
+    public static final long IPV4_NUM_MIN = IPv4.ipv4ToLong(UNSPECIFIED_ADDRESS);
 
     /**
-     * The minimum numeric value for an unused IPv4 address (0.0.0.0).
+     * The minimum numeric value of the IPv4 This Network block.
      */
-    public static final long IPV4_UNUSED_NUM_MIN = IPv4.ipv4ToLong(Protocol.IPV4_STR_MIN);
+    public static final long IPV4_UNUSED_NUM_MIN = IPV4_NUM_MIN;
 
     /**
-     * The maximum numeric value for an unused IPv4 address (0.255.255.255).
+     * The maximum numeric value of the IPv4 This Network block.
      */
-    public static final long IPV4_UNUSED_NUM_MAX = IPv4.ipv4ToLong(Protocol.IPV4_UNUSED_STR_MAX);
+    public static final long IPV4_UNUSED_NUM_MAX = IPv4.ipv4ToLong(THIS_NETWORK_MAX_ADDRESS);
 
     /**
      * The minimum possible mask bit length for IPv4 (0 represents no mask).
@@ -588,7 +612,7 @@ public class IPv4 {
      */
     public static InetSocketAddress buildInetSocketAddress(String host, final int defaultPort) {
         if (StringKit.isBlank(host)) {
-            host = Protocol.HOST_IPV4;
+            host = LOOPBACK_ADDRESS;
         }
 
         final String targetHost;
@@ -856,7 +880,7 @@ public class IPv4 {
      * @return The ending IP address as a long.
      */
     public static long getEndIpLong(final String ip, final int maskBit) {
-        return getBeginIpLong(ip, maskBit) + (Protocol.IPV4_NUM_MAX & ~MaskBit.getMaskIpLong(maskBit));
+        return getBeginIpLong(ip, maskBit) + (MAX_ADDRESS_VALUE & ~MaskBit.getMaskIpLong(maskBit));
     }
 
     /**

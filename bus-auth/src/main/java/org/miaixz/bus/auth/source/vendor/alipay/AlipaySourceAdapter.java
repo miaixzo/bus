@@ -289,7 +289,7 @@ public class AlipaySourceAdapter implements VendorAdapter {
             final Context context,
             final Timeout timeout) {
         final URI redirect = URI.create(options.redirectUri().getOrNull());
-        if (redirect.getHost() == null || Protocol.HOST_LOCAL.equalsIgnoreCase(redirect.getHost())) {
+        if (redirect.getHost() == null || Normal.LOCALHOST.equalsIgnoreCase(redirect.getHost())) {
             return completed(rejected("Alipay redirect URI must use a registered non-local host"));
         }
         final List<NameValue> query = List.of(

@@ -1,5 +1,4 @@
 {
-  "comment": "GuardEvaluator$ModeEditor records the optional JavaBeans editor lookup that Spring probes when binding a service identity mode.",
   "reflection": [
     {
       "type": "org.miaixz.bus.auth.guard.GuardConfig$Admission",

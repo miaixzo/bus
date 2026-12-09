@@ -33,11 +33,15 @@ import org.miaixz.bus.auth.source.vendor.Vendor;
 import org.miaixz.bus.auth.source.vendor.VendorOptions;
 import org.miaixz.bus.core.data.id.UUID;
 import org.miaixz.bus.core.lang.Assert;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Optional;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Protocol;
+import org.miaixz.bus.core.net.ip.IPv4;
+import org.miaixz.bus.core.net.ip.IPv6;
 import org.miaixz.bus.core.xyz.StringKit;
+import org.miaixz.bus.core.xyz.UrlKit;
 
 /**
  * Carries externally managed Microsoft OAuth login, directory or Entra OIDC registration values.
@@ -207,8 +211,8 @@ public record MicrosoftOptions(Vendor.Id vendor, Vendor.Variant variant, String 
      * @return {@code true} for localhost, IPv4 loopback, or IPv6 loopback
      */
     private static boolean loopback(final String host) {
-        return host != null && (Protocol.HOST_LOCAL.equalsIgnoreCase(host) || Protocol.HOST_IPV4.equals(host)
-                || Protocol.HOST_IPV6.equals(host) || Protocol.HOST_IPV6_BRACKETED.equals(host));
+        return host != null && (Normal.LOCALHOST.equalsIgnoreCase(host) || IPv4.LOOPBACK_ADDRESS.equals(host)
+                || IPv6.LOOPBACK_ADDRESS.equals(UrlKit.stripIpv6HostBrackets(host)));
     }
 
     /**

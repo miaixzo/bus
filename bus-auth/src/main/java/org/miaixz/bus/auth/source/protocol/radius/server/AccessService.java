@@ -35,6 +35,7 @@ import org.miaixz.bus.core.basic.normal.ErrorCode;
 import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.exception.ProtocolException;
+import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.extra.json.JsonValue;
 
 /**
@@ -418,7 +419,7 @@ public class AccessService {
         if (!options.versions().contains(request.header().version())) {
             return false;
         }
-        if (request.header().version() == RadiusPacket.Version.RADIUS_1_0) {
+        if (request.header().version() == Protocol.RADIUS_1_0) {
             return true;
         }
         return context.network().connection().isPresent()

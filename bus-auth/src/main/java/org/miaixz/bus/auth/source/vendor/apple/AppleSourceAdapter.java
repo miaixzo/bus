@@ -345,7 +345,7 @@ public class AppleSourceAdapter implements VendorAdapter {
         }
         final String host = redirect.getHost();
         if (!Protocol.HTTPS.name.equalsIgnoreCase(redirect.getScheme()) || host == null
-                || Protocol.HOST_LOCAL.equalsIgnoreCase(host) || Validator.isIpv4(host) || Validator.isIpv6(host)
+                || Normal.LOCALHOST.equalsIgnoreCase(host) || Validator.isIpv4(host) || Validator.isIpv6(host)
                 || redirect.getRawUserInfo() != null || redirect.getRawQuery() != null
                 || redirect.getRawFragment() != null) {
             throw new ValidateException(

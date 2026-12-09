@@ -19,7 +19,7 @@
 */
 package org.miaixz.bus.cache;
 
-import org.miaixz.bus.core.net.Protocol;
+import org.miaixz.bus.core.lang.Normal;
 
 /**
  * Core cache backend options shared by cache consumers and starter-side property binding.
@@ -160,7 +160,7 @@ public class Options {
         /**
          * Redis server hostname. Applies to single-node ({@code redis}) mode.
          */
-        private String host = Protocol.HOST_LOCAL;
+        private String host = Normal.LOCALHOST;
 
         /**
          * Redis server port. Applies to single-node ({@code redis}) mode.

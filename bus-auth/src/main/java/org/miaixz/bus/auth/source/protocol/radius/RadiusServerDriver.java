@@ -139,7 +139,7 @@ public class RadiusServerDriver implements ProtocolDriver<RadiusServerOptions> {
                 "RADIUS external request handler binding must not be null");
         final RadiusAttributeCodec attributes = new RadiusAttributeCodec();
         final RadiusPacketEncoder encoder = new RadiusPacketEncoder(options.maximumPacketBytes(),
-                options.versions().contains(RadiusPacket.Version.RADIUS_1_1), attributes);
+                options.versions().contains(Protocol.RADIUS_1_1), attributes);
         final RadiusAuthenticator authenticator = new RadiusAuthenticator(encoder);
         final AccessService access = new AccessService(source.getId(), options, handler, services, authenticator,
                 new EapMessageCodec());

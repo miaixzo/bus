@@ -16589,6 +16589,146 @@
     },
     {
       "type": "org.miaixz.bus.core.net.Protocol",
+      "fields": [
+        {
+          "name": "AMQP"
+        },
+        {
+          "name": "DICOM"
+        },
+        {
+          "name": "GRPC"
+        },
+        {
+          "name": "H2_PRIOR_KNOWLEDGE"
+        },
+        {
+          "name": "HL7"
+        },
+        {
+          "name": "HTTP"
+        },
+        {
+          "name": "HTTPS"
+        },
+        {
+          "name": "HTTP_1_0"
+        },
+        {
+          "name": "HTTP_1_1"
+        },
+        {
+          "name": "HTTP_2"
+        },
+        {
+          "name": "HTTP_3"
+        },
+        {
+          "name": "KAFKA"
+        },
+        {
+          "name": "LDAP"
+        },
+        {
+          "name": "LDAPS"
+        },
+        {
+          "name": "MCP"
+        },
+        {
+          "name": "MQ"
+        },
+        {
+          "name": "MQTT"
+        },
+        {
+          "name": "OAUTH1"
+        },
+        {
+          "name": "OAUTH2"
+        },
+        {
+          "name": "OIDC"
+        },
+        {
+          "name": "OPENWIRE"
+        },
+        {
+          "name": "PIPE"
+        },
+        {
+          "name": "QUIC"
+        },
+        {
+          "name": "RADIUS"
+        },
+        {
+          "name": "RESP"
+        },
+        {
+          "name": "SAML"
+        },
+        {
+          "name": "SCIM"
+        },
+        {
+          "name": "SOAP_1_1"
+        },
+        {
+          "name": "SOAP_1_2"
+        },
+        {
+          "name": "SOCKET"
+        },
+        {
+          "name": "SPDY_3"
+        },
+        {
+          "name": "SSL"
+        },
+        {
+          "name": "SSLv2"
+        },
+        {
+          "name": "SSLv3"
+        },
+        {
+          "name": "STOMP"
+        },
+        {
+          "name": "TCP"
+        },
+        {
+          "name": "TLS"
+        },
+        {
+          "name": "TLSv1"
+        },
+        {
+          "name": "TLSv1_1"
+        },
+        {
+          "name": "TLSv1_2"
+        },
+        {
+          "name": "TLSv1_3"
+        },
+        {
+          "name": "UDP"
+        },
+        {
+          "name": "WS"
+        },
+        {
+          "name": "WSS"
+        },
+        {
+          "name": "RADIUS_1_0"
+        },
+        {
+          "name": "RADIUS_1_1"
+        }
+      ],
       "methods": [
         {
           "name": "<init>",
@@ -16597,6 +16737,16 @@
             "int",
             "java.lang.String"
           ]
+        },
+        {
+          "name": "get",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "values",
+          "parameterTypes": []
         }
       ]
     },

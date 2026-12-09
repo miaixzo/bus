@@ -20,6 +20,7 @@
 package org.miaixz.bus.fabric.bridge.servlet;
 
 import org.miaixz.bus.core.lang.Assert;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
@@ -103,7 +104,7 @@ public class ServletBridge implements Translator<HttpRequest> {
         final Headers headers = ingestion.headers();
         final String method = ingestion.method().isBlank() ? Http.Method.GET.value() : ingestion.method();
         final String path = ingestion.path();
-        final String host = headers.get(Http.Header.HOST) == null ? Protocol.HOST_LOCAL : headers.get(Http.Header.HOST);
+        final String host = headers.get(Http.Header.HOST) == null ? Normal.LOCALHOST : headers.get(Http.Header.HOST);
         final MediaType media = headers.get(Http.Header.CONTENT_TYPE) == null ? MediaType.APPLICATION_OCTET_STREAM_TYPE
                 : MediaType.parse(headers.get(Http.Header.CONTENT_TYPE));
         final Payload payload = ingestion.payload();

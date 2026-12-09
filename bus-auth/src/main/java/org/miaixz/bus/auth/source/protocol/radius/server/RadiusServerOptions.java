@@ -23,8 +23,8 @@ import java.util.Set;
 
 import org.miaixz.bus.auth.Scheme.Options;
 import org.miaixz.bus.auth.source.protocol.radius.Radius;
-import org.miaixz.bus.auth.source.protocol.radius.RadiusPacket;
 import org.miaixz.bus.core.lang.Assert;
+import org.miaixz.bus.core.net.Protocol;
 
 /**
  * Defines the bounded wire versions and security behavior of one server-role RADIUS Source configuration.
@@ -40,8 +40,8 @@ import org.miaixz.bus.core.lang.Assert;
  * @param maximumPacketBytes          maximum accepted and emitted packet size without RFC 7930 extension
  * @author Kimi Liu
  */
-public record RadiusServerOptions(Set<RadiusPacket.Version> versions, boolean eapSupported,
-        boolean requireMessageAuthenticator, int maximumPacketBytes) implements Options<RadiusServerOptions> {
+public record RadiusServerOptions(Set<Protocol> versions, boolean eapSupported, boolean requireMessageAuthenticator,
+        int maximumPacketBytes) implements Options<RadiusServerOptions> {
 
     /**
      * Validates and freezes the RADIUS server options.
@@ -56,6 +56,9 @@ public record RadiusServerOptions(Set<RadiusPacket.Version> versions, boolean ea
         Assert.notNull(versions, "RADIUS server versions must not be null");
         Assert.notEmpty(versions, "RADIUS server versions must not be empty");
         versions = Set.copyOf(versions);
+        Assert.isTrue(
+                versions.stream().allMatch(Protocol::isRadiusVersion),
+                "RADIUS server requires concrete RADIUS versions");
         Assert.isTrue(
                 maximumPacketBytes >= Radius.HEADER_BYTES && maximumPacketBytes <= Radius.MAXIMUM_PACKET_BYTES,
                 "RADIUS maximum packet bytes must be between 20 and 4096");

@@ -27,6 +27,9 @@ import java.util.Objects;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Protocol;
+import org.miaixz.bus.core.net.ip.IPv4;
+import org.miaixz.bus.core.net.ip.IPv6;
+import org.miaixz.bus.core.xyz.UrlKit;
 
 /**
  * Validates OAuth redirect URIs using exact registration matching and the native loopback port exception.
@@ -96,8 +99,7 @@ public class RedirectUriValidator {
      * @return {@code true} for {@code 127.0.0.1} or {@code ::1}
      */
     private static boolean loopback(final String host) {
-        return Protocol.HOST_IPV4.equals(host) || Protocol.HOST_IPV6.equals(host)
-                || Protocol.HOST_IPV6_BRACKETED.equals(host);
+        return IPv4.LOOPBACK_ADDRESS.equals(host) || IPv6.LOOPBACK_ADDRESS.equals(UrlKit.stripIpv6HostBrackets(host));
     }
 
     /**

@@ -109,7 +109,7 @@ public class MaskBit {
      */
     public static long getMaskIpLong(final int maskBit) {
         Assert.isTrue(MASK_BIT_MAP.containsKey(maskBit), "Invalid mask bit: {}", maskBit);
-        return (Protocol.IPV4_NUM_MAX << (IPv4.IPV4_MASK_BIT_MAX - maskBit)) & Protocol.IPV4_NUM_MAX;
+        return (IPv4.MAX_ADDRESS_VALUE << (IPv4.IPV4_MASK_BIT_MAX - maskBit)) & IPv4.MAX_ADDRESS_VALUE;
     }
 
 }

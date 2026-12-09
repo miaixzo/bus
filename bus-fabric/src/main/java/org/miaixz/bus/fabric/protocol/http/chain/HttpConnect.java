@@ -371,23 +371,6 @@ public class HttpConnect implements HttpStage, AutoCloseable {
     }
 
     /**
-     * Maps the wire-negotiated ALPN value and rejects every unknown non-empty protocol.
-     *
-     * @param applicationProtocol ALPN protocol selected by the TLS engine
-     * @return established HTTP wire protocol
-     */
-    private static Protocol negotiatedProtocol(final String applicationProtocol) {
-        if (applicationProtocol == null || applicationProtocol.isBlank()
-                || Protocol.HTTP_1_1.name.equalsIgnoreCase(applicationProtocol)) {
-            return Protocol.HTTP_1_1;
-        }
-        if (Protocol.HTTP_2.name.equalsIgnoreCase(applicationProtocol)) {
-            return Protocol.HTTP_2;
-        }
-        throw new ProtocolException("Unsupported negotiated application protocol: " + applicationProtocol);
-    }
-
-    /**
      * Returns transport handshake metadata without exposing the concrete TLS conduit.
      *
      * @param connection established direct or TLS-routed connection

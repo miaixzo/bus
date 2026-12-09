@@ -34,6 +34,7 @@ import org.miaixz.bus.core.lang.thread.ExponentialBackoff;
 import org.miaixz.bus.core.lang.tuple.Pair;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
+import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.core.xyz.IoKit;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.fabric.*;
@@ -216,12 +217,12 @@ final class FabricHttpTransportClient implements TransportHttpClient {
      */
     private static List<String> protocols(String version) {
         if ("1.1".equals(version)) {
-            return List.of("http/1.1");
+            return List.of(Protocol.HTTP_1_1.getAlpn());
         }
         if ("2".equals(version)) {
-            return List.of("h2");
+            return List.of(Protocol.HTTP_2.getAlpn());
         }
-        return List.of("h2", "http/1.1");
+        return List.of(Protocol.HTTP_2.getAlpn(), Protocol.HTTP_1_1.getAlpn());
     }
 
     /**

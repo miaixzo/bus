@@ -961,9 +961,29 @@ public class Http {
         public static final String EXPIRES = "Expires";
 
         /**
+         * The standard field carrying proxy forwarding information.
+         */
+        public static final String FORWARDED = "Forwarded";
+
+        /**
          * HTTP From header field name. RFC 7231, Section 5.5.1
          */
         public static final String FROM = "From";
+
+        /**
+         * The response metadata field carrying the final gRPC status code.
+         */
+        public static final String GRPC_STATUS = "grpc-status";
+
+        /**
+         * The request metadata field carrying the remaining gRPC time budget.
+         */
+        public static final String GRPC_TIMEOUT = "grpc-timeout";
+
+        /**
+         * The response metadata field carrying the optional gRPC status message.
+         */
+        public static final String GRPC_MESSAGE = "grpc-message";
 
         /**
          * HTTP Host header field name. RFC 7230, Section 5.4
@@ -1134,6 +1154,31 @@ public class Http {
          * Case-insensitive {@code trailers} token permitted as the HTTP/2 TE field value. RFC 9113, Section 8.2.1.
          */
         public static final String TE_TRAILERS = "trailers";
+
+        /**
+         * The conventional proxy field carrying the client and intermediary addresses.
+         */
+        public static final String X_FORWARDED_FOR = "X-Forwarded-For";
+
+        /**
+         * The conventional proxy field carrying the original request authority.
+         */
+        public static final String X_FORWARDED_HOST = "X-Forwarded-Host";
+
+        /**
+         * The conventional proxy field carrying the original request scheme.
+         */
+        public static final String X_FORWARDED_PROTO = "X-Forwarded-Proto";
+
+        /**
+         * The conventional proxy field carrying the client address.
+         */
+        public static final String X_REAL_IP = "X-Real-IP";
+
+        /**
+         * The conventional field carrying a request correlation identifier.
+         */
+        public static final String X_REQUEST_ID = "X-Request-Id";
 
         /**
          * Obsolete Content-MD5 header field name formerly used for message integrity. RFC 1864.

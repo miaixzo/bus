@@ -42,6 +42,11 @@ import org.miaixz.bus.core.xyz.NetKit;
 public class IPv6 {
 
     /**
+     * The IPv6 loopback address in address notation.
+     */
+    public static final String LOOPBACK_ADDRESS = "::1";
+
+    /**
      * Marker for a compressed run of zero-valued IPv6 groups.
      */
     private static final String COMPRESSION = Symbol.COLON + Symbol.COLON;

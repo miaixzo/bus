@@ -1214,7 +1214,7 @@ public class TlsChannel implements Conduit, Lifecycle {
      * @return provider wrap result
      */
     private SSLEngineResult wrapProvider(final ByteBuffer source, final ByteBuffer target) {
-        if (!Protocol.HTTP_2.name.equals(engine.applicationProtocol()))
+        if (!Protocol.HTTP_2.getAlpn().equals(engine.applicationProtocol()))
             return engine.wrap(source, target);
         lockHttp2Engine();
         try {
@@ -1232,7 +1232,7 @@ public class TlsChannel implements Conduit, Lifecycle {
      * @return provider unwrap result
      */
     private SSLEngineResult unwrapProvider(final ByteBuffer source, final ByteBuffer target) {
-        if (!Protocol.HTTP_2.name.equals(engine.applicationProtocol()))
+        if (!Protocol.HTTP_2.getAlpn().equals(engine.applicationProtocol()))
             return engine.unwrap(source, target);
         lockHttp2Engine();
         try {

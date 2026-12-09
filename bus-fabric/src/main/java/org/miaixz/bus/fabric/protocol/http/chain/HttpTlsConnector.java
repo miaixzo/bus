@@ -123,10 +123,10 @@ final class HttpTlsConnector {
      * @return HTTP protocol selected by ALPN
      */
     private static Protocol protocol(final String value) {
-        if (value == null || value.isBlank() || Protocol.HTTP_1_1.name.equalsIgnoreCase(value)) {
+        if (value == null || value.isBlank() || Protocol.HTTP_1_1.getAlpn().equals(value)) {
             return Protocol.HTTP_1_1;
         }
-        if (Protocol.HTTP_2.name.equalsIgnoreCase(value)) {
+        if (Protocol.HTTP_2.getAlpn().equals(value)) {
             return Protocol.HTTP_2;
         }
         throw new ProtocolException("Unsupported negotiated application protocol: " + value);

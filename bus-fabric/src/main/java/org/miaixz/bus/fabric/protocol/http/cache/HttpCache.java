@@ -35,6 +35,7 @@ import org.miaixz.bus.core.io.sink.Sink;
 import org.miaixz.bus.core.io.source.Source;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.exception.InternalException;
+import org.miaixz.bus.core.lang.exception.ProtocolException;
 import org.miaixz.bus.core.lang.exception.StatefulException;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
@@ -314,19 +315,27 @@ public class HttpCache implements AutoCloseable {
     /**
      * Returns cached URL snapshots.
      *
-     * @return URLs
+     * @return URLs from readable cache entries
      */
     public Iterator<String> urls() {
         ensureOpen();
         final ArrayList<String> urls = new ArrayList<>();
         final Iterator<String> keys = store.keys();
         while (keys.hasNext()) {
-            final CacheEntry entry = store.get(keys.next());
+            final String key = keys.next();
+            final CacheEntry entry = store.get(key);
             if (entry == null) {
                 continue;
             }
             try (HttpResponse response = HttpCacheCodec.fromEntry(entry)) {
                 urls.add(response.request().url().encoded());
+            } catch (final ProtocolException e) {
+                if (entry.payload() instanceof AutoCloseable owner) {
+                    closeQuietly(owner);
+                }
+                recordCorruption();
+                removeCorrupt(key);
+                emit("corruption", key);
             }
         }
         return urls.iterator();
