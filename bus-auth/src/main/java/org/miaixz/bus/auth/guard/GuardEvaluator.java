@@ -128,16 +128,14 @@ public final class GuardEvaluator {
     }
 
     /**
-     * Reads the configured ingress header and authenticates it against an application-relative path.
+     * Reads the inbound service token header and evaluates authentication for the context-relative path.
      *
-     * @param path   context-relative ingress path
-     * @param header configured header name, or null for the standard header
-     * @param read   case-insensitive transport header lookup
-     * @return the effective authentication decision
+     * @param path   context-relative request path
+     * @param header service token header name, or {@code null} for the standard header
+     * @param read   case-insensitive header lookup
+     * @return inbound decision
      */
     public InboundDecision acceptHeaders(String path, String header, FunctionX<String, List<String>> read) {
-        if (!inboundEnabled())
-            return new InboundDecision(InboundDecision.Status.ACCEPTED, null);
         List<String> values = read.apply(headerName(header));
         return accept(path, values == null ? List.of() : values, null, null);
     }
@@ -208,18 +206,59 @@ public final class GuardEvaluator {
     }
 
     /**
-     * Evaluates inbound identity for a route that may require a verified caller at the application's request.
+     * Evaluates inbound service identity using the route requirement, asset policy, and path rule.
      *
-     * @param path           context-relative route path
-     * @param tokens         all supplied values of the service identity header
-     * @param fixed          route requirement, or null for configured policy selection
-     * @param asset          identity policy of the matched asset, if available
-     * @param callerRequired whether the application requires verification for the matched asset
-     * @return effective decision including the caller when verified
+     * @param path           context-relative request path
+     * @param tokens         all collected service token header values
+     * @param fixed          fixed route mode, or {@code null} to use the applicable policy
+     * @param asset          service identity policy of the matched asset
+     * @param callerRequired whether caller authentication is required
+     * @return inbound decision
      */
     public InboundDecision accept(String path, List<String> tokens, Mode fixed, Asset asset, boolean callerRequired) {
-        return inboundEnabled() ? inbound.evaluate(path, tokens, callerRequired ? Mode.REQUIRED : fixed, asset)
-                : new InboundDecision(InboundDecision.Status.ACCEPTED, null);
+        return inbound.evaluate(path, tokens, callerRequired ? Mode.REQUIRED : fixed, asset);
+    }
+
+    /**
+     * Evaluates inbound service identity using the route and asset details supplied by the gateway.
+     *
+     * @param path                  context-relative request path or full RPC path
+     * @param tokens                all collected service token header values
+     * @param fixed                 fixed channel mode, or {@code null} to use the applicable policy
+     * @param asset                 service identity policy of the matched asset
+     * @param visible               asset visibility ({@code 0} private, {@code 1} public, {@code null} unspecified)
+     * @param restrictedCaller      whether the asset must restrict callers explicitly
+     * @param separateAssetSubjects whether to check the asset subject allowlist separately after token verification
+     * @return inbound decision
+     */
+    public InboundDecision acceptGateway(
+            String path,
+            List<String> tokens,
+            Mode fixed,
+            Asset asset,
+            Integer visible,
+            boolean restrictedCaller,
+            boolean separateAssetSubjects) {
+        return inbound.evaluate(path, tokens, fixed, asset, visible, restrictedCaller, separateAssetSubjects);
+    }
+
+    /**
+     * Checks whether any configured inbound path rule requires service token verification.
+     *
+     * @return whether any inbound rule uses {@link Mode#REQUIRED}
+     */
+    public boolean hasRequiredInboundRules() {
+        return inbound.hasRequiredRules();
+    }
+
+    /**
+     * Checks whether the asset is explicitly marked private.
+     *
+     * @param visible asset visibility
+     * @return whether the asset is private
+     */
+    public static boolean isPrivateAsset(Integer visible) {
+        return visible != null && visible == Normal._0;
     }
 
     /**

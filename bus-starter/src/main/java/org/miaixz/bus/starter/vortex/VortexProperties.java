@@ -144,9 +144,8 @@ public class VortexProperties {
                 || grpc.maxStreamsPerConnection <= Normal._0 || grpc.maxConcurrentCalls <= Normal._0
                 || grpc.maxConcurrentCalls > performance.getMaxInFlightRequests()
                 || grpc.maxConcurrentAuthorization <= Normal._0
-                || grpc.maxConcurrentAuthorization > grpc.maxConcurrentCalls
-                || invalid(grpc.authorizationTimeout) || invalid(grpc.responseIdleTimeout)
-                || invalid(grpc.maxCallDuration) || invalid(grpc.snapshotMaxAge)
+                || grpc.maxConcurrentAuthorization > grpc.maxConcurrentCalls || invalid(grpc.authorizationTimeout)
+                || invalid(grpc.responseIdleTimeout) || invalid(grpc.maxCallDuration) || invalid(grpc.snapshotMaxAge)
                 || grpc.allowedFixedUpstreams == null)) {
             throw new IllegalArgumentException("bus.vortex.grpc limits and durations are invalid");
         }

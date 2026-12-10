@@ -1058,9 +1058,9 @@ public class ErrorCode {
     // =================================================================================================================
 
     /**
-     * Permission denied.
+     * Access denied.
      */
-    public static final Errors _100800 = ErrorRegistry.register("100800", "Permission denied");
+    public static final Errors _100800 = ErrorRegistry.register("100800", "Access denied");
 
     /**
      * Operation not supported.

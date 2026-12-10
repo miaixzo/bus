@@ -49,6 +49,10 @@ public record InboundDecision(Status status, Verified verified) {
          */
         REJECTED,
         /**
+         * The verified service identity fails to meet the asset's caller requirements.
+         */
+        FORBIDDEN,
+        /**
          * The protected identity policy is unavailable.
          */
         UNAVAILABLE

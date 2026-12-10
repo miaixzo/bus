@@ -25,17 +25,13 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.UnaryOperator;
-import java.util.stream.Stream;
 
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.boot.context.properties.bind.Bindable;
-import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.*;
 import org.springframework.core.Ordered;
@@ -43,7 +39,6 @@ import org.springframework.core.env.Environment;
 import org.springframework.core.type.AnnotatedTypeMetadata;
 
 import org.miaixz.bus.auth.FabricX;
-import org.miaixz.bus.auth.guard.GuardConfig;
 import org.miaixz.bus.auth.guard.GuardEvaluator;
 import org.miaixz.bus.auth.guard.GuardEvaluator.Mode;
 import org.miaixz.bus.auth.guard.token.Hs256TokenProvider;
@@ -402,30 +397,20 @@ public class AuthConfiguration {
         }
 
         /**
-         * Registers the service identity filter across all Servlet URL patterns when the guard is enabled or endpoint
-         * admission rules are present. The filter combines rules from environment properties and application beans. It
-         * hides reserved identity headers from downstream handlers, including when inbound verification is disabled.
+         * Registers the Servlet identity filter if the guard is enabled or a rule requires inbound verification.
          *
-         * @param identity          shared service identity evaluator
-         * @param environment       configured endpoint rules, guard switch, and listener address
-         * @param declaredAdmission endpoint admission rules declared as Spring beans
-         * @return Servlet filter registration
-         * @throws IllegalStateException if multiple admission rules declare the same endpoint path
+         * @param identity    shared service identity evaluator
+         * @param environment environment containing the guard enablement setting
+         * @return Servlet service identity filter registration
          */
         @Bean
         FilterRegistrationBean<ServiceGuardFilter> serviceGuardFilter(
                 GuardEvaluator identity,
-                Environment environment,
-                ObjectProvider<GuardConfig.Admission> declaredAdmission) {
-            var configured = Binder.get(environment)
-                    .bind(GeniusBuilder.AUTH_GUARD + ".inbound.admission", Bindable.listOf(GuardConfig.Admission.class))
-                    .orElseGet(java.util.List::of);
-            var admission = Stream.concat(configured.stream(), declaredAdmission.orderedStream()).toList();
-            var registration = new FilterRegistrationBean<>(
-                    new ServiceGuardFilter(identity, admission, environment.getProperty("server.address")));
+                Environment environment) {
+            var registration = new FilterRegistrationBean<>(new ServiceGuardFilter(identity));
             registration.setEnabled(
-                    !admission.isEmpty()
-                            || environment.getProperty(GeniusBuilder.AUTH_GUARD + ".enabled", Boolean.class, false));
+                    environment.getProperty(GeniusBuilder.AUTH_GUARD + ".enabled", Boolean.class, false)
+                            || identity.hasRequiredInboundRules());
             registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 20);
             registration.addUrlPatterns(Symbol.SLASH + Symbol.STAR);
             return registration;

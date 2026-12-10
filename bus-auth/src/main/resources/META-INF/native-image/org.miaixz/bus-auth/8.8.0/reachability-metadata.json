@@ -1,20 +1,6 @@
 {
   "reflection": [
     {
-      "type": "org.miaixz.bus.auth.guard.GuardConfig$Admission",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.util.Set",
-            "java.lang.String",
-            "boolean"
-          ]
-        }
-      ]
-    },
-    {
       "type": "org.miaixz.bus.auth.guard.GuardConfig$Incoming",
       "methods": [
         {

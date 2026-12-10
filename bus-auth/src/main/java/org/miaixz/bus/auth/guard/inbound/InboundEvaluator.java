@@ -29,6 +29,7 @@ import java.util.Set;
 import org.miaixz.bus.auth.FabricX;
 import org.miaixz.bus.auth.guard.AudienceValidator;
 import org.miaixz.bus.auth.guard.CallerValidator;
+import org.miaixz.bus.auth.guard.GuardEvaluator;
 import org.miaixz.bus.auth.guard.GuardEvaluator.Asset;
 import org.miaixz.bus.auth.guard.GuardEvaluator.Mode;
 import org.miaixz.bus.auth.guard.GuardEvaluator.Rule;
@@ -102,6 +103,15 @@ public final class InboundEvaluator {
     }
 
     /**
+     * Checks whether any configured path rule requires service token verification.
+     *
+     * @return whether any inbound rule uses {@link Mode#REQUIRED}
+     */
+    public boolean hasRequiredRules() {
+        return policy.rules().stream().anyMatch(rule -> rule.mode() == Mode.REQUIRED);
+    }
+
+    /**
      * Determines the path-level inbound requirement without looking at any credential.
      *
      * @param path  context-relative ingress path
@@ -115,16 +125,16 @@ public final class InboundEvaluator {
     /**
      * Selects an inbound mode in fixed-boundary, asset and path priority order.
      *
-     * @param fixed fixed route requirement
-     * @param asset resolved asset policy
-     * @param rule  effective path rule
+     * @param fixed     fixed route requirement
+     * @param assetMode resolved asset mode
+     * @param rule      effective path rule
      * @return inbound verification requirement
      */
-    private static Mode inboundMode(Mode fixed, Asset asset, Rule rule) {
+    private static Mode inboundMode(Mode fixed, Mode assetMode, Rule rule) {
         if (fixed != null)
             return fixed;
-        if (asset != null && asset.inbound() != null)
-            return asset.inbound();
+        if (assetMode != null)
+            return assetMode;
         return rule == null ? Mode.OFF : rule.mode();
     }
 
@@ -138,14 +148,46 @@ public final class InboundEvaluator {
      * @return decision and verified identity, if present
      */
     public InboundDecision evaluate(String path, List<String> tokens, Mode fixed, Asset asset) {
+        return evaluate(path, tokens, fixed, asset, null, false, false);
+    }
+
+    /**
+     * Evaluates inbound service identity using the path rule and the matched asset policy.
+     *
+     * @param path                  context-relative request path or full RPC path
+     * @param tokens                collected service token header values
+     * @param fixed                 fixed channel mode, or {@code null} to use the applicable policy
+     * @param asset                 service identity policy of the matched asset
+     * @param visible               asset visibility ({@code 0} private, {@code 1} public, {@code null} unspecified)
+     * @param restrictedCaller      whether the asset must restrict callers explicitly
+     * @param separateAssetSubjects whether to check the asset subject allowlist separately after token verification
+     * @return inbound decision and verified service identity, if present
+     */
+    public InboundDecision evaluate(
+            String path,
+            List<String> tokens,
+            Mode fixed,
+            Asset asset,
+            Integer visible,
+            boolean restrictedCaller,
+            boolean separateAssetSubjects) {
+        if (separateAssetSubjects && tokens.size() > Normal._1) {
+            return new InboundDecision(Status.REJECTED, null);
+        }
+        if (visible != null && visible != Normal._0 && visible != Normal._1) {
+            return new InboundDecision(Status.UNAVAILABLE, null);
+        }
+        Mode assetMode = asset == null ? null : asset.inbound();
+        boolean requireCaller = restrictedCaller || GuardEvaluator.isPrivateAsset(visible)
+                || separateAssetSubjects && assetMode == Mode.REQUIRED;
         Rule rule = Rule.match(policy.rules(), null, null, path);
-        Mode mode = inboundMode(fixed, asset, rule);
+        Mode mode = inboundMode(requireCaller ? Mode.REQUIRED : fixed, separateAssetSubjects ? null : assetMode, rule);
         if (mode == Mode.OFF)
             return new InboundDecision(Status.ACCEPTED, null);
         if (!policy.enabled())
             return new InboundDecision(mode == Mode.REQUIRED ? Status.UNAVAILABLE : Status.ACCEPTED, null);
         Set<String> subjects = rule != null && !rule.codes().isEmpty() ? rule.codes() : policy.subjects();
-        if (asset != null && !asset.subjects().isEmpty()) {
+        if (!separateAssetSubjects && asset != null && !asset.subjects().isEmpty()) {
             Set<String> assigned = new HashSet<>(asset.subjects());
             if (!subjects.isEmpty())
                 assigned.retainAll(subjects);
@@ -170,6 +212,11 @@ public final class InboundEvaluator {
                     Verified caller = validate(compact, verified, subjects);
                     if (!CallerValidator.matches(caller, Set.of(), origins, !origins.isEmpty())) {
                         return new InboundDecision(Status.REJECTED, null);
+                    }
+                    if (restrictedCaller && (asset == null || !asset.requiresRestrictedCaller())
+                            || separateAssetSubjects && asset != null && !asset.subjects().isEmpty()
+                                    && !asset.subjects().contains(caller.subject())) {
+                        return new InboundDecision(Status.FORBIDDEN, null);
                     }
                     return new InboundDecision(Status.ACCEPTED, caller);
                 }
