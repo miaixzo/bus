@@ -31,6 +31,23 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.starter.auth.AuthConfiguration$ServiceGuardConfig",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "serviceGuardFilter",
+          "parameterTypes": [
+            "org.miaixz.bus.auth.guard.GuardEvaluator",
+            "org.springframework.core.env.Environment",
+            "org.springframework.beans.factory.ObjectProvider"
+          ]
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.starter.auth.AuthProperties",
       "methods": [
         {
@@ -194,6 +211,17 @@
           "name": "<init>",
           "parameterTypes": [
             "org.miaixz.bus.auth.guard.GuardEvaluator"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.auth.guard.GuardEvaluator",
+            "boolean",
+            "java.util.Map",
+            "java.util.Set",
+            "org.miaixz.bus.auth.guard.ForwardDecision$Verifier",
+            "long"
           ]
         }
       ]
