@@ -52,11 +52,6 @@ import org.miaixz.bus.extra.json.JsonKit;
 public final class SignValidator {
 
     /**
-     * Maximum size of a downstream body accepted by the signed forwarding protocol.
-     */
-    public static final int FORWARD_BODY_LIMIT = (int) Normal.MEBI;
-
-    /**
      * Prevents instantiation of this utility class.
      */
     private SignValidator() {
@@ -179,43 +174,6 @@ public final class SignValidator {
         String selected = credential.get();
         String secret = StringKit.isNotBlank(selected) ? selected : fallback;
         return StringKit.isNotBlank(secret) && verifyCanonical(secret, payload, signature);
-    }
-
-    /**
-     * Signs the exact authorized HTTP method, raw destination and downstream body.
-     *
-     * @param permit compact authorization issued for this request
-     * @param secret base64url one-request key received only over the private verification connection
-     * @param method authorized HTTP method
-     * @param path   exact downstream raw path
-     * @param query  exact downstream raw query, or null if absent
-     * @param body   exact JSON bytes, or null for a GET without a body
-     * @return base64url proof for the downstream request
-     * @throws IllegalArgumentException if the signing key, request method, or body is invalid
-     */
-    public static String forwardProof(
-            String permit,
-            String secret,
-            Http.Method method,
-            String path,
-            String query,
-            byte[] body) {
-        if (method == Http.Method.GET ? body != null
-                : method != Http.Method.POST || body == null || body.length == 0 || body.length > FORWARD_BODY_LIMIT) {
-            throw new IllegalArgumentException("Invalid signed request body");
-        }
-        var encoding = java.util.Base64.getUrlEncoder().withoutPadding();
-        byte[] key = java.util.Base64.getUrlDecoder().decode(secret);
-        try {
-            if (key.length != Normal._32)
-                throw new IllegalArgumentException("Invalid request signing key");
-            var coordinates = body == null ? Arrays.asList(method.value(), path, query, permit)
-                    : Arrays.asList(method.value(), path, query, permit, Builder.sha256Hex(body));
-            byte[] value = JsonKit.toJsonString(coordinates).getBytes(Charset.UTF_8);
-            return encoding.encodeToString(hmacSha256(key, value));
-        } finally {
-            Arrays.fill(key, (byte) Normal._0);
-        }
     }
 
     /**

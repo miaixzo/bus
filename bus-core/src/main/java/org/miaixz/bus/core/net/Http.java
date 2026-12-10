@@ -1707,7 +1707,7 @@ public class Http {
         public static final String SIGNATURE_HEADER = "X-Sign";
 
         /**
-         * Internal header carrying a one-request proof between the gateway and its authorization service.
+         * Retired authorization header reserved for removal during gateway forwarding.
          */
         public static final String FORWARD_PROOF_HEADER = "X-Forward-Proof";
 

@@ -21,10 +21,8 @@ package org.miaixz.bus.vortex.routing.rest;
 
 import java.net.URI;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicLong;
 
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferLimitException;
@@ -34,9 +32,6 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.MultipartBodyBuilder;
-import org.springframework.http.codec.multipart.FilePart;
-import org.springframework.http.codec.multipart.FormFieldPart;
 import org.springframework.http.codec.multipart.Part;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -46,25 +41,17 @@ import org.springframework.web.reactive.function.server.ServerRequest;
 import org.springframework.web.reactive.function.server.ServerResponse;
 import org.springframework.web.server.ResponseStatusException;
 
-import org.miaixz.bus.auth.guard.ForwardDecision;
-import org.miaixz.bus.auth.guard.ForwardDecision.Payload;
-import org.miaixz.bus.auth.guard.GuardEvaluator.Mode;
-import org.miaixz.bus.auth.guard.SignValidator;
 import org.miaixz.bus.core.basic.normal.Errors;
-import org.miaixz.bus.core.center.function.FunctionX;
-import org.miaixz.bus.core.lang.Algorithm;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.annotation.NonNull;
 import org.miaixz.bus.core.net.Http;
-import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.core.xyz.UrlKit;
 import org.miaixz.bus.cortex.Assets;
 import org.miaixz.bus.cortex.registry.MetadataCodec;
 import org.miaixz.bus.cortex.registry.ServiceRoutes;
-import org.miaixz.bus.crypto.Builder;
 import org.miaixz.bus.errors.ComponentFailure;
 import org.miaixz.bus.errors.transport.reactive.ReactiveErrorHandler;
 import org.miaixz.bus.extra.json.JsonKit;
@@ -145,34 +132,14 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
                 targetUri);
 
         HttpMethod downstreamMethod = HttpMethod.valueOf(context.getHttpMethod().value());
-        var legacyProof = context.getForwardProof();
-        var decision = context.takeForwardDecision();
         var cortex = MetadataCodec.nested(MetadataCodec.root(assets.getMetadata()), MetadataCodec.ROOT);
-        var decisionMetadata = MetadataCodec.nested(cortex, "forwardDecision");
-        Payload payload = Payload.HTTP_BODY_V1;
-        if (cortex.containsKey("forwardDecision")) {
-            var version = decisionMetadata.get("version");
-            if (decision == null || !(decisionMetadata.get("mode") instanceof String mode)
-                    || !Mode.REQUIRED.name().equalsIgnoreCase(mode) || !(version instanceof Number number)
-                    || !String.valueOf(Normal._1).equals(number.toString())
-                    || !(decisionMetadata.get("payload") instanceof String format)) {
-                return Mono.error(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE));
-            }
-            try {
-                payload = Payload.of(format);
-            } catch (IllegalArgumentException unsupported) {
-                return Mono.error(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE));
-            }
-        }
-        if (cortex.containsKey("forward") && legacyProof == null) {
-            return Mono.error(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE));
-        }
-        boolean signed = legacyProof != null || decision != null;
-        if (signed && (legacyProof != null && decision != null || !secureTarget(deployment, targetUri))) {
+        if (cortex.containsKey("forwardDecision") || cortex.containsKey("forward")) {
             return Mono.error(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE));
         }
         String serviceToken = context.outboundIdentity(targetUri);
-        WebClient.RequestBodySpec bodySpec = signed ? Egress.Http.requestOnce(downstreamMethod, targetUri)
+        boolean single = assets.getPolicy() != null && assets.getPolicy() > Normal._0
+                && !Egress.Http.isRetrySafe(downstreamMethod.name());
+        WebClient.RequestBodySpec bodySpec = single ? Egress.Http.requestOnce(downstreamMethod, targetUri)
                 : Egress.Http.request(downstreamMethod, targetUri);
         Logger.info(
                 true,
@@ -191,9 +158,9 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
                     headers.add(name, value);
                 }
             });
-            headers.remove(Http.Auth.FORWARD_PROOF_HEADER);
+            headers.headerNames().stream().filter(Args::isPrivateCredentialHeader).toList().forEach(headers::remove);
             headers.remove(Http.Auth.SERVICE_TOKEN_HEADER);
-            if (signed || serviceToken != null)
+            if (serviceToken != null)
                 headers.remove(Http.Header.HOST);
             if (serviceToken != null)
                 headers.set(Http.Auth.SERVICE_TOKEN_HEADER, serviceToken);
@@ -231,46 +198,7 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
                 method,
                 path);
 
-        if (payload == Payload.MULTIPART_PARTS_V1) {
-            if (context.getHttpMethod() != Http.Method.POST) {
-                return Mono.error(new ResponseStatusException(HttpStatus.METHOD_NOT_ALLOWED));
-            }
-            if (!(decisionMetadata.get("textPart") instanceof String textPart)
-                    || !(decisionMetadata.get("filePart") instanceof String filePart) || StringKit.isBlank(textPart)
-                    || StringKit.isBlank(filePart) || textPart.equals(filePart)) {
-                return Mono.error(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE));
-            }
-            return forwardMultipart(request, bodySpec, deployment, targetUri, decision, textPart, filePart).flatMap(
-                    authorized -> send(
-                            authorized,
-                            assets,
-                            targetUri,
-                            ip,
-                            method,
-                            path,
-                            context.getX_request_id(),
-                            true));
-        }
-
-        byte[] forwardedBody = null;
-        if (signed && context.getHttpMethod() == Http.Method.POST) {
-            MediaType mediaType = request.headers().contentType().orElse(null);
-            if (mediaType == null
-                    || !(MediaType.APPLICATION_FORM_URLENCODED.isCompatibleWith(mediaType)
-                            || org.miaixz.bus.core.net.MediaType.isJson(mediaType.toString()))
-                    || Boolean.TRUE.equals(request.exchange().getAttribute(Context.JSON_ARRAY_BODY_ATTRIBUTE))
-                    || Boolean.TRUE.equals(request.exchange().getAttribute(Context.RAW_BODY_PASSTHROUGH_ATTRIBUTE))) {
-                return Mono.error(new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE));
-            }
-            byte[] body = encodeJsonRequest(context, context.forwardJsonRequestBody());
-            if (body.length > SignValidator.FORWARD_BODY_LIMIT)
-                return Mono.error(new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE));
-            forwardedBody = body;
-            bodySpec.headers(headers -> headers.remove(Http.Header.CONTENT_ENCODING))
-                    .contentType(MediaType.APPLICATION_JSON).contentLength(body.length).bodyValue(body);
-        } else if (context.getHttpMethod() != Http.Method.GET) {
-            if (signed)
-                return Mono.error(new ResponseStatusException(HttpStatus.METHOD_NOT_ALLOWED));
+        if (context.getHttpMethod() != Http.Method.GET) {
             MediaType mediaType = request.headers().contentType().orElse(null);
             if (mediaType != null) {
                 if (Boolean.TRUE.equals(request.exchange().getAttribute(Context.RAW_BODY_PASSTHROUGH_ATTRIBUTE))) {
@@ -308,10 +236,6 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
                 handleFormRequestBody(bodySpec, context, ip, method, path);
             }
         } else {
-            if (signed && (request.headers().contentLength().orElse((long) Normal._0) > Normal._0
-                    || request.headers().asHttpHeaders().containsHeader(Http.Header.TRANSFER_ENCODING))) {
-                return Mono.error(new ResponseStatusException(HttpStatus.METHOD_NOT_ALLOWED));
-            }
             Logger.info(
                     true,
                     "Vortex",
@@ -329,148 +253,7 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
                 method,
                 path);
 
-        if (!signed)
-            return send(bodySpec, assets, targetUri, ip, method, path, context.getX_request_id(), false);
-
-        byte[] body = forwardedBody;
-        Mono<String> proof = decision == null
-                ? Mono.fromCallable(() -> legacyProof.apply(targetUri, body == null ? null : body.clone()))
-                : Mono.defer(
-                        () -> decision.apply(
-                                new Context.PreparedRequest(deployment, targetUri,
-                                        ForwardDecision.RequestRoute
-                                                .of(
-                                                        downstreamMethod.name(),
-                                                        targetUri.getRawPath(),
-                                                        deployment.getRawPath(),
-                                                        targetUri.getRawQuery(),
-                                                        body == null ? null : MediaType.APPLICATION_JSON_VALUE,
-                                                        Payload.HTTP_BODY_V1)
-                                                .withBody(body == null ? Normal.EMPTY_BYTE_ARRAY : body))));
-        return proof.filter(StringKit::isNotBlank)
-                .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE))).flatMap(
-                        value -> send(
-                                bodySpec.header(Http.Auth.FORWARD_PROOF_HEADER, value),
-                                assets,
-                                targetUri,
-                                ip,
-                                method,
-                                path,
-                                context.getX_request_id(),
-                                true));
-    }
-
-    /**
-     * Authorizes the two validated multipart parts and reuses the framework multipart reader's stored file content.
-     *
-     * @param request    incoming multipart request
-     * @param downstream prepared downstream request specification
-     * @param deployment registered instance deployment
-     * @param target     exact URI to which the multipart body will be sent
-     * @param signer     bound business authorization callback
-     * @param textName   configured textual field name
-     * @param fileName   configured file field name
-     * @return request specification carrying the authorized multipart body and proof
-     */
-    private Mono<WebClient.RequestBodySpec> forwardMultipart(
-            ServerRequest request,
-            WebClient.RequestBodySpec downstream,
-            URI deployment,
-            URI target,
-            FunctionX<Context.PreparedRequest, Mono<String>> signer,
-            String textName,
-            String fileName) {
-        if (request.headers().contentType().filter(MediaType.MULTIPART_FORM_DATA::isCompatibleWith).isEmpty()) {
-            return Mono.error(new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE));
-        }
-        return request.multipartData().flatMap(parts -> {
-            List<Part> textFields = parts.get(textName);
-            List<Part> files = parts.get(fileName);
-            if (parts.size() != Normal._2 || textFields == null || textFields.size() != Normal._1
-                    || !(textFields.getFirst() instanceof FormFieldPart field) || files == null
-                    || files.size() != Normal._1 || !(files.getFirst() instanceof FilePart file)) {
-                return Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST));
-            }
-            byte[] text = field.value().getBytes(Charset.UTF_8);
-            MediaType textType = new MediaType(MediaType.TEXT_PLAIN, Charset.UTF_8);
-            MediaType fileType = file.headers().getContentType() == null ? MediaType.APPLICATION_OCTET_STREAM
-                    : file.headers().getContentType();
-            var textPart = new ForwardDecision.Part(textName, false, null, textType.toString(), text.length,
-                    ForwardDecision.digest(text));
-            long limit = Holder.getMaxMultipartRequestSize();
-            if (text.length > limit) {
-                return Mono.error(new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE));
-            }
-            return fileDigest(file, fileType, limit - text.length).flatMap(filePart -> {
-                var coordinates = ForwardDecision.RequestRoute
-                        .of(
-                                Http.Method.POST.value(),
-                                target.getRawPath(),
-                                deployment.getRawPath(),
-                                target.getRawQuery(),
-                                MediaType.MULTIPART_FORM_DATA_VALUE,
-                                Payload.MULTIPART_PARTS_V1)
-                        .withDigest(ForwardDecision.multipartDigest(List.of(textPart, filePart)));
-                return signer.apply(new Context.PreparedRequest(deployment, target, coordinates))
-                        .filter(StringKit::isNotBlank)
-                        .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE)))
-                        .map(proof -> {
-                            var outgoing = new MultipartBodyBuilder();
-                            outgoing.part(textName, text, textType);
-                            outgoing.asyncPart(fileName, file.content(), DataBuffer.class).filename(file.filename())
-                                    .contentType(fileType);
-                            downstream.headers(headers -> headers.remove(Http.Header.CONTENT_ENCODING));
-                            downstream.header(Http.Auth.FORWARD_PROOF_HEADER, proof)
-                                    .contentType(MediaType.MULTIPART_FORM_DATA)
-                                    .body(BodyInserters.fromMultipartData(outgoing.build()));
-                            return downstream;
-                        });
-            });
-        });
-    }
-
-    /**
-     * Computes a bounded SHA-256 digest without collecting the uploaded file into memory.
-     *
-     * @param file  stored request part
-     * @param type  outgoing file content type
-     * @param limit maximum file content bytes for this request
-     * @return signed file coordinates
-     */
-    private Mono<ForwardDecision.Part> fileDigest(FilePart file, MediaType type, long limit) {
-        return Mono.defer(() -> {
-            var digest = Builder.createMessageDigest(Algorithm.SHA256.getValue(), null);
-            var seen = new AtomicLong();
-            return file.content().doOnNext(buffer -> {
-                try (var values = buffer.readableByteBuffers()) {
-                    if (seen.addAndGet(buffer.readableByteCount()) > limit)
-                        throw new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE);
-                    while (values.hasNext())
-                        digest.update(values.next());
-                } finally {
-                    Octets.release(buffer);
-                }
-            }).doOnDiscard(PooledDataBuffer.class, Octets::release).then(
-                    Mono.fromSupplier(
-                            () -> new ForwardDecision.Part(file.name(), true, file.filename(), type.toString(),
-                                    seen.get(), HexFormat.of().formatHex(digest.digest()))));
-        });
-    }
-
-    /**
-     * Checks the selected HTTPS deployment and its application path before requesting or sending a proof.
-     *
-     * @param deployment registered base of the selected service instance
-     * @param target     actual downstream request URI
-     * @return whether the target is inside the selected HTTPS deployment
-     */
-    private static boolean secureTarget(URI deployment, URI target) {
-        String basePath = deployment.getRawPath();
-        String path = target.getRawPath();
-        return Protocol.HTTPS.name.equalsIgnoreCase(target.getScheme()) && target.getHost() != null
-                && target.getUserInfo() == null && target.getFragment() == null && target.normalize().equals(target)
-                && ServiceRoutes.origin(deployment).equals(ServiceRoutes.origin(target))
-                && (path.equals(basePath) || path.startsWith(basePath + Symbol.SLASH));
+        return send(bodySpec, assets, targetUri, ip, method, path, context.getX_request_id(), single);
     }
 
     /**
@@ -483,7 +266,7 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
      * @param method    incoming HTTP method
      * @param path      incoming request path
      * @param requestId gateway request identifier
-     * @param single    whether this operation consumes a one-use proof
+     * @param single    whether the operation must be sent at most once
      * @return proxied response
      */
     private Mono<ServerResponse> send(
@@ -585,9 +368,9 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
     }
 
     /**
-     * Serializes the outgoing JSON once, using the same representation for signing and forwarding.
+     * Serializes the outgoing JSON while preserving the normalized request values.
      *
-     * @param context   request context with the legacy parameter fallback
+     * @param context   request context with the normalized parameter fallback
      * @param exactBody merged JSON request object, when parsed from a JSON body
      * @return downstream HTTP body bytes
      */
@@ -656,7 +439,11 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
         Map<String, Object> params = context.getParameters();
         if (!fileParts.isEmpty() || !params.isEmpty()) {
             MultiValueMap<String, Object> multipartData = new LinkedMultiValueMap<>();
-            fileParts.forEach(multipartData::add);
+            fileParts.forEach((name, part) -> {
+                if (!Args.isAuthorizationParameter(name)) {
+                    multipartData.add(name, part);
+                }
+            });
             params.forEach((k, v) -> multipartData.add(k, String.valueOf(v)));
             bodySpec.body(BodyInserters.fromMultipartData(multipartData));
             Logger.info(
@@ -704,7 +491,11 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
         }
         Map<String, String> query = context.getQuery();
         if (!array && !query.isEmpty()) {
-            query.forEach((key, value) -> addQueryPair(parts, key, value));
+            query.forEach((key, value) -> {
+                if (!Args.isAuthorizationParameter(key)) {
+                    addQueryPair(parts, key, value);
+                }
+            });
         }
 
         if (context.getHttpMethod() == Http.Method.GET || array) {
@@ -791,7 +582,7 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
      * @param method    incoming HTTP method
      * @param path      incoming request path
      * @param requestId server-generated identifier for cancellation diagnostics
-     * @param single    whether the request consumes a one-use proof
+     * @param single    whether the request must be sent at most once
      * @return proxied streaming response
      */
     private Mono<ServerResponse> executeStreaming(
@@ -853,7 +644,7 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
      * @param method    the incoming request method for logging
      * @param path      the incoming request path for logging
      * @param requestId server-generated identifier for cancellation diagnostics
-     * @param single    whether the request consumes a one-use proof
+     * @param single    whether the request must be sent at most once
      * @return a buffered {@link ServerResponse}
      */
     private Mono<ServerResponse> executeBuffering(

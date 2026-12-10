@@ -39,6 +39,7 @@ import org.springframework.web.server.ServerWebExchange;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.net.Http;
+import org.miaixz.bus.vortex.Args;
 import org.miaixz.bus.vortex.Context;
 import org.miaixz.bus.vortex.Egress;
 import org.miaixz.bus.vortex.guard.IdentityGuard;
@@ -86,7 +87,6 @@ public final class GrpcExecutor extends Coordinator<ServerRequest, ServerRespons
     private static final Set<String> UNTRUSTED_HEADERS = Set.of(
             Http.Header.FORWARDED.toLowerCase(Locale.ROOT),
             Http.Header.X_REAL_IP.toLowerCase(Locale.ROOT),
-            Http.Auth.FORWARD_PROOF_HEADER.toLowerCase(Locale.ROOT),
             "authorization-extras",
             Http.Header.X_REQUEST_ID.toLowerCase(Locale.ROOT),
             "x-tenant-id",
@@ -136,7 +136,7 @@ public final class GrpcExecutor extends Coordinator<ServerRequest, ServerRespons
      * Builds a lazy response. The Vortex pre- and post-handlers run before its writer confirms the selected target and
      * opens the upstream stream.
      *
-     * @param context shared request context containing the accepted client credential
+     * @param context shared request context containing the qualified gRPC call
      * @param request authorized native request
      * @return response descriptor for the WebFlux write
      */
@@ -149,7 +149,7 @@ public final class GrpcExecutor extends Coordinator<ServerRequest, ServerRespons
                         String token = identities
                                 .issueGrpcOutbound(call.key().path(), call.resolution().asset(), target, call.caller());
                         URI endpoint = URI.create(target.origin().toASCIIString() + call.key().path());
-                        return relay(request, exchange, context, call, token, endpoint);
+                        return relay(request, exchange, call, token, endpoint);
                     });
         });
     }
@@ -160,7 +160,6 @@ public final class GrpcExecutor extends Coordinator<ServerRequest, ServerRespons
      *
      * @param request      native request supplying metadata and DATA
      * @param exchange     exchange carrying the decorated response
-     * @param context      shared request context after authorization
      * @param call         native call state and remaining deadline
      * @param serviceToken next-hop credential or {@code null} when the target requires none
      * @param endpoint     confirmed HTTP/2 destination including the exact RPC path
@@ -169,7 +168,6 @@ public final class GrpcExecutor extends Coordinator<ServerRequest, ServerRespons
     private Mono<Void> relay(
             ServerRequest request,
             ServerWebExchange exchange,
-            Context context,
             GrpcCall call,
             String serviceToken,
             URI endpoint) {
@@ -184,11 +182,6 @@ public final class GrpcExecutor extends Coordinator<ServerRequest, ServerRespons
                     headers.add(name, values);
                 }
             });
-            Http.Auth.API_KEY_HEADER_KEYS.forEach(headers::remove);
-            headers.remove(HttpHeaderNames.AUTHORIZATION);
-            if (context.getBearer() != null && call.resolution().asset().getPolicy() != Normal._0) {
-                headers.set(HttpHeaderNames.AUTHORIZATION, Http.Auth.BEARER_PREFIX + context.getBearer());
-            }
             identities.grpcHeaders(headers, serviceToken);
             headers.set(HttpHeaderNames.TE, Http.Header.TE_TRAILERS);
             headers.set(Http.Header.GRPC_TIMEOUT, call.timeout());
@@ -292,7 +285,8 @@ public final class GrpcExecutor extends Coordinator<ServerRequest, ServerRespons
      */
     private static boolean untrusted(String value) {
         String name = value.toLowerCase(Locale.ROOT).replace(Symbol.C_UNDERLINE, Symbol.C_MINUS);
-        return UNTRUSTED_HEADERS.contains(name) || name.startsWith("x-forwarded-") || name.startsWith("x-auth-")
+        return Args.isPrivateCredentialHeader(value) || UNTRUSTED_HEADERS.contains(name)
+                || name.startsWith("x-forwarded-") || name.startsWith("x-auth-")
                 || name.startsWith(Http.Header.GRPC_STATUS) || Http.Header.GRPC_MESSAGE.equals(name);
     }
 

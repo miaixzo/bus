@@ -212,17 +212,6 @@
           "parameterTypes": [
             "org.miaixz.bus.auth.guard.GuardEvaluator"
           ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.auth.guard.GuardEvaluator",
-            "boolean",
-            "java.util.Map",
-            "java.util.Set",
-            "org.miaixz.bus.auth.guard.ForwardDecision$Verifier",
-            "long"
-          ]
         }
       ]
     },

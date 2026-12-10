@@ -32,13 +32,11 @@ import org.springframework.web.util.WebUtils;
 
 import org.miaixz.bus.core.basic.entity.Authorize;
 import org.miaixz.bus.core.bean.copier.CopyOptions;
-import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.center.map.CaseInsensitiveMap;
 import org.miaixz.bus.core.data.id.ID;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.xyz.BeanKit;
-import org.miaixz.bus.core.xyz.FunctionKit;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.spring.context.ContextBuilder;
 import org.miaixz.bus.spring.context.ContextScope;
@@ -88,11 +86,6 @@ public final class ContextBindingFilter implements Filter {
     private final long metadataLimit;
 
     /**
-     * Optional projection of a subject already verified at the Servlet boundary.
-     */
-    private final FunctionX<HttpServletRequest, Authorize> verifiedProjection;
-
-    /**
      * Creates a filter using a default stateless request accessor.
      *
      * @param providers ordered authenticated-context providers
@@ -126,26 +119,12 @@ public final class ContextBindingFilter implements Filter {
      * @throws NullPointerException     when {@code requestContext} is {@code null}
      */
     public ContextBindingFilter(List<ContextProvider> providers, RequestContext requestContext, long metadataLimit) {
-        this(providers, requestContext, metadataLimit, null);
-    }
-
-    /**
-     * Creates a filter with an optional exclusive source of verified subjects.
-     *
-     * @param providers          providers used when exclusive projection is disabled
-     * @param requestContext     accessor for request credentials and cached values
-     * @param metadataLimit      maximum cached JSON bytes, or zero to disable JSON caching
-     * @param verifiedProjection trusted subject projection, or {@code null} to use legacy identity resolution
-     */
-    public ContextBindingFilter(List<ContextProvider> providers, RequestContext requestContext, long metadataLimit,
-            FunctionX<HttpServletRequest, Authorize> verifiedProjection) {
         if (metadataLimit < 0 || metadataLimit > Integer.MAX_VALUE) {
             throw new IllegalArgumentException("Request metadata body limit is out of range");
         }
         this.resolver = new ContextResolver(providers);
         this.requestContext = Objects.requireNonNull(requestContext, "requestContext");
         this.metadataLimit = metadataLimit;
-        this.verifiedProjection = verifiedProjection;
     }
 
     /**
@@ -262,12 +241,6 @@ public final class ContextBindingFilter implements Filter {
         Map<String, String> headers = this.requestContext.getHeaders(request);
         Http.Auth.Credential tokenCredential = Http.Auth.bearerCredential(headers);
         String requestId = ID.objectId();
-        if (this.verifiedProjection != null) {
-            Authorize verified = FunctionKit.applyUnwrapped(this.verifiedProjection, request);
-            ContextState state = ContextState.of(requestId, verified, verified == null ? null : tokenCredential, null);
-            request.setAttribute(STATE_ATTRIBUTE, state);
-            return state;
-        }
         Http.Auth.Credential apiKeyCredential = Http.Auth.apiKeyCredential(headers);
         ContextState state = this.resolver.resolve(requestId, tokenCredential, apiKeyCredential);
         // Parameter access would consume a form whose original bytes are owned by the endpoint.

@@ -107,6 +107,7 @@ public class SlugExecutor implements Executor<ServerRequest, ServerResponse> {
                     headers.add(name, value);
                 }
             });
+            headers.headerNames().stream().filter(Args::isPrivateCredentialHeader).toList().forEach(headers::remove);
             headers.remove(HttpHeaders.HOST);
             headers.remove(HttpHeaders.TRANSFER_ENCODING);
             headers.remove(HttpHeaders.CONTENT_LENGTH);
@@ -215,7 +216,7 @@ public class SlugExecutor implements Executor<ServerRequest, ServerResponse> {
         Map<String, String> query = context.getQuery();
         if (!query.isEmpty()) {
             query.forEach((key, value) -> {
-                if (!Args.isForwardingControlParameter(key)) {
+                if (!Args.isForwardingControlParameter(key) && !Args.isAuthorizationParameter(key)) {
                     parts.add(UrlKit.toQuery(Map.of(key, StringKit.toStringOrEmpty(value)), Charset.UTF_8));
                 }
             });

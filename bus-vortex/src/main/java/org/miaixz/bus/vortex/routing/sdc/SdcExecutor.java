@@ -28,16 +28,13 @@ import org.springframework.core.io.buffer.DataBufferLimitException;
 import org.springframework.core.io.buffer.PooledDataBuffer;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.server.ServerRequest;
 import org.springframework.web.reactive.function.server.ServerResponse;
-import org.springframework.web.server.ResponseStatusException;
 
 import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Charset;
-import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.core.xyz.UrlKit;
 import org.miaixz.bus.cortex.registry.ServiceRoutes;
@@ -81,11 +78,6 @@ public class SdcExecutor extends Coordinator<ServerRequest, ServerResponse> {
         URI target = target(ServiceRoutes.endpoint(assets), request);
         HttpMethod method = request.method();
         boolean hasBody = Boolean.TRUE.equals(request.exchange().getAttribute(Context.RAW_BODY_PASSTHROUGH_ATTRIBUTE));
-        var proof = context.getForwardProof();
-        if (proof != null && (hasBody || !HttpMethod.GET.equals(method))) {
-            return Mono.error(new ResponseStatusException(HttpStatus.METHOD_NOT_ALLOWED));
-        }
-
         var outgoing = Egress.Http.request(method, target);
         outgoing.headers(headers -> {
             headers.addAll(request.headers().asHttpHeaders());
@@ -94,11 +86,8 @@ public class SdcExecutor extends Coordinator<ServerRequest, ServerResponse> {
                     headers.set(name, value);
                 }
             });
-            headers.remove(Http.Auth.FORWARD_PROOF_HEADER);
+            headers.headerNames().stream().filter(Args::isPrivateCredentialHeader).toList().forEach(headers::remove);
             headers.clearContentHeaders();
-            if (proof != null) {
-                headers.set(Http.Auth.FORWARD_PROOF_HEADER, proof.apply(target, null));
-            }
         });
         if (hasBody) {
             request.headers().contentType().ifPresent(outgoing::contentType);

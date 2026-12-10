@@ -19,12 +19,20 @@
 */
 package org.miaixz.bus.vortex;
 
+import java.util.Collection;
+import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.SuperBuilder;
 
+import org.miaixz.bus.core.basic.entity.Authorize;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.net.Http;
+import org.miaixz.bus.core.xyz.BeanKit;
 import org.miaixz.bus.vortex.strategy.RequestStrategy;
 import org.miaixz.bus.vortex.strategy.qualifier.McpQualifierStrategy;
 import org.miaixz.bus.vortex.strategy.qualifier.RestQualifierStrategy;
@@ -184,6 +192,25 @@ public class Args {
     public static final int ROUTE_SDC = 8;
 
     /**
+     * Names reserved for credential headers and discarded on gateway egress.
+     */
+    private static final Set<String> PRIVATE_CREDENTIAL_HEADERS = Stream
+            .of(
+                    Http.Auth.ACCESS_TOKEN_HEADER_KEYS,
+                    Http.Auth.API_KEY_HEADER_KEYS,
+                    Set.of(Http.Auth.FORWARD_PROOF_HEADER))
+            .flatMap(Collection::stream).map(Args::normalizeName).collect(Collectors.toUnmodifiableSet());
+
+    /**
+     * Top-level request fields owned by the framework's verified identity projection.
+     */
+    private static final Set<String> AUTHORIZATION_PARAMETERS = BeanKit.getBeanDesc(Authorize.class).getProps().stream()
+            .filter(
+                    property -> property.getField() != null
+                            && property.getField().getDeclaringClass() == Authorize.class)
+            .map(property -> normalizeName(property.getField().getName())).collect(Collectors.toUnmodifiableSet());
+
+    /**
      * Creates an empty gateway argument contract holder.
      */
     public Args() {
@@ -282,6 +309,36 @@ public class Args {
     public static boolean isForwardingControlParameter(String name) {
         return name != null && (METHOD.equalsIgnoreCase(name) || VERSION.equalsIgnoreCase(name)
                 || SIGN.equalsIgnoreCase(name) || FORMAT.equalsIgnoreCase(name));
+    }
+
+    /**
+     * Identifies a client credential header reserved for the gateway.
+     *
+     * @param name client header name
+     * @return whether the gateway omits this header from the upstream request
+     */
+    public static boolean isPrivateCredentialHeader(String name) {
+        return name != null && PRIVATE_CREDENTIAL_HEADERS.contains(normalizeName(name));
+    }
+
+    /**
+     * Identifies a parameter supplied by the verified identity projection.
+     *
+     * @param name request parameter name
+     * @return whether only the authorization provider can supply this field
+     */
+    public static boolean isAuthorizationParameter(String name) {
+        return name != null && AUTHORIZATION_PARAMETERS.contains(normalizeName(name));
+    }
+
+    /**
+     * Normalizes case and separators in transport field names.
+     *
+     * @param name field name
+     * @return comparable field name
+     */
+    private static String normalizeName(String name) {
+        return name.toLowerCase(Locale.ROOT).replace(Symbol.C_UNDERLINE, Symbol.C_MINUS);
     }
 
     /**
