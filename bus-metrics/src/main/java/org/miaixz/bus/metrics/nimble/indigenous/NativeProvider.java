@@ -26,7 +26,6 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.function.Consumer;
 import java.util.function.ToDoubleFunction;
 
 import org.miaixz.bus.core.center.function.ConsumerX;
@@ -145,7 +144,7 @@ public class NativeProvider implements Provider {
     /**
      * Listener that publishes cardinality decisions through provider diagnostics.
      */
-    private final Consumer<CardinalityViolation> cardinalityListener;
+    private final ConsumerX<CardinalityViolation> cardinalityListener;
 
     /**
      * Capabilities exposed to binders and exporters.

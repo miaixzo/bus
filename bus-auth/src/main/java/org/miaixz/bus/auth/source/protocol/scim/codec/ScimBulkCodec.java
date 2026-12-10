@@ -21,13 +21,13 @@ package org.miaixz.bus.auth.source.protocol.scim.codec;
 
 import java.net.URI;
 import java.util.*;
-import java.util.function.Function;
 
 import org.miaixz.bus.auth.FabricX.Body;
 import org.miaixz.bus.auth.FabricX.Headers;
 import org.miaixz.bus.auth.FabricX.Request;
 import org.miaixz.bus.auth.FabricX.Response;
 import org.miaixz.bus.auth.source.protocol.scim.*;
+import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Optional;
@@ -69,7 +69,7 @@ public class ScimBulkCodec {
     /**
      * Resolves a registered resource type from its standard collection endpoint.
      */
-    private final Function<String, ResourceType> resourceTypeResolver;
+    private final FunctionX<String, ResourceType> resourceTypeResolver;
 
     /**
      * Maximum accepted or emitted encoded body bytes.
@@ -89,7 +89,7 @@ public class ScimBulkCodec {
      * @param maximumDepth         positive maximum JSON container depth
      * @throws ValidateException if a limit is not positive
      */
-    public ScimBulkCodec(final Function<String, ResourceType> resourceTypeResolver, final long maximumBytes,
+    public ScimBulkCodec(final FunctionX<String, ResourceType> resourceTypeResolver, final long maximumBytes,
             final int maximumDepth) {
         this.resourceTypeResolver = Assert
                 .notNull(resourceTypeResolver, "SCIM Bulk resource-type resolver must not be null");

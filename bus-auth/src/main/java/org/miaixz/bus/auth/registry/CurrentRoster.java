@@ -20,10 +20,10 @@
 package org.miaixz.bus.auth.registry;
 
 import java.util.List;
-import java.util.function.Supplier;
 
 import org.miaixz.bus.auth.Blueprint;
 import org.miaixz.bus.auth.Roster;
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Assert;
 
 /**
@@ -38,9 +38,9 @@ import org.miaixz.bus.core.lang.Assert;
 public class CurrentRoster implements Roster {
 
     /**
-     * Supplier of the fixed Roster retained by the current runtime container.
+     * Supplies the fixed Roster retained by the current runtime container.
      */
-    private final Supplier<Roster> current;
+    private final SupplierX<Roster> current;
 
     /**
      * Creates a current Roster gateway over the runtime's published Roster snapshot supplier.
@@ -48,7 +48,7 @@ public class CurrentRoster implements Roster {
      * @param current supplier of the fixed Roster retained by the current runtime container
      * @throws IllegalArgumentException if the supplier is {@code null}
      */
-    public CurrentRoster(final Supplier<Roster> current) {
+    public CurrentRoster(final SupplierX<Roster> current) {
         this.current = Assert.notNull(current, "Current Roster supplier must not be null");
     }
 

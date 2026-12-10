@@ -29,9 +29,11 @@ import java.util.stream.Stream;
 import org.miaixz.bus.core.center.function.ConsumerX;
 import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.center.function.PredicateX;
+import org.miaixz.bus.core.center.function.RunnableX;
 import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.center.stream.EasyStream;
 import org.miaixz.bus.core.lang.annotation.Ignore;
+import org.miaixz.bus.core.xyz.FunctionKit;
 import org.miaixz.bus.core.xyz.ObjectKit;
 import org.miaixz.bus.core.xyz.StringKit;
 
@@ -491,11 +493,11 @@ public class Optional<T> implements Serializable {
      * @return The value, if present, otherwise {@code null}.
      * @throws NullPointerException if no value is present and the action is {@code null}.
      */
-    public T orElseRun(final Runnable action) {
+    public T orElseRun(final RunnableX action) {
         if (isPresent()) {
             return value;
         } else {
-            action.run();
+            FunctionKit.runUnwrapped(action);
             return null;
         }
     }

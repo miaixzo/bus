@@ -26,7 +26,14 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
+import org.miaixz.bus.core.center.function.BiConsumerX;
+import org.miaixz.bus.core.center.function.BiFunctionX;
+import org.miaixz.bus.core.center.function.BiPredicateX;
 import org.miaixz.bus.core.center.function.BinaryOperatorX;
+import org.miaixz.bus.core.center.function.ConsumerX;
+import org.miaixz.bus.core.center.function.FunctionX;
+import org.miaixz.bus.core.center.function.PredicateX;
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.center.map.multiple.RowKeyTable;
 import org.miaixz.bus.core.center.map.multiple.Table;
 import org.miaixz.bus.core.center.set.ConcurrentHashSet;
@@ -80,11 +87,11 @@ public class EntryStream<K, V> extends EnhancedWrappedStream<Map.Entry<K, V>, En
         }
         // Values empty
         if (hasKeys && !hasValues) {
-            return of(keys, Function.identity(), k -> null);
+            return of(keys, FunctionX.identity(), k -> null);
         }
         // Keys empty
         if (!hasKeys) {
-            return of(values, v -> null, Function.identity());
+            return of(values, v -> null, FunctionX.identity());
         }
         // Both not empty
         final List<Map.Entry<K, V>> entries = new ArrayList<>();
@@ -136,8 +143,8 @@ public class EntryStream<K, V> extends EnhancedWrappedStream<Map.Entry<K, V>, En
      */
     public static <T, K, V> EntryStream<K, V> of(
             final Iterable<T> source,
-            final Function<? super T, ? extends K> keyMapper,
-            final Function<? super T, ? extends V> valueMapper) {
+            final FunctionX<? super T, ? extends K> keyMapper,
+            final FunctionX<? super T, ? extends V> valueMapper) {
         Objects.requireNonNull(keyMapper);
         Objects.requireNonNull(valueMapper);
         if (ObjectKit.isNull(source)) {
@@ -199,7 +206,7 @@ public class EntryStream<K, V> extends EnhancedWrappedStream<Map.Entry<K, V>, En
     }
 
     /**
-     * Returns a {@link BinaryOperator} that throws an {@link IllegalStateException} if a duplicate key is encountered
+     * Returns a {@link BinaryOperatorX} that throws an {@link IllegalStateException} if a duplicate key is encountered
      * during a merge operation.
      *
      * @param <T> the type of the elements
@@ -252,10 +259,10 @@ public class EntryStream<K, V> extends EnhancedWrappedStream<Map.Entry<K, V>, En
     /**
      * Returns an {@code EntryStream} consisting of the key-value pairs that match the given predicate.
      *
-     * @param filter a {@link BiPredicate} to apply to each key-value pair to determine if it should be included
+     * @param filter a {@link BiPredicateX} to apply to each key-value pair to determine if it should be included
      * @return an {@code EntryStream} instance containing only the matching key-value pairs
      */
-    public EntryStream<K, V> filter(final BiPredicate<? super K, ? super V> filter) {
+    public EntryStream<K, V> filter(final BiPredicateX<? super K, ? super V> filter) {
         Objects.requireNonNull(filter);
         return super.filter(e -> filter.test(e.getKey(), e.getValue()));
     }
@@ -263,11 +270,10 @@ public class EntryStream<K, V> extends EnhancedWrappedStream<Map.Entry<K, V>, En
     /**
      * Returns an {@code EntryStream} consisting of the key-value pairs whose keys match the given predicate.
      *
-     * @param filter a {@link Predicate} to apply to each key to determine if its corresponding key-value pair should be
-     *               included
+     * @param filter a {@link PredicateX} that determines which keys to include
      * @return an {@code EntryStream} instance containing only the key-value pairs with matching keys
      */
-    public EntryStream<K, V> filterByKey(final Predicate<? super K> filter) {
+    public EntryStream<K, V> filterByKey(final PredicateX<? super K> filter) {
         Objects.requireNonNull(filter);
         return super.filter(e -> filter.test(e.getKey()));
     }
@@ -275,11 +281,11 @@ public class EntryStream<K, V> extends EnhancedWrappedStream<Map.Entry<K, V>, En
     /**
      * Returns an {@code EntryStream} consisting of the key-value pairs whose values match the given predicate.
      *
-     * @param filter a {@link Predicate} to apply to each value to determine if its corresponding key-value pair should
+     * @param filter a {@link PredicateX} to apply to each value to determine if its corresponding key-value pair should
      *               be included
      * @return an {@code EntryStream} instance containing only the key-value pairs with matching values
      */
-    public EntryStream<K, V> filterByValue(final Predicate<? super V> filter) {
+    public EntryStream<K, V> filterByValue(final PredicateX<? super V> filter) {
         Objects.requireNonNull(filter);
         return super.filter(e -> filter.test(e.getValue()));
     }
@@ -318,10 +324,10 @@ public class EntryStream<K, V> extends EnhancedWrappedStream<Map.Entry<K, V>, En
     /**
      * Performs the given action on each key of the key-value pairs in the stream. This is an intermediate operation.
      *
-     * @param consumer the {@link Consumer} to apply to each key
+     * @param consumer the {@link ConsumerX} to apply to each key
      * @return this {@code EntryStream} instance
      */
-    public EntryStream<K, V> peekKey(final Consumer<? super K> consumer) {
+    public EntryStream<K, V> peekKey(final ConsumerX<? super K> consumer) {
         Objects.requireNonNull(consumer);
         return super.peek(e -> consumer.accept(e.getKey()));
     }
@@ -329,10 +335,10 @@ public class EntryStream<K, V> extends EnhancedWrappedStream<Map.Entry<K, V>, En
     /**
      * Performs the given action on each value of the key-value pairs in the stream. This is an intermediate operation.
      *
-     * @param consumer the {@link Consumer} to apply to each value
+     * @param consumer the {@link ConsumerX} to apply to each value
      * @return this {@code EntryStream} instance
      */
-    public EntryStream<K, V> peekValue(final Consumer<? super V> consumer) {
+    public EntryStream<K, V> peekValue(final ConsumerX<? super V> consumer) {
         Objects.requireNonNull(consumer);
         return super.peek(e -> consumer.accept(e.getValue()));
     }
@@ -440,7 +446,7 @@ public class EntryStream<K, V> extends EnhancedWrappedStream<Map.Entry<K, V>, En
      * @param <N>    the type of the new keys
      * @return a new {@code EntryStream} with the mapped keys
      */
-    public <N> EntryStream<N, V> mapKeys(final Function<? super K, ? extends N> mapper) {
+    public <N> EntryStream<N, V> mapKeys(final FunctionX<? super K, ? extends N> mapper) {
         Objects.requireNonNull(mapper);
         return new EntryStream<>(stream.map(e -> ofEntry(mapper.apply(e.getKey()), e.getValue())));
     }
@@ -452,7 +458,7 @@ public class EntryStream<K, V> extends EnhancedWrappedStream<Map.Entry<K, V>, En
      * @param <N>    the type of the new values
      * @return a new {@code EntryStream} with the mapped values
      */
-    public <N> EntryStream<K, N> mapValues(final Function<? super V, ? extends N> mapper) {
+    public <N> EntryStream<K, N> mapValues(final FunctionX<? super V, ? extends N> mapper) {
         Objects.requireNonNull(mapper);
         return new EntryStream<>(stream.map(e -> ofEntry(e.getKey(), mapper.apply(e.getValue()))));
     }
@@ -474,14 +480,14 @@ public class EntryStream<K, V> extends EnhancedWrappedStream<Map.Entry<K, V>, En
     }
 
     /**
-     * Returns an {@link EasyStream} consisting of the results of applying the given {@link BiFunction} to the key and
+     * Returns an {@link EasyStream} consisting of the results of applying the given {@link BiFunctionX} to the key and
      * value of each element in this stream.
      *
-     * @param mapper a {@link BiFunction} to apply to each key-value pair to produce a new element
+     * @param mapper a {@link BiFunctionX} to apply to each key-value pair to produce a new element
      * @param <N>    the element type of the new stream
      * @return the new {@link EasyStream}
      */
-    public <N> EasyStream<N> map(final BiFunction<? super K, ? super V, ? extends N> mapper) {
+    public <N> EasyStream<N> map(final BiFunctionX<? super K, ? super V, ? extends N> mapper) {
         Objects.requireNonNull(mapper);
         return EasyStream.of(stream.map(e -> mapper.apply(e.getKey(), e.getValue())));
     }
@@ -528,7 +534,7 @@ public class EntryStream<K, V> extends EnhancedWrappedStream<Map.Entry<K, V>, En
      * @param <N>       the type of the new keys
      * @return the new {@code EntryStream}
      */
-    public <N> EntryStream<N, V> flatMapKey(final Function<? super K, Stream<? extends N>> keyMapper) {
+    public <N> EntryStream<N, V> flatMapKey(final FunctionX<? super K, Stream<? extends N>> keyMapper) {
         Objects.requireNonNull(keyMapper);
         return new EntryStream<>(
                 stream.flatMap(e -> keyMapper.apply(e.getKey()).map(newKey -> ofEntry(newKey, e.getValue()))));
@@ -551,7 +557,7 @@ public class EntryStream<K, V> extends EnhancedWrappedStream<Map.Entry<K, V>, En
      * @param <N>         the type of the new values
      * @return the new {@code EntryStream}
      */
-    public <N> EntryStream<K, N> flatMapValue(final Function<? super V, Stream<? extends N>> valueMapper) {
+    public <N> EntryStream<K, N> flatMapValue(final FunctionX<? super V, Stream<? extends N>> valueMapper) {
         Objects.requireNonNull(valueMapper);
         return new EntryStream<>(
                 stream.flatMap(e -> valueMapper.apply(e.getValue()).map(newVal -> ofEntry(e.getKey(), newVal))));
@@ -560,12 +566,12 @@ public class EntryStream<K, V> extends EnhancedWrappedStream<Map.Entry<K, V>, En
     /**
      * Collects the elements of this stream into a {@link Map} using the provided factory and merge operator.
      *
-     * @param mapFactory a {@link Supplier} that returns a new, empty {@link Map} of the appropriate type
-     * @param operator   a {@link BinaryOperator} used to resolve collisions between values associated with the same key
+     * @param mapFactory a {@link SupplierX} that returns a new, empty {@link Map} of the appropriate type
+     * @param operator   a {@link BinaryOperatorX} to merge values associated with the same key
      * @return a {@link Map} containing the collected elements
      * @see Collectors#toMap(Function, Function, BinaryOperator, Supplier)
      */
-    public Map<K, V> toMap(final Supplier<Map<K, V>> mapFactory, final BinaryOperator<V> operator) {
+    public Map<K, V> toMap(final SupplierX<Map<K, V>> mapFactory, final BinaryOperatorX<V> operator) {
         Objects.requireNonNull(mapFactory);
         Objects.requireNonNull(operator);
         return super.collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, operator, mapFactory));
@@ -575,11 +581,11 @@ public class EntryStream<K, V> extends EnhancedWrappedStream<Map.Entry<K, V>, En
      * Collects the elements of this stream into a {@link Map} using the provided factory. If duplicate keys are
      * encountered, the later value overwrites the earlier one.
      *
-     * @param mapFactory a {@link Supplier} that returns a new, empty {@link Map} of the appropriate type
+     * @param mapFactory a {@link SupplierX} that returns a new, empty {@link Map} of the appropriate type
      * @return a {@link Map} containing the collected elements
      * @see Collectors#toMap(Function, Function, BinaryOperator, Supplier)
      */
-    public Map<K, V> toMap(final Supplier<Map<K, V>> mapFactory) {
+    public Map<K, V> toMap(final SupplierX<Map<K, V>> mapFactory) {
         Objects.requireNonNull(mapFactory);
         return super.collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, (t1, t2) -> t2, mapFactory));
     }
@@ -598,18 +604,18 @@ public class EntryStream<K, V> extends EnhancedWrappedStream<Map.Entry<K, V>, En
     /**
      * Groups the key-value pairs into a two-dimensional {@link Map} and returns a {@link Table}.
      *
-     * @param rowKeyMapper  a {@link BiFunction} to map keys and values to the row key of the parent map
-     * @param colMapFactory a {@link Supplier} that returns a new, empty {@link Map} for the inner map
-     * @param operator      a {@link BinaryOperator} used to resolve collisions between values associated with the same
+     * @param rowKeyMapper  a {@link BiFunctionX} to map keys and values to the row key of the parent map
+     * @param colMapFactory a {@link SupplierX} that returns a new, empty {@link Map} for the inner map
+     * @param operator      a {@link BinaryOperatorX} used to resolve collisions between values associated with the same
      *                      key in the inner map
      * @param <N>           the type of the row keys in the parent map
      * @return a {@link Table} containing the grouped elements
      * @see Collectors#groupingBy(Function, Supplier, Collector)
      */
     public <N> Table<N, K, V> toTable(
-            final BiFunction<? super K, ? super V, ? extends N> rowKeyMapper,
-            final Supplier<Map<K, V>> colMapFactory,
-            final BinaryOperator<V> operator) {
+            final BiFunctionX<? super K, ? super V, ? extends N> rowKeyMapper,
+            final SupplierX<Map<K, V>> colMapFactory,
+            final BinaryOperatorX<V> operator) {
         Objects.requireNonNull(rowKeyMapper);
         Objects.requireNonNull(colMapFactory);
         Objects.requireNonNull(operator);
@@ -624,12 +630,12 @@ public class EntryStream<K, V> extends EnhancedWrappedStream<Map.Entry<K, V>, En
     /**
      * Groups the key-value pairs into a two-dimensional {@link HashMap} and returns a {@link Table}.
      *
-     * @param rowKeyMapper a {@link BiFunction} to map keys and values to the row key of the parent map
+     * @param rowKeyMapper a {@link BiFunctionX} to map keys and values to the row key of the parent map
      * @param <N>          the type of the row keys in the parent map
      * @return a {@link Table} containing the grouped elements
      * @throws IllegalArgumentException if duplicate keys are encountered in either the parent or inner maps
      */
-    public <N> Table<N, K, V> toTable(final BiFunction<? super K, ? super V, ? extends N> rowKeyMapper) {
+    public <N> Table<N, K, V> toTable(final BiFunctionX<? super K, ? super V, ? extends N> rowKeyMapper) {
         final BinaryOperatorX<V> merger = throwingMerger();
         return toTable(
                 rowKeyMapper,
@@ -640,58 +646,58 @@ public class EntryStream<K, V> extends EnhancedWrappedStream<Map.Entry<K, V>, En
     /**
      * Groups the key-value pairs by key into a two-dimensional {@link Map} and returns a {@link Table}.
      *
-     * @param rowKeyMapper  a {@link Function} to map keys to the row key of the parent map
-     * @param colMapFactory a {@link Supplier} that returns a new, empty {@link Map} for the inner map
-     * @param operator      a {@link BinaryOperator} used to resolve collisions between values associated with the same
+     * @param rowKeyMapper  a {@link FunctionX} to map keys to the row key of the parent map
+     * @param colMapFactory a {@link SupplierX} that returns a new, empty {@link Map} for the inner map
+     * @param operator      a {@link BinaryOperatorX} used to resolve collisions between values associated with the same
      *                      key in the inner map
      * @param <N>           the type of the row keys in the parent map
      * @return a {@link Table} containing the grouped elements
      */
     public <N> Table<N, K, V> toTableByKey(
-            final Function<? super K, ? extends N> rowKeyMapper,
-            final Supplier<Map<K, V>> colMapFactory,
-            final BinaryOperator<V> operator) {
+            final FunctionX<? super K, ? extends N> rowKeyMapper,
+            final SupplierX<Map<K, V>> colMapFactory,
+            final BinaryOperatorX<V> operator) {
         return toTable((k, v) -> rowKeyMapper.apply(k), colMapFactory, operator);
     }
 
     /**
      * Groups the key-value pairs by key into a two-dimensional {@link HashMap} and returns a {@link Table}.
      *
-     * @param rowKeyMapper a {@link Function} to map keys to the row key of the parent map
+     * @param rowKeyMapper a {@link FunctionX} to map keys to the row key of the parent map
      * @param <N>          the type of the row keys in the parent map
      * @return a {@link Table} containing the grouped elements
      * @throws IllegalArgumentException if duplicate keys are encountered in either the parent or inner maps
      */
-    public <N> Table<N, K, V> toTableByKey(final Function<? super K, ? extends N> rowKeyMapper) {
+    public <N> Table<N, K, V> toTableByKey(final FunctionX<? super K, ? extends N> rowKeyMapper) {
         return toTable((k, v) -> rowKeyMapper.apply(k));
     }
 
     /**
      * Groups the key-value pairs by value into a two-dimensional {@link Map} and returns a {@link Table}.
      *
-     * @param rowKeyMapper  a {@link Function} to map values to the row key of the parent map
-     * @param colMapFactory a {@link Supplier} that returns a new, empty {@link Map} for the inner map
-     * @param operator      a {@link BinaryOperator} used to resolve collisions between values associated with the same
+     * @param rowKeyMapper  a {@link FunctionX} to map values to the row key of the parent map
+     * @param colMapFactory a {@link SupplierX} that returns a new, empty {@link Map} for the inner map
+     * @param operator      a {@link BinaryOperatorX} used to resolve collisions between values associated with the same
      *                      key in the inner map
      * @param <N>           the type of the row keys in the parent map
      * @return a {@link Table} containing the grouped elements
      */
     public <N> Table<N, K, V> toTableByValue(
-            final Function<? super V, ? extends N> rowKeyMapper,
-            final Supplier<Map<K, V>> colMapFactory,
-            final BinaryOperator<V> operator) {
+            final FunctionX<? super V, ? extends N> rowKeyMapper,
+            final SupplierX<Map<K, V>> colMapFactory,
+            final BinaryOperatorX<V> operator) {
         return toTable((k, v) -> rowKeyMapper.apply(v), colMapFactory, operator);
     }
 
     /**
      * Groups the key-value pairs by value into a two-dimensional {@link HashMap} and returns a {@link Table}.
      *
-     * @param rowKeyMapper a {@link Function} to map values to the row key of the parent map
+     * @param rowKeyMapper a {@link FunctionX} to map values to the row key of the parent map
      * @param <N>          the type of the row keys in the parent map
      * @return a {@link Table} containing the grouped elements
      * @throws IllegalArgumentException if duplicate keys are encountered in either the parent or inner maps
      */
-    public <N> Table<N, K, V> toTableByValue(final Function<? super V, ? extends N> rowKeyMapper) {
+    public <N> Table<N, K, V> toTableByValue(final FunctionX<? super V, ? extends N> rowKeyMapper) {
         return toTable((k, v) -> rowKeyMapper.apply(v));
     }
 
@@ -712,21 +718,21 @@ public class EntryStream<K, V> extends EnhancedWrappedStream<Map.Entry<K, V>, En
      * @return a {@link Map} where keys are the original keys and values are collections of corresponding values
      */
     public <C extends Collection<V>> Map<K, C> groupByKey(final Collector<V, ?, C> collector) {
-        return groupByKey((Supplier<Map<K, C>>) HashMap::new, collector);
+        return groupByKey((SupplierX<Map<K, C>>) HashMap::new, collector);
     }
 
     /**
      * Groups the key-value pairs by key, collecting values using the provided {@link Collector} and {@link Map}
      * factory.
      *
-     * @param mapFactory a {@link Supplier} that returns a new, empty {@link Map} of the appropriate type
+     * @param mapFactory a {@link SupplierX} that returns a new, empty {@link Map} of the appropriate type
      * @param collector  a {@link Collector} to accumulate the values for each key
      * @param <C>        the type of the collection holding the values
      * @param <M>        the type of the resulting map
      * @return a {@link Map} where keys are the original keys and values are collections of corresponding values
      */
     public <C extends Collection<V>, M extends Map<K, C>> M groupByKey(
-            final Supplier<M> mapFactory,
+            final SupplierX<M> mapFactory,
             final Collector<V, ?, C> collector) {
         return super.collect(
                 Collectors.groupingBy(
@@ -740,9 +746,9 @@ public class EntryStream<K, V> extends EnhancedWrappedStream<Map.Entry<K, V>, En
     /**
      * Performs the given action for each key-value pair in the stream.
      *
-     * @param consumer the {@link BiConsumer} to apply to each key-value pair
+     * @param consumer the {@link BiConsumerX} to apply to each key-value pair
      */
-    public void forEach(final BiConsumer<K, V> consumer) {
+    public void forEach(final BiConsumerX<K, V> consumer) {
         Objects.requireNonNull(consumer);
         super.forEach(e -> consumer.accept(e.getKey(), e.getValue()));
     }
@@ -781,20 +787,20 @@ public class EntryStream<K, V> extends EnhancedWrappedStream<Map.Entry<K, V>, En
     /**
      * Returns whether any key-value pair in this stream matches the given predicate.
      *
-     * @param predicate a {@link BiPredicate} to apply to each key-value pair to determine if a match exists
+     * @param predicate a {@link BiPredicateX} to apply to each key-value pair to determine if a match exists
      * @return {@code true} if any key-value pair matches the predicate, {@code false} otherwise
      */
-    public boolean anyMatch(final BiPredicate<? super K, ? super V> predicate) {
+    public boolean anyMatch(final BiPredicateX<? super K, ? super V> predicate) {
         return super.anyMatch(e -> predicate.test(e.getKey(), e.getValue()));
     }
 
     /**
      * Returns whether all key-value pairs in this stream match the given predicate.
      *
-     * @param predicate a {@link BiPredicate} to apply to each key-value pair to determine if all match
+     * @param predicate a {@link BiPredicateX} to apply to each key-value pair to determine if all match
      * @return {@code true} if all key-value pairs match the predicate, {@code false} otherwise
      */
-    public boolean allMatch(final BiPredicate<? super K, ? super V> predicate) {
+    public boolean allMatch(final BiPredicateX<? super K, ? super V> predicate) {
         Objects.requireNonNull(predicate);
         return super.allMatch(e -> predicate.test(e.getKey(), e.getValue()));
     }
@@ -802,10 +808,10 @@ public class EntryStream<K, V> extends EnhancedWrappedStream<Map.Entry<K, V>, En
     /**
      * Returns whether no key-value pairs in this stream match the given predicate.
      *
-     * @param predicate a {@link BiPredicate} to apply to each key-value pair to determine if none match
+     * @param predicate a {@link BiPredicateX} to apply to each key-value pair to determine if none match
      * @return {@code true} if no key-value pair matches the predicate, {@code false} otherwise
      */
-    public boolean noneMatch(final BiPredicate<? super K, ? super V> predicate) {
+    public boolean noneMatch(final BiPredicateX<? super K, ? super V> predicate) {
         Objects.requireNonNull(predicate);
         return super.noneMatch(e -> predicate.test(e.getKey(), e.getValue()));
     }

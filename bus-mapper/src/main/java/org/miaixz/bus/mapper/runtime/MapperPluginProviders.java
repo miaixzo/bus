@@ -19,11 +19,10 @@
 */
 package org.miaixz.bus.mapper.runtime;
 
-import java.util.function.Supplier;
-
 import lombok.Getter;
 import lombok.Setter;
 
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.mapper.feature.affix.AffixValueProvider;
 import org.miaixz.bus.mapper.feature.audit.AuditProvider;
 import org.miaixz.bus.mapper.feature.populate.PopulateProvider;
@@ -77,7 +76,7 @@ public class MapperPluginProviders {
     /**
      * Read-only supplier for the effective JDBC data source key, owned by the data-access integration.
      */
-    private Supplier<String> datasourceKeyProvider;
+    private SupplierX<String> datasourceKeyProvider;
 
     /**
      * Initializes an empty runtime collaborator holder.

@@ -22,6 +22,7 @@ package org.miaixz.bus.core.xyz;
 import java.time.Duration;
 
 import org.miaixz.bus.core.center.function.BiPredicateX;
+import org.miaixz.bus.core.center.function.RunnableX;
 import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.thread.RetryableTask;
 
@@ -51,10 +52,10 @@ public class RetryKit {
      */
     @SafeVarargs
     public static void ofException(
-            final Runnable runnable,
+            final RunnableX runnable,
             final long maxAttempts,
             final Duration delay,
-            final Runnable recovery,
+            final RunnableX recovery,
             Class<? extends Throwable>... retryableTypes) {
         if (ArrayKit.isEmpty(retryableTypes)) {
             retryableTypes = ArrayKit.append(retryableTypes, RuntimeException.class);
@@ -62,7 +63,7 @@ public class RetryKit {
         final RetryableTask<?> task = RetryableTask.retryForExceptions(runnable, retryableTypes)
                 .maxAttempts(maxAttempts).delay(delay).execute();
         if (!task.success()) {
-            recovery.run();
+            FunctionKit.runUnwrapped(recovery);
         }
     }
 
@@ -102,7 +103,7 @@ public class RetryKit {
      * @param predicate   A custom predicate to determine if a retry is needed. Returns `true` to retry.
      */
     public static void ofPredicate(
-            final Runnable runnable,
+            final RunnableX runnable,
             final long maxAttempts,
             final Duration delay,
             final SupplierX<Void> recovery,

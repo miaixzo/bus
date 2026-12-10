@@ -23,7 +23,6 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.Function;
 
 import jakarta.servlet.*;
 import jakarta.servlet.http.HttpServletRequest;
@@ -33,11 +32,13 @@ import org.springframework.web.util.WebUtils;
 
 import org.miaixz.bus.core.basic.entity.Authorize;
 import org.miaixz.bus.core.bean.copier.CopyOptions;
+import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.center.map.CaseInsensitiveMap;
 import org.miaixz.bus.core.data.id.ID;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.xyz.BeanKit;
+import org.miaixz.bus.core.xyz.FunctionKit;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.spring.context.ContextBuilder;
 import org.miaixz.bus.spring.context.ContextScope;
@@ -89,7 +90,7 @@ public final class ContextBindingFilter implements Filter {
     /**
      * Optional projection of a subject already verified at the Servlet boundary.
      */
-    private final Function<HttpServletRequest, Authorize> verifiedProjection;
+    private final FunctionX<HttpServletRequest, Authorize> verifiedProjection;
 
     /**
      * Creates a filter using a default stateless request accessor.
@@ -137,7 +138,7 @@ public final class ContextBindingFilter implements Filter {
      * @param verifiedProjection trusted subject projection, or {@code null} to use legacy identity resolution
      */
     public ContextBindingFilter(List<ContextProvider> providers, RequestContext requestContext, long metadataLimit,
-            Function<HttpServletRequest, Authorize> verifiedProjection) {
+            FunctionX<HttpServletRequest, Authorize> verifiedProjection) {
         if (metadataLimit < 0 || metadataLimit > Integer.MAX_VALUE) {
             throw new IllegalArgumentException("Request metadata body limit is out of range");
         }
@@ -262,7 +263,7 @@ public final class ContextBindingFilter implements Filter {
         Http.Auth.Credential tokenCredential = Http.Auth.bearerCredential(headers);
         String requestId = ID.objectId();
         if (this.verifiedProjection != null) {
-            Authorize verified = this.verifiedProjection.apply(request);
+            Authorize verified = FunctionKit.applyUnwrapped(this.verifiedProjection, request);
             ContextState state = ContextState.of(requestId, verified, verified == null ? null : tokenCredential, null);
             request.setAttribute(STATE_ATTRIBUTE, state);
             return state;

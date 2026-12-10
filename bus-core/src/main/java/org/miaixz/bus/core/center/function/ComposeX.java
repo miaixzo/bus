@@ -20,7 +20,6 @@
 package org.miaixz.bus.core.center.function;
 
 import java.io.Serial;
-import java.io.Serializable;
 import java.util.function.Function;
 
 import org.miaixz.bus.core.lang.Assert;
@@ -34,7 +33,7 @@ import org.miaixz.bus.core.lang.Assert;
  * @param <C> The final result type.
  * @author Kimi Liu
  */
-public class ComposeX<A, B, C> implements Function<A, C>, Serializable {
+public class ComposeX<A, B, C> implements FunctionX<A, C> {
 
     @Serial
     private static final long serialVersionUID = 2535695000001L;
@@ -84,6 +83,14 @@ public class ComposeX<A, B, C> implements Function<A, C>, Serializable {
     @Override
     public C apply(final A a) {
         return g.apply(f.apply(a));
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public C applying(final A a) {
+        return apply(a);
     }
 
 }

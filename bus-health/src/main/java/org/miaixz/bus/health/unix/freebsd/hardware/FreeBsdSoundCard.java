@@ -20,11 +20,11 @@
 package org.miaixz.bus.health.unix.freebsd.hardware;
 
 import java.util.*;
-import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import org.miaixz.bus.core.center.function.UnaryOperatorX;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.annotation.Immutable;
@@ -98,7 +98,7 @@ final class FreeBsdSoundCard extends AbstractSoundCard {
      *               the rest
      * @return the sound cards, in {@code pcm} unit order
      */
-    static List<SoundCard> parseSoundCards(UnaryOperator<List<String>> sysctl) {
+    static List<SoundCard> parseSoundCards(UnaryOperatorX<List<String>> sysctl) {
         List<String> first = sysctl.apply(Arrays.asList(OSRELEASE, "dev.pcm"));
         Map<String, Map<String, String>> devices = parseDevices(first);
         Map<String, Map<String, String>> pcms = devices.entrySet().stream()

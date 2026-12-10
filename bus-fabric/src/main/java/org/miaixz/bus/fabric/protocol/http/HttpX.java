@@ -32,8 +32,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.BiConsumer;
 
+import org.miaixz.bus.core.center.function.BiConsumerX;
 import org.miaixz.bus.core.io.ByteString;
 import org.miaixz.bus.core.io.source.Source;
 import org.miaixz.bus.core.lang.Assert;
@@ -362,7 +362,7 @@ public class HttpX {
         /**
          * Progress listener.
          */
-        private BiConsumer<Long, Long> progress;
+        private BiConsumerX<Long, Long> progress;
 
         /**
          * Tag.
@@ -1475,7 +1475,7 @@ public class HttpX {
          * @param listener progress listener notified during body transfer
          * @return this builder
          */
-        public Builder progress(final BiConsumer<Long, Long> listener) {
+        public Builder progress(final BiConsumerX<Long, Long> listener) {
             this.progress = listener;
             return this;
         }

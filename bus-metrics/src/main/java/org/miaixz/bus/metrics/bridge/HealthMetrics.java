@@ -22,7 +22,6 @@ package org.miaixz.bus.metrics.bridge;
 import java.time.Duration;
 import java.util.*;
 import java.util.OptionalLong;
-import java.util.function.Supplier;
 
 import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.xyz.FunctionKit;
@@ -222,7 +221,7 @@ public class HealthMetrics implements MetricBinder {
      * @param <T>      snapshot type
      * @return primed cache
      */
-    private <T> SnapshotCache<T> cache(Duration ttl, Supplier<T> supplier) {
+    private <T> SnapshotCache<T> cache(Duration ttl, SupplierX<T> supplier) {
         SnapshotCache<T> cache = new SnapshotCache<>(ttl, supplier);
         if (cache.get().isEmpty()) {
             RuntimeException cause = cache.lastFailure()

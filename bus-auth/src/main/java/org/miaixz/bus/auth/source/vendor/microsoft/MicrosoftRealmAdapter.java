@@ -25,7 +25,6 @@ import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
-import java.util.function.Function;
 
 import org.miaixz.bus.auth.*;
 import org.miaixz.bus.auth.FabricX.Response;
@@ -2135,7 +2134,7 @@ public class MicrosoftRealmAdapter implements VendorAdapter {
                         return completed(failed(ErrorCode._500, "Microsoft upstream-token cache lookup failed"));
                     }
                     return cached == null ? exchange(context, timeout) : completed(Outcome.succeeded(cached));
-                }).thenCompose(Function.identity());
+                }).thenCompose(FunctionX.identity());
     }
 
     /**

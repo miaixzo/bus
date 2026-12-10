@@ -20,12 +20,14 @@
 package org.miaixz.bus.errors.transport;
 
 import java.util.Locale;
-import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 import org.miaixz.bus.core.basic.normal.Consts;
 import org.miaixz.bus.core.basic.normal.Errors;
+import org.miaixz.bus.core.center.function.ConsumerX;
+import org.miaixz.bus.core.center.function.RunnableX;
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.net.Protocol;
+import org.miaixz.bus.core.xyz.FunctionKit;
 import org.miaixz.bus.errors.*;
 
 /**
@@ -56,15 +58,19 @@ public final class ProtocolErrorBoundary {
     public static <T> T deliver(
             ErrorBoundary boundary,
             String protocol,
-            Supplier<T> delivery,
-            Consumer<RuntimeException> diagnostics) {
+            SupplierX<T> delivery,
+            ConsumerX<RuntimeException> diagnostics) {
         try {
             return delivery.get();
         } catch (RuntimeException failure) {
             var operation = boundary.open();
             var context = new ErrorContext(Consts.CONSUMER, protocol, ErrorContext.Phase.COMMITTED);
             var decision = operation.decide(context, FailureFacts.UNKNOWN, failure);
-            ErrorBoundary.runCallback(context, "protocol-diagnostics", null, () -> diagnostics.accept(failure));
+            ErrorBoundary.runCallback(
+                    context,
+                    "protocol-diagnostics",
+                    null,
+                    () -> FunctionKit.acceptUnwrapped(diagnostics, failure));
             operation.observe(context, decision, true, failure, null);
             throw failure;
         }
@@ -79,7 +85,7 @@ public final class ProtocolErrorBoundary {
      * @param <T>      acknowledgement result
      * @return acknowledgement supplied by the successful callback
      */
-    public static <T> T deliver(ErrorBoundary boundary, String protocol, Supplier<T> delivery) {
+    public static <T> T deliver(ErrorBoundary boundary, String protocol, SupplierX<T> delivery) {
         return deliver(boundary, protocol, delivery, ignored -> {
         });
     }
@@ -132,12 +138,12 @@ public final class ProtocolErrorBoundary {
             ErrorBoundary.Operation operation,
             ErrorContext context,
             ErrorDecision decision,
-            Runnable terminalAction) {
+            RunnableX terminalAction) {
         if (decision.action() != ErrorDecision.Action.TERMINATE || !operation.claimTermination()) {
             return false;
         }
         operation.complete(context, decision, null, null, () -> {
-            terminalAction.run();
+            FunctionKit.runUnwrapped(terminalAction);
             return null;
         });
         return true;

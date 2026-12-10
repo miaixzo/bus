@@ -24,9 +24,9 @@ import java.util.Collection;
 import java.util.Iterator;
 import java.util.Spliterator;
 import java.util.function.Consumer;
-import java.util.function.Function;
 import java.util.function.Predicate;
 
+import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.xyz.IteratorKit;
 
@@ -49,7 +49,7 @@ public class TransCollection<F, T> extends AbstractCollection<T> {
     /**
      * The function used to transform each element from the source type {@code F} to the target type {@code T}.
      */
-    private final Function<? super F, ? extends T> function;
+    private final FunctionX<? super F, ? extends T> function;
 
     /**
      * Constructs a new transformed collection that wraps the given source collection.
@@ -57,7 +57,7 @@ public class TransCollection<F, T> extends AbstractCollection<T> {
      * @param from     The source collection. Must not be {@code null}.
      * @param function The function to apply to each element for transformation. Must not be {@code null}.
      */
-    public TransCollection(final Collection<F> from, final Function<? super F, ? extends T> function) {
+    public TransCollection(final Collection<F> from, final FunctionX<? super F, ? extends T> function) {
         this.from = Assert.notNull(from);
         this.function = Assert.notNull(function);
     }
@@ -74,7 +74,7 @@ public class TransCollection<F, T> extends AbstractCollection<T> {
      */
     public static <F, T> Spliterator<T> trans(
             final Spliterator<F> from,
-            final Function<? super F, ? extends T> function) {
+            final FunctionX<? super F, ? extends T> function) {
         return new TransSpliterator<>(from, function);
     }
 

@@ -21,10 +21,11 @@ package org.miaixz.bus.vortex.guard;
 
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.Supplier;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
+
+import org.miaixz.bus.core.center.function.SupplierX;
 
 import reactor.core.publisher.Mono;
 
@@ -150,7 +151,7 @@ public class AdmissionGate {
      * @param action  deferred operation to run with the permit
      * @return operation completion or a capacity rejection if no permit is available
      */
-    public static Mono<Void> withPermit(Semaphore permits, Supplier<Mono<Void>> action) {
+    public static Mono<Void> withPermit(Semaphore permits, SupplierX<Mono<Void>> action) {
         return Mono.defer(() -> {
             if (!permits.tryAcquire()) {
                 return Mono.error(new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS));

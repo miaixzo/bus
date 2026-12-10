@@ -22,7 +22,6 @@ package org.miaixz.bus.errors.internal;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.function.Consumer;
 
 import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.center.function.ConsumerX;
@@ -71,7 +70,7 @@ public final class ClassifierRegistry {
             ErrorContext context,
             FailureFacts facts,
             Throwable failure,
-            Consumer<Throwable> diagnostics) {
+            ConsumerX<Throwable> diagnostics) {
         return classifyUnwrapped(context, facts, failure, secondary -> diagnostics.accept(secondary));
     }
 

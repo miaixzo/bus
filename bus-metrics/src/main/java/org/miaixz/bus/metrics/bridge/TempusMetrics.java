@@ -22,6 +22,8 @@ package org.miaixz.bus.metrics.bridge;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
+import org.miaixz.bus.core.center.function.RunnableX;
+import org.miaixz.bus.core.xyz.FunctionKit;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.metrics.Metrics;
 
@@ -75,14 +77,14 @@ public class TempusMetrics {
      * @param jobName the job name
      * @param action  the action to run and measure
      */
-    public static void timed(String jobName, Runnable action) {
+    public static void timed(String jobName, RunnableX action) {
         requireJobName(jobName);
         Objects.requireNonNull(action, "Action must not be null");
         long start = System.nanoTime();
         boolean success = false;
         Logger.debug(true, "Metrics", "Tempus timed metrics block started");
         try {
-            action.run();
+            FunctionKit.runUnwrapped(action);
             success = true;
         } finally {
             long elapsedNanos = System.nanoTime() - start;

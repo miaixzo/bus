@@ -94,14 +94,13 @@ public final class OutboundIssuer {
     /**
      * Signs the authenticated caller and selected route together for the destination service.
      *
-     * @param route           original gateway route, or null for a direct client
-     * @param audience        trusted destination service code
-     * @param path            context-relative destination path
-     * @param fixed           fixed channel requirement, or null
-     * @param asset           outbound mode declared by the asset, or null
-     * @param assetControlled legacy route selection argument retained for caller compatibility
-     * @param caller          service identity verified at this hop, or null for a direct client
-     * @param assetId         identifier selected by the forwarding hop, or null when omitted
+     * @param route    original gateway route, or null for a direct client
+     * @param audience trusted destination service code
+     * @param path     context-relative destination path
+     * @param fixed    fixed channel requirement, or null
+     * @param asset    outbound mode declared by the asset, or null
+     * @param caller   service identity verified at this hop, or null for a direct client
+     * @param assetId  identifier selected by the forwarding hop, or null when omitted
      * @return compact token or null when the route does not use service identity
      * @throws IllegalStateException when a required token cannot be issued
      */
@@ -111,7 +110,6 @@ public final class OutboundIssuer {
             String path,
             Mode fixed,
             Mode asset,
-            boolean assetControlled,
             Verified caller,
             String assetId) {
         List<Rule> tier = Rule.outboundTier(policy.rules(), route, path);

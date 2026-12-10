@@ -28,6 +28,10 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
+import org.miaixz.bus.core.center.function.BiConsumerX;
+import org.miaixz.bus.core.center.function.BiFunctionX;
+import org.miaixz.bus.core.center.function.BiPredicateX;
+import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.lang.Console;
 import org.miaixz.bus.core.lang.mutable.MutableInt;
 import org.miaixz.bus.core.lang.mutable.MutableObject;
@@ -49,7 +53,7 @@ public interface TransformableWrappedStream<T, S extends TransformableWrappedStr
      * indices are combined.
      *
      * @param other  the {@link Iterable} to zip with
-     * @param zipper a {@link BiFunction} that combines an element from this stream and an element from the other
+     * @param zipper a {@link BiFunctionX} that combines an element from this stream and an element from the other
      *               iterable
      * @param <U>    the type of elements in the other iterable
      * @param <R>    the type of elements in the resulting stream after zipping
@@ -57,7 +61,7 @@ public interface TransformableWrappedStream<T, S extends TransformableWrappedStr
      */
     default <U, R> EasyStream<R> zip(
             final Iterable<U> other,
-            final BiFunction<? super T, ? super U, ? extends R> zipper) {
+            final BiFunctionX<? super T, ? super U, ? extends R> zipper) {
         Objects.requireNonNull(zipper);
         final Map<Integer, T> idxIdentityMap = mapIdx((e, idx) -> MapKit.entry(idx, e))
                 .collect(CollectorKit.entryToMap());
@@ -114,7 +118,7 @@ public interface TransformableWrappedStream<T, S extends TransformableWrappedStr
      * @param <V>         the type of the values in the resulting {@link EntryStream}
      * @return an {@link EntryStream} instance
      */
-    default <K, V> EntryStream<K, V> toEntries(final Function<T, K> keyMapper, final Function<T, V> valueMapper) {
+    default <K, V> EntryStream<K, V> toEntries(final FunctionX<T, K> keyMapper, final FunctionX<T, V> valueMapper) {
         Objects.requireNonNull(keyMapper);
         Objects.requireNonNull(valueMapper);
         return new EntryStream<>(map(t -> EntryStream.ofEntry(keyMapper.apply(t), valueMapper.apply(t))));
@@ -128,8 +132,8 @@ public interface TransformableWrappedStream<T, S extends TransformableWrappedStr
      * @param <K>       the type of the keys in the resulting {@link EntryStream}
      * @return an {@link EntryStream} instance
      */
-    default <K> EntryStream<K, T> toEntries(final Function<T, K> keyMapper) {
-        return toEntries(keyMapper, Function.identity());
+    default <K> EntryStream<K, T> toEntries(final FunctionX<T, K> keyMapper) {
+        return toEntries(keyMapper, FunctionX.identity());
     }
 
     /**
@@ -249,7 +253,7 @@ public interface TransformableWrappedStream<T, S extends TransformableWrappedStr
      * @param keyExtractor a function to extract the key from each element for distinctness comparison
      * @return a stream consisting of the distinct elements of this stream
      */
-    default <F> EasyStream<T> distinct(final Function<? super T, F> keyExtractor) {
+    default <F> EasyStream<T> distinct(final FunctionX<? super T, F> keyExtractor) {
         Objects.requireNonNull(keyExtractor);
         if (isParallel()) {
             final ConcurrentHashMap<F, Boolean> exists = new ConcurrentHashMap<>();
@@ -296,7 +300,7 @@ public interface TransformableWrappedStream<T, S extends TransformableWrappedStr
      *               their indices as they are consumed from the stream
      * @return the new stream
      */
-    default S peekIdx(final BiConsumer<? super T, Integer> action) {
+    default S peekIdx(final BiConsumerX<? super T, Integer> action) {
         Objects.requireNonNull(action);
         final AtomicInteger index = new AtomicInteger(NOT_FOUND_ELEMENT_INDEX);
         return peek(e -> action.accept(e, index.incrementAndGet()));
@@ -386,7 +390,7 @@ public interface TransformableWrappedStream<T, S extends TransformableWrappedStr
      *                  and its index to determine if it should be included
      * @return the new stream
      */
-    default S filterIdx(final BiPredicate<? super T, Integer> predicate) {
+    default S filterIdx(final BiPredicateX<? super T, Integer> predicate) {
         Objects.requireNonNull(predicate);
         final MutableInt index = new MutableInt(NOT_FOUND_ELEMENT_INDEX);
         return filter(e -> predicate.test(e, index.incrementAndGet()));
@@ -403,7 +407,7 @@ public interface TransformableWrappedStream<T, S extends TransformableWrappedStr
      * @param value  the value to match against the mapped elements
      * @return a new stream containing only the elements whose mapped value matches the specified value
      */
-    default <R> S filter(final Function<? super T, ? extends R> mapper, final R value) {
+    default <R> S filter(final FunctionX<? super T, ? extends R> mapper, final R value) {
         Objects.requireNonNull(mapper);
         return filter(e -> Objects.equals(mapper.apply(e), value));
     }
@@ -445,7 +449,7 @@ public interface TransformableWrappedStream<T, S extends TransformableWrappedStr
      * @param <R>    the element type of the new stream
      * @return the new {@link EasyStream}
      */
-    default <R> EasyStream<R> flatMapIdx(final BiFunction<? super T, Integer, ? extends Stream<? extends R>> mapper) {
+    default <R> EasyStream<R> flatMapIdx(final BiFunctionX<? super T, Integer, ? extends Stream<? extends R>> mapper) {
         Objects.requireNonNull(mapper);
         final MutableInt index = new MutableInt(NOT_FOUND_ELEMENT_INDEX);
         return flatMap(e -> mapper.apply(e, index.incrementAndGet()));
@@ -468,7 +472,7 @@ public interface TransformableWrappedStream<T, S extends TransformableWrappedStr
      * @param <R>    the element type of the new stream
      * @return the new {@link EasyStream}
      */
-    default <R> EasyStream<R> flat(final Function<? super T, ? extends Iterable<? extends R>> mapper) {
+    default <R> EasyStream<R> flat(final FunctionX<? super T, ? extends Iterable<? extends R>> mapper) {
         Objects.requireNonNull(mapper);
         return flatMap(w -> EasyStream.of(mapper.apply(w)));
     }
@@ -483,10 +487,10 @@ public interface TransformableWrappedStream<T, S extends TransformableWrappedStr
      *               element which produces an {@link Iterable} of new values
      * @param <R>    the element type of the new stream
      * @return the new {@link EasyStream} with non-null flattened elements
-     * @see #flat(Function)
+     * @see #flat(FunctionX)
      * @see #nonNull()
      */
-    default <R> EasyStream<R> flatNonNull(final Function<? super T, ? extends Iterable<? extends R>> mapper) {
+    default <R> EasyStream<R> flatNonNull(final FunctionX<? super T, ? extends Iterable<? extends R>> mapper) {
         return nonNull().flat(mapper).nonNull();
     }
 
@@ -506,11 +510,11 @@ public interface TransformableWrappedStream<T, S extends TransformableWrappedStr
      * @param childrenSetter a function to set the children of a node (used to clear children after flattening)
      * @return an {@link EasyStream} containing all nodes from the flattened tree
      */
-    default S flatTree(final Function<T, List<T>> childrenGetter, final BiConsumer<T, List<T>> childrenSetter) {
+    default S flatTree(final FunctionX<T, List<T>> childrenGetter, final BiConsumerX<T, List<T>> childrenSetter) {
         Objects.requireNonNull(childrenGetter);
         Objects.requireNonNull(childrenSetter);
-        final MutableObject<Function<T, EasyStream<T>>> recursiveRef = new MutableObject<>();
-        final Function<T, EasyStream<T>> recursive = e -> EasyStream.of(childrenGetter.apply(e))
+        final MutableObject<FunctionX<T, EasyStream<T>>> recursiveRef = new MutableObject<>();
+        final FunctionX<T, EasyStream<T>> recursive = e -> EasyStream.of(childrenGetter.apply(e))
                 .flat(recursiveRef.get()).unshift(e);
         recursiveRef.set(recursive);
         return wrap(flatMap(recursive).peek(e -> childrenSetter.accept(e, null)));
@@ -555,7 +559,7 @@ public interface TransformableWrappedStream<T, S extends TransformableWrappedStr
      * @param <R>    the element type of the new stream
      * @return the new {@link EasyStream} with non-null mapped elements
      */
-    default <R> EasyStream<R> mapNonNull(final Function<? super T, ? extends R> mapper) {
+    default <R> EasyStream<R> mapNonNull(final FunctionX<? super T, ? extends R> mapper) {
         Objects.requireNonNull(mapper);
         return new EasyStream<>(nonNull().<R>map(mapper).nonNull());
     }
@@ -570,7 +574,7 @@ public interface TransformableWrappedStream<T, S extends TransformableWrappedStr
      * @param <R>    the element type of the new stream
      * @return the new {@link EasyStream}
      */
-    default <R> EasyStream<R> mapIdx(final BiFunction<? super T, Integer, ? extends R> mapper) {
+    default <R> EasyStream<R> mapIdx(final BiFunctionX<? super T, Integer, ? extends R> mapper) {
         Objects.requireNonNull(mapper);
         final MutableInt index = new MutableInt(NOT_FOUND_ELEMENT_INDEX);
         return map(e -> mapper.apply(e, index.incrementAndGet()));

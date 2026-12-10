@@ -24,7 +24,6 @@ import java.util.Arrays;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.Function;
 
 import org.springframework.http.*;
 import org.springframework.util.MultiValueMap;
@@ -38,6 +37,7 @@ import org.springframework.web.server.WebExceptionHandler;
 import org.miaixz.bus.core.basic.normal.Consts;
 import org.miaixz.bus.core.basic.normal.ErrorCode;
 import org.miaixz.bus.core.basic.normal.Errors;
+import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
@@ -309,7 +309,7 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
             Errors.Type type,
             Throwable failure,
             Errors.Entry error,
-            Function<Errors.Entry, Mono<ServerResponse>> renderer) {
+            FunctionX<Errors.Entry, Mono<ServerResponse>> renderer) {
         return Mono.just(new ProtocolResponse(status, type, failure, error, renderer));
     }
 
@@ -328,7 +328,7 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
             ServerWebExchange exchange,
             Errors.Type type,
             Errors.Entry error,
-            Function<Errors.Entry, T> renderer) {
+            FunctionX<Errors.Entry, T> renderer) {
         HttpErrorPolicy policy = exchange.getAttribute(POLICY);
         var context = new ErrorContext(Consts.VORTEX, Consts.SSE_FRAME, ErrorContext.Phase.OPEN,
                 policy == null ? 0 : policy.version());
@@ -564,7 +564,7 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
      * @param failure  diagnostic cause
      */
     private record ProtocolResponse(HttpStatusCode status, Errors.Type type, Throwable failure, Errors.Entry error,
-            Function<Errors.Entry, Mono<ServerResponse>> renderer) implements ServerResponse {
+            FunctionX<Errors.Entry, Mono<ServerResponse>> renderer) implements ServerResponse {
 
         /**
          * Returns the formatted response status.

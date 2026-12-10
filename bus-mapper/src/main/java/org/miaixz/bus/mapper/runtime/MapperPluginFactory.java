@@ -22,9 +22,9 @@ package org.miaixz.bus.mapper.runtime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
-import java.util.function.Supplier;
 
 import org.miaixz.bus.core.basic.entity.Audit;
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.StringKit;
@@ -133,7 +133,7 @@ public class MapperPluginFactory {
             configureAudit(options, providers, resolved, handlers);
         }
 
-        Supplier<String> datasourceKeyProvider = providers == null ? null : providers.getDatasourceKeyProvider();
+        SupplierX<String> datasourceKeyProvider = providers == null ? null : providers.getDatasourceKeyProvider();
         handlers.stream().filter(AbstractSqlHandler.class::isInstance).map(AbstractSqlHandler.class::cast)
                 .forEach(handler -> handler.setDatasourceKeyProvider(datasourceKeyProvider));
 
@@ -285,7 +285,7 @@ public class MapperPluginFactory {
                 || StringKit.isNotEmpty(config.getAffixPrefix()) && StringKit.isNotEmpty(config.getAffixSuffix())) {
             return config;
         }
-        Supplier<String> keyProvider = providers == null ? null : providers.getDatasourceKeyProvider();
+        SupplierX<String> keyProvider = providers == null ? null : providers.getDatasourceKeyProvider();
         String defaultKey = keyProvider == null ? DEFAULT_KEY : keyProvider.get();
         if (StringKit.isEmpty(defaultKey)) {
             defaultKey = DEFAULT_KEY;

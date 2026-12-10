@@ -68239,7 +68239,7 @@
           "parameterTypes": [
             "org.miaixz.bus.opencv.waveform.WaveformReader",
             "org.miaixz.bus.image.nimble.opencv.waveform.T261Parameters",
-            "java.util.function.Consumer"
+            "org.miaixz.bus.core.center.function.ConsumerX"
           ]
         },
         {

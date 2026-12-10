@@ -319,7 +319,7 @@ public class AuthConfiguration {
                     || origin.port() != destination.port()) {
                 throw new IllegalArgumentException("The Cortex request must target the configured gateway");
             }
-            String token = identity.outbound(null, audience, target.getRawPath(), Mode.REQUIRED, null, false);
+            String token = identity.outbound(null, audience, target.getRawPath(), Mode.REQUIRED, null);
             if (StringKit.isBlank(token)) {
                 throw new IllegalStateException("Required Cortex service identity is unavailable");
             }

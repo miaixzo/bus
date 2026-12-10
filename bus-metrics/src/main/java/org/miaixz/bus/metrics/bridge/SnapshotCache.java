@@ -26,7 +26,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.LongSupplier;
-import java.util.function.Supplier;
+
+import org.miaixz.bus.core.center.function.SupplierX;
 
 /**
  * Lock-free stale-while-refresh cache for immutable host snapshots.
@@ -49,7 +50,7 @@ public final class SnapshotCache<T> {
     /**
      * Supplies a fresh immutable snapshot.
      */
-    private final Supplier<T> source;
+    private final SupplierX<T> source;
 
     /**
      * Supplies monotonic nanosecond timestamps.
@@ -92,7 +93,7 @@ public final class SnapshotCache<T> {
      * @param ttl    refresh interval
      * @param source snapshot supplier
      */
-    public SnapshotCache(Duration ttl, Supplier<T> source) {
+    public SnapshotCache(Duration ttl, SupplierX<T> source) {
         this(ttl, source, System::nanoTime);
     }
 
@@ -104,7 +105,7 @@ public final class SnapshotCache<T> {
      * @param clock  monotonic nanosecond clock
      * @throws IllegalArgumentException if the TTL is outside the supported range from 100 milliseconds to 60 seconds
      */
-    public SnapshotCache(Duration ttl, Supplier<T> source, LongSupplier clock) {
+    public SnapshotCache(Duration ttl, SupplierX<T> source, LongSupplier clock) {
         Objects.requireNonNull(ttl, "Cache TTL must not be null");
         this.source = Objects.requireNonNull(source, "Snapshot source must not be null");
         this.clock = Objects.requireNonNull(clock, "Monotonic clock must not be null");

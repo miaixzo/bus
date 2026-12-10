@@ -30,6 +30,7 @@ import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
+import org.miaixz.bus.core.center.function.BiConsumerX;
 import org.miaixz.bus.core.center.iterator.ComputeIterator;
 import org.miaixz.bus.core.center.iterator.TransIterator;
 import org.miaixz.bus.core.center.map.AbstractEntry;
@@ -37,6 +38,7 @@ import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.mutable.MutableBoolean;
 import org.miaixz.bus.core.lang.mutable.MutableObject;
 import org.miaixz.bus.core.lang.ref.Ref;
+import org.miaixz.bus.core.xyz.FunctionKit;
 import org.miaixz.bus.core.xyz.ReferKit;
 
 /**
@@ -79,7 +81,7 @@ public abstract class ReferenceConcurrentMap<K, V>
     /**
      * An optional listener that is invoked when a key or value is purged from the map due to garbage collection.
      */
-    private transient volatile BiConsumer<Ref<? extends K>, Ref<? extends V>> purgeListener;
+    private transient volatile BiConsumerX<Ref<? extends K>, Ref<? extends V>> purgeListener;
 
     /**
      * Constructs a new {@code ReferenceConcurrentMap} that wraps the given {@link ConcurrentMap}.
@@ -106,9 +108,9 @@ public abstract class ReferenceConcurrentMap<K, V>
     /**
      * Sets a listener to be notified when entries are purged from the map due to garbage collection.
      *
-     * @param purgeListener The {@link BiConsumer} to be called with the purged key and value references.
+     * @param purgeListener The {@link BiConsumerX} to be called with the purged key and value references.
      */
-    public void setPurgeListener(final BiConsumer<Ref<? extends K>, Ref<? extends V>> purgeListener) {
+    public void setPurgeListener(final BiConsumerX<Ref<? extends K>, Ref<? extends V>> purgeListener) {
         this.purgeListener = purgeListener;
     }
 
@@ -995,9 +997,9 @@ public abstract class ReferenceConcurrentMap<K, V>
                 }
             }
         }
-        final BiConsumer<Ref<? extends K>, Ref<? extends V>> listener = this.purgeListener;
+        final BiConsumerX<Ref<? extends K>, Ref<? extends V>> listener = this.purgeListener;
         if (listener != null) {
-            removed.forEach(entry -> listener.accept(entry.getKey(), entry.getValue()));
+            removed.forEach(entry -> FunctionKit.acceptUnwrapped(listener, entry.getKey(), entry.getValue()));
         }
     }
 

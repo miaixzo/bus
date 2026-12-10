@@ -19,8 +19,7 @@
 */
 package org.miaixz.bus.fabric.protocol.stomp.body;
 
-import java.util.function.BiConsumer;
-
+import org.miaixz.bus.core.center.function.BiConsumerX;
 import org.miaixz.bus.core.instance.Instances;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Charset;
@@ -168,7 +167,7 @@ public class StompBody implements MessageBody, ProgressBody {
      * @param listener callback receiving transferred and total byte counts
      * @return progress-aware STOMP body
      */
-    public StompBody progress(final BiConsumer<Long, Long> listener) {
+    public StompBody progress(final BiConsumerX<Long, Long> listener) {
         return new StompBody(payload, media, ProgressBody.Tracker.of(payload, listener));
     }
 

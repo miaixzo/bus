@@ -23,7 +23,6 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.Function;
 
 import org.miaixz.bus.auth.Context;
 import org.miaixz.bus.auth.Outcome;
@@ -33,6 +32,7 @@ import org.miaixz.bus.auth.registry.SnapshotValidator;
 import org.miaixz.bus.auth.worker.loader.BlueprintLoader;
 import org.miaixz.bus.core.basic.normal.ErrorCode;
 import org.miaixz.bus.core.basic.normal.Errors;
+import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Optional;
 import org.miaixz.bus.logger.Logger;
@@ -208,7 +208,7 @@ final class RuntimeReloadService {
                                                 "loader",
                                                 ErrorCode._500,
                                                 "Blueprint loader stage failed")))
-                .thenCompose(Function.identity()).whenComplete((ignored, cause) -> lease.close());
+                .thenCompose(FunctionX.identity()).whenComplete((ignored, cause) -> lease.close());
     }
 
     /**

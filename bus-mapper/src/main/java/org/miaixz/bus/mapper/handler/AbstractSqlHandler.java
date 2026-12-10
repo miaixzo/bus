@@ -22,7 +22,6 @@ package org.miaixz.bus.mapper.handler;
 import java.lang.reflect.Proxy;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Supplier;
 
 import org.apache.ibatis.executor.statement.StatementHandler;
 import org.apache.ibatis.mapping.BoundSql;
@@ -33,6 +32,7 @@ import org.apache.ibatis.reflection.MetaObject;
 import org.apache.ibatis.reflection.SystemMetaObject;
 
 import org.miaixz.bus.core.basic.normal.Errors;
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.FieldKit;
@@ -85,7 +85,7 @@ public abstract class AbstractSqlHandler {
     /**
      * Read-only provider for the effective JDBC data source key.
      */
-    private Supplier<String> datasourceKeyProvider;
+    private SupplierX<String> datasourceKeyProvider;
 
     /**
      * Initializes common SQL interception state for a concrete handler.
@@ -230,7 +230,7 @@ public abstract class AbstractSqlHandler {
      *
      * @param provider effective data source key provider
      */
-    public void setDatasourceKeyProvider(Supplier<String> provider) {
+    public void setDatasourceKeyProvider(SupplierX<String> provider) {
         this.datasourceKeyProvider = provider;
     }
 

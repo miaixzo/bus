@@ -20,9 +20,9 @@
 package org.miaixz.bus.metrics.guard;
 
 import java.util.*;
-import java.util.function.Function;
-import java.util.function.UnaryOperator;
 
+import org.miaixz.bus.core.center.function.FunctionX;
+import org.miaixz.bus.core.center.function.UnaryOperatorX;
 import org.miaixz.bus.metrics.nimble.InstrumentKind;
 import org.miaixz.bus.metrics.nimble.MetricDescriptor;
 import org.miaixz.bus.metrics.nimble.NumberKind;
@@ -58,10 +58,10 @@ public record MetricFamilyKey(Logical logical, Export export) {
      */
     public static MetricFamilyKey of(
             MetricDescriptor descriptor,
-            UnaryOperator<String> nameNormalizer,
-            UnaryOperator<String> attributeNormalizer) {
+            UnaryOperatorX<String> nameNormalizer,
+            UnaryOperatorX<String> attributeNormalizer) {
         Objects.requireNonNull(nameNormalizer, "Metric name normalizer must not be null");
-        Function<MetricDescriptor, String> exportName = value -> nameNormalizer.apply(value.name());
+        FunctionX<MetricDescriptor, String> exportName = value -> nameNormalizer.apply(value.name());
         return of(descriptor, exportName, attributeNormalizer);
     }
 
@@ -75,8 +75,8 @@ public record MetricFamilyKey(Logical logical, Export export) {
      */
     public static MetricFamilyKey of(
             MetricDescriptor descriptor,
-            Function<MetricDescriptor, String> exportName,
-            UnaryOperator<String> attributeNormalizer) {
+            FunctionX<MetricDescriptor, String> exportName,
+            UnaryOperatorX<String> attributeNormalizer) {
         Objects.requireNonNull(descriptor, "Metric descriptor must not be null");
         Objects.requireNonNull(exportName, "Metric export-name function must not be null");
         Objects.requireNonNull(attributeNormalizer, "Attribute normalizer must not be null");
@@ -109,7 +109,7 @@ public record MetricFamilyKey(Logical logical, Export export) {
      * @return immutable key pair
      */
     public static MetricFamilyKey identity(MetricDescriptor descriptor) {
-        return of(descriptor, UnaryOperator.identity(), UnaryOperator.identity());
+        return of(descriptor, UnaryOperatorX.identity(), UnaryOperatorX.identity());
     }
 
     /**

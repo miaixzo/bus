@@ -25,8 +25,8 @@ import java.util.Collections;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Supplier;
 
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Keys;
 import org.miaixz.bus.core.lang.exception.InternalException;
 
@@ -74,7 +74,7 @@ public class BuilderCreator {
      * @param type model class
      * @return factory producing the model or {@code null} when ordinary construction applies
      */
-    public static <T> Supplier<T> find(Class<T> type) {
+    public static <T> SupplierX<T> find(Class<T> type) {
         if (Keys.IS_GRAALVM_NATIVE && !AOT_MODELS.contains(type.getName())) {
             return null;
         }

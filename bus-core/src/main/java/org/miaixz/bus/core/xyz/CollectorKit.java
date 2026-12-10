@@ -24,6 +24,11 @@ import java.util.function.*;
 import java.util.stream.Collector;
 import java.util.stream.Collectors;
 
+import org.miaixz.bus.core.center.function.BiConsumerX;
+import org.miaixz.bus.core.center.function.BinaryOperatorX;
+import org.miaixz.bus.core.center.function.FunctionX;
+import org.miaixz.bus.core.center.function.PredicateX;
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.center.stream.EasyStream;
 import org.miaixz.bus.core.center.stream.EntryStream;
 import org.miaixz.bus.core.center.stream.SimpleCollector;
@@ -77,7 +82,7 @@ public class CollectorKit {
      */
     public static <T> Collector<T, ?, String> joining(
             final CharSequence delimiter,
-            final Function<T, ? extends CharSequence> toStringFunc) {
+            final FunctionX<T, ? extends CharSequence> toStringFunc) {
         return joining(delimiter, Normal.EMPTY, Normal.EMPTY, toStringFunc);
     }
 
@@ -95,7 +100,7 @@ public class CollectorKit {
             final CharSequence delimiter,
             final CharSequence prefix,
             final CharSequence suffix,
-            final Function<T, ? extends CharSequence> toStringFunc) {
+            final FunctionX<T, ? extends CharSequence> toStringFunc) {
         return new SimpleCollector<>(() -> new StringJoiner(delimiter, prefix, suffix),
                 (joiner, ele) -> joiner.add(toStringFunc.apply(ele)), StringJoiner::merge, StringJoiner::toString,
                 Collections.emptySet());
@@ -115,26 +120,26 @@ public class CollectorKit {
      * @return A {@link Collector}.
      */
     public static <T, K, D, A, M extends Map<K, D>> Collector<T, ?, M> groupingBy(
-            final Function<? super T, ? extends K> classifier,
-            final Supplier<M> mapFactory,
+            final FunctionX<? super T, ? extends K> classifier,
+            final SupplierX<M> mapFactory,
             final Collector<? super T, A, D> downstream) {
-        final Supplier<A> downstreamSupplier = downstream.supplier();
+        final var downstreamSupplier = downstream.supplier();
         final BiConsumer<A, ? super T> downstreamAccumulator = downstream.accumulator();
-        final BiConsumer<Map<K, A>, T> accumulator = (m, t) -> {
+        final BiConsumerX<Map<K, A>, T> accumulator = (m, t) -> {
             final K key = Optional.ofNullable(t).map(classifier).orElse(null);
             final A container = m.computeIfAbsent(key, k -> downstreamSupplier.get());
             if (ArrayKit.isArray(container) || Objects.nonNull(t)) {
                 downstreamAccumulator.accept(container, t);
             }
         };
-        final BinaryOperator<Map<K, A>> merger = mapMerger(downstream.combiner());
-        final Supplier<Map<K, A>> mangledFactory = (Supplier<Map<K, A>>) mapFactory;
+        final BinaryOperatorX<Map<K, A>> merger = mapMerger(downstream.combiner()::apply);
+        final SupplierX<Map<K, A>> mangledFactory = (SupplierX<Map<K, A>>) mapFactory;
 
         if (downstream.characteristics().contains(Collector.Characteristics.IDENTITY_FINISH)) {
             return new SimpleCollector<>(mangledFactory, accumulator, merger, CH_ID);
         } else {
             final Function<A, A> downstreamFinisher = (Function<A, A>) downstream.finisher();
-            final Function<Map<K, A>, M> finisher = intermediate -> {
+            final FunctionX<Map<K, A>, M> finisher = intermediate -> {
                 intermediate.replaceAll((k, v) -> downstreamFinisher.apply(v));
                 final M castResult = (M) intermediate;
                 return castResult;
@@ -155,7 +160,7 @@ public class CollectorKit {
      * @return A {@link Collector}.
      */
     public static <T, K, A, D> Collector<T, ?, Map<K, D>> groupingBy(
-            final Function<? super T, ? extends K> classifier,
+            final FunctionX<? super T, ? extends K> classifier,
             final Collector<? super T, A, D> downstream) {
         return groupingBy(classifier, HashMap::new, downstream);
     }
@@ -169,7 +174,7 @@ public class CollectorKit {
      * @return A {@link Collector}.
      */
     public static <T, K> Collector<T, ?, Map<K, List<T>>> groupingBy(
-            final Function<? super T, ? extends K> classifier) {
+            final FunctionX<? super T, ? extends K> classifier) {
         return groupingBy(classifier, Collectors.toList());
     }
 
@@ -188,10 +193,10 @@ public class CollectorKit {
      * @return A {@link Collector}.
      */
     public static <T, K, R, C extends Collection<R>, M extends Map<K, C>> Collector<T, ?, M> groupingBy(
-            final Function<? super T, ? extends K> classifier,
-            final Function<? super T, ? extends R> valueMapper,
-            final Supplier<C> valueCollFactory,
-            final Supplier<M> mapFactory) {
+            final FunctionX<? super T, ? extends K> classifier,
+            final FunctionX<? super T, ? extends R> valueMapper,
+            final SupplierX<C> valueCollFactory,
+            final SupplierX<M> mapFactory) {
         return groupingBy(
                 classifier,
                 mapFactory,
@@ -211,9 +216,9 @@ public class CollectorKit {
      * @return A {@link Collector}.
      */
     public static <T, K, R, C extends Collection<R>> Collector<T, ?, Map<K, C>> groupingBy(
-            final Function<? super T, ? extends K> classifier,
-            final Function<? super T, ? extends R> valueMapper,
-            final Supplier<C> valueCollFactory) {
+            final FunctionX<? super T, ? extends K> classifier,
+            final FunctionX<? super T, ? extends R> valueMapper,
+            final SupplierX<C> valueCollFactory) {
         return groupingBy(classifier, valueMapper, valueCollFactory, HashMap::new);
     }
 
@@ -228,8 +233,8 @@ public class CollectorKit {
      * @return A {@link Collector}.
      */
     public static <T, K, R> Collector<T, ?, Map<K, List<R>>> groupingBy(
-            final Function<? super T, ? extends K> classifier,
-            final Function<? super T, ? extends R> valueMapper) {
+            final FunctionX<? super T, ? extends K> classifier,
+            final FunctionX<? super T, ? extends R> valueMapper) {
         return groupingBy(classifier, valueMapper, ArrayList::new, HashMap::new);
     }
 
@@ -244,8 +249,8 @@ public class CollectorKit {
      * @return A null-friendly {@link Collector}.
      */
     public static <T, K, U> Collector<T, ?, Map<K, U>> toMap(
-            final Function<? super T, ? extends K> keyMapper,
-            final Function<? super T, ? extends U> valueMapper) {
+            final FunctionX<? super T, ? extends K> keyMapper,
+            final FunctionX<? super T, ? extends U> valueMapper) {
         return toMap(keyMapper, valueMapper, (l, r) -> r);
     }
 
@@ -257,8 +262,8 @@ public class CollectorKit {
      * @param <K>       The output type of the key mapping function.
      * @return A null-friendly {@link Collector}.
      */
-    public static <T, K> Collector<T, ?, Map<K, T>> toMap(final Function<? super T, ? extends K> keyMapper) {
-        return toMap(keyMapper, Function.identity());
+    public static <T, K> Collector<T, ?, Map<K, T>> toMap(final FunctionX<? super T, ? extends K> keyMapper) {
+        return toMap(keyMapper, FunctionX.identity());
     }
 
     /**
@@ -273,9 +278,9 @@ public class CollectorKit {
      * @return A null-friendly {@link Collector}.
      */
     public static <T, K, U> Collector<T, ?, Map<K, U>> toMap(
-            final Function<? super T, ? extends K> keyMapper,
-            final Function<? super T, ? extends U> valueMapper,
-            final BinaryOperator<U> mergeFunction) {
+            final FunctionX<? super T, ? extends K> keyMapper,
+            final FunctionX<? super T, ? extends U> valueMapper,
+            final BinaryOperatorX<U> mergeFunction) {
         return toMap(keyMapper, valueMapper, mergeFunction, HashMap::new);
     }
 
@@ -293,26 +298,26 @@ public class CollectorKit {
      * @return A null-friendly {@link Collector}.
      */
     public static <T, K, U, M extends Map<K, U>> Collector<T, ?, M> toMap(
-            final Function<? super T, ? extends K> keyMapper,
-            final Function<? super T, ? extends U> valueMapper,
-            final BinaryOperator<U> mergeFunction,
-            final Supplier<M> mapSupplier) {
-        final BiConsumer<M, T> accumulator = (map, element) -> map.put(
+            final FunctionX<? super T, ? extends K> keyMapper,
+            final FunctionX<? super T, ? extends U> valueMapper,
+            final BinaryOperatorX<U> mergeFunction,
+            final SupplierX<M> mapSupplier) {
+        final BiConsumerX<M, T> accumulator = (map, element) -> map.put(
                 Optional.ofNullable(element).map(keyMapper).orElse(null),
                 Optional.ofNullable(element).map(valueMapper).orElse(null));
         return new SimpleCollector<>(mapSupplier, accumulator, mapMerger(mergeFunction), CH_ID);
     }
 
     /**
-     * Returns a `BinaryOperator` for merging two maps, using a provided function to resolve value collisions.
+     * Returns a `BinaryOperatorX` for merging two maps, using a provided function to resolve value collisions.
      *
      * @param mergeFunction The function to resolve collisions.
      * @param <K>           The type of the keys.
      * @param <V>           The type of the values.
      * @param <M>           The type of the maps.
-     * @return A `BinaryOperator` for merging maps.
+     * @return A `BinaryOperatorX` for merging maps.
      */
-    public static <K, V, M extends Map<K, V>> BinaryOperator<M> mapMerger(final BinaryOperator<V> mergeFunction) {
+    public static <K, V, M extends Map<K, V>> BinaryOperatorX<M> mapMerger(final BinaryOperatorX<V> mergeFunction) {
         return (m1, m2) -> {
             for (final Map.Entry<K, V> e : m2.entrySet()) {
                 m1.merge(e.getKey(), e.getValue(), mergeFunction);
@@ -342,7 +347,7 @@ public class CollectorKit {
      * @return The aggregated map.
      */
     public static <K, V, R extends Map<K, List<V>>> Collector<Map<K, V>, ?, R> reduceListMap(
-            final Supplier<R> mapSupplier) {
+            final SupplierX<R> mapSupplier) {
         return Collectors.reducing(mapSupplier.get(), value -> {
             final R result = mapSupplier.get();
             value.forEach((k, v) -> result.computeIfAbsent(k, i -> new ArrayList<>()).add(v));
@@ -364,8 +369,8 @@ public class CollectorKit {
      * @return A collector.
      */
     public static <T, K> Collector<T, List<T>, EntryStream<K, T>> toEntryStream(
-            final Function<? super T, ? extends K> keyMapper) {
-        return toEntryStream(keyMapper, Function.identity());
+            final FunctionX<? super T, ? extends K> keyMapper) {
+        return toEntryStream(keyMapper, FunctionX.identity());
     }
 
     /**
@@ -379,8 +384,8 @@ public class CollectorKit {
      * @return A collector.
      */
     public static <T, K, V> Collector<T, List<T>, EntryStream<K, V>> toEntryStream(
-            final Function<? super T, ? extends K> keyMapper,
-            final Function<? super T, ? extends V> valueMapper) {
+            final FunctionX<? super T, ? extends K> keyMapper,
+            final FunctionX<? super T, ? extends V> valueMapper) {
         Objects.requireNonNull(keyMapper);
         Objects.requireNonNull(valueMapper);
         return transform(ArrayList::new, list -> EntryStream.of(list, keyMapper, valueMapper));
@@ -414,8 +419,8 @@ public class CollectorKit {
      * @return A collector.
      */
     public static <T, R, C extends Collection<T>> Collector<T, C, R> transform(
-            final Supplier<C> collFactory,
-            final Function<C, R> mapper) {
+            final SupplierX<C> collFactory,
+            final FunctionX<C, R> mapper) {
         Objects.requireNonNull(collFactory);
         Objects.requireNonNull(mapper);
         return new SimpleCollector<>(collFactory, C::add, (l1, l2) -> {
@@ -440,7 +445,7 @@ public class CollectorKit {
      * @param <T>    The type of the input elements.
      * @return A collector.
      */
-    public static <T, R> Collector<T, List<T>, R> transform(final Function<List<T>, R> mapper) {
+    public static <T, R> Collector<T, List<T>, R> transform(final FunctionX<List<T>, R> mapper) {
         return transform(ArrayList::new, mapper);
     }
 
@@ -466,12 +471,12 @@ public class CollectorKit {
      * @return A collector which filters elements.
      */
     public static <T, A, R> Collector<T, ?, R> filtering(
-            final Predicate<? super T> predicate,
+            final PredicateX<? super T> predicate,
             final Collector<? super T, A, R> downstream) {
         final BiConsumer<A, ? super T> downstreamAccumulator = downstream.accumulator();
-        return new SimpleCollector<>(downstream.supplier(),
+        return new SimpleCollector<>(downstream.supplier()::get,
                 (r, t) -> Optional.of(t).filter(predicate).ifPresent(e -> downstreamAccumulator.accept(r, e)),
-                downstream.combiner(), downstream.finisher(), downstream.characteristics());
+                downstream.combiner()::apply, downstream.finisher()::apply, downstream.characteristics());
     }
 
     /**
@@ -486,8 +491,8 @@ public class CollectorKit {
      * @return A {@code Pair} containing the two lists.
      */
     public static <T, L, R> Collector<T, ?, Pair<List<L>, List<R>>> toPairList(
-            final Function<? super T, ? extends L> lMapper,
-            final Function<? super T, ? extends R> rMapper) {
+            final FunctionX<? super T, ? extends L> lMapper,
+            final FunctionX<? super T, ? extends R> rMapper) {
         return toPair(lMapper, rMapper, Collectors.toList(), Collectors.toList());
     }
 
@@ -509,8 +514,8 @@ public class CollectorKit {
      * @return A {@code Pair} containing the two collected results.
      */
     public static <T, LU, LA, LR, RU, RA, RR> Collector<T, ?, Pair<LR, RR>> toPair(
-            final Function<? super T, ? extends LU> lMapper,
-            final Function<? super T, ? extends RU> rMapper,
+            final FunctionX<? super T, ? extends LU> lMapper,
+            final FunctionX<? super T, ? extends RU> rMapper,
             final Collector<? super LU, LA, LR> lDownstream,
             final Collector<? super RU, RA, RR> rDownstream) {
         return new SimpleCollector<>(() -> Pair.of(lDownstream.supplier().get(), rDownstream.supplier().get()),
@@ -557,9 +562,9 @@ public class CollectorKit {
      * @return A {@code Triplet} containing the three lists.
      */
     public static <T, L, M, R> Collector<T, ?, Triplet<List<L>, List<M>, List<R>>> toTripletList(
-            final Function<? super T, ? extends L> lMapper,
-            final Function<? super T, ? extends M> mMapper,
-            final Function<? super T, ? extends R> rMapper) {
+            final FunctionX<? super T, ? extends L> lMapper,
+            final FunctionX<? super T, ? extends M> mMapper,
+            final FunctionX<? super T, ? extends R> rMapper) {
         return toTriplet(lMapper, mMapper, rMapper, Collectors.toList(), Collectors.toList(), Collectors.toList());
     }
 
@@ -586,9 +591,9 @@ public class CollectorKit {
      * @return A {@code Triplet} containing the three collected results.
      */
     public static <T, LU, LA, LR, MU, MA, MR, RU, RA, RR> Collector<T, ?, Triplet<LR, MR, RR>> toTriplet(
-            final Function<? super T, ? extends LU> lMapper,
-            final Function<? super T, ? extends MU> mMapper,
-            final Function<? super T, ? extends RU> rMapper,
+            final FunctionX<? super T, ? extends LU> lMapper,
+            final FunctionX<? super T, ? extends MU> mMapper,
+            final FunctionX<? super T, ? extends RU> rMapper,
             final Collector<? super LU, LA, LR> lDownstream,
             final Collector<? super MU, MA, MR> mDownstream,
             final Collector<? super RU, RA, RR> rDownstream) {

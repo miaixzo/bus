@@ -22,7 +22,9 @@ package org.miaixz.bus.mapper.feature.audit;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+import org.miaixz.bus.core.center.function.RunnableX;
 import org.miaixz.bus.core.center.function.SupplierX;
+import org.miaixz.bus.core.xyz.FunctionKit;
 
 /**
  * Audit Context, uses ThreadLocal to store audit information for the current thread
@@ -172,11 +174,11 @@ public class AuditContext {
      *
      * @param runnable Operation to execute
      */
-    public static void runIgnore(Runnable runnable) {
+    public static void runIgnore(RunnableX runnable) {
         boolean originalIgnore = isIgnore();
         try {
             setIgnore(true);
-            runnable.run();
+            FunctionKit.runUnwrapped(runnable);
         } finally {
             setIgnore(originalIgnore);
         }

@@ -52,7 +52,7 @@ public interface FunctionX<T, R> extends Function<T, R>, Serializable {
      * @param <R> The type of the return value.
      * @return An identity function with type casting.
      */
-    static <T, R> Function<T, R> castingIdentity() {
+    static <T, R> FunctionX<T, R> castingIdentity() {
         return t -> (R) t;
     }
 

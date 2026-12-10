@@ -25,8 +25,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
 
+import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.center.regex.Pattern;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
@@ -75,7 +75,7 @@ public final class AixLogicalVolumeGroup extends AbstractLogicalVolumeGroup {
      * @param run runs a command and returns the lines it prints
      * @return the volume groups that are varied on
      */
-    static List<LogicalVolumeGroup> queryLogicalVolumeGroups(Function<String, List<String>> run) {
+    static List<LogicalVolumeGroup> queryLogicalVolumeGroups(FunctionX<String, List<String>> run) {
         List<String> vgs = new ArrayList<>();
         for (String line : run.apply("lsvg -o")) {
             String vg = line.trim();

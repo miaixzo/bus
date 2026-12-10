@@ -20,8 +20,8 @@
 package org.miaixz.bus.fabric.protocol.socket.body;
 
 import java.nio.charset.Charset;
-import java.util.function.BiConsumer;
 
+import org.miaixz.bus.core.center.function.BiConsumerX;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.exception.ValidateException;
@@ -156,7 +156,7 @@ public class SocketBody implements MessageBody, ProgressBody {
      * @param listener callback receiving transferred and total byte counts
      * @return progress-aware socket body
      */
-    public SocketBody progress(final BiConsumer<Long, Long> listener) {
+    public SocketBody progress(final BiConsumerX<Long, Long> listener) {
         return new SocketBody(payload, media, ProgressBody.Tracker.of(payload, listener));
     }
 

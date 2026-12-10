@@ -26,8 +26,8 @@ import java.net.URISyntaxException;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
-import java.util.function.BiConsumer;
 
+import org.miaixz.bus.core.center.function.BiConsumerX;
 import org.miaixz.bus.core.center.function.ConsumerX;
 import org.miaixz.bus.core.instance.Instances;
 import org.miaixz.bus.core.lang.Assert;
@@ -322,7 +322,7 @@ public class SseX {
         /**
          * HTTP response metadata handler.
          */
-        private BiConsumer<Integer, Headers> responseHandler;
+        private BiConsumerX<Integer, Headers> responseHandler;
 
         /**
          * Last event id.
@@ -552,7 +552,7 @@ public class SseX {
          * @param handler status-and-header consumer, or {@code null} for no action
          * @return this builder
          */
-        public Builder onResponse(final BiConsumer<Integer, Headers> handler) {
+        public Builder onResponse(final BiConsumerX<Integer, Headers> handler) {
             this.responseHandler = handler == null ? (status, headers) -> {
             } : handler;
             return this;

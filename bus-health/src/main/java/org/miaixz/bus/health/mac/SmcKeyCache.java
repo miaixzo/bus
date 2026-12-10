@@ -20,8 +20,8 @@
 package org.miaixz.bus.health.mac;
 
 import java.util.List;
-import java.util.function.Supplier;
 
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.health.Builder;
@@ -79,7 +79,7 @@ public class SmcKeyCache {
      * @param discovery Discovers the keys from SMC and returns {@code null} if discovery could not complete.
      * @return The keys to read, never {@code null}.
      */
-    public List<String> get(Supplier<List<String>> discovery) {
+    public List<String> get(SupplierX<List<String>> discovery) {
         List<String> resolved = keys;
         if (resolved != null) {
             return resolved;

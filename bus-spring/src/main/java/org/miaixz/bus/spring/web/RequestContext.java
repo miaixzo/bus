@@ -20,7 +20,6 @@
 package org.miaixz.bus.spring.web;
 
 import java.util.*;
-import java.util.function.Predicate;
 
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.http.Cookie;
@@ -33,6 +32,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.servlet.HandlerMapping;
 
 import org.miaixz.bus.core.center.function.FunctionX;
+import org.miaixz.bus.core.center.function.PredicateX;
 import org.miaixz.bus.core.center.map.CaseInsensitiveMap;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.EnumValue;
@@ -94,7 +94,7 @@ public class RequestContext {
     /**
      * Application rule selecting endpoints that consume raw form bytes.
      */
-    private final Predicate<HttpServletRequest> rawForm;
+    private final PredicateX<HttpServletRequest> rawForm;
 
     /**
      * Initializes a request accessor that stores all derived values on the active Servlet request.
@@ -108,7 +108,7 @@ public class RequestContext {
      *
      * @param rawForm rule that matches request coordinates without reading parameters or the body
      */
-    public RequestContext(Predicate<HttpServletRequest> rawForm) {
+    public RequestContext(PredicateX<HttpServletRequest> rawForm) {
         this.rawForm = Objects.requireNonNull(rawForm, "rawForm");
     }
 

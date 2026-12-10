@@ -22,9 +22,9 @@ package org.miaixz.bus.core.center.stream.spliterators;
 import java.util.Comparator;
 import java.util.Optional;
 import java.util.Spliterator;
-
 import java.util.function.Consumer;
-import java.util.function.Predicate;
+
+import org.miaixz.bus.core.center.function.PredicateX;
 
 /**
  * A {@link Spliterator} implementation that takes elements from the beginning of a stream as long as a given predicate
@@ -43,7 +43,7 @@ public class TakeWhileSpliterator<T> implements Spliterator<T> {
     /**
      * The predicate to apply to elements. Elements are taken as long as this predicate is true.
      */
-    private final Predicate<? super T> predicate;
+    private final PredicateX<? super T> predicate;
 
     /**
      * A flag indicating whether the predicate has returned {@code false} for an element, signaling that no more
@@ -57,7 +57,7 @@ public class TakeWhileSpliterator<T> implements Spliterator<T> {
      * @param source    the source {@link Spliterator}
      * @param predicate the predicate to determine which elements to take
      */
-    public TakeWhileSpliterator(final Spliterator<T> source, final Predicate<? super T> predicate) {
+    public TakeWhileSpliterator(final Spliterator<T> source, final PredicateX<? super T> predicate) {
         this.source = source;
         this.predicate = predicate;
     }
@@ -70,7 +70,7 @@ public class TakeWhileSpliterator<T> implements Spliterator<T> {
      * @param <T>       the type of elements
      * @return a new {@code TakeWhileSpliterator} instance
      */
-    public static <T> TakeWhileSpliterator<T> of(final Spliterator<T> source, final Predicate<? super T> predicate) {
+    public static <T> TakeWhileSpliterator<T> of(final Spliterator<T> source, final PredicateX<? super T> predicate) {
         return new TakeWhileSpliterator<>(source, predicate);
     }
 

@@ -20,9 +20,9 @@
 package org.miaixz.bus.core.center;
 
 import java.util.Spliterator;
-
 import java.util.function.Consumer;
-import java.util.function.Function;
+
+import org.miaixz.bus.core.center.function.FunctionX;
 
 /**
  * A {@link Spliterator} that provides a transformed view of a source spliterator. This implementation wraps an existing
@@ -43,7 +43,7 @@ public class TransSpliterator<F, T> implements Spliterator<T> {
     /**
      * The function used to transform each element from the source type {@code F} to the target type {@code T}.
      */
-    private final Function<? super F, ? extends T> function;
+    private final FunctionX<? super F, ? extends T> function;
 
     /**
      * Constructs a new transforming spliterator that wraps the given source spliterator.
@@ -51,7 +51,7 @@ public class TransSpliterator<F, T> implements Spliterator<T> {
      * @param from     The source {@link Spliterator} to wrap. Must not be {@code null}.
      * @param function The function to apply to each element for transformation. Must not be {@code null}.
      */
-    public TransSpliterator(final Spliterator<F> from, final Function<? super F, ? extends T> function) {
+    public TransSpliterator(final Spliterator<F> from, final FunctionX<? super F, ? extends T> function) {
         this.from = from;
         this.function = function;
     }

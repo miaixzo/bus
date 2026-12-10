@@ -23,10 +23,10 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.Function;
-import java.util.function.UnaryOperator;
 
+import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.center.function.RunnableX;
+import org.miaixz.bus.core.center.function.UnaryOperatorX;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.FunctionKit;
 import org.miaixz.bus.metrics.nimble.MetricDescriptor;
@@ -62,18 +62,18 @@ public final class MetricFamilyRegistry {
     /**
      * Backend-specific final metric-name function.
      */
-    private final Function<MetricDescriptor, String> exportName;
+    private final FunctionX<MetricDescriptor, String> exportName;
 
     /**
      * Backend-specific attribute-name normalizer.
      */
-    private final UnaryOperator<String> attributeNormalizer;
+    private final UnaryOperatorX<String> attributeNormalizer;
 
     /**
      * Creates a registry whose export identity is identical to its logical names.
      */
     public MetricFamilyRegistry() {
-        this((Function<MetricDescriptor, String>) MetricDescriptor::name, UnaryOperator.identity());
+        this((FunctionX<MetricDescriptor, String>) MetricDescriptor::name, UnaryOperatorX.identity());
     }
 
     /**
@@ -82,7 +82,7 @@ public final class MetricFamilyRegistry {
      * @param nameNormalizer      metric-name normalizer
      * @param attributeNormalizer attribute-name normalizer
      */
-    public MetricFamilyRegistry(UnaryOperator<String> nameNormalizer, UnaryOperator<String> attributeNormalizer) {
+    public MetricFamilyRegistry(UnaryOperatorX<String> nameNormalizer, UnaryOperatorX<String> attributeNormalizer) {
         Objects.requireNonNull(nameNormalizer, "Metric name normalizer must not be null");
         this.exportName = descriptor -> nameNormalizer.apply(descriptor.name());
         this.attributeNormalizer = Objects.requireNonNull(attributeNormalizer, "Attribute normalizer must not be null");
@@ -94,8 +94,8 @@ public final class MetricFamilyRegistry {
      * @param exportName          final backend metric-name function
      * @param attributeNormalizer backend attribute-name normalizer
      */
-    public MetricFamilyRegistry(Function<MetricDescriptor, String> exportName,
-            UnaryOperator<String> attributeNormalizer) {
+    public MetricFamilyRegistry(FunctionX<MetricDescriptor, String> exportName,
+            UnaryOperatorX<String> attributeNormalizer) {
         this.exportName = Objects.requireNonNull(exportName, "Metric export-name function must not be null");
         this.attributeNormalizer = Objects.requireNonNull(attributeNormalizer, "Attribute normalizer must not be null");
     }

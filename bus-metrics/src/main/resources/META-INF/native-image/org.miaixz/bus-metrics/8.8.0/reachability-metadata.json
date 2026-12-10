@@ -184,7 +184,7 @@
           "name": "timed",
           "parameterTypes": [
             "java.lang.String",
-            "java.lang.Runnable"
+            "org.miaixz.bus.core.center.function.RunnableX"
           ]
         }
       ]

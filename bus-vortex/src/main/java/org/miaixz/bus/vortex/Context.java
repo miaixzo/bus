@@ -26,7 +26,6 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.Function;
 
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -38,6 +37,7 @@ import org.miaixz.bus.auth.guard.ForwardDecision;
 import org.miaixz.bus.auth.guard.GuardConfig;
 import org.miaixz.bus.core.basic.entity.Tracer;
 import org.miaixz.bus.core.center.function.BiFunctionX;
+import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.cortex.Assets;
 import org.miaixz.bus.extra.json.JsonKit;
@@ -157,7 +157,7 @@ public class Context extends Tracer {
      * Resolves the service token after the executor has prepared the actual egress target.
      */
     @Getter(AccessLevel.NONE)
-    private transient Function<URI, String> outboundIdentity;
+    private transient FunctionX<URI, String> outboundIdentity;
 
     /**
      * Tracks consumption of the deferred service identity decision for this route.
@@ -169,7 +169,7 @@ public class Context extends Tracer {
      * Requests a signed business decision for one immutable downstream request.
      */
     @Getter(AccessLevel.NONE)
-    private transient Function<PreparedRequest, Mono<String>> forwardDecision;
+    private transient FunctionX<PreparedRequest, Mono<String>> forwardDecision;
 
     /**
      * Tracks consumption of the business decision signer for this route.
@@ -191,7 +191,7 @@ public class Context extends Tracer {
      *
      * @param resolver request-local function that checks and signs the final URI
      */
-    public synchronized void bindOutboundIdentity(Function<URI, String> resolver) {
+    public synchronized void bindOutboundIdentity(FunctionX<URI, String> resolver) {
         if (outboundIdentityUsed || outboundIdentity != null)
             throw new IllegalStateException("Outbound service identity is already bound");
         outboundIdentity = Objects.requireNonNull(resolver);
@@ -204,7 +204,7 @@ public class Context extends Tracer {
      * @return newly signed token or the token already prepared by the local callback path
      */
     public String outboundIdentity(URI target) {
-        Function<URI, String> resolver;
+        FunctionX<URI, String> resolver;
         synchronized (this) {
             if (outboundIdentityUsed)
                 throw new IllegalStateException("Outbound service identity was already evaluated");
@@ -222,7 +222,7 @@ public class Context extends Tracer {
      *
      * @param signer request-local function that submits the prepared request coordinates to the configured issuer
      */
-    public synchronized void bindForwardDecision(Function<PreparedRequest, Mono<String>> signer) {
+    public synchronized void bindForwardDecision(FunctionX<PreparedRequest, Mono<String>> signer) {
         if (forwardDecisionUsed || forwardDecision != null || forwardProof != null)
             throw new IllegalStateException("Forward authorization is already bound");
         forwardDecision = Objects.requireNonNull(signer);
@@ -233,7 +233,7 @@ public class Context extends Tracer {
      *
      * @return request-local signer, or null if no decision was bound
      */
-    public synchronized Function<PreparedRequest, Mono<String>> takeForwardDecision() {
+    public synchronized FunctionX<PreparedRequest, Mono<String>> takeForwardDecision() {
         if (forwardDecisionUsed)
             throw new IllegalStateException("Forward authorization was already consumed");
         var signer = forwardDecision;

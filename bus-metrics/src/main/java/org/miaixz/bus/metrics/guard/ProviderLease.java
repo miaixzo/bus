@@ -22,6 +22,8 @@ package org.miaixz.bus.metrics.guard;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import org.miaixz.bus.core.center.function.RunnableX;
+import org.miaixz.bus.core.xyz.FunctionKit;
 import org.miaixz.bus.metrics.Provider;
 
 /**
@@ -51,7 +53,7 @@ public final class ProviderLease implements AutoCloseable {
     /**
      * Compare-and-restore action supplied by the facade.
      */
-    private final Runnable releaser;
+    private final RunnableX releaser;
 
     /**
      * Idempotent close state.
@@ -66,7 +68,7 @@ public final class ProviderLease implements AutoCloseable {
      * @param previousState opaque state to retain until release
      * @param releaser      compare-and-restore action
      */
-    public ProviderLease(Object owner, Provider provider, Object previousState, Runnable releaser) {
+    public ProviderLease(Object owner, Provider provider, Object previousState, RunnableX releaser) {
         this.owner = Objects.requireNonNull(owner, "Provider owner must not be null");
         this.provider = Objects.requireNonNull(provider, "Provider must not be null");
         this.previousState = Objects.requireNonNull(previousState, "Previous provider state must not be null");
@@ -108,7 +110,7 @@ public final class ProviderLease implements AutoCloseable {
     @Override
     public void close() {
         if (closed.compareAndSet(false, true)) {
-            releaser.run();
+            FunctionKit.runUnwrapped(releaser);
         }
     }
 

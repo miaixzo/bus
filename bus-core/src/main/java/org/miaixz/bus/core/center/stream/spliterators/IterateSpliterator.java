@@ -22,10 +22,10 @@ package org.miaixz.bus.core.center.stream.spliterators;
 import java.util.Objects;
 import java.util.Spliterator;
 import java.util.Spliterators;
-
 import java.util.function.Consumer;
-import java.util.function.Predicate;
-import java.util.function.UnaryOperator;
+
+import org.miaixz.bus.core.center.function.PredicateX;
+import org.miaixz.bus.core.center.function.UnaryOperatorX;
 
 /**
  * A {@link Spliterator} for infinite ordered streams.
@@ -43,12 +43,12 @@ public class IterateSpliterator<T> extends Spliterators.AbstractSpliterator<T> {
     /**
      * A predicate to determine if there are more elements.
      */
-    private final Predicate<? super T> hasNext;
+    private final PredicateX<? super T> hasNext;
 
     /**
      * A unary operator to produce the next element from the previous one.
      */
-    private final UnaryOperator<T> next;
+    private final UnaryOperatorX<T> next;
 
     /**
      * The previous element in the iteration.
@@ -72,7 +72,7 @@ public class IterateSpliterator<T> extends Spliterators.AbstractSpliterator<T> {
      * @param hasNext a predicate to determine if there are more elements
      * @param next    a unary operator to produce the next element from the previous one
      */
-    public IterateSpliterator(final T seed, final Predicate<? super T> hasNext, final UnaryOperator<T> next) {
+    public IterateSpliterator(final T seed, final PredicateX<? super T> hasNext, final UnaryOperatorX<T> next) {
         super(Long.MAX_VALUE, Spliterator.ORDERED | Spliterator.IMMUTABLE);
         this.seed = seed;
         this.hasNext = hasNext;
@@ -90,8 +90,8 @@ public class IterateSpliterator<T> extends Spliterators.AbstractSpliterator<T> {
      */
     public static <T> IterateSpliterator<T> of(
             final T seed,
-            final Predicate<? super T> hasNext,
-            final UnaryOperator<T> next) {
+            final PredicateX<? super T> hasNext,
+            final UnaryOperatorX<T> next) {
         return new IterateSpliterator<>(seed, hasNext, next);
     }
 

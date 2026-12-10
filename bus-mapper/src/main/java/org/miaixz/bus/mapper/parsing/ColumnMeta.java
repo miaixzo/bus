@@ -22,7 +22,6 @@ package org.miaixz.bus.mapper.parsing;
 import static org.miaixz.bus.mapper.Args.DELIMITER;
 
 import java.util.Objects;
-import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -36,6 +35,7 @@ import lombok.experimental.Accessors;
 import org.apache.ibatis.type.JdbcType;
 import org.apache.ibatis.type.TypeHandler;
 
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Optional;
 import org.miaixz.bus.core.lang.Symbol;
@@ -265,7 +265,7 @@ public class ColumnMeta extends PropertyMeta<ColumnMeta> {
      * @param action  SQL rendering or parameter binding operation
      * @return operation result
      */
-    public static <T> T render(Dialect dialect, Supplier<T> action) {
+    public static <T> T render(Dialect dialect, SupplierX<T> action) {
         Dialect previous = SQL_DIALECT.get();
         if (previous == null && !dialect.rendersColumns()) {
             return action.get();

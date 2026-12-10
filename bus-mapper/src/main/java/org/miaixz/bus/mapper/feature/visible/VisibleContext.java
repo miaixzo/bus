@@ -19,7 +19,9 @@
 */
 package org.miaixz.bus.mapper.feature.visible;
 
+import org.miaixz.bus.core.center.function.RunnableX;
 import org.miaixz.bus.core.center.function.SupplierX;
+import org.miaixz.bus.core.xyz.FunctionKit;
 
 /**
  * Visibility context for managing row visibility filtering state.
@@ -160,9 +162,9 @@ public class VisibleContext {
      *
      * @param task the task to execute
      */
-    public static void runIgnore(Runnable task) {
+    public static void runIgnore(RunnableX task) {
         try (Ignore ignored = ignore()) {
-            task.run();
+            FunctionKit.runUnwrapped(task);
         }
     }
 

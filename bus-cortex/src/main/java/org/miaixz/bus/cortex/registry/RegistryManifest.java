@@ -22,8 +22,8 @@ package org.miaixz.bus.cortex.registry;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.*;
-import java.util.function.Function;
 
+import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.lang.EnumValue.Format;
 import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.core.lang.exception.NotFoundException;
@@ -62,7 +62,7 @@ public final class RegistryManifest {
      * @return registry document preserving definition order and values
      * @throws IOException if the input cannot be read or the manifest is invalid
      */
-    public static Registry read(String path, Function<String, String> variable) throws IOException {
+    public static Registry read(String path, FunctionX<String, String> variable) throws IOException {
         if (path == null || path.isBlank()) {
             throw new IOException("Registry manifest path is required");
         }
@@ -81,7 +81,7 @@ public final class RegistryManifest {
      * @return validated manifest
      * @throws IOException if the document is invalid or unreadable
      */
-    private static Registry parse(InputStream input, Function<String, String> variable) throws IOException {
+    private static Registry parse(InputStream input, FunctionX<String, String> variable) throws IOException {
         byte[] bytes = input.readNBytes(MAXIMUM_BYTES + 1);
         if (bytes.length > MAXIMUM_BYTES) {
             throw new IOException("Registry manifest exceeds " + MAXIMUM_BYTES + " bytes");

@@ -20,8 +20,8 @@
 package org.miaixz.bus.fabric.protocol.sse;
 
 import java.net.URI;
-import java.util.function.BiConsumer;
 
+import org.miaixz.bus.core.center.function.BiConsumerX;
 import org.miaixz.bus.core.center.function.ConsumerX;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.exception.ValidateException;
@@ -53,7 +53,7 @@ import org.miaixz.bus.fabric.protocol.sse.retry.SseRetryPolicy;
  * @author Kimi Liu
  */
 record SseSpec(Context context, URI uri, Address address, Headers headers, Timeout timeout, SseRetryPolicy retryPolicy,
-        ProxyPlan proxy, String lastEventId, boolean autoReconnect, BiConsumer<Integer, Headers> responseHandler,
+        ProxyPlan proxy, String lastEventId, boolean autoReconnect, BiConsumerX<Integer, Headers> responseHandler,
         GuardRule guard, Filter filter, EventObserver observer, ConsumerX<SseEvent> handler,
         Listener<? super SseSession> listener) {
 

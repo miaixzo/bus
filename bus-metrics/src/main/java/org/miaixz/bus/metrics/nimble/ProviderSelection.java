@@ -21,10 +21,10 @@ package org.miaixz.bus.metrics.nimble;
 
 import java.util.*;
 import java.util.Comparator;
-import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import org.miaixz.bus.core.basic.normal.Errors;
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.StringKit;
@@ -186,7 +186,7 @@ public final class ProviderSelection {
      * @author Kimi Liu
      */
     public record Candidate(Type type, boolean external, boolean available, String reason,
-            Optional<Supplier<Provider>> factory) {
+            Optional<SupplierX<Provider>> factory) {
 
         /**
          * Validates candidate availability and lazy factory consistency.
@@ -219,7 +219,7 @@ public final class ProviderSelection {
          * @param factory  lazy provider factory
          * @return available candidate
          */
-        public static Candidate available(Type type, boolean external, Supplier<Provider> factory) {
+        public static Candidate available(Type type, boolean external, SupplierX<Provider> factory) {
             return new Candidate(type, external, true, Normal.EMPTY,
                     Optional.of(Objects.requireNonNull(factory, "Provider candidate factory must not be null")));
         }

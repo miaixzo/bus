@@ -25,7 +25,6 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.function.Function;
 
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferLimitException;
@@ -52,6 +51,7 @@ import org.miaixz.bus.auth.guard.ForwardDecision.Payload;
 import org.miaixz.bus.auth.guard.GuardEvaluator.Mode;
 import org.miaixz.bus.auth.guard.SignValidator;
 import org.miaixz.bus.core.basic.normal.Errors;
+import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.lang.Algorithm;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Normal;
@@ -377,7 +377,7 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
             WebClient.RequestBodySpec downstream,
             URI deployment,
             URI target,
-            Function<Context.PreparedRequest, Mono<String>> signer,
+            FunctionX<Context.PreparedRequest, Mono<String>> signer,
             String textName,
             String fileName) {
         if (request.headers().contentType().filter(MediaType.MULTIPART_FORM_DATA::isCompatibleWith).isEmpty()) {

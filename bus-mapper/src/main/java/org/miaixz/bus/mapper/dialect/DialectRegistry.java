@@ -29,12 +29,12 @@ import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.function.Supplier;
 
 import javax.sql.DataSource;
 
 import org.apache.ibatis.session.Configuration;
 
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
@@ -103,7 +103,7 @@ public class DialectRegistry {
      * key without copying data source state into Mapper runtime context.
      * </p>
      */
-    private static final Map<Configuration, Supplier<Dialect>> CONFIGURATION_PROVIDERS = Collections
+    private static final Map<Configuration, SupplierX<Dialect>> CONFIGURATION_PROVIDERS = Collections
             .synchronizedMap(new WeakHashMap<>());
 
     /**
@@ -301,7 +301,7 @@ public class DialectRegistry {
      * @return the registered dialect, or {@link #UNKNOWN} when no provider or dialect is available
      */
     public static Dialect getDialect(Configuration configuration) {
-        Supplier<Dialect> provider = configuration == null ? null : CONFIGURATION_PROVIDERS.get(configuration);
+        SupplierX<Dialect> provider = configuration == null ? null : CONFIGURATION_PROVIDERS.get(configuration);
         Dialect dialect = provider == null ? null : provider.get();
         return dialect == null ? UNKNOWN : dialect;
     }
@@ -326,7 +326,7 @@ public class DialectRegistry {
      * @param configuration MyBatis configuration that owns the provider
      * @param provider      context-local dialect provider
      */
-    public static void setDialectProvider(Configuration configuration, Supplier<Dialect> provider) {
+    public static void setDialectProvider(Configuration configuration, SupplierX<Dialect> provider) {
         Assert.notNull(configuration, "MyBatis configuration cannot be null");
         Assert.notNull(provider, "Dialect provider cannot be null");
         CONFIGURATION_PROVIDERS.put(configuration, provider);

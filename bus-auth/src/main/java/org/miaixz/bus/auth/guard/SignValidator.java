@@ -26,13 +26,13 @@ import java.util.Collection;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Function;
-import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
+import org.miaixz.bus.core.center.function.FunctionX;
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.codec.binary.Base64;
 import org.miaixz.bus.core.lang.*;
 import org.miaixz.bus.core.lang.exception.InternalException;
@@ -97,7 +97,7 @@ public final class SignValidator {
      * @param supportsV1 whether the caller's protocol supports credential-bound signing
      * @return effective verification mode
      */
-    public static RequestMode requestMode(boolean enabled, Supplier<String> configured, boolean supportsV1) {
+    public static RequestMode requestMode(boolean enabled, SupplierX<String> configured, boolean supportsV1) {
         if (!enabled) {
             return RequestMode.DISABLED;
         }
@@ -126,9 +126,9 @@ public final class SignValidator {
             RequestMode mode,
             Http.Method httpMethod,
             Map<String, ?> parameters,
-            Function<String, String> lookup,
-            Supplier<String> signature,
-            Supplier<Http.Auth.Credential> credential,
+            FunctionX<String, String> lookup,
+            SupplierX<String> signature,
+            SupplierX<Http.Auth.Credential> credential,
             int bearerMaxLength,
             int apiKeyMaxLength) {
         String method = lookup.apply(Http.Param.METHOD);
@@ -170,7 +170,7 @@ public final class SignValidator {
      * @return whether suitable signing material and a matching signature were supplied
      */
     public static boolean verifyBody(
-            Supplier<String> credential,
+            SupplierX<String> credential,
             String fallback,
             String canonical,
             byte[] body,

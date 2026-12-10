@@ -26,7 +26,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Pattern;
 
 import org.miaixz.bus.core.basic.normal.Errors;
+import org.miaixz.bus.core.center.function.RunnableX;
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.xyz.FunctionKit;
 import org.miaixz.bus.errors.internal.ErrorIncident;
 import org.miaixz.bus.errors.internal.ThrowableNormalizer;
 import org.miaixz.bus.errors.policy.ErrorLogPolicy;
@@ -440,9 +442,9 @@ public final class ErrorBoundary {
      * @param requestId server-generated correlation identifier, or null
      * @param callback  handler side effect
      */
-    public static void runCallback(ErrorContext context, String stage, String requestId, Runnable callback) {
+    public static void runCallback(ErrorContext context, String stage, String requestId, RunnableX callback) {
         try {
-            callback.run();
+            FunctionKit.runUnwrapped(callback);
         } catch (RuntimeException | Error failure) {
             diagnose(context, stage, failure, requestId);
         }

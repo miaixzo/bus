@@ -21,8 +21,8 @@ package org.miaixz.bus.fabric.protocol.websocket.body;
 
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
-import java.util.function.BiConsumer;
 
+import org.miaixz.bus.core.center.function.BiConsumerX;
 import org.miaixz.bus.core.io.ByteString;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Charset;
@@ -274,7 +274,7 @@ public class WebSocketBody implements MessageBody, ProgressBody {
      * @param listener callback receiving transferred and total byte counts
      * @return progress-aware WebSocket body
      */
-    public WebSocketBody progress(final BiConsumer<Long, Long> listener) {
+    public WebSocketBody progress(final BiConsumerX<Long, Long> listener) {
         return new WebSocketBody(kind, text, payload, media, ProgressBody.Tracker.of(payload, listener));
     }
 

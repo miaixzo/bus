@@ -28,8 +28,8 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.BiConsumer;
 
+import org.miaixz.bus.core.center.function.BiConsumerX;
 import org.miaixz.bus.core.io.buffer.Buffer;
 import org.miaixz.bus.core.io.sink.Sink;
 import org.miaixz.bus.core.io.source.Source;
@@ -80,7 +80,7 @@ public class HttpDownload {
     /**
      * Optional callback receiving written and expected byte counts.
      */
-    private final BiConsumer<Long, Long> progress;
+    private final BiConsumerX<Long, Long> progress;
 
     /**
      * Resume flag.
@@ -108,7 +108,7 @@ public class HttpDownload {
      * @param resume       whether partial files may be resumed
      */
     public HttpDownload(final Exchange exchange, final HttpRequest request, final Path target,
-            final Cancellation cancellation, final BiConsumer<Long, Long> progress, final boolean resume) {
+            final Cancellation cancellation, final BiConsumerX<Long, Long> progress, final boolean resume) {
         this.exchange = require(exchange, "HTTP download exchange");
         this.request = require(request, "HTTP request");
         this.target = validateTarget(target);
@@ -584,7 +584,7 @@ public class HttpDownload {
         /**
          * Progress callback candidate.
          */
-        private BiConsumer<Long, Long> progress;
+        private BiConsumerX<Long, Long> progress;
 
         /**
          * Resume candidate.
@@ -639,7 +639,7 @@ public class HttpDownload {
          * @param progress progress callback
          * @return this builder
          */
-        public Builder progress(final BiConsumer<Long, Long> progress) {
+        public Builder progress(final BiConsumerX<Long, Long> progress) {
             this.progress = progress;
             return this;
         }

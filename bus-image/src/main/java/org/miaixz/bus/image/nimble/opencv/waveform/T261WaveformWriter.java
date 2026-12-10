@@ -20,8 +20,8 @@
 package org.miaixz.bus.image.nimble.opencv.waveform;
 
 import java.util.Objects;
-import java.util.function.Consumer;
 
+import org.miaixz.bus.core.center.function.ConsumerX;
 import org.miaixz.bus.opencv.core.Mat;
 import org.miaixz.bus.opencv.core.MatOfInt;
 import org.miaixz.bus.opencv.waveform.WaveformReader;
@@ -167,7 +167,7 @@ public final class T261WaveformWriter implements AutoCloseable {
      * @return number of encoded item payloads delivered
      * @throws IllegalArgumentException if waveform arguments or codec parameters are outside their supported ranges
      */
-    public static int encode(WaveformReader source, T261Parameters parameters, Consumer<byte[]> itemSink) {
+    public static int encode(WaveformReader source, T261Parameters parameters, ConsumerX<byte[]> itemSink) {
         if (source.channels() != parameters.channels()) {
             throw new IllegalArgumentException(
                     "Source has " + source.channels() + " channels, parameters say " + parameters.channels());

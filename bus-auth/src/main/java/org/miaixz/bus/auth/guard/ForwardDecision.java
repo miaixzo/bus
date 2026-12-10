@@ -37,14 +37,14 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.function.Function;
-import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 import org.miaixz.bus.auth.guard.inbound.InboundDecision;
 import org.miaixz.bus.auth.shared.jose.JoseHeader;
 import org.miaixz.bus.auth.shared.jose.JwaAlgorithm;
 import org.miaixz.bus.auth.shared.jose.JwsService;
+import org.miaixz.bus.core.center.function.FunctionX;
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.codec.binary.Base64;
 import org.miaixz.bus.core.lang.Algorithm;
 import org.miaixz.bus.core.lang.Charset;
@@ -661,9 +661,9 @@ public final class ForwardDecision {
          */
         public Verified verify(
                 InboundDecision inbound,
-                Function<String, List<String>> headers,
+                FunctionX<String, List<String>> headers,
                 RequestRoute route,
-                Supplier<String> actualBodyDigest) {
+                SupplierX<String> actualBodyDigest) {
             if (inbound == null || inbound.status() != InboundDecision.Status.ACCEPTED || inbound.verified() == null
                     || !policy.gateway().equals(inbound.verified().subject())
                     || !policy.audience().equals(inbound.verified().audience())) {

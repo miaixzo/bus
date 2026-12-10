@@ -22,13 +22,13 @@ package org.miaixz.bus.vortex.registry;
 import java.net.URI;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Predicate;
 
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import org.miaixz.bus.core.basic.normal.Consts;
+import org.miaixz.bus.core.center.function.PredicateX;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.selector.SmoothWeightSelector;
@@ -421,7 +421,7 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
      * @throws IllegalArgumentException if the selected instance or the operation path is invalid
      * @throws ResponseStatusException  if the matched route has an instance pool with no eligible upstream
      */
-    public RouteMatch resolve(Keying.RegistrySpec spec, Predicate<Assets> accepts) {
+    public RouteMatch resolve(Keying.RegistrySpec spec, PredicateX<Assets> accepts) {
         RouteMatch match = get(spec);
         if (match == null || !accepts.test(match.assets())) {
             return null;
@@ -817,7 +817,7 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
      * @param accepts verifies that the selected asset actually owns this protocol path
      * @return alternate methods for one visible route
      */
-    public Set<HttpMethod> publicMethods(Keying.RegistrySpec request, Predicate<Assets> accepts) {
+    public Set<HttpMethod> publicMethods(Keying.RegistrySpec request, PredicateX<Assets> accepts) {
         Set<HttpMethod> methods = new LinkedHashSet<>();
         Keying.RegistrySpec owner = null;
         Integer protocol = null;

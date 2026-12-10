@@ -20,11 +20,12 @@
 package org.miaixz.bus.core.center.stream;
 
 import java.util.Set;
-import java.util.function.BiConsumer;
-import java.util.function.BinaryOperator;
-import java.util.function.Function;
-import java.util.function.Supplier;
 import java.util.stream.Collector;
+
+import org.miaixz.bus.core.center.function.BiConsumerX;
+import org.miaixz.bus.core.center.function.BinaryOperatorX;
+import org.miaixz.bus.core.center.function.FunctionX;
+import org.miaixz.bus.core.center.function.SupplierX;
 
 /**
  * A simple implementation of the {@link Collector} interface.
@@ -39,24 +40,24 @@ public class SimpleCollector<T, A, R> implements Collector<T, A, R> {
     /**
      * A function that creates a new mutable result container.
      */
-    private final Supplier<A> supplier;
+    private final SupplierX<A> supplier;
 
     /**
      * A function that folds a value into a mutable result container.
      */
-    private final BiConsumer<A, T> accumulator;
+    private final BiConsumerX<A, T> accumulator;
 
     /**
      * A function that accepts two partial results and merges them. This is used in parallel streams to combine results
      * from different threads.
      */
-    private final BinaryOperator<A> combiner;
+    private final BinaryOperatorX<A> combiner;
 
     /**
      * A function that performs the final transformation from the intermediate accumulation type A to the final result
      * type R.
      */
-    private final Function<A, R> finisher;
+    private final FunctionX<A, R> finisher;
 
     /**
      * A {@code Set} of {@link Characteristics} indicating properties of the Collector.
@@ -86,8 +87,8 @@ public class SimpleCollector<T, A, R> implements Collector<T, A, R> {
      *                        A to the final result type R
      * @param characteristics a {@code Set} of {@link Characteristics} indicating properties of the Collector
      */
-    public SimpleCollector(final Supplier<A> supplier, final BiConsumer<A, T> accumulator,
-            final BinaryOperator<A> combiner, final Function<A, R> finisher,
+    public SimpleCollector(final SupplierX<A> supplier, final BiConsumerX<A, T> accumulator,
+            final BinaryOperatorX<A> combiner, final FunctionX<A, R> finisher,
             final Set<Characteristics> characteristics) {
         this.supplier = supplier;
         this.accumulator = accumulator;
@@ -105,49 +106,49 @@ public class SimpleCollector<T, A, R> implements Collector<T, A, R> {
      * @param combiner        a function that accepts two partial results and merges them
      * @param characteristics a {@code Set} of {@link Characteristics} indicating properties of the Collector
      */
-    public SimpleCollector(final Supplier<A> supplier, final BiConsumer<A, T> accumulator,
-            final BinaryOperator<A> combiner, final Set<Characteristics> characteristics) {
+    public SimpleCollector(final SupplierX<A> supplier, final BiConsumerX<A, T> accumulator,
+            final BinaryOperatorX<A> combiner, final Set<Characteristics> characteristics) {
         this(supplier, accumulator, combiner, i -> (R) i, characteristics);
     }
 
     /**
-     * Returns a {@code BiConsumer} that folds a value into a mutable result container.
+     * Returns a {@code BiConsumerX} that folds a value into a mutable result container.
      *
      * @return the accumulator function
      */
     @Override
-    public BiConsumer<A, T> accumulator() {
+    public BiConsumerX<A, T> accumulator() {
         return accumulator;
     }
 
     /**
-     * Returns a {@code Supplier} that creates and returns a new mutable result container.
+     * Returns a {@code SupplierX} that creates and returns a new mutable result container.
      *
      * @return the supplier function
      */
     @Override
-    public Supplier<A> supplier() {
+    public SupplierX<A> supplier() {
         return supplier;
     }
 
     /**
-     * Returns a {@code BinaryOperator} that accepts two partial results and merges them.
+     * Returns a {@code BinaryOperatorX} that accepts two partial results and merges them.
      *
      * @return the combiner function
      */
     @Override
-    public BinaryOperator<A> combiner() {
+    public BinaryOperatorX<A> combiner() {
         return combiner;
     }
 
     /**
-     * Returns a {@code Function} that performs the final transformation from the intermediate accumulation type A to
+     * Returns a {@code FunctionX} that performs the final transformation from the intermediate accumulation type A to
      * the final result type R.
      *
      * @return the finisher function
      */
     @Override
-    public Function<A, R> finisher() {
+    public FunctionX<A, R> finisher() {
         return finisher;
     }
 

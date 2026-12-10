@@ -19,10 +19,6 @@
 */
 package org.miaixz.bus.errors.transport.mvc;
 
-import java.util.function.BiFunction;
-import java.util.function.Consumer;
-import java.util.function.Function;
-import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -40,6 +36,11 @@ import org.springframework.web.servlet.ModelAndView;
 
 import org.miaixz.bus.core.basic.normal.Consts;
 import org.miaixz.bus.core.basic.normal.Errors;
+import org.miaixz.bus.core.center.function.BiFunctionX;
+import org.miaixz.bus.core.center.function.ConsumerX;
+import org.miaixz.bus.core.center.function.FunctionX;
+import org.miaixz.bus.core.center.function.RunnableX;
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.Protocol;
@@ -81,8 +82,8 @@ public final class MvcErrorAdvice {
     public static <T> T handle(
             ErrorBoundary boundary,
             Exception failure,
-            Consumer<Exception> legacyHook,
-            BiFunction<String, String, T> detailWriter) {
+            ConsumerX<Exception> legacyHook,
+            BiFunctionX<String, String, T> detailWriter) {
         String requestId = requestId(null);
         var operation = ServletErrorHandler.operation(boundary, currentRequest(null));
         var context = context(currentRequest(null));
@@ -110,7 +111,7 @@ public final class MvcErrorAdvice {
      *
      * @param callback legacy error service invocation
      */
-    public static void invokeLegacyService(Runnable callback) {
+    public static void invokeLegacyService(RunnableX callback) {
         ErrorBoundary.runCallback(CONTEXT, "mvc-error-advice", requestId(null), callback);
     }
 
@@ -126,7 +127,7 @@ public final class MvcErrorAdvice {
     public static <T> ResponseEntity<T> handleResponse(
             String component,
             Exception failure,
-            Supplier<ResponseEntity<T>> renderer) {
+            SupplierX<ResponseEntity<T>> renderer) {
         return handleResponse(component, failure, null, renderer, ignored -> {
         });
     }
@@ -144,7 +145,7 @@ public final class MvcErrorAdvice {
     public static <T> T handleResponse(
             String component,
             Exception failure,
-            Supplier<T> renderer,
+            SupplierX<T> renderer,
             ToIntFunction<T> status) {
         return handleResponse(component, failure, null, renderer, status, response -> () -> response);
     }
@@ -166,7 +167,7 @@ public final class MvcErrorAdvice {
             String component,
             Exception failure,
             HttpServletRequest request,
-            Supplier<ResponseEntity<T>> renderer,
+            SupplierX<ResponseEntity<T>> renderer,
             ResponseWriter<T, X> writer) throws X {
         return MvcErrorAdvice.<ResponseEntity<T>, X>handleResponse(
                 component,
@@ -198,9 +199,9 @@ public final class MvcErrorAdvice {
             String component,
             Exception failure,
             HttpServletRequest request,
-            Supplier<T> renderer,
+            SupplierX<T> renderer,
             ToIntFunction<T> status,
-            Function<T, ErrorBoundary.Effect<T, X>> effect) throws X {
+            FunctionX<T, ErrorBoundary.Effect<T, X>> effect) throws X {
         var context = new ErrorContext(component, Protocol.HTTP.name, ErrorContext.Phase.OPEN);
         var operation = ServletErrorHandler.operation(ErrorBoundary.standard(), currentRequest(request));
         String requestId = requestId(request);
@@ -282,7 +283,7 @@ public final class MvcErrorAdvice {
             Exception failure,
             Errors.Entry error,
             int status,
-            Function<Errors.Entry, T> renderer) {
+            FunctionX<Errors.Entry, T> renderer) {
         var context = new ErrorContext(component, Protocol.HTTP.name, ErrorContext.Phase.OPEN);
         var operation = ServletErrorHandler.operation(ErrorBoundary.standard(), currentRequest(null));
         var facts = new FailureFacts(FailureFacts.Source.LOCAL, error,

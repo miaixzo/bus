@@ -442,7 +442,7 @@
           "name": "runWith",
           "parameterTypes": [
             "org.miaixz.bus.mapper.Context$MapperConfig",
-            "java.lang.Runnable"
+            "org.miaixz.bus.core.center.function.RunnableX"
           ]
         },
         {
@@ -3671,7 +3671,7 @@
           "name": "setDialectProvider",
           "parameterTypes": [
             "org.apache.ibatis.session.Configuration",
-            "java.util.function.Supplier"
+            "org.miaixz.bus.core.center.function.SupplierX"
           ]
         }
       ]
@@ -4903,7 +4903,7 @@
         {
           "name": "runIgnore",
           "parameterTypes": [
-            "java.lang.Runnable"
+            "org.miaixz.bus.core.center.function.RunnableX"
           ]
         },
         {
@@ -8289,14 +8289,14 @@
         {
           "name": "runIgnore",
           "parameterTypes": [
-            "java.lang.Runnable"
+            "org.miaixz.bus.core.center.function.RunnableX"
           ]
         },
         {
           "name": "runWith",
           "parameterTypes": [
             "java.lang.String",
-            "java.lang.Runnable"
+            "org.miaixz.bus.core.center.function.RunnableX"
           ]
         },
         {
@@ -8575,7 +8575,7 @@
         {
           "name": "runIgnore",
           "parameterTypes": [
-            "java.lang.Runnable"
+            "org.miaixz.bus.core.center.function.RunnableX"
           ]
         },
         {
@@ -11265,7 +11265,7 @@
         {
           "name": "setDatasourceKeyProvider",
           "parameterTypes": [
-            "java.util.function.Supplier"
+            "org.miaixz.bus.core.center.function.SupplierX"
           ]
         },
         {

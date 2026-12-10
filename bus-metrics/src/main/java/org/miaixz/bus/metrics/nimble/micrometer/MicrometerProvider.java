@@ -27,7 +27,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.Consumer;
 import java.util.function.ToDoubleFunction;
 
 import org.miaixz.bus.core.center.function.ConsumerX;
@@ -152,7 +151,7 @@ public class MicrometerProvider implements Provider {
     /**
      * Listener that publishes cardinality decisions through provider diagnostics.
      */
-    private final Consumer<CardinalityViolation> cardinalityListener;
+    private final ConsumerX<CardinalityViolation> cardinalityListener;
 
     /**
      * Capabilities exposed to binders and endpoints.

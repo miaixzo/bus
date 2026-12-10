@@ -2301,7 +2301,7 @@
           "name": "<init>",
           "parameterTypes": [
             "java.util.Collection",
-            "java.util.function.Function"
+            "org.miaixz.bus.core.center.function.FunctionX"
           ]
         }
       ]
@@ -2313,7 +2313,7 @@
           "name": "<init>",
           "parameterTypes": [
             "java.util.Spliterator",
-            "java.util.function.Function"
+            "org.miaixz.bus.core.center.function.FunctionX"
           ]
         }
       ]
@@ -5563,7 +5563,7 @@
         {
           "name": "<init>",
           "parameterTypes": [
-            "java.util.function.Supplier"
+            "org.miaixz.bus.core.center.function.SupplierX"
           ]
         },
         {
@@ -6643,19 +6643,19 @@
         {
           "name": "<init>",
           "parameterTypes": [
-            "java.util.function.Supplier",
-            "java.util.function.BiConsumer",
-            "java.util.function.BinaryOperator",
-            "java.util.function.Function",
+            "org.miaixz.bus.core.center.function.SupplierX",
+            "org.miaixz.bus.core.center.function.BiConsumerX",
+            "org.miaixz.bus.core.center.function.BinaryOperatorX",
+            "org.miaixz.bus.core.center.function.FunctionX",
             "java.util.Set"
           ]
         },
         {
           "name": "<init>",
           "parameterTypes": [
-            "java.util.function.Supplier",
-            "java.util.function.BiConsumer",
-            "java.util.function.BinaryOperator",
+            "org.miaixz.bus.core.center.function.SupplierX",
+            "org.miaixz.bus.core.center.function.BiConsumerX",
+            "org.miaixz.bus.core.center.function.BinaryOperatorX",
             "java.util.Set"
           ]
         }
@@ -6668,7 +6668,7 @@
           "name": "<init>",
           "parameterTypes": [
             "java.util.Spliterator",
-            "java.util.function.Predicate"
+            "org.miaixz.bus.core.center.function.PredicateX"
           ]
         }
       ]
@@ -6680,8 +6680,8 @@
           "name": "<init>",
           "parameterTypes": [
             "java.lang.Object",
-            "java.util.function.Predicate",
-            "java.util.function.UnaryOperator"
+            "org.miaixz.bus.core.center.function.PredicateX",
+            "org.miaixz.bus.core.center.function.UnaryOperatorX"
           ]
         }
       ]
@@ -6693,7 +6693,7 @@
           "name": "<init>",
           "parameterTypes": [
             "java.util.Spliterator",
-            "java.util.function.Predicate"
+            "org.miaixz.bus.core.center.function.PredicateX"
           ]
         }
       ]

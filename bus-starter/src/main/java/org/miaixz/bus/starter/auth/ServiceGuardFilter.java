@@ -25,7 +25,6 @@ import java.util.Enumeration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import jakarta.servlet.FilterChain;
@@ -46,6 +45,7 @@ import org.miaixz.bus.auth.guard.ForwardDecision;
 import org.miaixz.bus.auth.guard.GuardEvaluator;
 import org.miaixz.bus.auth.guard.SignValidator;
 import org.miaixz.bus.auth.guard.inbound.InboundDecision;
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.RelevantException;
@@ -324,7 +324,7 @@ public class ServiceGuardFilter extends OncePerRequestFilter {
     /**
      * Reads the payload only after the signature and request coordinates have been checked.
      */
-    private static final class ProofBody implements Supplier<String> {
+    private static final class ProofBody implements SupplierX<String> {
 
         /**
          * Request passed to MVC after successful decision consumption.
@@ -360,7 +360,7 @@ public class ServiceGuardFilter extends OncePerRequestFilter {
          * @return SHA-256 digest of the enrolled payload
          */
         @Override
-        public String get() {
+        public String getting() {
             try {
                 if (payload.kind() == ForwardDecision.Payload.MULTIPART_PARTS_V1) {
                     return multipartDigest(request, payload.textPart(), payload.filePart());

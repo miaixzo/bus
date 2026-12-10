@@ -19,8 +19,7 @@
 */
 package org.miaixz.bus.fabric.protocol.sse.body;
 
-import java.util.function.BiConsumer;
-
+import org.miaixz.bus.core.center.function.BiConsumerX;
 import org.miaixz.bus.core.io.source.Source;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Charset;
@@ -212,7 +211,7 @@ public class SseBody implements ResponseBody, ProgressBody {
      * @return new SSE body that exposes a progress-observing payload
      * @throws ValidateException if {@code listener} is {@code null}
      */
-    public SseBody progress(final BiConsumer<Long, Long> listener) {
+    public SseBody progress(final BiConsumerX<Long, Long> listener) {
         return new SseBody(payload, ProgressBody.Tracker.of(payload, listener));
     }
 

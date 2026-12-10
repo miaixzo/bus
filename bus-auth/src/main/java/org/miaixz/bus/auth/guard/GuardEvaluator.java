@@ -22,8 +22,6 @@ package org.miaixz.bus.auth.guard;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
-import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 import org.miaixz.bus.auth.guard.inbound.InboundDecision;
 import org.miaixz.bus.auth.guard.inbound.InboundEvaluator;
@@ -38,6 +36,7 @@ import org.miaixz.bus.auth.guard.token.ServiceTokenProvider;
 import org.miaixz.bus.core.center.function.BiConsumerX;
 import org.miaixz.bus.core.center.function.ConsumerX;
 import org.miaixz.bus.core.center.function.FunctionX;
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.net.Http;
@@ -158,7 +157,7 @@ public final class GuardEvaluator {
      * @param names  current names in the transport
      * @param remove transport header removal
      */
-    public void clearHeaders(String header, Collection<String> names, Consumer<String> remove) {
+    public void clearHeaders(String header, Collection<String> names, ConsumerX<String> remove) {
         names.stream().filter(candidate -> reservesHeader(header, candidate)).toList().forEach(remove);
     }
 
@@ -265,23 +264,21 @@ public final class GuardEvaluator {
      * Resolves the destination and applies the configured forwarding policy. Fixed required channels need an asset
      * identifier and, when inbound verification is enabled, a verified caller.
      *
-     * @param route           original gateway path
-     * @param fixed           fixed channel requirement, or null for configured policy selection
-     * @param selected        whether routing resolved an asset
-     * @param assetControlled whether issuance requires explicit asset opt-in
-     * @param policy          supplier of the selected identity policy
-     * @param target          supplier of the trusted target coordinates
-     * @param caller          verified inbound caller, if any
-     * @param assetId         identifier of the selected asset, if any
+     * @param route    original gateway path
+     * @param fixed    fixed channel requirement, or null for configured policy selection
+     * @param selected whether routing resolved an asset
+     * @param policy   supplier of the selected identity policy
+     * @param target   supplier of the trusted target coordinates
+     * @param caller   verified inbound caller, if any
+     * @param assetId  identifier of the selected asset, if any
      * @return forwarding disposition and the optional newly issued credential
      */
     public OutboundDecision forward(
             String route,
             Mode fixed,
             boolean selected,
-            boolean assetControlled,
-            Supplier<Asset> policy,
-            Supplier<Target> target,
+            SupplierX<Asset> policy,
+            SupplierX<Target> target,
             Verified caller,
             String assetId) {
         try {
@@ -299,7 +296,6 @@ public final class GuardEvaluator {
                     destination == null ? null : destination.path(),
                     fixed,
                     asset == null ? null : asset.outbound(),
-                    assetControlled,
                     caller,
                     caller == null ? null : assetId);
             return new OutboundDecision(OutboundDecision.Status.READY, token);
@@ -311,60 +307,44 @@ public final class GuardEvaluator {
     /**
      * Evaluates an outbound target and issues only when required for that target.
      *
-     * @param route           original gateway route, or null for a direct client
-     * @param audience        trusted destination service code
-     * @param path            context-relative destination path
-     * @param fixed           fixed channel requirement, or null
-     * @param asset           outbound mode declared by the asset, or null
-     * @param assetControlled whether only opted-in assets may receive tokens on this route
+     * @param route    original gateway route, or null for a direct client
+     * @param audience trusted destination service code
+     * @param path     context-relative destination path
+     * @param fixed    fixed channel requirement, or null
+     * @param asset    outbound mode declared by the asset, or null
      * @return newly scoped token or null when the request does not use a service token
      * @throws IllegalStateException when a required token cannot be issued
      */
-    public String outbound(
-            String route,
-            String audience,
-            String path,
-            Mode fixed,
-            Mode asset,
-            boolean assetControlled) {
-        return outbound(route, audience, path, fixed, asset, assetControlled, null);
+    public String outbound(String route, String audience, String path, Mode fixed, Mode asset) {
+        return outbound(route, audience, path, fixed, asset, null);
     }
 
     /**
      * Evaluates outbound rules and preserves the subject authenticated to this hop when forwarding.
      *
-     * @param route           original gateway route, or null for a direct client
-     * @param audience        trusted destination service code
-     * @param path            context-relative destination path
-     * @param fixed           fixed channel requirement, or null
-     * @param asset           outbound mode declared by the asset, or null
-     * @param assetControlled whether this route requires an explicit asset opt-in
-     * @param caller          service identity already verified at this hop, or null for a direct client
+     * @param route    original gateway route, or null for a direct client
+     * @param audience trusted destination service code
+     * @param path     context-relative destination path
+     * @param fixed    fixed channel requirement, or null
+     * @param asset    outbound mode declared by the asset, or null
+     * @param caller   service identity already verified at this hop, or null for a direct client
      * @return newly scoped token or null when the request does not use a service token
      * @throws IllegalStateException when a required token cannot be issued
      */
-    public String outbound(
-            String route,
-            String audience,
-            String path,
-            Mode fixed,
-            Mode asset,
-            boolean assetControlled,
-            Verified caller) {
-        return outbound(route, audience, path, fixed, asset, assetControlled, caller, null);
+    public String outbound(String route, String audience, String path, Mode fixed, Mode asset, Verified caller) {
+        return outbound(route, audience, path, fixed, asset, caller, null);
     }
 
     /**
      * Signs the authenticated caller and selected route together for the destination service.
      *
-     * @param route           original gateway route, or null for a direct client
-     * @param audience        trusted destination service code
-     * @param path            context-relative destination path
-     * @param fixed           fixed channel requirement, or null
-     * @param asset           outbound mode declared by the asset, or null
-     * @param assetControlled whether this route requires an explicit asset opt-in
-     * @param caller          service identity verified at this hop, or null for a direct client
-     * @param assetId         identifier selected by the forwarding hop, or null when omitted
+     * @param route    original gateway route, or null for a direct client
+     * @param audience trusted destination service code
+     * @param path     context-relative destination path
+     * @param fixed    fixed channel requirement, or null
+     * @param asset    outbound mode declared by the asset, or null
+     * @param caller   service identity verified at this hop, or null for a direct client
+     * @param assetId  identifier selected by the forwarding hop, or null when omitted
      * @return compact token or null when the route does not use service identity
      * @throws IllegalStateException when a required token cannot be issued
      */
@@ -374,15 +354,14 @@ public final class GuardEvaluator {
             String path,
             Mode fixed,
             Mode asset,
-            boolean assetControlled,
             Verified caller,
             String assetId) {
-        return outbound.issue(route, audience, path, fixed, asset, assetControlled, caller, assetId);
+        return outbound.issue(route, audience, path, fixed, asset, caller, assetId);
     }
 
     /**
      * Issues an identity for a previously selected trusted destination. Entry adapters should use
-     * {@link #outbound(String, String, String, Mode, Mode, boolean)} to select that destination.
+     * {@link #outbound(String, String, String, Mode, Mode)} to select that destination.
      *
      * @param audience verified destination service code
      * @return compact service token, or null when outbound issuance is disabled

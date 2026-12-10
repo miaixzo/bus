@@ -21,7 +21,6 @@ package org.miaixz.bus.starter.context;
 
 import java.util.EnumSet;
 import java.util.List;
-import java.util.function.Function;
 
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.Filter;
@@ -44,6 +43,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 
 import org.miaixz.bus.auth.guard.ForwardDecision;
 import org.miaixz.bus.core.basic.entity.Authorize;
+import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.spring.context.spi.ContextProvider;
@@ -105,7 +105,7 @@ public class WebConfiguration {
             List<ContextProvider> contextProviders,
             RequestContext requestContext,
             Environment environment) {
-        Function<HttpServletRequest, Authorize> projection = verifiedProjectionOnly(environment)
+        FunctionX<HttpServletRequest, Authorize> projection = verifiedProjectionOnly(environment)
                 ? WebConfiguration::verifiedSubject
                 : null;
         return new ContextBindingFilter(contextProviders, requestContext, requestBodyLimit(environment), projection);

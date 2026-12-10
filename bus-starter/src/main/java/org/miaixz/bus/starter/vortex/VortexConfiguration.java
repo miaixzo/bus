@@ -914,8 +914,7 @@ public class VortexConfiguration {
                     auth.getGuard().getOutbound().gateway(),
                     target.getRawPath(),
                     GuardEvaluator.Mode.REQUIRED,
-                    null,
-                    false);
+                    null);
             if (StringKit.isBlank(token)) {
                 throw new IllegalStateException("The Cortex request requires outbound service identity");
             }

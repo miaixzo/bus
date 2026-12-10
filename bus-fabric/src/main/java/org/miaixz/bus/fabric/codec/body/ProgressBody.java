@@ -23,8 +23,8 @@ import java.io.IOException;
 import java.nio.charset.Charset;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.function.BiConsumer;
 
+import org.miaixz.bus.core.center.function.BiConsumerX;
 import org.miaixz.bus.core.io.TransferObserver;
 import org.miaixz.bus.core.io.buffer.Buffer;
 import org.miaixz.bus.core.io.source.Source;
@@ -142,7 +142,7 @@ public interface ProgressBody extends Body {
         /**
          * Callback receiving cumulative transferred and declared total byte counts.
          */
-        private final BiConsumer<Long, Long> listener;
+        private final BiConsumerX<Long, Long> listener;
 
         /**
          * Stable payload view that creates progress-reporting sources.
@@ -175,7 +175,7 @@ public interface ProgressBody extends Body {
          * @param original non-null payload to observe
          * @param listener non-null cumulative progress callback
          */
-        public Tracker(final Payload original, final BiConsumer<Long, Long> listener) {
+        public Tracker(final Payload original, final BiConsumerX<Long, Long> listener) {
             this.original = require(original, "Progress payload");
             this.listener = require(listener, "Progress listener");
             this.payload = new ProgressPayload();
@@ -188,7 +188,7 @@ public interface ProgressBody extends Body {
          * @param listener non-null cumulative progress callback
          * @return tracker exposing a progress-aware payload view
          */
-        public static Tracker of(final Payload payload, final BiConsumer<Long, Long> listener) {
+        public static Tracker of(final Payload payload, final BiConsumerX<Long, Long> listener) {
             return new Tracker(payload, listener);
         }
 

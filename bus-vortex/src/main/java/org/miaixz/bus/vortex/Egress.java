@@ -26,9 +26,6 @@ import java.net.URI;
 import java.time.Duration;
 import java.util.Objects;
 import java.util.concurrent.*;
-import java.util.function.BiFunction;
-import java.util.function.Consumer;
-import java.util.function.Function;
 
 import org.reactivestreams.Publisher;
 import org.springframework.http.HttpMethod;
@@ -40,6 +37,9 @@ import org.springframework.web.reactive.function.client.WebClient;
 
 import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.cache.provider.LRUCache;
+import org.miaixz.bus.core.center.function.BiFunctionX;
+import org.miaixz.bus.core.center.function.ConsumerX;
+import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.cortex.Assets;
@@ -369,7 +369,7 @@ public class Egress {
          * @param configure function that completes the request builder before execution
          * @return response that the caller must close after consumption
          */
-        public static HttpResponse direct(Context transport, Function<HttpX.Builder, HttpX.Builder> configure) {
+        public static HttpResponse direct(Context transport, FunctionX<HttpX.Builder, HttpX.Builder> configure) {
             return configure.apply(Fabric.http(transport)).execute();
         }
 
@@ -510,9 +510,9 @@ public class Egress {
         public static <T> Flux<T> exchange(
                 URI endpoint,
                 Duration timeout,
-                Consumer<HttpHeaders> headers,
+                ConsumerX<HttpHeaders> headers,
                 Publisher<ByteBuf> body,
-                BiFunction<HttpClientResponse, ByteBufFlux, Publisher<T>> relay) {
+                BiFunctionX<HttpClientResponse, ByteBufFlux, Publisher<T>> relay) {
             Clients available = clients();
             HttpClient client = Protocol.HTTPS.name.equals(endpoint.getScheme()) ? available.tls : available.cleartext;
             return client.responseTimeout(timeout).headers(headers).post().uri(endpoint.toASCIIString()).send(body)

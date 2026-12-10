@@ -21,10 +21,10 @@ package org.miaixz.bus.cortex.registry;
 
 import java.time.Duration;
 import java.util.Map;
-import java.util.function.BiFunction;
-import java.util.function.Supplier;
 
 import org.miaixz.bus.core.basic.normal.ErrorCode;
+import org.miaixz.bus.core.center.function.BiFunctionX;
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.xyz.BeanKit;
@@ -60,7 +60,7 @@ public final class InstanceClient {
     /**
      * Sends the lease payload and returns the successful response body.
      */
-    private final BiFunction<String, String, String> transport;
+    private final BiFunctionX<String, String, String> transport;
 
     /**
      * Process-owned instance address and registration metadata.
@@ -83,7 +83,7 @@ public final class InstanceClient {
      * @param credential credential supplier selected by the caller for these endpoints
      */
     public InstanceClient(String endpoint, String retirement, String code, Instance process, Duration timeout,
-            Supplier<String> credential) {
+            SupplierX<String> credential) {
         this((url, json) -> post(url, json, timeout, credential), endpoint, retirement, code, process);
     }
 
@@ -96,8 +96,8 @@ public final class InstanceClient {
      * @param code       application directory code
      * @param process    current process address
      */
-    public InstanceClient(BiFunction<String, String, String> transport, String endpoint, String retirement, String code,
-            Instance process) {
+    public InstanceClient(BiFunctionX<String, String, String> transport, String endpoint, String retirement,
+            String code, Instance process) {
         ServiceRoutes.validate(process);
         this.endpoint = endpoint;
         this.retirement = retirement;
@@ -172,7 +172,7 @@ public final class InstanceClient {
      * @return response body from the registry
      * @throws IllegalStateException if the registry returns an unsuccessful status
      */
-    private static String post(String url, String payload, Duration timeout, Supplier<String> credential) {
+    private static String post(String url, String payload, Duration timeout, SupplierX<String> credential) {
         try (Context context = Context.create()) {
             var request = Fabric.http(context).post(url);
             String token = credential.get();

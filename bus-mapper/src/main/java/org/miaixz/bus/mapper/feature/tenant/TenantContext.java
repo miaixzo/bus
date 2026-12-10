@@ -19,9 +19,11 @@
 */
 package org.miaixz.bus.mapper.feature.tenant;
 
+import org.miaixz.bus.core.center.function.RunnableX;
 import org.miaixz.bus.core.center.function.SupplierX;
 
 import org.miaixz.bus.core.lang.Assert;
+import org.miaixz.bus.core.xyz.FunctionKit;
 
 /**
  * Tenant context holder.
@@ -183,11 +185,11 @@ public class TenantContext {
      * @param tenantId the tenant ID
      * @param runnable the operation to execute
      */
-    public static void runWith(String tenantId, Runnable runnable) {
+    public static void runWith(String tenantId, RunnableX runnable) {
         String originalTenantId = getTenantId();
         try {
             setTenantId(tenantId);
-            runnable.run();
+            FunctionKit.runUnwrapped(runnable);
         } finally {
             if (originalTenantId != null) {
                 setTenantId(originalTenantId);
@@ -232,11 +234,11 @@ public class TenantContext {
      *
      * @param runnable the operation to execute
      */
-    public static void runIgnore(Runnable runnable) {
+    public static void runIgnore(RunnableX runnable) {
         boolean originalIgnore = isIgnore();
         try {
             setIgnore(true);
-            runnable.run();
+            FunctionKit.runUnwrapped(runnable);
         } finally {
             setIgnore(originalIgnore);
         }

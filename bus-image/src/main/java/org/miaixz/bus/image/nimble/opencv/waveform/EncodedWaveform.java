@@ -34,8 +34,8 @@ import java.nio.file.attribute.FileAttribute;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
 
+import org.miaixz.bus.core.center.function.ConsumerX;
 import org.miaixz.bus.core.xyz.IoKit;
 import org.miaixz.bus.image.Tag;
 import org.miaixz.bus.image.galaxy.data.Attributes;
@@ -124,7 +124,7 @@ public final class EncodedWaveform implements Closeable {
             final List<Long> lengths = new ArrayList<Long>();
             final OutputStream out = new BufferedOutputStream(new FileOutputStream(file), 1 << 16);
             try {
-                T261WaveformWriter.encode(source, parameters, new Consumer<byte[]>() {
+                T261WaveformWriter.encode(source, parameters, new ConsumerX<byte[]>() {
 
                     /**
                      * Writes an encoded item to the spool and records its unpadded payload length.
@@ -133,7 +133,7 @@ public final class EncodedWaveform implements Closeable {
                      * @throws UncheckedIOException if writing an encoded item to its spool fails
                      */
                     @Override
-                    public void accept(byte[] item) {
+                    public void accepting(byte[] item) {
                         try {
                             out.write(item);
                             lengths.add((long) item.length);

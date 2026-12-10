@@ -26,7 +26,9 @@ import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
 
+import org.miaixz.bus.core.center.function.RunnableX;
 import org.miaixz.bus.core.center.function.SupplierX;
+import org.miaixz.bus.core.xyz.FunctionKit;
 import org.miaixz.bus.mapper.feature.affix.AffixRuleConfig;
 import org.miaixz.bus.mapper.feature.affix.AffixValueProvider;
 import org.miaixz.bus.mapper.feature.audit.AuditConfig;
@@ -145,11 +147,11 @@ public class Context extends org.miaixz.bus.core.Context {
      * @param config   the mapper configuration
      * @param runnable the operation to execute
      */
-    public static void runWith(MapperConfig config, Runnable runnable) {
+    public static void runWith(MapperConfig config, RunnableX runnable) {
         MapperConfig original = getMapperConfig();
         try {
             setMapperConfig(config);
-            runnable.run();
+            FunctionKit.runUnwrapped(runnable);
         } finally {
             if (original != null) {
                 setMapperConfig(original);

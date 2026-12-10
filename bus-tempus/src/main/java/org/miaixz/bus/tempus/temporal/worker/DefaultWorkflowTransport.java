@@ -23,8 +23,8 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.Proxy;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Consumer;
 
+import org.miaixz.bus.core.center.function.ConsumerX;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.xyz.ClassKit;
 import org.miaixz.bus.core.xyz.ExceptionKit;
@@ -55,7 +55,7 @@ public class DefaultWorkflowTransport implements WorkflowTransport {
     /**
      * Channel initializer that prevents JVM HTTP proxy settings from intercepting direct Temporal connections.
      */
-    private static final Consumer<Object> DIRECT_CHANNEL_INITIALIZER = DefaultWorkflowTransport::configureDirectChannel;
+    private static final ConsumerX<Object> DIRECT_CHANNEL_INITIALIZER = DefaultWorkflowTransport::configureDirectChannel;
 
     /**
      * Temporal data converter configured with the application-wide Bus JSON provider.

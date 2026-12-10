@@ -2971,7 +2971,7 @@
         {
           "name": "progress",
           "parameterTypes": [
-            "java.util.function.BiConsumer"
+            "org.miaixz.bus.core.center.function.BiConsumerX"
           ]
         },
         {

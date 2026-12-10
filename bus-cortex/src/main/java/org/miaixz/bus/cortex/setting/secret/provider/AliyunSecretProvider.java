@@ -24,7 +24,6 @@ import java.time.Clock;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
-import java.util.function.Supplier;
 
 import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.center.regex.Pattern;
@@ -86,7 +85,7 @@ public final class AliyunSecretProvider implements SecretProvider {
     /**
      * Generator of a new Aliyun signature nonce on every actual attempt.
      */
-    private final Supplier<String> nonce;
+    private final SupplierX<String> nonce;
 
     /**
      * Creates a connection-bound AliyunSecretProvider. The provider borrows its Fabric runtime and obtains fresh
@@ -122,7 +121,7 @@ public final class AliyunSecretProvider implements SecretProvider {
      * @throws IllegalArgumentException if configuration values violate the documented constraints
      */
     public AliyunSecretProvider(String region, URI endpoint, long generation, CloudCredentials.Source credentials,
-            Context fabricContext, Clock clock, Supplier<String> nonce) {
+            Context fabricContext, Clock clock, SupplierX<String> nonce) {
         this(region, endpoint, generation, credentials, CloudProtocol.http(fabricContext), clock, nonce);
     }
 
@@ -158,7 +157,7 @@ public final class AliyunSecretProvider implements SecretProvider {
      * @throws IllegalArgumentException if configuration values violate the documented constraints
      */
     AliyunSecretProvider(String region, URI endpoint, long generation, CloudCredentials.Source credentials,
-            SupplierX<HttpX.Builder> http, Clock clock, Supplier<String> nonce) {
+            SupplierX<HttpX.Builder> http, Clock clock, SupplierX<String> nonce) {
         if (region == null || !PatternKit.isMatch(Pattern.get("[a-z0-9-]+", 0), region) || generation < 0) {
             throw new IllegalArgumentException("Invalid Alibaba connection");
         }

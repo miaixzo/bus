@@ -20,11 +20,15 @@
 package org.miaixz.bus.core.center.stream;
 
 import java.util.*;
-import java.util.function.*;
 import java.util.stream.Collector;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import org.miaixz.bus.core.center.function.BiConsumerX;
+import org.miaixz.bus.core.center.function.BinaryOperatorX;
+import org.miaixz.bus.core.center.function.FunctionX;
+import org.miaixz.bus.core.center.function.PredicateX;
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Optional;
 import org.miaixz.bus.core.lang.mutable.MutableInt;
@@ -46,7 +50,7 @@ public interface TerminableWrappedStream<T, S extends TerminableWrappedStream<T,
      * Collects the elements of this stream into a new {@link ArrayList}.
      *
      * @return a new {@link ArrayList} containing all elements of this stream
-     * @see #toColl(Supplier)
+     * @see #toColl(SupplierX)
      */
     default List<T> toList() {
         return this.toColl(ArrayList::new);
@@ -56,7 +60,7 @@ public interface TerminableWrappedStream<T, S extends TerminableWrappedStream<T,
      * Collects the elements of this stream into a new unmodifiable {@link List}.
      *
      * @return an unmodifiable {@link List} containing all elements of this stream
-     * @see #toColl(Supplier)
+     * @see #toColl(SupplierX)
      */
     default List<T> toUnmodifiableList() {
         return Collections.unmodifiableList(this.toList());
@@ -66,7 +70,7 @@ public interface TerminableWrappedStream<T, S extends TerminableWrappedStream<T,
      * Collects the elements of this stream into a new {@link HashSet}.
      *
      * @return a new {@link HashSet} containing all elements of this stream
-     * @see #toColl(Supplier)
+     * @see #toColl(SupplierX)
      */
     default Set<T> toSet() {
         return this.toColl(HashSet::new);
@@ -76,7 +80,7 @@ public interface TerminableWrappedStream<T, S extends TerminableWrappedStream<T,
      * Collects the elements of this stream into a new unmodifiable {@link Set}.
      *
      * @return an unmodifiable {@link Set} containing all elements of this stream
-     * @see #toColl(Supplier)
+     * @see #toColl(SupplierX)
      */
     default Set<T> toUnmodifiableSet() {
         return Collections.unmodifiableSet(this.toSet());
@@ -85,11 +89,11 @@ public interface TerminableWrappedStream<T, S extends TerminableWrappedStream<T,
     /**
      * Collects the elements of this stream into a new {@link Collection} supplied by the {@code collectionFactory}.
      *
-     * @param collectionFactory a {@link Supplier} that returns a new, empty {@link Collection} of the appropriate type
+     * @param collectionFactory a {@link SupplierX} that returns a new, empty {@link Collection} of the appropriate type
      * @param <C>               the type of the {@link Collection}
      * @return a new {@link Collection} containing all elements of this stream
      */
-    default <C extends Collection<T>> C toColl(final Supplier<C> collectionFactory) {
+    default <C extends Collection<T>> C toColl(final SupplierX<C> collectionFactory) {
         Objects.requireNonNull(collectionFactory);
         return unwrap().collect(Collectors.toCollection(collectionFactory));
     }
@@ -101,10 +105,10 @@ public interface TerminableWrappedStream<T, S extends TerminableWrappedStream<T,
      * @param keyMapper a function to extract the key from each element
      * @param <K>       the type of the keys in the map
      * @return a {@link Map} containing the collected elements
-     * @see #toMap(Function, Function, BinaryOperator, Supplier)
+     * @see #toMap(FunctionX, FunctionX, BinaryOperatorX, SupplierX)
      */
-    default <K> Map<K, T> toMap(final Function<? super T, ? extends K> keyMapper) {
-        return this.toMap(keyMapper, Function.identity());
+    default <K> Map<K, T> toMap(final FunctionX<? super T, ? extends K> keyMapper) {
+        return this.toMap(keyMapper, FunctionX.identity());
     }
 
     /**
@@ -116,11 +120,11 @@ public interface TerminableWrappedStream<T, S extends TerminableWrappedStream<T,
      * @param <K>         the type of the keys in the map
      * @param <U>         the type of the values in the map
      * @return a {@link Map} containing the collected elements
-     * @see #toMap(Function, Function, BinaryOperator, Supplier)
+     * @see #toMap(FunctionX, FunctionX, BinaryOperatorX, SupplierX)
      */
     default <K, U> Map<K, U> toMap(
-            final Function<? super T, ? extends K> keyMapper,
-            final Function<? super T, ? extends U> valueMapper) {
+            final FunctionX<? super T, ? extends K> keyMapper,
+            final FunctionX<? super T, ? extends U> valueMapper) {
         return this.toMap(keyMapper, valueMapper, (l, r) -> r);
     }
 
@@ -133,11 +137,11 @@ public interface TerminableWrappedStream<T, S extends TerminableWrappedStream<T,
      * @param <K>         the type of the keys in the map
      * @param <U>         the type of the values in the map
      * @return an unmodifiable {@link Map} containing the collected elements
-     * @see #toMap(Function, Function, BinaryOperator, Supplier)
+     * @see #toMap(FunctionX, FunctionX, BinaryOperatorX, SupplierX)
      */
     default <K, U> Map<K, U> toUnmodifiableMap(
-            final Function<? super T, ? extends K> keyMapper,
-            final Function<? super T, ? extends U> valueMapper) {
+            final FunctionX<? super T, ? extends K> keyMapper,
+            final FunctionX<? super T, ? extends U> valueMapper) {
         return Collections.unmodifiableMap(this.toMap(keyMapper, valueMapper));
     }
 
@@ -147,16 +151,16 @@ public interface TerminableWrappedStream<T, S extends TerminableWrappedStream<T,
      *
      * @param keyMapper     a function to extract the key from each element
      * @param valueMapper   a function to extract the value from each element
-     * @param mergeFunction a {@link BinaryOperator} to resolve collisions between values associated with the same key
+     * @param mergeFunction a {@link BinaryOperatorX} to resolve collisions between values associated with the same key
      * @param <K>           the type of the keys in the map
      * @param <U>           the type of the values in the map
      * @return a {@link Map} containing the collected elements
-     * @see #toMap(Function, Function, BinaryOperator, Supplier)
+     * @see #toMap(FunctionX, FunctionX, BinaryOperatorX, SupplierX)
      */
     default <K, U> Map<K, U> toMap(
-            final Function<? super T, ? extends K> keyMapper,
-            final Function<? super T, ? extends U> valueMapper,
-            final BinaryOperator<U> mergeFunction) {
+            final FunctionX<? super T, ? extends K> keyMapper,
+            final FunctionX<? super T, ? extends U> valueMapper,
+            final BinaryOperatorX<U> mergeFunction) {
         return this.toMap(keyMapper, valueMapper, mergeFunction, HashMap::new);
     }
 
@@ -167,16 +171,16 @@ public interface TerminableWrappedStream<T, S extends TerminableWrappedStream<T,
      *
      * @param keyMapper     a function to extract the key from each element
      * @param valueMapper   a function to extract the value from each element
-     * @param mergeFunction a {@link BinaryOperator} to resolve collisions between values associated with the same key
+     * @param mergeFunction a {@link BinaryOperatorX} to resolve collisions between values associated with the same key
      * @param <K>           the type of the keys in the map
      * @param <U>           the type of the values in the map
      * @return an unmodifiable {@link Map} containing the collected elements
-     * @see #toMap(Function, Function, BinaryOperator, Supplier)
+     * @see #toMap(FunctionX, FunctionX, BinaryOperatorX, SupplierX)
      */
     default <K, U> Map<K, U> toUnmodifiableMap(
-            final Function<? super T, ? extends K> keyMapper,
-            final Function<? super T, ? extends U> valueMapper,
-            final BinaryOperator<U> mergeFunction) {
+            final FunctionX<? super T, ? extends K> keyMapper,
+            final FunctionX<? super T, ? extends U> valueMapper,
+            final BinaryOperatorX<U> mergeFunction) {
         return Collections.unmodifiableMap(this.toMap(keyMapper, valueMapper, mergeFunction, HashMap::new));
     }
 
@@ -187,18 +191,18 @@ public interface TerminableWrappedStream<T, S extends TerminableWrappedStream<T,
      *
      * @param keyMapper     a function to extract the key from each element
      * @param valueMapper   a function to extract the value from each element
-     * @param mergeFunction a {@link BinaryOperator} to resolve collisions between values associated with the same key
-     * @param mapSupplier   a {@link Supplier} that returns a new, empty {@link Map} of the appropriate type
+     * @param mergeFunction a {@link BinaryOperatorX} to resolve collisions between values associated with the same key
+     * @param mapSupplier   a {@link SupplierX} that returns a new, empty {@link Map} of the appropriate type
      * @param <K>           the type of the keys in the map
      * @param <U>           the type of the values in the map
      * @param <M>           the type of the {@link Map}
      * @return a {@link Map} containing the collected elements
      */
     default <K, U, M extends Map<K, U>> M toMap(
-            final Function<? super T, ? extends K> keyMapper,
-            final Function<? super T, ? extends U> valueMapper,
-            final BinaryOperator<U> mergeFunction,
-            final Supplier<M> mapSupplier) {
+            final FunctionX<? super T, ? extends K> keyMapper,
+            final FunctionX<? super T, ? extends U> valueMapper,
+            final BinaryOperatorX<U> mergeFunction,
+            final SupplierX<M> mapSupplier) {
         Objects.requireNonNull(keyMapper);
         Objects.requireNonNull(valueMapper);
         Objects.requireNonNull(mergeFunction);
@@ -213,7 +217,7 @@ public interface TerminableWrappedStream<T, S extends TerminableWrappedStream<T,
      * @return a {@link Map} where keys are indices and values are elements
      */
     default Map<Integer, T> toIdxMap() {
-        return toIdxMap(Function.identity());
+        return toIdxMap(FunctionX.identity());
     }
 
     /**
@@ -224,7 +228,7 @@ public interface TerminableWrappedStream<T, S extends TerminableWrappedStream<T,
      * @param <U>         the type of the values in the map
      * @return a {@link Map} where keys are indices and values are mapped elements
      */
-    default <U> Map<Integer, U> toIdxMap(final Function<? super T, ? extends U> valueMapper) {
+    default <U> Map<Integer, U> toIdxMap(final FunctionX<? super T, ? extends U> valueMapper) {
         final MutableInt index = new MutableInt(NOT_FOUND_ELEMENT_INDEX);
         return EasyStream.of(sequential().toList()).toMap(e -> index.incrementAndGet(), valueMapper, (l, r) -> r);
     }
@@ -253,18 +257,18 @@ public interface TerminableWrappedStream<T, S extends TerminableWrappedStream<T,
             }
             return map;
         } else {
-            return this.toMap(Function.identity(), e -> iterator.hasNext() ? iterator.next() : null);
+            return this.toMap(FunctionX.identity(), e -> iterator.hasNext() ? iterator.next() : null);
         }
     }
 
     /**
      * Finds the first element in this stream that matches the given predicate.
      *
-     * @param predicate a {@link Predicate} to apply to elements of this stream
+     * @param predicate a {@link PredicateX} to apply to elements of this stream
      * @return an {@link java.util.Optional} describing the first matching element, or an empty
      *         {@link java.util.Optional} if no element matches
      */
-    default java.util.Optional<T> findFirst(final Predicate<? super T> predicate) {
+    default java.util.Optional<T> findFirst(final PredicateX<? super T> predicate) {
         Objects.requireNonNull(predicate);
         return unwrap().filter(predicate).findFirst();
     }
@@ -273,10 +277,10 @@ public interface TerminableWrappedStream<T, S extends TerminableWrappedStream<T,
      * Finds the index of the first element in this stream that matches the given predicate. For parallel streams, the
      * index will always be -1.
      *
-     * @param predicate a {@link Predicate} to apply to elements of this stream
+     * @param predicate a {@link PredicateX} to apply to elements of this stream
      * @return the index of the first matching element, or -1 if no element matches
      */
-    default int findFirstIdx(final Predicate<? super T> predicate) {
+    default int findFirstIdx(final PredicateX<? super T> predicate) {
         Objects.requireNonNull(predicate);
         final MutableInt index = new MutableInt(NOT_FOUND_ELEMENT_INDEX);
         unwrap().filter(e -> {
@@ -301,11 +305,11 @@ public interface TerminableWrappedStream<T, S extends TerminableWrappedStream<T,
     /**
      * Finds the last element in this stream that matches the given predicate.
      *
-     * @param predicate a {@link Predicate} to apply to elements of this stream
+     * @param predicate a {@link PredicateX} to apply to elements of this stream
      * @return an {@link java.util.Optional} describing the last matching element, or an empty
      *         {@link java.util.Optional} if no element matches
      */
-    default java.util.Optional<T> findLast(final Predicate<? super T> predicate) {
+    default java.util.Optional<T> findLast(final PredicateX<? super T> predicate) {
         Objects.requireNonNull(predicate);
         final MutableObject<T> last = new MutableObject<>(null);
         spliterator().forEachRemaining(e -> {
@@ -320,10 +324,10 @@ public interface TerminableWrappedStream<T, S extends TerminableWrappedStream<T,
      * Finds the index of the last element in this stream that matches the given predicate. For parallel streams, the
      * index will always be -1.
      *
-     * @param predicate a {@link Predicate} to apply to elements of this stream
+     * @param predicate a {@link PredicateX} to apply to elements of this stream
      * @return the index of the last matching element, or -1 if no element matches
      */
-    default int findLastIdx(final Predicate<? super T> predicate) {
+    default int findLastIdx(final PredicateX<? super T> predicate) {
         Objects.requireNonNull(predicate);
         final MutableInt idxRef = new MutableInt(NOT_FOUND_ELEMENT_INDEX);
         forEachIdx((e, i) -> {
@@ -395,7 +399,7 @@ public interface TerminableWrappedStream<T, S extends TerminableWrappedStream<T,
      */
     default String join(final CharSequence delimiter, final CharSequence prefix, final CharSequence suffix) {
         return unwrap().map(String::valueOf)
-                .collect(CollectorKit.joining(delimiter, prefix, suffix, Function.identity()));
+                .collect(CollectorKit.joining(delimiter, prefix, suffix, FunctionX.identity()));
     }
 
     /**
@@ -406,9 +410,9 @@ public interface TerminableWrappedStream<T, S extends TerminableWrappedStream<T,
      * @param <K>        the type of the keys (group identifiers) in the resulting map
      * @return a {@link Map} where keys are the group identifiers and values are {@link List}s of elements belonging to
      *         that group
-     * @see #group(Function, Supplier, Collector)
+     * @see #group(FunctionX, SupplierX, Collector)
      */
-    default <K> Map<K, List<T>> group(final Function<? super T, ? extends K> classifier) {
+    default <K> Map<K, List<T>> group(final FunctionX<? super T, ? extends K> classifier) {
         return this.group(classifier, Collectors.toList());
     }
 
@@ -422,10 +426,10 @@ public interface TerminableWrappedStream<T, S extends TerminableWrappedStream<T,
      * @param <D>        the result type of the downstream collector
      * @param <A>        the intermediate accumulation type of the downstream collector
      * @return a {@link Map} where keys are the group identifiers and values are the results of the downstream collector
-     * @see #group(Function, Supplier, Collector)
+     * @see #group(FunctionX, SupplierX, Collector)
      */
     default <K, A, D> Map<K, D> group(
-            final Function<? super T, ? extends K> classifier,
+            final FunctionX<? super T, ? extends K> classifier,
             final Collector<? super T, A, D> downstream) {
         return this.group(classifier, HashMap::new, downstream);
     }
@@ -436,18 +440,18 @@ public interface TerminableWrappedStream<T, S extends TerminableWrappedStream<T,
      * returns {@code null} will not cause an exception.
      *
      * @param classifier a function to classify elements into groups
-     * @param mapFactory a {@link Supplier} that returns a new, empty {@link Map} of the appropriate type for the result
+     * @param mapFactory a {@link SupplierX} that returns a new, empty result {@link Map}
      * @param downstream a {@link Collector} to accumulate the elements in each group
      * @param <K>        the type of the keys (group identifiers) in the resulting map
      * @param <D>        the result type of the downstream collector
      * @param <A>        the intermediate accumulation type of the downstream collector
      * @param <M>        the type of the resulting {@link Map}
      * @return a {@link Map} where keys are the group identifiers and values are the results of the downstream collector
-     * @see CollectorKit#groupingBy(Function, Supplier, Collector)
+     * @see CollectorKit#groupingBy(FunctionX, SupplierX, Collector)
      */
     default <K, D, A, M extends Map<K, D>> M group(
-            final Function<? super T, ? extends K> classifier,
-            final Supplier<M> mapFactory,
+            final FunctionX<? super T, ? extends K> classifier,
+            final SupplierX<M> mapFactory,
             final Collector<? super T, A, D> downstream) {
         Objects.requireNonNull(classifier);
         Objects.requireNonNull(mapFactory);
@@ -460,11 +464,11 @@ public interface TerminableWrappedStream<T, S extends TerminableWrappedStream<T,
      * predicate are in one group (mapped to {@code true}), and those that don't are in the other (mapped to
      * {@code false}).
      *
-     * @param predicate a {@link Predicate} to use for partitioning elements
+     * @param predicate a {@link PredicateX} to use for partitioning elements
      * @return a {@link Map} where keys are {@code Boolean} and values are {@link List}s of elements in each partition
-     * @see #partition(Predicate, Collector)
+     * @see #partition(PredicateX, Collector)
      */
-    default Map<Boolean, List<T>> partition(final Predicate<T> predicate) {
+    default Map<Boolean, List<T>> partition(final PredicateX<T> predicate) {
         return this.partition(predicate, ArrayList::new);
     }
 
@@ -473,16 +477,16 @@ public interface TerminableWrappedStream<T, S extends TerminableWrappedStream<T,
      * {@link Collection} supplied by the {@code collFactory}.
      *
      * @param <C>         the type of the {@link Collection} to hold the partitioned elements
-     * @param predicate   a {@link Predicate} to use for partitioning elements
-     * @param collFactory a {@link Supplier} that returns a new, empty {@link Collection} of the appropriate type for
+     * @param predicate   a {@link PredicateX} to use for partitioning elements
+     * @param collFactory a {@link SupplierX} that returns a new, empty {@link Collection} of the appropriate type for
      *                    each partition
      * @return a {@link Map} where keys are {@code Boolean} and values are {@link Collection}s of elements in each
      *         partition
-     * @see #partition(Predicate, Collector)
+     * @see #partition(PredicateX, Collector)
      */
     default <C extends Collection<T>> Map<Boolean, C> partition(
-            final Predicate<T> predicate,
-            final Supplier<C> collFactory) {
+            final PredicateX<T> predicate,
+            final SupplierX<C> collFactory) {
         return this.partition(predicate, Collectors.toCollection(collFactory));
     }
 
@@ -490,13 +494,13 @@ public interface TerminableWrappedStream<T, S extends TerminableWrappedStream<T,
      * Partitions the elements of this stream into two groups based on the given predicate, and collects them using the
      * downstream collector.
      *
-     * @param predicate  a {@link Predicate} to use for partitioning elements
+     * @param predicate  a {@link PredicateX} to use for partitioning elements
      * @param downstream a {@link Collector} to accumulate the elements in each partition
      * @param <R>        the result type of the downstream collector
      * @return a {@link Map} where keys are {@code Boolean} and values are the results of the downstream collector for
      *         each partition
      */
-    default <R> Map<Boolean, R> partition(final Predicate<T> predicate, final Collector<T, ?, R> downstream) {
+    default <R> Map<Boolean, R> partition(final PredicateX<T> predicate, final Collector<T, ?, R> downstream) {
         Objects.requireNonNull(predicate);
         Objects.requireNonNull(downstream);
         return unwrap().collect(Collectors.partitioningBy(predicate, downstream));
@@ -506,9 +510,9 @@ public interface TerminableWrappedStream<T, S extends TerminableWrappedStream<T,
      * Performs an action for each element of this stream, providing the element's index. For parallel streams, the
      * index will always be -1. This is a terminal operation.
      *
-     * @param action a {@link BiConsumer} to apply to each element and its index
+     * @param action a {@link BiConsumerX} to apply to each element and its index
      */
-    default void forEachIdx(final BiConsumer<? super T, Integer> action) {
+    default void forEachIdx(final BiConsumerX<? super T, Integer> action) {
         Objects.requireNonNull(action);
         final MutableInt index = new MutableInt(NOT_FOUND_ELEMENT_INDEX);
         unwrap().forEach(e -> action.accept(e, index.incrementAndGet()));
@@ -518,9 +522,9 @@ public interface TerminableWrappedStream<T, S extends TerminableWrappedStream<T,
      * Performs an action for each element of this stream, in encounter order, providing the element's index. For
      * parallel streams, the index will always be -1. This is a terminal operation.
      *
-     * @param action a {@link BiConsumer} to apply to each element and its index
+     * @param action a {@link BiConsumerX} to apply to each element and its index
      */
-    default void forEachOrderedIdx(final BiConsumer<? super T, Integer> action) {
+    default void forEachOrderedIdx(final BiConsumerX<? super T, Integer> action) {
         Objects.requireNonNull(action);
         final MutableInt index = new MutableInt(NOT_FOUND_ELEMENT_INDEX);
         unwrap().forEachOrdered(e -> action.accept(e, index.incrementAndGet()));

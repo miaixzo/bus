@@ -22,10 +22,10 @@ package org.miaixz.bus.health.mac;
 import java.util.*;
 import java.util.function.DoublePredicate;
 import java.util.function.IntFunction;
-import java.util.function.Predicate;
 import java.util.function.ToDoubleFunction;
 import java.util.regex.Pattern;
 
+import org.miaixz.bus.core.center.function.PredicateX;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.logger.Logger;
@@ -88,7 +88,7 @@ public class SmcKeyIndex {
             int keyCount,
             IntFunction<String> keyAtIndex,
             String prefix,
-            Predicate<String> mask) {
+            PredicateX<String> mask) {
         if (keyCount <= 0 || keyCount > MAX_KEY_COUNT) {
             Logger.debug(false, "Health", "Implausible SMC key count {}; skipping key discovery.", keyCount);
             return null;

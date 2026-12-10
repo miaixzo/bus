@@ -27,8 +27,8 @@ import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Function;
-import java.util.function.Supplier;
 
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Wrapper;
 import org.miaixz.bus.core.xyz.ObjectKit;
@@ -59,7 +59,7 @@ public class MapWrapper<K, V>
      *
      * @param mapFactory A supplier that provides an empty {@link Map} instance.
      */
-    public MapWrapper(final Supplier<Map<K, V>> mapFactory) {
+    public MapWrapper(final SupplierX<Map<K, V>> mapFactory) {
         this(mapFactory.get());
     }
 

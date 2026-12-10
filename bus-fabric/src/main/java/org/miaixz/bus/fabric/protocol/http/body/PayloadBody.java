@@ -23,8 +23,8 @@ import java.io.IOException;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.nio.charset.Charset;
-import java.util.function.BiConsumer;
 
+import org.miaixz.bus.core.center.function.BiConsumerX;
 import org.miaixz.bus.core.io.ByteString;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Normal;
@@ -182,7 +182,7 @@ public class PayloadBody implements RequestBody, ResponseBody, ProgressBody {
      * @param listener callback receiving transferred and total byte counts
      * @return progress-aware payload body
      */
-    public PayloadBody progress(final BiConsumer<Long, Long> listener) {
+    public PayloadBody progress(final BiConsumerX<Long, Long> listener) {
         return new PayloadBody(payload, media, ProgressBody.Tracker.of(payload, listener), materializeMaxBytes);
     }
 

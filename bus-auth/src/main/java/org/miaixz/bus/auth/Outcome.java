@@ -22,13 +22,14 @@ package org.miaixz.bus.auth;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
-import java.util.function.Function;
-import java.util.function.Supplier;
 
 import org.miaixz.bus.core.basic.normal.Consts;
 import org.miaixz.bus.core.basic.normal.ErrorCode;
 import org.miaixz.bus.core.basic.normal.Errors;
+import org.miaixz.bus.core.center.function.FunctionX;
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Assert;
+import org.miaixz.bus.core.xyz.FunctionKit;
 import org.miaixz.bus.errors.ComponentFailure;
 import org.miaixz.bus.extra.json.JsonValue;
 
@@ -61,8 +62,8 @@ public interface Outcome<T> {
      * @return asynchronous mapped outcome
      */
     static <S, R> CompletionStage<Outcome<R>> mapStage(
-            final Supplier<CompletionStage<Outcome<S>>> operation,
-            final Function<? super S, ? extends R> mapper) {
+            final SupplierX<CompletionStage<Outcome<S>>> operation,
+            final FunctionX<? super S, ? extends R> mapper) {
         Assert.notNull(operation, "Outcome operation supplier must not be null");
         Assert.notNull(mapper, "Outcome mapper must not be null");
         final CompletionStage<Outcome<S>> stage;
@@ -85,7 +86,8 @@ public interface Outcome<T> {
             try {
                 return outcome.map(
                         value -> Assert.notNull(
-                                mapper.apply(Assert.notNull(value, "Operation returned no value")),
+                                FunctionKit
+                                        .applyUnwrapped(mapper, Assert.notNull(value, "Operation returned no value")),
                                 "Outcome mapper returned no value"));
             } catch (RuntimeException failure) {
                 return operationFailed("Operation result could not be mapped", failure);
@@ -153,10 +155,10 @@ public interface Outcome<T> {
      * @param <R>    mapped success type
      * @return mapped outcome
      */
-    default <R> Outcome<R> map(final Function<? super T, ? extends R> mapper) {
+    default <R> Outcome<R> map(final FunctionX<? super T, ? extends R> mapper) {
         Assert.notNull(mapper, "Outcome mapper must not be null");
         return switch (this) {
-            case Succeeded<T> success -> Outcome.succeeded(mapper.apply(success.value()));
+            case Succeeded<T> success -> Outcome.succeeded(FunctionKit.applyUnwrapped(mapper, success.value()));
             case Rejected<T> rejected -> new Rejected<>(rejected.failure());
             case Failed<T> failed -> Outcome.failed(failed.failure());
             default -> operationFailed("Unsupported outcome implementation", null);
@@ -170,11 +172,11 @@ public interface Outcome<T> {
      * @param <R>    mapped success type
      * @return mapped outcome
      */
-    default <R> Outcome<R> flatMap(final Function<? super T, ? extends Outcome<R>> mapper) {
+    default <R> Outcome<R> flatMap(final FunctionX<? super T, ? extends Outcome<R>> mapper) {
         Assert.notNull(mapper, "Outcome mapper must not be null");
         return switch (this) {
             case Succeeded<T> success -> Assert
-                    .notNull(mapper.apply(success.value()), "Outcome mapper returned no outcome");
+                    .notNull(FunctionKit.applyUnwrapped(mapper, success.value()), "Outcome mapper returned no outcome");
             case Rejected<T> rejected -> new Rejected<>(rejected.failure());
             case Failed<T> failed -> Outcome.failed(failed.failure());
             default -> operationFailed("Unsupported outcome implementation", null);

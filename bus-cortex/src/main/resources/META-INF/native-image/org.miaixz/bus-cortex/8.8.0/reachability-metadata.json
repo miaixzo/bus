@@ -16214,7 +16214,7 @@
             "org.miaixz.bus.cortex.setting.secret.provider.CloudCredentials$Source",
             "org.miaixz.bus.fabric.Context",
             "java.time.Clock",
-            "java.util.function.Supplier"
+            "org.miaixz.bus.core.center.function.SupplierX"
           ]
         }
       ]

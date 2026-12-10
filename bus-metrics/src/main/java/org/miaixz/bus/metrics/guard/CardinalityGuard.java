@@ -26,8 +26,8 @@ import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.function.Consumer;
 
+import org.miaixz.bus.core.center.function.ConsumerX;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.metrics.Builder;
 import org.miaixz.bus.metrics.observe.tag.AttributeDescriptor;
@@ -136,7 +136,7 @@ public class CardinalityGuard {
         /**
          * Listeners receiving immutable cardinality violation events.
          */
-        private final CopyOnWriteArrayList<Consumer<CardinalityViolation>> violationListeners = new CopyOnWriteArrayList<>();
+        private final CopyOnWriteArrayList<ConsumerX<CardinalityViolation>> violationListeners = new CopyOnWriteArrayList<>();
 
         /**
          * Default first-N limit for attributes without explicit policy.
@@ -304,7 +304,7 @@ public class CardinalityGuard {
          *
          * @param listener listener to add
          */
-        public void addViolationListener(Consumer<CardinalityViolation> listener) {
+        public void addViolationListener(ConsumerX<CardinalityViolation> listener) {
             violationListeners.addIfAbsent(Objects.requireNonNull(listener, "Violation listener must not be null"));
         }
 
@@ -313,7 +313,7 @@ public class CardinalityGuard {
          *
          * @param listener listener to remove
          */
-        public void removeViolationListener(Consumer<CardinalityViolation> listener) {
+        public void removeViolationListener(ConsumerX<CardinalityViolation> listener) {
             violationListeners.remove(Objects.requireNonNull(listener, "Violation listener must not be null"));
         }
 
@@ -330,7 +330,7 @@ public class CardinalityGuard {
             Instant detectedAt = Instant.now();
             CardinalityViolation violation = new CardinalityViolation(metricName, tagKey, original, replacement,
                     detectedAt);
-            for (Consumer<CardinalityViolation> listener : violationListeners) {
+            for (ConsumerX<CardinalityViolation> listener : violationListeners) {
                 try {
                     listener.accept(violation);
                 } catch (RuntimeException exception) {

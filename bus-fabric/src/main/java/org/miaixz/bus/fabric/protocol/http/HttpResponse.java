@@ -33,8 +33,8 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.function.BiConsumer;
 
+import org.miaixz.bus.core.center.function.BiConsumerX;
 import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.io.buffer.Buffer;
 import org.miaixz.bus.core.io.sink.Sink;
@@ -238,7 +238,7 @@ public class HttpResponse implements AutoCloseable {
             final Source input,
             final Sink output,
             final long total,
-            final BiConsumer<Long, Long> progress) {
+            final BiConsumerX<Long, Long> progress) {
         final Buffer buffer = new Buffer();
         long written = 0;
         while (true) {
@@ -792,7 +792,7 @@ public class HttpResponse implements AutoCloseable {
      * @param progress progress listener, receiving written bytes and total bytes
      * @return supplied target path after the download is atomically installed
      */
-    public Path download(final Path target, final BiConsumer<Long, Long> progress) {
+    public Path download(final Path target, final BiConsumerX<Long, Long> progress) {
         final Path checkedTarget = Assert
                 .notNull(target, () -> new ValidateException("Download target must not be null"));
         Assert.notNull(checkedTarget.getFileName(), () -> new ValidateException("Download target must not be null"));

@@ -25,8 +25,10 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
 import org.miaixz.bus.core.center.function.BiPredicateX;
+import org.miaixz.bus.core.center.function.RunnableX;
 import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Assert;
+import org.miaixz.bus.core.xyz.FunctionKit;
 import org.miaixz.bus.core.xyz.ObjectKit;
 import org.miaixz.bus.core.xyz.ThreadKit;
 
@@ -77,7 +79,7 @@ public class RetryableTask<T> {
 
     /**
      * Private constructor for {@code RetryableTask}. Use static factory methods like
-     * {@link #retryForExceptions(Runnable, Class[])} or {@link #retryForPredicate(SupplierX, BiPredicateX)} to create
+     * {@link #retryForExceptions(RunnableX, Class[])} or {@link #retryForPredicate(SupplierX, BiPredicateX)} to create
      * instances.
      *
      * @param supplier  The {@link SupplierX} representing the task to be executed.
@@ -96,20 +98,17 @@ public class RetryableTask<T> {
      * Creates a {@code RetryableTask} that retries execution if a specified exception type is thrown. This method is
      * for tasks that do not return a value.
      *
-     * @param <T>            The type of the task result (will be {@code Void} for {@link Runnable} tasks).
-     * @param runnable       The {@link Runnable} task to execute.
+     * @param <T>            The type of the task result (will be {@code Void} for {@link RunnableX} tasks).
+     * @param runnable       The {@link RunnableX} task to execute.
      * @param retryableTypes The {@link Throwable} types that trigger a retry.
      * @return A new {@code RetryableTask} instance configured for exception-based retries.
      * @throws IllegalArgumentException if {@code retryableTypes} is empty.
      */
     @SafeVarargs
     public static <T> RetryableTask<T> retryForExceptions(
-            final Runnable runnable,
+            final RunnableX runnable,
             final Class<? extends Throwable>... retryableTypes) {
-        return retryForExceptions(() -> {
-            runnable.run();
-            return null;
-        }, retryableTypes);
+        return retryForExceptions(runnableSupplier(runnable), retryableTypes);
     }
 
     /**
@@ -142,18 +141,15 @@ public class RetryableTask<T> {
      * Creates a {@code RetryableTask} that retries execution based on a custom {@link BiPredicateX}. This method is for
      * tasks that do not return a value.
      *
-     * @param <T>       The type of the task result (will be {@code Void} for {@link Runnable} tasks).
-     * @param runnable  The {@link Runnable} task to execute.
+     * @param <T>       The type of the task result (will be {@code Void} for {@link RunnableX} tasks).
+     * @param runnable  The {@link RunnableX} task to execute.
      * @param predicate The {@link BiPredicateX} defining the retry strategy. Returns {@code true} to retry.
      * @return A new {@code RetryableTask} instance configured for predicate-based retries.
      */
     public static <T> RetryableTask<T> retryForPredicate(
-            final Runnable runnable,
+            final RunnableX runnable,
             final BiPredicateX<T, Throwable> predicate) {
-        return retryForPredicate(() -> {
-            runnable.run();
-            return null;
-        }, predicate);
+        return retryForPredicate(runnableSupplier(runnable), predicate);
     }
 
     /**
@@ -169,6 +165,26 @@ public class RetryableTask<T> {
             final SupplierX<T> supplier,
             final BiPredicateX<T, Throwable> predicate) {
         return new RetryableTask<>(supplier, predicate);
+    }
+
+    /**
+     * Adapts a void task while preserving the failure type used by the retry predicate.
+     */
+    private static <T> SupplierX<T> runnableSupplier(final RunnableX runnable) {
+        return new SupplierX<>() {
+
+            @Override
+            public T getting() throws Throwable {
+                runnable.running();
+                return null;
+            }
+
+            @Override
+            public T get() {
+                return FunctionKit.getUnwrapped(this);
+            }
+
+        };
     }
 
     /**

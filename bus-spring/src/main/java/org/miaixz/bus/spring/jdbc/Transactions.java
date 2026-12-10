@@ -20,16 +20,17 @@
 package org.miaixz.bus.spring.jdbc;
 
 import java.util.Objects;
-import java.util.function.Consumer;
-import java.util.function.Function;
 
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.interceptor.TransactionAspectSupport;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import org.miaixz.bus.core.center.function.ConsumerX;
+import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.lang.annotation.Transactional.Isolation;
 import org.miaixz.bus.core.lang.annotation.Transactional.Propagation;
+import org.miaixz.bus.core.xyz.FunctionKit;
 
 /**
  * Immutable transaction operations backed by the application's existing transaction manager. Configured variants are
@@ -140,7 +141,7 @@ public final class Transactions {
      * @param <T>  result type
      * @return result after commit or rollback
      */
-    public <T> T execute(Function<TransactionScope, T> work) {
+    public <T> T execute(FunctionX<TransactionScope, T> work) {
         Objects.requireNonNull(work);
         var template = new TransactionTemplate(manager);
         template.setPropagationBehavior(propagation.value());
@@ -151,7 +152,7 @@ public final class Transactions {
             return template.execute(status -> {
                 var scope = new TransactionScope(status);
                 try {
-                    return work.apply(scope);
+                    return FunctionKit.applyUnwrapped(work, scope);
                 } finally {
                     scope.finish();
                 }
@@ -166,10 +167,10 @@ public final class Transactions {
      *
      * @param work synchronous work using this transaction scope
      */
-    public void executeWithoutResult(Consumer<TransactionScope> work) {
+    public void executeWithoutResult(ConsumerX<TransactionScope> work) {
         Objects.requireNonNull(work);
         execute(scope -> {
-            work.accept(scope);
+            FunctionKit.acceptUnwrapped(work, scope);
             return null;
         });
     }

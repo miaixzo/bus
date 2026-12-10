@@ -21,8 +21,8 @@ package org.miaixz.bus.health;
 
 import java.io.Serial;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Predicate;
 
+import org.miaixz.bus.core.center.function.PredicateX;
 import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 
@@ -165,7 +165,7 @@ public class Memoizer {
      * @param retryNanos The cache lifetime in nanoseconds before a retry.
      * @return The memoized supplier.
      */
-    public static <T> SupplierX<T> memoizeOnceValid(SupplierX<T> original, Predicate<T> valid, long retryNanos) {
+    public static <T> SupplierX<T> memoizeOnceValid(SupplierX<T> original, PredicateX<T> valid, long retryNanos) {
         SupplierX<T> retrying = memoize(original, retryNanos);
         return new SupplierX<>() {
 

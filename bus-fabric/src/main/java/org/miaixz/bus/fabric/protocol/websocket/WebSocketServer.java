@@ -32,9 +32,9 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.BiConsumer;
 
 import org.miaixz.bus.core.Lifecycle;
+import org.miaixz.bus.core.center.function.BiConsumerX;
 import org.miaixz.bus.core.center.function.ConsumerX;
 import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.lang.Assert;
@@ -1386,7 +1386,7 @@ public class WebSocketServer implements Lifecycle {
          * @param handler text handler
          * @return this builder
          */
-        public Builder onText(final BiConsumer<WebSocketSession, String> handler) {
+        public Builder onText(final BiConsumerX<WebSocketSession, String> handler) {
             this.demuxer = null;
             this.handler = handler == null ? Demuxer.noop()
                     : (session, message) -> handler
