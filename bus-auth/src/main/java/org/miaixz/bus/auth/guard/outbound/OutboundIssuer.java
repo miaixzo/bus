@@ -35,6 +35,7 @@ import org.miaixz.bus.auth.guard.token.ServiceTokenProvider;
 import org.miaixz.bus.auth.guard.token.ServiceTokenVerifier;
 import org.miaixz.bus.auth.shared.jose.JwaAlgorithm;
 import org.miaixz.bus.auth.shared.jwt.JWT;
+import org.miaixz.bus.core.xyz.StringKit;
 
 /**
  * Applies next-hop rules and signs and caches service tokens for approved destinations.
@@ -98,7 +99,7 @@ public final class OutboundIssuer {
      * @param path            context-relative destination path
      * @param fixed           fixed channel requirement, or null
      * @param asset           outbound mode declared by the asset, or null
-     * @param assetControlled whether this route requires an explicit asset opt-in
+     * @param assetControlled legacy route selection argument retained for caller compatibility
      * @param caller          service identity verified at this hop, or null for a direct client
      * @param assetId         identifier selected by the forwarding hop, or null when omitted
      * @return compact token or null when the route does not use service identity
@@ -113,16 +114,18 @@ public final class OutboundIssuer {
             boolean assetControlled,
             Verified caller,
             String assetId) {
-        if (fixed == Mode.OFF || fixed == null && (asset == Mode.OFF || assetControlled && asset == null))
+        List<Rule> tier = Rule.outboundTier(policy.rules(), route, path);
+        Rule candidate = tier.stream()
+                .filter(rule -> rule.codes().isEmpty() || audience != null && rule.codes().contains(audience))
+                .findFirst().orElse(null);
+        boolean required = fixed == Mode.REQUIRED || asset == Mode.REQUIRED
+                || StringKit.isBlank(path) && tier.stream().anyMatch(rule -> rule.mode() == Mode.REQUIRED)
+                || (candidate != null ? candidate.mode() == Mode.REQUIRED
+                        : tier.stream().anyMatch(rule -> rule.mode() == Mode.REQUIRED));
+        if (!required)
             return null;
-        Rule candidate = Rule.match(policy.rules(), route, audience, path);
-        if (fixed != Mode.REQUIRED && asset != Mode.REQUIRED && (candidate == null || candidate.mode() == Mode.OFF)) {
-            if (audience == null && policy.rules().stream()
-                    .anyMatch(rule -> rule.mode() == Mode.REQUIRED && rule.matches(route, path)))
-                throw new IllegalStateException("Required service identity is unavailable");
-            return null;
-        }
-        if (!policy.enabled() || audience == null || candidate == null || candidate.mode() != Mode.REQUIRED)
+        if (!policy.enabled() || StringKit.isBlank(audience) || StringKit.isBlank(path) || candidate == null
+                || candidate.mode() != Mode.REQUIRED)
             throw new IllegalStateException("Required service identity is unavailable");
         return issue(audience, caller == null ? null : caller.subject(), assetId);
     }

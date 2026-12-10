@@ -21,10 +21,12 @@ package org.miaixz.bus.starter.context;
 
 import java.util.EnumSet;
 import java.util.List;
+import java.util.function.Function;
 
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.Filter;
 import jakarta.servlet.Servlet;
+import jakarta.servlet.http.HttpServletRequest;
 
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -40,6 +42,10 @@ import org.springframework.core.env.Environment;
 import org.springframework.util.unit.DataSize;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
 
+import org.miaixz.bus.auth.guard.ForwardDecision;
+import org.miaixz.bus.core.basic.entity.Authorize;
+import org.miaixz.bus.core.lang.Normal;
+import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.spring.context.spi.ContextProvider;
 import org.miaixz.bus.spring.context.web.ContextBindingFilter;
 import org.miaixz.bus.spring.web.RequestContext;
@@ -99,9 +105,50 @@ public class WebConfiguration {
             List<ContextProvider> contextProviders,
             RequestContext requestContext,
             Environment environment) {
-        long limit = Binder.get(environment).bind("server.tomcat.max-http-form-post-size", DataSize.class)
+        Function<HttpServletRequest, Authorize> projection = verifiedProjectionOnly(environment)
+                ? WebConfiguration::verifiedSubject
+                : null;
+        return new ContextBindingFilter(contextProviders, requestContext, requestBodyLimit(environment), projection);
+    }
+
+    /**
+     * Identifies deployments where only the earlier verified decision can provide a user subject.
+     *
+     * @param environment current Servlet deployment properties
+     * @return whether verified proof is the exclusive identity source
+     */
+    public static boolean verifiedProjectionOnly(Environment environment) {
+        return environment.getProperty(GeniusBuilder.CONTEXT + ".web.verified-projection-only", Boolean.class, false)
+                || environment.getProperty(
+                        GeniusBuilder.AUTH_GUARD + ".forward-decision" + Symbol.DOT + Normal.ENABLED,
+                        Boolean.class,
+                        false);
+    }
+
+    /**
+     * Reads the bounded body size shared by the Servlet proof and context filters.
+     *
+     * @param environment current Servlet deployment properties
+     * @return configured form and JSON cache limit in bytes
+     */
+    public static long requestBodyLimit(Environment environment) {
+        return Binder.get(environment).bind("server.tomcat.max-http-form-post-size", DataSize.class)
                 .orElse(DataSize.ofBytes(new RequestBindingOptions().getMaxRequestBodySize())).toBytes();
-        return new ContextBindingFilter(contextProviders, requestContext, limit);
+    }
+
+    /**
+     * Projects only the subject carried by an accepted framework decision.
+     *
+     * @param request active Servlet request
+     * @return verified subject, or {@code null} for a request without a decision
+     */
+    private static Authorize verifiedSubject(HttpServletRequest request) {
+        if (!(request.getAttribute(ForwardDecision.ATTRIBUTE) instanceof ForwardDecision.Verified verified)) {
+            return null;
+        }
+        var subject = verified.subject();
+        return Authorize.builder().x_tenant_id(subject.tenantId()).x_user_id(subject.userId())
+                .x_space_id(subject.spaceId()).build();
     }
 
     /**

@@ -169,6 +169,17 @@ public class Egress {
         }
 
         /**
+         * Creates a request that the shared HTTP transport will never automatically replay or redirect.
+         *
+         * @param method downstream HTTP method
+         * @param uri    final downstream URI
+         * @return request that callers must also exclude from response retries
+         */
+        public static WebClient.RequestBodySpec requestOnce(HttpMethod method, URI uri) {
+            return ClientHolder.get().once().method(method).uri(uri);
+        }
+
+        /**
          * Returns the shared outbound {@link WebClient}.
          * <p>
          * This method is exposed for framework-level integration points that need direct WebClient access. Changes
@@ -315,11 +326,23 @@ public class Egress {
                 String method,
                 URI uri) {
             int effectiveRetries = Math.max(retries, 0);
-            Mono<T> guarded = timeoutSeconds > 0 ? mono.timeout(Duration.ofSeconds(timeoutSeconds)) : mono;
+            Mono<T> guarded = guardOnce(mono, timeoutSeconds);
             if (effectiveRetries <= 0) {
                 return guarded;
             }
             return guarded.retryWhen(retrySpec(effectiveRetries, scene, method, uri));
+        }
+
+        /**
+         * Applies a response deadline without replaying a single-send request.
+         *
+         * @param mono           outbound publisher
+         * @param timeoutSeconds timeout in seconds, or nonpositive for no deadline
+         * @param <T>            response type
+         * @return timeout-guarded publisher
+         */
+        public static <T> Mono<T> guardOnce(Mono<T> mono, long timeoutSeconds) {
+            return timeoutSeconds > 0 ? mono.timeout(Duration.ofSeconds(timeoutSeconds)) : mono;
         }
 
         /**
@@ -356,27 +379,28 @@ public class Egress {
          * @return The shared outbound WebClient.
          */
         private static WebClient client() {
-            return ClientHolder.get();
+            return ClientHolder.get().standard();
         }
 
         /**
-         * Creates the shared WebClient facade backed by Reactor Netty.
+         * Creates both outbound WebClient facades backed by Reactor Netty.
          * <p>
          * The {@link HttpClient} is created from the existing Vortex connection provider so current connection pool
-         * performance settings continue to apply. The {@link ExchangeStrategies} instance keeps the previous codec
-         * memory limit while moving the configuration out of individual executors.
+         * performance settings apply to both facades. Single-send requests also disable connection-reset replay.
          *
-         * @return The newly created outbound WebClient.
+         * @return clients sharing the connection pool, event loops, and codec limits
          */
-        private static WebClient create() {
+        private static Clients create() {
             HttpClient httpClient = reactorClient();
             ExchangeStrategies strategies = ExchangeStrategies.builder()
                     .codecs(
                             configurer -> configurer.defaultCodecs()
                                     .maxInMemorySize(Math.toIntExact(Holder.get().getMaxBufferedResponseSize())))
                     .build();
-            WebClient webClient = WebClient.builder().clientConnector(new ReactorClientHttpConnector(httpClient))
-                    .exchangeStrategies(strategies).build();
+            var builder = WebClient.builder().exchangeStrategies(strategies);
+            WebClient standard = builder.clientConnector(new ReactorClientHttpConnector(httpClient)).build();
+            HttpClient singleSend = httpClient.disableRetry(true).followRedirect(false);
+            WebClient once = builder.clientConnector(new ReactorClientHttpConnector(singleSend)).build();
 
             Logger.info(
                     true,
@@ -384,7 +408,16 @@ public class Egress {
                     "Outbound HTTP client initialized: implementation={}, transport={}",
                     "reactor-netty",
                     "nio");
-            return webClient;
+            return new Clients(standard, once);
+        }
+
+        /**
+         * Holds the two outbound facades with their respective transport replay settings.
+         *
+         * @param standard ordinary proxy client
+         * @param once     client for requests that require a single send
+         */
+        private record Clients(WebClient standard, WebClient once) {
         }
 
         /**
@@ -399,9 +432,9 @@ public class Egress {
         private static final class ClientHolder {
 
             /**
-             * Shared outbound WebClient, initialized on the first outbound proxy request.
+             * Shared outbound WebClients, initialized on the first outbound proxy request.
              */
-            private static volatile WebClient client;
+            private static volatile Clients clients;
 
             /**
              * Keeps the shared outbound HTTP client inside its holder.
@@ -411,18 +444,18 @@ public class Egress {
             }
 
             /**
-             * Returns the shared client, creating it once when first requested.
+             * Returns the shared clients, creating them together when first requested.
              *
-             * @return The shared outbound WebClient.
+             * @return shared outbound WebClients
              */
-            private static WebClient get() {
-                WebClient current = client;
+            private static Clients get() {
+                Clients current = clients;
                 if (current == null) {
                     synchronized (ClientHolder.class) {
-                        current = client;
+                        current = clients;
                         if (current == null) {
                             current = create();
-                            client = current;
+                            clients = current;
                         }
                     }
                 }
@@ -435,7 +468,7 @@ public class Egress {
              * @return {@code true} if resources are already initialized.
              */
             private static boolean initialized() {
-                return client != null;
+                return clients != null;
             }
 
         }

@@ -52,13 +52,16 @@ import org.springframework.web.server.adapter.WebHttpHandlerBuilder;
 import org.miaixz.bus.auth.guard.GuardEvaluator;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.Port;
+import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.cortex.Keying;
 import org.miaixz.bus.cortex.builtin.RegistryGenerator;
 import org.miaixz.bus.errors.ErrorBoundary;
 import org.miaixz.bus.errors.transport.reactive.ReactiveErrorHandler;
 import org.miaixz.bus.errors.transport.reactive.ReactiveResponseGuard;
+import org.miaixz.bus.fabric.Address;
 import org.miaixz.bus.spring.boot.condition.ConditionalOnEnabled;
 import org.miaixz.bus.starter.GeniusBuilder;
 import org.miaixz.bus.starter.annotation.EnableVortex;
@@ -877,8 +880,8 @@ public class VortexConfiguration {
     /**
      * Creates the reactive client for the configured Cortex gateway and signs each outbound request.
      * <p>
-     * The request scheme and authority must match the configured endpoint before the client obtains the required token
-     * for the gateway audience and replaces the reserved service identity headers.
+     * The normalized origin and actual request path must satisfy the deployment endpoint and the outbound rules before
+     * the client may attach a credential for the configured gateway.
      *
      * @param identity    shared service identity evaluator
      * @param auth        bound Auth settings for the configured gateway audience
@@ -891,30 +894,52 @@ public class VortexConfiguration {
     WebClient cortexGatewayWebClient(GuardEvaluator identity, AuthProperties auth, Environment environment) {
         String prefix = GeniusBuilder.AUTH_GUARD + ".outbound.";
         URI gateway = URI.create(environment.getRequiredProperty(prefix + "gateway-endpoint"));
+        if (gateway.getRawQuery() != null) {
+            throw new IllegalArgumentException("The Cortex gateway endpoint must not include a query");
+        }
+        Address origin = gatewayAddress(gateway);
         int responseBytes = environment.getProperty(
                 prefix + "gateway-response-bytes",
                 Integer.class,
                 Normal._16 * Normal._1024 * Normal._1024);
         return Egress.Http.gatewayClient(gateway, responseBytes, (request, next) -> {
             URI target = request.url();
-            if (!gateway.getScheme().equalsIgnoreCase(target.getScheme())
-                    || !gateway.getRawAuthority().equalsIgnoreCase(target.getRawAuthority())) {
+            Address destination = gatewayAddress(target);
+            if (!origin.scheme().equals(destination.scheme()) || !origin.host().equals(destination.host())
+                    || origin.port() != destination.port()) {
                 throw new IllegalArgumentException("The Cortex request must target the configured gateway");
             }
             String token = identity.outbound(
                     null,
                     auth.getGuard().getOutbound().gateway(),
-                    target.getPath(),
+                    target.getRawPath(),
                     GuardEvaluator.Mode.REQUIRED,
                     null,
                     false);
-            var signed = ClientRequest.from(request)
-                    .headers(
-                            headers -> identity
-                                    .forwardHeaders(null, token, headers.headerNames(), headers::remove, headers::set))
-                    .build();
+            if (StringKit.isBlank(token)) {
+                throw new IllegalStateException("The Cortex request requires outbound service identity");
+            }
+            var signed = ClientRequest.from(request).headers(headers -> {
+                identity.forwardHeaders(null, token, headers.headerNames(), headers::remove, headers::set);
+                headers.remove(Http.Header.HOST);
+            }).build();
             return next.exchange(signed);
         });
+    }
+
+    /**
+     * Validates an HTTP target and resolves its effective origin without DNS lookup.
+     *
+     * @param uri gateway endpoint or actual request target
+     * @return validated address
+     */
+    private static Address gatewayAddress(URI uri) {
+        if (!(Protocol.HTTP.name.equalsIgnoreCase(uri.getScheme())
+                || Protocol.HTTPS.name.equalsIgnoreCase(uri.getScheme())) || uri.getHost() == null
+                || uri.getRawUserInfo() != null || uri.getRawFragment() != null) {
+            throw new IllegalArgumentException("A valid Cortex gateway HTTP address is required");
+        }
+        return Address.from(uri);
     }
 
     /**

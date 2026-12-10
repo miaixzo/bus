@@ -146,6 +146,7 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
         if (targetUri == null) {
             return buildErrorResponse(HttpStatus.BAD_GATEWAY, ErrorCode._100800.getKey(), "MCP target URL is invalid");
         }
+        String serviceToken = context.outboundIdentity(targetUri);
         Logger.info(
                 true,
                 "Vortex",
@@ -168,6 +169,8 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
                 context.getHttpMethod());
 
         bodySpec.headers(headers -> {
+            if (serviceToken != null)
+                headers.set(Http.Auth.SERVICE_TOKEN_HEADER, serviceToken);
             copyHeader(request, headers, Args.MCP_PROTOCOL_VERSION);
             copyHeader(request, headers, Args.MCP_SESSION_ID);
             copyHeader(request, headers, Args.LAST_EVENT_ID);

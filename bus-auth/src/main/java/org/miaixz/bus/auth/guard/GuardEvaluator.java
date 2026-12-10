@@ -208,15 +208,15 @@ public final class GuardEvaluator {
     /**
      * Evaluates inbound service identity using the route requirement, asset policy, and path rule.
      *
-     * @param path           context-relative request path
-     * @param tokens         all collected service token header values
-     * @param fixed          fixed route mode, or {@code null} to use the applicable policy
-     * @param asset          service identity policy of the matched asset
-     * @param callerRequired whether caller authentication is required
+     * @param path   context-relative request path
+     * @param tokens all collected service token header values
+     * @param fixed  fixed route mode, or {@code null} to use the applicable policy
+     * @param asset  service identity policy of the matched asset
+     * @param caller whether caller authentication is required
      * @return inbound decision
      */
-    public InboundDecision accept(String path, List<String> tokens, Mode fixed, Asset asset, boolean callerRequired) {
-        return inbound.evaluate(path, tokens, callerRequired ? Mode.REQUIRED : fixed, asset);
+    public InboundDecision accept(String path, List<String> tokens, Mode fixed, Asset asset, boolean caller) {
+        return inbound.evaluate(path, tokens, caller ? Mode.REQUIRED : fixed, asset);
     }
 
     /**
@@ -262,14 +262,14 @@ public final class GuardEvaluator {
     }
 
     /**
-     * Decides whether to forward service identity, resolving the target only when the channel and asset may use it.
-     * Fixed required channels need an asset identifier and, when inbound verification is enabled, a verified caller.
+     * Resolves the destination and applies the configured forwarding policy. Fixed required channels need an asset
+     * identifier and, when inbound verification is enabled, a verified caller.
      *
      * @param route           original gateway path
      * @param fixed           fixed channel requirement, or null for configured policy selection
-     * @param assetSelected   whether routing resolved an asset
+     * @param selected        whether routing resolved an asset
      * @param assetControlled whether issuance requires explicit asset opt-in
-     * @param assetPolicy     supplier of the selected identity policy
+     * @param policy          supplier of the selected identity policy
      * @param target          supplier of the trusted target coordinates
      * @param caller          verified inbound caller, if any
      * @param assetId         identifier of the selected asset, if any
@@ -278,21 +278,14 @@ public final class GuardEvaluator {
     public OutboundDecision forward(
             String route,
             Mode fixed,
-            boolean assetSelected,
+            boolean selected,
             boolean assetControlled,
-            Supplier<Asset> assetPolicy,
+            Supplier<Asset> policy,
             Supplier<Target> target,
             Verified caller,
             String assetId) {
-        if (!outboundEnabled() || fixed == Mode.OFF || !assetSelected && fixed == null) {
-            return new OutboundDecision(OutboundDecision.Status.READY, null);
-        }
-        Asset asset = assetPolicy.get();
-        Mode mode = asset == null ? null : asset.outbound();
-        if (assetControlled && mode != Mode.REQUIRED) {
-            return new OutboundDecision(OutboundDecision.Status.READY, null);
-        }
         try {
+            Asset asset = selected ? policy.get() : null;
             Target destination = target.get();
             if (fixed == Mode.REQUIRED && inboundEnabled() && caller == null) {
                 return new OutboundDecision(OutboundDecision.Status.REJECTED, null);
@@ -302,10 +295,10 @@ public final class GuardEvaluator {
             }
             String token = outbound.issue(
                     route,
-                    destination.audience(),
-                    destination.path(),
+                    destination == null ? null : destination.audience(),
+                    destination == null ? null : destination.path(),
                     fixed,
-                    mode,
+                    asset == null ? null : asset.outbound(),
                     assetControlled,
                     caller,
                     caller == null ? null : assetId);
@@ -384,8 +377,7 @@ public final class GuardEvaluator {
             boolean assetControlled,
             Verified caller,
             String assetId) {
-        return outboundEnabled() ? outbound.issue(route, audience, path, fixed, asset, assetControlled, caller, assetId)
-                : null;
+        return outbound.issue(route, audience, path, fixed, asset, assetControlled, caller, assetId);
     }
 
     /**
@@ -605,6 +597,12 @@ public final class GuardEvaluator {
         private static final String DESCENDANTS = Symbol.SLASH + Symbol.STAR + Symbol.STAR;
 
         /**
+         * Orders matching rules by source route and then destination path.
+         */
+        private static final Comparator<Rule> SPECIFICITY = Comparator
+                .comparingInt((Rule rule) -> priority(rule.route())).thenComparingInt(rule -> priority(rule.path()));
+
+        /**
          * Finds the highest-priority rule for an address.
          *
          * @param rules    applicable rules
@@ -616,10 +614,26 @@ public final class GuardEvaluator {
         public static Rule match(List<Rule> rules, String route, String audience, String path) {
             return rules.stream().filter(rule -> rule.matches(route, path))
                     .filter(rule -> audience == null || rule.codes().isEmpty() || rule.codes().contains(audience))
-                    .max(
-                            Comparator.comparingInt((Rule rule) -> priority(rule.route()))
-                                    .thenComparingInt(rule -> priority(rule.path())))
-                    .orElse(null);
+                    .max(SPECIFICITY).orElse(null);
+        }
+
+        /**
+         * Finds the highest matching outbound coordinates before filtering by destination code.
+         *
+         * @param rules configured outbound rules
+         * @param route original gateway route
+         * @param path  context-relative destination path
+         * @return rules at the highest matching specificity
+         */
+        public static List<Rule> outboundTier(List<Rule> rules, String route, String path) {
+            List<Rule> matching = rules.stream()
+                    .filter(
+                            rule -> rule.matches(route, path) || StringKit.isBlank(path) && rule.route() != null
+                                    && matchesCoordinate(rule.route(), route))
+                    .toList();
+            Rule greatest = matching.stream().max(SPECIFICITY).orElse(null);
+            return greatest == null ? List.of()
+                    : matching.stream().filter(rule -> SPECIFICITY.compare(rule, greatest) == 0).toList();
         }
 
         /**

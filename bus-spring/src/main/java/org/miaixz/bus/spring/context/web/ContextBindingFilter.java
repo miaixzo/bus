@@ -23,10 +23,13 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
 
 import jakarta.servlet.*;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+
+import org.springframework.web.util.WebUtils;
 
 import org.miaixz.bus.core.basic.entity.Authorize;
 import org.miaixz.bus.core.bean.copier.CopyOptions;
@@ -84,6 +87,11 @@ public final class ContextBindingFilter implements Filter {
     private final long metadataLimit;
 
     /**
+     * Optional projection of a subject already verified at the Servlet boundary.
+     */
+    private final Function<HttpServletRequest, Authorize> verifiedProjection;
+
+    /**
      * Creates a filter using a default stateless request accessor.
      *
      * @param providers ordered authenticated-context providers
@@ -117,12 +125,26 @@ public final class ContextBindingFilter implements Filter {
      * @throws NullPointerException     when {@code requestContext} is {@code null}
      */
     public ContextBindingFilter(List<ContextProvider> providers, RequestContext requestContext, long metadataLimit) {
+        this(providers, requestContext, metadataLimit, null);
+    }
+
+    /**
+     * Creates a filter with an optional exclusive source of verified subjects.
+     *
+     * @param providers          providers used when exclusive projection is disabled
+     * @param requestContext     accessor for request credentials and cached values
+     * @param metadataLimit      maximum cached JSON bytes, or zero to disable JSON caching
+     * @param verifiedProjection trusted subject projection, or {@code null} to use legacy identity resolution
+     */
+    public ContextBindingFilter(List<ContextProvider> providers, RequestContext requestContext, long metadataLimit,
+            Function<HttpServletRequest, Authorize> verifiedProjection) {
         if (metadataLimit < 0 || metadataLimit > Integer.MAX_VALUE) {
             throw new IllegalArgumentException("Request metadata body limit is out of range");
         }
         this.resolver = new ContextResolver(providers);
         this.requestContext = Objects.requireNonNull(requestContext, "requestContext");
         this.metadataLimit = metadataLimit;
+        this.verifiedProjection = verifiedProjection;
     }
 
     /**
@@ -193,7 +215,8 @@ public final class ContextBindingFilter implements Filter {
         }
 
         if (this.metadataLimit > 0 && httpRequest.getDispatcherType() == DispatcherType.REQUEST
-                && !(httpRequest instanceof CachedBodyRequestWrapper) && MediaType.isJson(httpRequest.getContentType())
+                && WebUtils.getNativeRequest(httpRequest, CachedBodyRequestWrapper.class) == null
+                && MediaType.isJson(httpRequest.getContentType())
                 && (Http.Method.POST.value().equals(httpRequest.getMethod())
                         || Http.Method.PUT.value().equals(httpRequest.getMethod())
                         || Http.Method.PATCH.value().equals(httpRequest.getMethod()))) {
@@ -237,8 +260,15 @@ public final class ContextBindingFilter implements Filter {
 
         Map<String, String> headers = this.requestContext.getHeaders(request);
         Http.Auth.Credential tokenCredential = Http.Auth.bearerCredential(headers);
+        String requestId = ID.objectId();
+        if (this.verifiedProjection != null) {
+            Authorize verified = this.verifiedProjection.apply(request);
+            ContextState state = ContextState.of(requestId, verified, verified == null ? null : tokenCredential, null);
+            request.setAttribute(STATE_ATTRIBUTE, state);
+            return state;
+        }
         Http.Auth.Credential apiKeyCredential = Http.Auth.apiKeyCredential(headers);
-        ContextState state = this.resolver.resolve(ID.objectId(), tokenCredential, apiKeyCredential);
+        ContextState state = this.resolver.resolve(requestId, tokenCredential, apiKeyCredential);
         // Parameter access would consume a form whose original bytes are owned by the endpoint.
         if (state.getAuthorize() == null && this.metadataLimit > 0 && !RequestContext.preservesFormBody(request)) {
             Map<String, Object> metadata = new CaseInsensitiveMap<>();

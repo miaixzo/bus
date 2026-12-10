@@ -116,14 +116,14 @@ public final class InboundEvaluator {
      *
      * @param path  context-relative ingress path
      * @param fixed fixed route requirement, or null for configurable paths
-     * @return path-level requirement, before any asset override
+     * @return path-level requirement before applying asset restrictions
      */
     public Mode mode(String path, Mode fixed) {
         return inboundMode(fixed, null, Rule.match(policy.rules(), null, null, path));
     }
 
     /**
-     * Selects an inbound mode in fixed-boundary, asset and path priority order.
+     * Combines the fixed boundary, the selected deployment rule and the asset restriction.
      *
      * @param fixed     fixed route requirement
      * @param assetMode resolved asset mode
@@ -131,11 +131,12 @@ public final class InboundEvaluator {
      * @return inbound verification requirement
      */
     private static Mode inboundMode(Mode fixed, Mode assetMode, Rule rule) {
-        if (fixed != null)
-            return fixed;
-        if (assetMode != null)
-            return assetMode;
-        return rule == null ? Mode.OFF : rule.mode();
+        Mode pathMode = rule == null ? Mode.OFF : rule.mode();
+        if (fixed == Mode.REQUIRED || assetMode == Mode.REQUIRED || pathMode == Mode.REQUIRED)
+            return Mode.REQUIRED;
+        if (fixed == Mode.OPTIONAL || assetMode == Mode.OPTIONAL || pathMode == Mode.OPTIONAL)
+            return Mode.OPTIONAL;
+        return Mode.OFF;
     }
 
     /**
@@ -178,10 +179,9 @@ public final class InboundEvaluator {
             return new InboundDecision(Status.UNAVAILABLE, null);
         }
         Mode assetMode = asset == null ? null : asset.inbound();
-        boolean requireCaller = restrictedCaller || GuardEvaluator.isPrivateAsset(visible)
-                || separateAssetSubjects && assetMode == Mode.REQUIRED;
+        boolean requireCaller = restrictedCaller || GuardEvaluator.isPrivateAsset(visible);
         Rule rule = Rule.match(policy.rules(), null, null, path);
-        Mode mode = inboundMode(requireCaller ? Mode.REQUIRED : fixed, separateAssetSubjects ? null : assetMode, rule);
+        Mode mode = inboundMode(requireCaller ? Mode.REQUIRED : fixed, assetMode, rule);
         if (mode == Mode.OFF)
             return new InboundDecision(Status.ACCEPTED, null);
         if (!policy.enabled())

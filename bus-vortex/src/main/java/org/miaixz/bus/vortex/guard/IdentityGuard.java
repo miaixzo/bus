@@ -32,9 +32,12 @@ import org.miaixz.bus.auth.guard.GuardEvaluator.Mode;
 import org.miaixz.bus.auth.guard.GuardEvaluator.Target;
 import org.miaixz.bus.auth.guard.inbound.InboundDecision;
 import org.miaixz.bus.core.center.function.FunctionX;
+import org.miaixz.bus.core.lang.Normal;
+import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.cortex.Assets;
 import org.miaixz.bus.cortex.registry.MetadataCodec;
+import org.miaixz.bus.cortex.registry.ServiceRoutes;
 import org.miaixz.bus.vortex.Args;
 import org.miaixz.bus.vortex.Context;
 import org.miaixz.bus.vortex.registry.AssetsRegistry.GrpcTarget;
@@ -55,11 +58,6 @@ public final class IdentityGuard {
      * Exchange attribute containing header values up to the service identity decision.
      */
     private static final String TOKENS = IdentityGuard.class.getName() + ".tokens";
-
-    /**
-     * Route asset identity policy selected during REST qualification for outbound signing.
-     */
-    private static final String ASSET = IdentityGuard.class.getName() + ".asset";
 
     /**
      * Shared service identity rule evaluator.
@@ -93,7 +91,7 @@ public final class IdentityGuard {
         if (!headers.containsHeader(Http.Auth.SERVICE_TOKEN_HEADER))
             return exchange;
         String path = exchange.getRequest().getPath().pathWithinApplication().value();
-        var received = identity.receive(path, fixed(path), true, headers::get);
+        var received = identity.receive(path, fixedInbound(path), true, headers::get);
         if (!received.values().isEmpty())
             exchange.getAttributes().put(TOKENS, received.values());
         return exchange.mutate().request(
@@ -161,26 +159,16 @@ public final class IdentityGuard {
      */
     public String issueGrpcOutbound(String path, Assets asset, GrpcTarget target, GuardEvaluator.Verified caller) {
         GuardEvaluator.Asset policy = policy(asset, false, true);
-        if (policy == null || policy.outbound() != Mode.REQUIRED) {
-            return null;
-        }
-        if (target.audience() == null || target.audience().isBlank() || !identity.outboundEnabled()) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
-        }
         var decision = identity.forward(
                 path,
                 null,
                 true,
                 true,
                 () -> policy,
-                () -> new Target(target.audience(), path),
+                () -> new Target(target == null ? null : target.audience(), path),
                 caller,
                 asset.getId());
-        return switch (decision.status()) {
-            case READY -> decision.token();
-            case REJECTED -> throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
-            case UNAVAILABLE -> throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
-        };
+        return issued(decision);
     }
 
     /**
@@ -209,16 +197,11 @@ public final class IdentityGuard {
 
         boolean rest = Args.isRestRequest(path);
         Integer visible = assets == null ? null : assets.getVisible();
-        boolean retainOutbound = rest && identity.inboundEnabled() && identity.outboundEnabled();
         GuardEvaluator.Asset assetPolicy = assets != null
-                && (rest || sdcAsset || GuardEvaluator.isPrivateAsset(visible)) ? policy(assets, true, retainOutbound)
-                        : null;
+                && (rest || sdcAsset || GuardEvaluator.isPrivateAsset(visible)) ? policy(assets, true, false) : null;
         InboundDecision decision = identity
-                .acceptGateway(path, takeTokens(exchange), fixed(path), assetPolicy, visible, sdcAsset, false);
+                .acceptGateway(path, takeTokens(exchange), fixedInbound(path), assetPolicy, visible, sdcAsset, false);
         exchange.getAttributes().put(InboundDecision.ATTRIBUTE, requireAccepted(decision));
-        if (retainOutbound && assetPolicy != null) {
-            exchange.getAttributes().put(ASSET, assetPolicy);
-        }
     }
 
     /**
@@ -277,22 +260,79 @@ public final class IdentityGuard {
     public ServerWebExchange outbound(ServerWebExchange exchange, Context context) {
         String route = exchange.getRequest().getPath().pathWithinApplication().value();
         Assets asset = context.getAssets();
-        boolean rest = Args.isRestRequest(route);
+        var caller = verified(exchange);
+        GuardEvaluator.Asset policy = asset == null ? null : policy(asset, false, true);
+        String assetId = asset == null ? null : asset.getId();
+        if (asset != null && (Args.isRestRequest(route) || Args.isMcpRequest(route))) {
+            context.bindOutboundIdentity(
+                    uri -> issued(
+                            identity.forward(
+                                    route,
+                                    null,
+                                    true,
+                                    false,
+                                    () -> policy,
+                                    () -> target(asset, uri),
+                                    caller,
+                                    assetId)));
+            return forward(exchange, context, null);
+        }
         var decision = identity.forward(
                 route,
-                fixed(route),
+                fixedInbound(route),
                 asset != null,
-                rest,
-                () -> !identity.inboundEnabled() && rest && asset != null ? policy(asset, false, true)
-                        : exchange.getAttribute(ASSET),
+                false,
+                () -> policy,
                 () -> target(exchange, asset),
-                verified(exchange),
-                asset == null ? null : asset.getId());
+                caller,
+                assetId);
+        String token = issued(decision);
+        if (token != null && (Args.isWsRequest(route) || Args.isMqRequest(route)
+                || exchange.getAttribute(SlugRouteMatcher.MATCH_ATTRIBUTE) != null)) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
+        }
+        return forward(exchange, context, token);
+    }
+
+    /**
+     * Maps the shared outbound decision to the gateway's transport status.
+     *
+     * @param decision shared identity decision
+     * @return prepared next-hop credential, or null for an allowed public request
+     */
+    private static String issued(GuardEvaluator.OutboundDecision decision) {
         return switch (decision.status()) {
-            case READY -> forward(exchange, context, decision.token());
+            case READY -> decision.token();
             case REJECTED -> throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
             case UNAVAILABLE -> throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
         };
+    }
+
+    /**
+     * Resolves the verified recipient and application-relative path for the actual HTTP target.
+     *
+     * @param asset  qualified route containing a selected service instance
+     * @param target exact downstream request URI prepared by the executor
+     * @return target coordinates, with no trusted audience for an externally configured URL
+     */
+    private Target target(Assets asset, URI target) {
+        String path = target.getPath();
+        if (asset.getInstances() == null || URI.create(asset.getUrl()).isAbsolute())
+            return new Target(null, path);
+        URI base = ServiceRoutes.resolve(asset);
+        String prefix = base.getRawPath();
+        String rawPath = target.getRawPath();
+        if (!ServiceRoutes.origin(base).equals(ServiceRoutes.origin(target)) || target.getUserInfo() != null
+                || target.getFragment() != null || !target.normalize().equals(target)
+                || !(rawPath.equals(prefix) || rawPath.startsWith(prefix + Symbol.SLASH))) {
+            throw new IllegalArgumentException("Resolved target does not match the selected service");
+        }
+        String operation = path.substring(base.getPath().length());
+        String audience = asset.getApp_id() != null
+                && asset.getApp_id().equals(asset.getInstances().getFirst().getApp_id())
+                        ? resolver.apply(asset.getApp_id())
+                        : null;
+        return new Target(audience, operation.isEmpty() ? Symbol.SLASH : operation);
     }
 
     /**
@@ -307,8 +347,8 @@ public final class IdentityGuard {
         URI destination = slug != null ? SlugRouteMatcher.operation(slug, exchange.getRequest().getPath().value())
                 : asset == null || asset.getUrl() == null ? null : URI.create(asset.getUrl());
         String audience = null;
-        if (destination != null && !destination.isAbsolute() && destination.getRawAuthority() == null
-                && asset.getApp_id() != null && asset.getInstances() != null && asset.getInstances().size() == 1
+        if (asset != null && destination != null && !destination.isAbsolute() && destination.getRawAuthority() == null
+                && asset.getApp_id() != null && asset.getInstances() != null && asset.getInstances().size() == Normal._1
                 && asset.getApp_id().equals(asset.getInstances().getFirst().getApp_id())) {
             audience = resolver.apply(asset.getApp_id());
         }
@@ -325,26 +365,26 @@ public final class IdentityGuard {
      */
     private ServerWebExchange forward(ServerWebExchange exchange, Context context, String token) {
         identity.forwardHeaders(null, token, context.getHeaders().keySet(), context::removeHeader, context::setHeader);
+        if (token != null)
+            context.removeHeader(Http.Header.HOST);
         if (token == null && exchange.getRequest().getHeaders().headerNames().stream()
                 .noneMatch(name -> identity.reservesHeader(null, name)))
             return exchange;
-        return exchange.mutate().request(
-                request -> request.headers(
-                        headers -> identity
-                                .forwardHeaders(null, token, headers.headerNames(), headers::remove, headers::set)))
-                .build();
+        return exchange.mutate().request(request -> request.headers(headers -> {
+            identity.forwardHeaders(null, token, headers.headerNames(), headers::remove, headers::set);
+            if (token != null)
+                headers.remove(Http.Header.HOST);
+        })).build();
     }
 
     /**
-     * Resolves the fixed boundary of a gateway route family.
+     * Resolves gateway route families that always require an inbound service identity.
      *
      * @param path actual gateway route path
-     * @return fixed mode for SDC or MCP, or null for a configurable route
+     * @return required for SDC, or null for a configurable route
      */
-    private Mode fixed(String path) {
-        if (Args.isSdcRequest(path))
-            return Mode.REQUIRED;
-        return Args.isMcpRequest(path) ? Mode.OFF : null;
+    private static Mode fixedInbound(String path) {
+        return Args.isSdcRequest(path) ? Mode.REQUIRED : null;
     }
 
 }

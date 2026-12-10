@@ -26,6 +26,7 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
 
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -33,6 +34,7 @@ import lombok.Getter;
 import org.springframework.http.codec.multipart.Part;
 
 import org.miaixz.bus.auth.guard.CallerValidator;
+import org.miaixz.bus.auth.guard.ForwardDecision;
 import org.miaixz.bus.auth.guard.GuardConfig;
 import org.miaixz.bus.core.basic.entity.Tracer;
 import org.miaixz.bus.core.center.function.BiFunctionX;
@@ -43,6 +45,8 @@ import org.miaixz.bus.extra.json.JsonValue;
 import org.miaixz.bus.vortex.filter.PrimaryFilter;
 import org.miaixz.bus.vortex.handler.ErrorsHandler;
 import org.miaixz.bus.vortex.magic.Parameter;
+
+import reactor.core.publisher.Mono;
 
 /**
  * Represents the request context, a stateful object that is created at the beginning of a request and enriched as it
@@ -150,12 +154,112 @@ public class Context extends Tracer {
     private transient BiFunctionX<URI, byte[], String> forwardProof;
 
     /**
+     * Resolves the service token after the executor has prepared the actual egress target.
+     */
+    @Getter(AccessLevel.NONE)
+    private transient Function<URI, String> outboundIdentity;
+
+    /**
+     * Tracks consumption of the deferred service identity decision for this route.
+     */
+    @Getter(AccessLevel.NONE)
+    private transient boolean outboundIdentityUsed;
+
+    /**
+     * Requests a signed business decision for one immutable downstream request.
+     */
+    @Getter(AccessLevel.NONE)
+    private transient Function<PreparedRequest, Mono<String>> forwardDecision;
+
+    /**
+     * Tracks consumption of the business decision signer for this route.
+     */
+    @Getter(AccessLevel.NONE)
+    private transient boolean forwardDecisionUsed;
+
+    /**
      * Installs the signer after successful authentication for the current protected REST call.
      *
      * @param signer signer bound to this request's verified authorization
      */
     public void setForwardProof(BiFunctionX<URI, byte[], String> signer) {
         this.forwardProof = signer;
+    }
+
+    /**
+     * Installs the service identity decision for the currently selected route.
+     *
+     * @param resolver request-local function that checks and signs the final URI
+     */
+    public synchronized void bindOutboundIdentity(Function<URI, String> resolver) {
+        if (outboundIdentityUsed || outboundIdentity != null)
+            throw new IllegalStateException("Outbound service identity is already bound");
+        outboundIdentity = Objects.requireNonNull(resolver);
+    }
+
+    /**
+     * Completes the deferred decision and returns an authenticated outbound token, if configured.
+     *
+     * @param target final HTTP request URI
+     * @return newly signed token or the token already prepared by the local callback path
+     */
+    public String outboundIdentity(URI target) {
+        Function<URI, String> resolver;
+        synchronized (this) {
+            if (outboundIdentityUsed)
+                throw new IllegalStateException("Outbound service identity was already evaluated");
+            resolver = outboundIdentity;
+            if (resolver == null)
+                return headers.asStringMap().get(Http.Auth.SERVICE_TOKEN_HEADER);
+            outboundIdentity = null;
+            outboundIdentityUsed = true;
+        }
+        return resolver.apply(target);
+    }
+
+    /**
+     * Installs a business decision signer after the caller has been validated.
+     *
+     * @param signer request-local function that submits the prepared request coordinates to the configured issuer
+     */
+    public synchronized void bindForwardDecision(Function<PreparedRequest, Mono<String>> signer) {
+        if (forwardDecisionUsed || forwardDecision != null || forwardProof != null)
+            throw new IllegalStateException("Forward authorization is already bound");
+        forwardDecision = Objects.requireNonNull(signer);
+    }
+
+    /**
+     * Takes the business decision signer for the current resolved route.
+     *
+     * @return request-local signer, or null if no decision was bound
+     */
+    public synchronized Function<PreparedRequest, Mono<String>> takeForwardDecision() {
+        if (forwardDecisionUsed)
+            throw new IllegalStateException("Forward authorization was already consumed");
+        var signer = forwardDecision;
+        forwardDecision = null;
+        forwardDecisionUsed = signer != null;
+        return signer;
+    }
+
+    /**
+     * Captures the selected deployment, actual wire URI and proof coordinates for an outbound HTTP operation.
+     *
+     * @param deployment selected instance base URI including its deployment context
+     * @param uri        final HTTP request URI
+     * @param request    digest and coordinate description derived from the actual request
+     */
+    public record PreparedRequest(URI deployment, URI uri, ForwardDecision.Request request) {
+
+        /**
+         * Ensures the prepared decision has a selected deployment and final coordinates.
+         */
+        public PreparedRequest {
+            Objects.requireNonNull(deployment);
+            Objects.requireNonNull(uri);
+            Objects.requireNonNull(request);
+        }
+
     }
 
     /**
@@ -438,7 +542,14 @@ public class Context extends Tracer {
      *
      * @param assets resolved route asset
      */
-    public void setAssets(Assets assets) {
+    public synchronized void setAssets(Assets assets) {
+        if (this.assets != assets) {
+            this.forwardProof = null;
+            this.forwardDecision = null;
+            this.forwardDecisionUsed = false;
+            this.outboundIdentity = null;
+            this.outboundIdentityUsed = false;
+        }
         this.assets = assets;
     }
 

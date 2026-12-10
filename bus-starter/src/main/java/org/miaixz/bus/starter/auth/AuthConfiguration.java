@@ -19,28 +19,47 @@
 */
 package org.miaixz.bus.starter.auth;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.PublicKey;
 import java.time.Duration;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.function.UnaryOperator;
 
+import jakarta.servlet.DispatcherType;
+
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.context.properties.bind.BindException;
+import org.springframework.boot.context.properties.bind.Bindable;
+import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.*;
 import org.springframework.core.Ordered;
+import org.springframework.core.ResolvableType;
 import org.springframework.core.env.Environment;
 import org.springframework.core.type.AnnotatedTypeMetadata;
 
 import org.miaixz.bus.auth.FabricX;
+import org.miaixz.bus.auth.guard.ForwardDecision;
 import org.miaixz.bus.auth.guard.GuardEvaluator;
 import org.miaixz.bus.auth.guard.GuardEvaluator.Mode;
+import org.miaixz.bus.auth.guard.SignValidator;
 import org.miaixz.bus.auth.guard.token.Hs256TokenProvider;
 import org.miaixz.bus.auth.guard.token.ServiceKeyProvider;
 import org.miaixz.bus.auth.guard.token.ServiceTokenProvider;
@@ -50,14 +69,19 @@ import org.miaixz.bus.auth.source.SourceSuite;
 import org.miaixz.bus.cache.CacheX;
 import org.miaixz.bus.cache.Factory;
 import org.miaixz.bus.cache.nimble.MemoryCache;
+import org.miaixz.bus.core.basic.normal.Consts;
 import org.miaixz.bus.core.center.function.FunctionX;
+import org.miaixz.bus.core.lang.Algorithm;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
+import org.miaixz.bus.core.net.MediaType;
+import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.core.xyz.StringKit;
+import org.miaixz.bus.crypto.Keeper;
 import org.miaixz.bus.fabric.Address;
 import org.miaixz.bus.fabric.Fabric;
 import org.miaixz.bus.fabric.Headers;
@@ -69,6 +93,7 @@ import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.spring.boot.condition.ConditionalOnEnabled;
 import org.miaixz.bus.starter.GeniusBuilder;
 import org.miaixz.bus.starter.annotation.EnableAuth;
+import org.miaixz.bus.starter.context.WebConfiguration;
 
 /**
  * Assembles the Spring-owned infrastructure required by the bus-auth Source runtime.
@@ -268,13 +293,15 @@ public class AuthConfiguration {
     FunctionX<HttpRequest, HttpResponse> client(GuardEvaluator identity, AuthProperties auth, Environment environment) {
         String prefix = GeniusBuilder.AUTH_GUARD + ".outbound.";
         URI gateway = URI.create(environment.getRequiredProperty(prefix + "gateway-endpoint"));
-        if (!("http".equalsIgnoreCase(gateway.getScheme()) || "https".equalsIgnoreCase(gateway.getScheme()))
-                || gateway.getHost() == null || gateway.getRawUserInfo() != null || gateway.getRawQuery() != null
+        if (!(Protocol.HTTP.name.equalsIgnoreCase(gateway.getScheme())
+                || Protocol.HTTPS.name.equalsIgnoreCase(gateway.getScheme())) || gateway.getHost() == null
+                || gateway.getRawUserInfo() != null || gateway.getRawQuery() != null
                 || gateway.getRawFragment() != null) {
             throw new IllegalArgumentException("A valid Cortex gateway endpoint is required");
         }
         Address origin = Address.from(gateway);
-        Duration duration = Duration.ofSeconds(environment.getProperty(prefix + "gateway-timeout", Long.class, 30L));
+        Duration duration = Duration
+                .ofSeconds(environment.getProperty(prefix + "gateway-timeout", Long.class, (long) Normal._30));
         if (!duration.isPositive()) {
             throw new IllegalArgumentException("The Cortex gateway timeout must be positive");
         }
@@ -284,12 +311,18 @@ public class AuthConfiguration {
         String audience = auth.getGuard().getOutbound().gateway();
         return request -> {
             URI target = request.url().uri();
-            Address destination = request.url().address();
-            if (!origin.scheme().equals(destination.scheme()) || !origin.host().equals(destination.host())
-                    || origin.port() != destination.port() || target.getRawUserInfo() != null) {
+            if (target.getHost() == null || target.getRawUserInfo() != null || target.getRawFragment() != null) {
                 throw new IllegalArgumentException("The Cortex request must target the configured gateway");
             }
-            String token = identity.outbound(null, audience, target.getPath(), Mode.REQUIRED, null, false);
+            Address destination = Address.from(target);
+            if (!origin.scheme().equals(destination.scheme()) || !origin.host().equals(destination.host())
+                    || origin.port() != destination.port()) {
+                throw new IllegalArgumentException("The Cortex request must target the configured gateway");
+            }
+            String token = identity.outbound(null, audience, target.getRawPath(), Mode.REQUIRED, null, false);
+            if (StringKit.isBlank(token)) {
+                throw new IllegalStateException("Required Cortex service identity is unavailable");
+            }
             Headers headers = serviceHeaders(identity, request.headers(), token).without(Http.Header.HOST);
             HttpResponse response = Fabric.http().to(target.toASCIIString()).method(request.method()).headers(headers)
                     .body(request.body()).retryPolicy(retry).timeout(timeout).execute();
@@ -299,28 +332,6 @@ public class AuthConfiguration {
                 throw new IllegalStateException("Cortex gateway returned HTTP " + status);
             }
             return response;
-        };
-    }
-
-    /**
-     * Provides the outbound service identity interceptor for Fabric HTTP requests.
-     * <p>
-     * The interceptor removes reserved identity headers before a request is sent. When a gateway audience is
-     * configured, it evaluates the outbound policy against the destination path and adds any issued token.
-     *
-     * @param identity shared service identity evaluator
-     * @param auth     Auth settings for the gateway audience
-     * @return outbound service identity interceptor
-     */
-    @Bean
-    @ConditionalOnProperty(prefix = GeniusBuilder.AUTH_GUARD, name = { "enabled",
-            "outbound.enabled" }, havingValue = "true")
-    UnaryOperator<HttpRequest> serviceAnchorInterceptor(GuardEvaluator identity, AuthProperties auth) {
-        String audience = auth.getGuard().getOutbound().gateway();
-        return request -> {
-            String token = audience.isBlank() ? null
-                    : identity.outbound(null, audience, request.url().uri().getPath(), null, null, false);
-            return request.toBuilder().headers(serviceHeaders(identity, request.headers(), token)).build();
         };
     }
 
@@ -390,6 +401,11 @@ public class AuthConfiguration {
     static class ServiceGuardConfig {
 
         /**
+         * Root of the deployment-owned forward decision verifier configuration.
+         */
+        private static final String FORWARD_DECISION = GeniusBuilder.AUTH_GUARD + ".forward-decision";
+
+        /**
          * Creates the Servlet-only configuration that declares the service guard filter.
          */
         ServiceGuardConfig() {
@@ -397,23 +413,199 @@ public class AuthConfiguration {
         }
 
         /**
-         * Registers the Servlet identity filter if the guard is enabled or a rule requires inbound verification.
+         * Registers the Servlet identity filter and places exclusive proof admission before context binding.
          *
          * @param identity    shared service identity evaluator
-         * @param environment environment containing the guard enablement setting
+         * @param environment environment containing the deployment policy
+         * @param nonceStores shared atomic consumption adapter supplied by the application
          * @return Servlet service identity filter registration
          */
         @Bean
         FilterRegistrationBean<ServiceGuardFilter> serviceGuardFilter(
                 GuardEvaluator identity,
-                Environment environment) {
-            var registration = new FilterRegistrationBean<>(new ServiceGuardFilter(identity));
+                Environment environment,
+                ObjectProvider<ForwardDecision.NonceStore> nonceStores) {
+            boolean verifiedOnly = WebConfiguration.verifiedProjectionOnly(environment);
+            boolean forwardEnabled = environment
+                    .getProperty(FORWARD_DECISION + Symbol.DOT + Normal.ENABLED, Boolean.class, false);
+            Binder binder = Binder.get(environment);
+            Map<ServiceGuardFilter.ProofRoute, ServiceGuardFilter.ProofPayload> routes = verifiedOnly
+                    ? forwardRoutes(binder)
+                    : Map.of();
+            Set<ServiceGuardFilter.ProofRoute> identityOnlyRoutes = verifiedOnly ? identityOnlyRoutes(binder)
+                    : Set.of();
+            ForwardDecision.Verifier verifier = forwardEnabled ? forwardVerifier(binder, nonceStores) : null;
+            long limit = Math.min(WebConfiguration.requestBodyLimit(environment), SignValidator.FORWARD_BODY_LIMIT);
+            var registration = new FilterRegistrationBean<>(new ServiceGuardFilter(identity, verifiedOnly, routes,
+                    identityOnlyRoutes, verifier, Math.max(Normal._1, limit)));
             registration.setEnabled(
-                    environment.getProperty(GeniusBuilder.AUTH_GUARD + ".enabled", Boolean.class, false)
+                    verifiedOnly || environment
+                            .getProperty(GeniusBuilder.AUTH_GUARD + Symbol.DOT + Normal.ENABLED, Boolean.class, false)
                             || identity.hasRequiredInboundRules());
-            registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 20);
+            registration.setOrder(Ordered.HIGHEST_PRECEDENCE + (verifiedOnly ? Normal._5 : Normal._20));
+            registration.setDispatcherTypes(DispatcherType.REQUEST);
+            registration.setAsyncSupported(true);
             registration.addUrlPatterns(Symbol.SLASH + Symbol.STAR);
             return registration;
+        }
+
+        /**
+         * Reads exact local proof routes without accepting patterns or conflicting enrollments.
+         *
+         * @param binder deployment property binder
+         * @return enrolled routes, or an empty map if the deployment definition is invalid
+         */
+        private static Map<ServiceGuardFilter.ProofRoute, ServiceGuardFilter.ProofPayload> forwardRoutes(
+                Binder binder) {
+            Map<ServiceGuardFilter.ProofRoute, ServiceGuardFilter.ProofPayload> routes = new HashMap<>();
+            try {
+                for (Map<String, String> route : routeDeclarations(binder, "routes")) {
+                    var coordinate = routeCoordinate(route);
+                    String value = route.get("payload");
+                    if (value == null) {
+                        throw new IllegalArgumentException("Incomplete forward decision route");
+                    }
+                    var payload = ForwardDecision.Payload.of(value);
+                    boolean multipart = payload == ForwardDecision.Payload.MULTIPART_PARTS_V1;
+                    String textPart = route.get("text-part");
+                    String filePart = route.get("file-part");
+                    if (route.size() != (multipart ? Normal._5 : Normal._3) || multipart && (StringKit.isBlank(textPart)
+                            || StringKit.isBlank(filePart) || textPart.equals(filePart))) {
+                        throw new IllegalArgumentException("Invalid forward decision payload enrollment");
+                    }
+                    String mediaType = Http.Method.GET.matches(coordinate.method()) ? null
+                            : multipart ? MediaType.MULTIPART_FORM_DATA : MediaType.APPLICATION_JSON;
+                    ForwardDecision.RequestRoute
+                            .of(coordinate.method(), coordinate.path(), Normal.EMPTY, null, mediaType, payload);
+                    if (routes.putIfAbsent(
+                            coordinate,
+                            new ServiceGuardFilter.ProofPayload(payload, textPart, filePart)) != null) {
+                        throw new IllegalArgumentException("Duplicate forward decision route");
+                    }
+                }
+                return routes;
+            } catch (IllegalArgumentException | BindException invalid) {
+                Logger.warn(false, "Starter", "Forward decision route enrollment is invalid");
+                return Map.of();
+            }
+        }
+
+        /**
+         * Reads the exact routes that keep only the regular service identity decision.
+         *
+         * @param binder deployment property binder
+         * @return identity-only routes, or an empty set for an invalid definition
+         */
+        private static Set<ServiceGuardFilter.ProofRoute> identityOnlyRoutes(Binder binder) {
+            Set<ServiceGuardFilter.ProofRoute> routes = new HashSet<>();
+            try {
+                for (Map<String, String> route : routeDeclarations(binder, "identity-only-routes")) {
+                    if (route.size() != Normal._2 || !routes.add(routeCoordinate(route))) {
+                        throw new IllegalArgumentException("Invalid identity-only route");
+                    }
+                }
+                return routes;
+            } catch (IllegalArgumentException | BindException invalid) {
+                Logger.warn(false, "Starter", "Identity-only route enrollment is invalid");
+                return Set.of();
+            }
+        }
+
+        /**
+         * Binds local route declarations using plain collection types.
+         *
+         * @param binder deployment property binder
+         * @param name   exact route list property
+         * @return local route declarations
+         */
+        private static List<Map<String, String>> routeDeclarations(Binder binder, String name) {
+            Bindable<List<Map<String, String>>> type = Bindable.of(
+                    ResolvableType.forClassWithGenerics(
+                            List.class,
+                            ResolvableType.forClassWithGenerics(Map.class, String.class, String.class)));
+            return binder.bind(FORWARD_DECISION + Symbol.DOT + name, type).orElse(List.of());
+        }
+
+        /**
+         * Resolves the exact method and application-relative path for one route declaration.
+         *
+         * @param route deployment-owned route record
+         * @return validated route coordinates
+         */
+        private static ServiceGuardFilter.ProofRoute routeCoordinate(Map<String, String> route) {
+            String method = route.get(Http.Param.METHOD);
+            String path = route.get("path");
+            if (method == null || path == null || path.indexOf(Symbol.C_STAR) >= 0
+                    || !method.equals(Http.Method.of(method).value())) {
+                throw new IllegalArgumentException("Invalid forward decision route");
+            }
+            ForwardDecision.RequestRoute
+                    .of(Http.Method.GET.value(), path, Normal.EMPTY, null, null, ForwardDecision.Payload.HTTP_BODY_V1);
+            return new ServiceGuardFilter.ProofRoute(method, path);
+        }
+
+        /**
+         * Assembles the business verifier without reading deployment files or connecting to a database at startup.
+         *
+         * @param binder      deployment property binder
+         * @param nonceStores lazy shared nonce persistence adapter
+         * @return configured verifier, or null when the deployment trust contract is incomplete
+         */
+        private static ForwardDecision.Verifier forwardVerifier(
+                Binder binder,
+                ObjectProvider<ForwardDecision.NonceStore> nonceStores) {
+            try {
+                var keyFiles = Map.copyOf(
+                        binder.bind(FORWARD_DECISION + ".public-key-files", Bindable.mapOf(String.class, String.class))
+                                .orElse(Map.of()));
+                if (keyFiles.isEmpty()) {
+                    return null;
+                }
+                Duration ttl = binder.bind(FORWARD_DECISION + ".max-ttl", Duration.class)
+                        .orElse(Duration.ofSeconds(Normal._30));
+                Duration skew = binder.bind(FORWARD_DECISION + ".clock-skew", Duration.class)
+                        .orElse(Duration.ofSeconds(Normal._5));
+                var policy = new ForwardDecision.Policy(
+                        binder.bind(FORWARD_DECISION + Symbol.DOT + Consts.TYPE, String.class).orElse(Normal.EMPTY),
+                        binder.bind(FORWARD_DECISION + ".issuer", String.class).orElse(Normal.EMPTY),
+                        binder.bind(FORWARD_DECISION + ".audience", String.class).orElse(Normal.EMPTY),
+                        binder.bind(FORWARD_DECISION + ".gateway-subject", String.class).orElse(Normal.EMPTY),
+                        ttl.toMillis(), skew.toMillis());
+                Map<String, PublicKey> keys = new ConcurrentHashMap<>();
+                return new ForwardDecision.Verifier(policy,
+                        kid -> keys.computeIfAbsent(kid, name -> readForwardKey(keyFiles.get(name))),
+                        (digest, expires) -> {
+                            var store = nonceStores.getIfUnique();
+                            if (store == null) {
+                                throw new IllegalStateException("Shared forward decision nonce storage is unavailable");
+                            }
+                            return store.consume(digest, expires);
+                        });
+            } catch (IllegalArgumentException | ArithmeticException | BindException invalid) {
+                Logger.warn(false, "Starter", "Forward decision verification configuration is invalid");
+                return null;
+            }
+        }
+
+        /**
+         * Loads a configured public key without deriving its path from request data.
+         *
+         * @param filename explicit deployment-owned key file, or null for an unknown key ID
+         * @return parsed public key, or null when the key ID is not enrolled
+         */
+        private static PublicKey readForwardKey(String filename) {
+            if (StringKit.isBlank(filename)) {
+                return null;
+            }
+            try (var stream = Files.newInputStream(Path.of(filename))) {
+                PublicKey key = Keeper.generatePublicKey(Algorithm.EC.getValue(), Keeper.readPem(stream));
+                if (key == null) {
+                    throw new IllegalStateException("Configured forward decision public key is unavailable");
+                }
+                return key;
+            } catch (IOException failure) {
+                throw new UncheckedIOException("Configured forward decision public key is unavailable", failure);
+            }
         }
 
     }
