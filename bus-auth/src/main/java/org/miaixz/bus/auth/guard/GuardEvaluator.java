@@ -565,7 +565,8 @@ public final class GuardEvaluator {
      * @param path    context-relative path or descendant pattern
      * @param route   optional source route for outbound rules
      * @param mode    requested service identity handling
-     * @param codes   allowed callers or destinations depending on direction
+     * @param codes   allowed callers or destinations. A single {@code *} on an exact required inbound rule adds no
+     *                caller restriction to the default and asset policies.
      * @param origins allowed original callers for forwarded requests
      */
     public record Rule(String path, String route, Mode mode, Set<String> codes, Set<String> origins) {
@@ -630,6 +631,9 @@ public final class GuardEvaluator {
                 if (outbound && (rule.mode() == Mode.OPTIONAL || rule.mode() == Mode.REQUIRED && rule.codes().isEmpty())
                         || !outbound && (rule.path() == null || rule.route() != null))
                     throw new IllegalArgumentException("Invalid service identity rule");
+                if (!outbound && rule.codes().contains(Symbol.STAR) && (rule.mode() != Mode.REQUIRED
+                        || rule.codes().size() != Normal._1 || rule.path().endsWith(DESCENDANTS)))
+                    throw new IllegalArgumentException("A wildcard subject requires an exact inbound rule");
                 for (Rule other : copy.subList(i + 1, copy.size())) {
                     if (Objects.equals(rule.path(), other.path()) && Objects.equals(rule.route(), other.route())
                             && !rule.equals(other) && (!outbound || rule.codes().isEmpty() || other.codes().isEmpty()

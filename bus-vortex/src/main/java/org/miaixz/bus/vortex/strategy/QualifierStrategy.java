@@ -19,6 +19,18 @@
 */
 package org.miaixz.bus.vortex.strategy;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.server.ServerWebExchange;
+
 import org.miaixz.bus.auth.guard.GuardEvaluator;
 import org.miaixz.bus.core.Order;
 import org.miaixz.bus.core.basic.normal.Consts;
@@ -47,18 +59,8 @@ import org.miaixz.bus.vortex.magic.ErrorCode;
 import org.miaixz.bus.vortex.magic.Principal;
 import org.miaixz.bus.vortex.provider.AuthorizeProvider;
 import org.miaixz.bus.vortex.registry.AssetsRegistry;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
-import org.springframework.web.server.ServerWebExchange;
-import reactor.core.publisher.Mono;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import java.util.stream.Collectors;
+import reactor.core.publisher.Mono;
 
 /**
  * Resolves route assets and applies shared service identity, HTTP verb and business authorization rules. A strategy
@@ -133,52 +135,52 @@ public class QualifierStrategy extends AbstractStrategy {
             Integer verb = requestRoute.verbPart();
 
             return resolve(exchange, requestRoute).switchIfEmpty(Mono.defer(() -> {
-                        Logger.warn(
-                                false,
-                                "Vortex",
-                                "Asset not found: strategy=qualifier, clientIp={}, type={}, appId={}, method={}, version={}, verb={}",
-                                context.getX_request_ip(),
-                                type,
-                                appId,
-                                method,
-                                version,
-                                verb);
-                        return Mono.error(routeMiss(exchange, requestRoute, missingRoute()));
-                    })).flatMap(match -> {
-                        Assets assets = match.assets();
-                        context.setAssets(assets);
-                        context.setRemainingPath(match.remainingPath());
-                        Logger.info(
-                                true,
-                                "Vortex",
-                                "Asset resolved: strategy=qualifier, clientIp={}, type={}, appId={}, method={}, version={}, verb={}, policy={}, signing={}, mode={}, instances={}, url={}",
-                                context.getX_request_ip(),
-                                assets.getType(),
-                                assets.getApp_id(),
-                                assets.getMethod(),
-                                assets.getVersion(),
-                                assets.getVerb(),
-                                assets.getPolicy(),
-                                assets.getSigning(),
-                                assets.getProtocol(),
-                                assets.getInstances() == null ? Normal._0 : assets.getInstances().size(),
-                                assets.getUrl());
-                        Mono<Void> validationMono = validateOperation(context, assets);
-                        Mono<Void> authMono = !Consts.ZERO.equals(assets.getPolicy())
-                                ? Mono.defer(() -> this.authorize(context))
-                                : Mono.empty();
-                        return validationMono.then(authMono).then(finalizeParameters(exchange, context));
-                    }).then(
-                            Mono.fromRunnable(
-                                    () -> Logger.info(
-                                            true,
-                                            "Vortex",
-                                            "Qualifier completed: strategy=qualifier, clientIp={}, type={}, appId={}, method={}, version={}",
-                                            context.getX_request_ip(),
-                                            type,
-                                            appId,
-                                            method,
-                                            version)))
+                Logger.warn(
+                        false,
+                        "Vortex",
+                        "Asset not found: strategy=qualifier, clientIp={}, type={}, appId={}, method={}, version={}, verb={}",
+                        context.getX_request_ip(),
+                        type,
+                        appId,
+                        method,
+                        version,
+                        verb);
+                return Mono.error(routeMiss(exchange, requestRoute, missingRoute()));
+            })).flatMap(match -> {
+                Assets assets = match.assets();
+                context.setAssets(assets);
+                context.setRemainingPath(match.remainingPath());
+                Logger.info(
+                        true,
+                        "Vortex",
+                        "Asset resolved: strategy=qualifier, clientIp={}, type={}, appId={}, method={}, version={}, verb={}, policy={}, signing={}, mode={}, instances={}, url={}",
+                        context.getX_request_ip(),
+                        assets.getType(),
+                        assets.getApp_id(),
+                        assets.getMethod(),
+                        assets.getVersion(),
+                        assets.getVerb(),
+                        assets.getPolicy(),
+                        assets.getSigning(),
+                        assets.getProtocol(),
+                        assets.getInstances() == null ? Normal._0 : assets.getInstances().size(),
+                        assets.getUrl());
+                Mono<Void> validationMono = validateOperation(context, assets);
+                Mono<Void> authMono = !Consts.ZERO.equals(assets.getPolicy())
+                        ? Mono.defer(() -> this.authorize(context))
+                        : Mono.empty();
+                return validationMono.then(authMono).then(finalizeParameters(exchange, context));
+            }).then(
+                    Mono.fromRunnable(
+                            () -> Logger.info(
+                                    true,
+                                    "Vortex",
+                                    "Qualifier completed: strategy=qualifier, clientIp={}, type={}, appId={}, method={}, version={}",
+                                    context.getX_request_ip(),
+                                    type,
+                                    appId,
+                                    method,
+                                    version)))
                     .then(chain.apply(exchange));
         });
     }
@@ -421,8 +423,8 @@ public class QualifierStrategy extends AbstractStrategy {
         }
 
         return this.credentialAuthorizer.authorize(
-                        Principal.builder().channel(context.getChannel().getType()).context(context).type(credential.type())
-                                .value(credential.value()).build())
+                Principal.builder().channel(context.getChannel().getType()).context(context).type(credential.type())
+                        .value(credential.value()).build())
                 .flatMap(decision -> {
                     if (decision.allowed()) {
                         Map<String, Object> authMap = new HashMap<>();

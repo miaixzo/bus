@@ -186,14 +186,18 @@ public final class InboundEvaluator {
             return new InboundDecision(Status.ACCEPTED, null);
         if (!policy.enabled())
             return new InboundDecision(mode == Mode.REQUIRED ? Status.UNAVAILABLE : Status.ACCEPTED, null);
-        Set<String> subjects = rule != null && !rule.codes().isEmpty() ? rule.codes() : policy.subjects();
+        boolean wildcardSubject = rule != null && rule.codes().contains(Symbol.STAR);
+        Set<String> subjects = rule == null || rule.codes().isEmpty() || wildcardSubject ? policy.subjects()
+                : rule.codes();
+        // A configured subject restriction still applies when its intersection with the asset is empty.
+        boolean requireSubjects = !wildcardSubject || !subjects.isEmpty();
         if (!separateAssetSubjects && asset != null && !asset.subjects().isEmpty()) {
             Set<String> assigned = new HashSet<>(asset.subjects());
             if (!subjects.isEmpty())
                 assigned.retainAll(subjects);
             subjects = assigned;
         }
-        if (subjects.isEmpty())
+        if (subjects.isEmpty() && requireSubjects)
             return new InboundDecision(Status.UNAVAILABLE, null);
         if (tokens.isEmpty() && mode == Mode.OPTIONAL)
             return new InboundDecision(Status.ACCEPTED, null);
@@ -240,7 +244,7 @@ public final class InboundEvaluator {
             return null;
         JwtClaims data = verified.claims();
         String subject = data.subject().orElse(null);
-        if (subject == null || !subjects.contains(subject))
+        if (subject == null || subject.isBlank() || !subjects.isEmpty() && !subjects.contains(subject))
             return null;
         try {
             claims.validate(

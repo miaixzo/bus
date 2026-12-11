@@ -198,8 +198,15 @@ public final class IdentityGuard {
         Integer visible = assets == null ? null : assets.getVisible();
         GuardEvaluator.Asset assetPolicy = assets != null
                 && (rest || sdcAsset || GuardEvaluator.isPrivateAsset(visible)) ? policy(assets, true, false) : null;
-        InboundDecision decision = identity
-                .acceptGateway(path, takeTokens(exchange), fixedInbound(path), assetPolicy, visible, sdcAsset, false);
+        boolean restrictedCaller = sdcAsset && (assetPolicy != null || !Args.SDC_PATH_PREFIX.equals(path));
+        InboundDecision decision = identity.acceptGateway(
+                path,
+                takeTokens(exchange),
+                fixedInbound(path),
+                assetPolicy,
+                visible,
+                restrictedCaller,
+                false);
         exchange.getAttributes().put(InboundDecision.ATTRIBUTE, requireAccepted(decision));
     }
 
