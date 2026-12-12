@@ -70,7 +70,7 @@ public final class PrivateDictionaryLoader {
     private static volatile Map<String, byte[]> blocks;
 
     /**
-     * Prevents construction of the resource-loading utility.
+     * Private constructor for the private DICOM dictionary loader.
      */
     private PrivateDictionaryLoader() {
         // No initialization required.

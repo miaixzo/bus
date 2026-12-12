@@ -54,7 +54,7 @@ public final class ServiceRoutes {
             .compile(Pattern.quote(Symbol.BRACE_LEFT) + "[A-Za-z][A-Za-z0-9_]*" + Pattern.quote(Symbol.BRACE_RIGHT));
 
     /**
-     * Prevents construction of the runtime projection utility.
+     * Private constructor for static runtime route projection operations.
      */
     private ServiceRoutes() {
         // No initialization required.

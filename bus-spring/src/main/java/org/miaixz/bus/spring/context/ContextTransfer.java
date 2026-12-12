@@ -30,7 +30,7 @@ import java.util.concurrent.Callable;
 public final class ContextTransfer {
 
     /**
-     * Prevents instantiation of the static context transfer utility.
+     * Private constructor for static context transfer operations.
      */
     private ContextTransfer() {
         // No initialization required.

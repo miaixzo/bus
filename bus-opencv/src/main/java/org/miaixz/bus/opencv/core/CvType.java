@@ -22,17 +22,16 @@ package org.miaixz.bus.opencv.core;
 import org.miaixz.bus.core.lang.Symbol;
 
 /**
- * Utilities and constants for encoding matrix element depth and channel count.
+ * Encodes matrix element depth and channel count in a packed type code.
  * <p>
- * A packed matrix type combines an element depth with the number of channels per matrix element. These Java-only
- * helpers construct and inspect type codes without allocating a native matrix.
+ * Static Java methods construct and inspect these type codes without allocating a native matrix.
  *
  * @author Kimi Liu
  */
 public final class CvType {
 
     /**
-     * Creates a Java API container. The utility operations are available through static methods.
+     * Creates a wrapper with no per-instance state.
      */
     public CvType() {
         // No initialization required.

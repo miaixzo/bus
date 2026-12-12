@@ -18,9 +18,7 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Provides magic constants and utilities for payment processing.
- * <p>
- * This package contains configuration values, constants, and internal types used throughout the payment framework.
+ * Defines payment constants, currencies, error codes, messages, callbacks, and vouchers.
  *
  * @author Kimi Liu
  */

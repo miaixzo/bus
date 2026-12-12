@@ -53,7 +53,7 @@ public final class ErrorExposurePolicy {
     private static final Errors DEFAULT_ERROR = ErrorCode._FAILURE;
 
     /**
-     * Prevents construction of the stateless public projection utility.
+     * Private constructor for static public error projection operations.
      */
     private ErrorExposurePolicy() {
         // No initialization required.

@@ -62,9 +62,7 @@ import org.miaixz.bus.image.nimble.CIELab;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * A class providing a collection of static methods for common tasks within the DICOM toolkit. This includes data
- * conversion, string manipulation, DICOM attribute handling, date/time formatting, file I/O, and other miscellaneous
- * functions.
+ * Converts data, processes strings and DICOM attributes, formats dates and times, and reads and writes files.
  *
  * @author Kimi Liu
  */

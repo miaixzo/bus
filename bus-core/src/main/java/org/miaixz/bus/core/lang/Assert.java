@@ -25,8 +25,7 @@ import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.xyz.*;
 
 /**
- * Assertion class that assists in validating arguments. Throws an {@link IllegalArgumentException} if an argument fails
- * an assertion. This class is commonly used for parameter checking.
+ * Validates method arguments and throws an {@link IllegalArgumentException} when an argument fails an assertion.
  *
  * @author Kimi Liu
  */

@@ -23,7 +23,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * A native matrix representation of a vector of double-precision values, with Java array and list conversion helpers.
+ * Represents double-precision values in a native matrix and converts them to and from Java arrays and lists.
  * <p>
  * Each vector element is encoded with {@code CV_64F} depth and 1 matrix channel. Array and list conversion methods copy
  * component values, while constructors wrapping a Mat may share its native storage. Release the matrix data when it is

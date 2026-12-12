@@ -169,13 +169,10 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
                 context.getHttpMethod());
 
         bodySpec.headers(headers -> {
+            Egress.Http.headers(request.headers().asHttpHeaders(), context.getHeaders(), headers);
+            headers.remove(Http.Auth.SERVICE_TOKEN_HEADER);
             if (serviceToken != null)
                 headers.set(Http.Auth.SERVICE_TOKEN_HEADER, serviceToken);
-            copyHeader(request, headers, Args.MCP_PROTOCOL_VERSION);
-            copyHeader(request, headers, Args.MCP_SESSION_ID);
-            copyHeader(request, headers, Args.LAST_EVENT_ID);
-            copyHeader(request, headers, Http.Header.ACCEPT);
-            copyHeader(request, headers, Http.Header.CONTENT_TYPE);
             String forwardedFor = request.headers().firstHeader("X-Forwarded-For");
             String clientIp = context.getX_request_ip();
             if (StringKit.isNotBlank(clientIp)) {
@@ -933,20 +930,6 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
                                 path,
                                 serverResponse.statusCode()))
                 .doOnCancel(() -> FAILURES.failed(Errors.Type.CANCELLED, 0, null, context.getX_request_id()));
-    }
-
-    /**
-     * Copies one inbound header to the downstream request when present.
-     *
-     * @param request The incoming server request.
-     * @param headers The downstream request headers being configured.
-     * @param name    The header name to copy.
-     */
-    private void copyHeader(ServerRequest request, HttpHeaders headers, String name) {
-        List<String> values = request.headers().asHttpHeaders().get(name);
-        if (values != null && !values.isEmpty()) {
-            headers.put(name, values);
-        }
     }
 
     /**

@@ -38,7 +38,7 @@ import org.miaixz.bus.image.galaxy.data.Attributes;
 import org.miaixz.bus.image.galaxy.data.VR;
 
 /**
- * Java2D image conversions and helpers for constructing DICOM Image Pixel attributes and merging frame metadata.
+ * Converts Java2D images, constructs DICOM Image Pixel attributes, and merges frame metadata.
  *
  * @author Kimi Liu
  */

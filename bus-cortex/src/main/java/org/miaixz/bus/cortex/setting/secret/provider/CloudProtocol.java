@@ -79,7 +79,7 @@ import org.miaixz.bus.fabric.protocol.http.retry.HttpRetryPolicy;
 final class CloudProtocol {
 
     /**
-     * Prevents instantiation of this static utility.
+     * Private constructor for static cloud request signing operations.
      */
     private CloudProtocol() {
         // No initialization required.
@@ -326,8 +326,8 @@ final class CloudProtocol {
     }
 
     /**
-     * Computes a Bus Crypto HMAC over UTF-8 input. This helper does not erase caller-owned key bytes; cryptographic
-     * failures are replaced with a safe category.
+     * Computes a Bus Crypto HMAC over UTF-8 input. The caller retains responsibility for clearing the key bytes.
+     * Cryptographic failures are reported using a safe category.
      *
      * @param algorithm shared HMAC algorithm selected by the cloud signing protocol
      * @param key       caller-owned signing key bytes

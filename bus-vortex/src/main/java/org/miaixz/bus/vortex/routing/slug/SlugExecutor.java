@@ -100,14 +100,7 @@ public class SlugExecutor implements Executor<ServerRequest, ServerResponse> {
         WebClient.RequestBodySpec bodySpec = Egress.Http
                 .request(HttpMethod.valueOf(context.getHttpMethod().value()), target);
         bodySpec.headers(headers -> {
-            headers.addAll(request.headers().asHttpHeaders());
-            context.getHeaders().forEach((name, value) -> {
-                if (StringKit.isNotBlank(name) && value != null) {
-                    headers.remove(name);
-                    headers.add(name, value);
-                }
-            });
-            headers.headerNames().stream().filter(Args::isPrivateCredentialHeader).toList().forEach(headers::remove);
+            Egress.Http.headers(request.headers().asHttpHeaders(), context.getHeaders(), headers);
             headers.remove(HttpHeaders.HOST);
             headers.remove(HttpHeaders.TRANSFER_ENCODING);
             headers.remove(HttpHeaders.CONTENT_LENGTH);

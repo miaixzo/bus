@@ -63,7 +63,7 @@ public final class MvcErrorAdvice {
             ErrorContext.Phase.OPEN);
 
     /**
-     * Prevents construction of the legacy MVC advice utility.
+     * Private constructor for static legacy MVC error handling operations.
      */
     private MvcErrorAdvice() {
         // No initialization required.

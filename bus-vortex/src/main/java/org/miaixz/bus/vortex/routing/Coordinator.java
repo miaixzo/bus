@@ -37,16 +37,14 @@ import reactor.core.publisher.Mono;
  * and MCP. It implements the {@link Executor} interface and provides default implementations for all methods,
  * encapsulating:
  * <ul>
- * <li>Common URL building utilities for constructing service endpoints</li>
+ * <li>URL construction for service endpoints</li>
  * <li>GraalVM Native Image compatibility fixes for JSON encoding</li>
- * <li>Shared logging patterns and utilities</li>
+ * <li>Logging of service execution</li>
  * <li>Resource management lifecycle hooks</li>
  * </ul>
  * <p>
- * As a coordinator, this class centralizes cross-cutting concerns and provides a unified framework for all service
- * executors. Services extending this class inherit these coordinated utilities while maintaining their specific
- * execution logic. This abstract class follows the Template Method pattern, allowing subclasses to override specific
- * behaviors while inheriting the common execution framework.
+ * Subclasses inherit endpoint construction, JSON encoding, logging, and lifecycle hooks and implement
+ * protocol-specific execution.
  * <p>
  * Generic type parameters are passed through from the {@link Executor} interface:
  * <ul>

@@ -488,7 +488,7 @@ public class SolarisOSProcess extends AbstractOSProcess {
     /**
      * Returns the total amount of physical memory (RAM) currently mapped to the process's address space. This value
      * represents the Resident Set Size (RSS) and includes both private memory and memory shared with other processes
-     * (such as shared libraries). This aligns with the reporting behavior of standard command-line utilities like
+     * (such as shared libraries). This follows the reporting behavior of standard command-line programs like
      * {@code ps} and {@code top}.
      * <p>
      * On Linux, returns the RSS value from {@code /proc/[pid]/stat}, which may be inaccurate because of a

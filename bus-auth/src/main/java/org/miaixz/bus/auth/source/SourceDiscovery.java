@@ -41,7 +41,7 @@ import org.miaixz.bus.logger.Logger;
 public final class SourceDiscovery {
 
     /**
-     * Prevents construction of the unified discovery utility.
+     * Private constructor for static source discovery operations.
      */
     private SourceDiscovery() {
         // No initialization required.

@@ -233,7 +233,7 @@ public final class NativePrometheusTextEncoder {
     }
 
     /**
-     * Escapes text for a Prometheus HELP line.
+     * Escapes text in a Prometheus metric description.
      *
      * @param value source text
      * @return escaped text

@@ -52,7 +52,7 @@ import org.miaixz.bus.extra.json.JsonKit;
 public final class SignValidator {
 
     /**
-     * Prevents instantiation of this utility class.
+     * Private constructor for static signature validation operations.
      */
     private SignValidator() {
         // No initialization required.

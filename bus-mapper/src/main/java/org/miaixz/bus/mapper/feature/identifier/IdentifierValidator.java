@@ -266,7 +266,7 @@ public class IdentifierValidator {
 
     /**
      * Removes one complete outer pair of double quotes, backticks, or brackets and unescapes its closing delimiter.
-     * Internal quotes and qualified-name separators are retained; this helper does not validate identifier syntax.
+     * Preserves internal quotes and qualified-name separators and leaves syntax validation to the caller.
      *
      * @param value the optionally delimited component
      * @return the unwrapped component, the trimmed unquoted input, or null when input is null

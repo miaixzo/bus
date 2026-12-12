@@ -29,8 +29,8 @@ import org.miaixz.bus.opencv.core.Range;
 import org.miaixz.bus.opencv.utils.Converters;
 
 /**
- * Image encoding, decoding, metadata, and DICOM pixel-frame codec utilities. DICOM entry points retain the accepted 5.0
- * compatibility behavior.
+ * Encodes and decodes images and DICOM pixel frames and reads and writes image metadata. DICOM entry points retain
+ * the accepted 5.0 compatibility behavior.
  * <p>
  * Static bindings read and write encoded images, animations, metadata and DICOM pixel frames. Available formats depend
  * on the packaged native build; allocating a Java wrapper does not add an encoder or decoder to that build. Callers
@@ -41,7 +41,7 @@ import org.miaixz.bus.opencv.utils.Converters;
 public class Imgcodecs {
 
     /**
-     * Creates a Java API container. The utility operations are available through static methods.
+     * Creates a wrapper with no per-instance state.
      */
     public Imgcodecs() {
         // No initialization required.

@@ -24,16 +24,31 @@ import java.net.ConnectException;
 import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.time.Duration;
+import java.util.Arrays;
+import java.util.Base64;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.*;
 
 import org.reactivestreams.Publisher;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.client.reactive.JdkClientHttpConnector;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.web.reactive.function.client.ExchangeFilterFunction;
 import org.springframework.web.reactive.function.client.ExchangeStrategies;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.socket.CloseStatus;
+import org.springframework.web.reactive.socket.WebSocketHandler;
+import org.springframework.web.reactive.socket.WebSocketMessage;
+import org.springframework.web.reactive.socket.WebSocketSession;
+import org.springframework.web.reactive.socket.client.ReactorNettyWebSocketClient;
+import org.springframework.web.reactive.socket.server.support.HandshakeWebSocketService;
+import org.springframework.web.reactive.socket.server.upgrade.ReactorNettyRequestUpgradeStrategy;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.server.ServerWebExchange;
 
 import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.cache.provider.LRUCache;
@@ -42,8 +57,13 @@ import org.miaixz.bus.core.center.function.ConsumerX;
 import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.net.Protocol;
+import org.miaixz.bus.core.net.Http.WebSocket;
+import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.cortex.Assets;
-import org.miaixz.bus.errors.*;
+import org.miaixz.bus.errors.ComponentFailure;
+import org.miaixz.bus.errors.ErrorBoundary;
+import org.miaixz.bus.errors.ErrorContext;
+import org.miaixz.bus.errors.FailureFacts;
 import org.miaixz.bus.errors.recovery.RecoveryCoordinator;
 import org.miaixz.bus.errors.recovery.RecoveryPlan;
 import org.miaixz.bus.extra.mq.*;
@@ -59,6 +79,7 @@ import io.netty.channel.ChannelOption;
 import io.netty.handler.codec.http.HttpHeaders;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.core.publisher.Sinks;
 import reactor.netty.ByteBufFlux;
 import reactor.netty.http.Http2SslContextSpec;
 import reactor.netty.http.HttpProtocol;
@@ -70,7 +91,7 @@ import reactor.netty.resources.LoopResources;
 import reactor.util.retry.Retry;
 
 /**
- * Owns Vortex outbound transports for HTTP requests, native gRPC streams and message broker sends.
+ * Owns the shared outbound transports and credential handling for Vortex.
  *
  * @author Kimi Liu
  */
@@ -84,21 +105,11 @@ public class Egress {
     }
 
     /**
-     * Returns the deepest cause in one exception chain.
-     *
-     * @param error source error
-     * @return deepest cause, or the source error when no nested cause exists
+     * Creates the shared Reactor Netty HTTP client from the gateway runtime resources.
      */
-    public static Throwable rootCause(Throwable error) {
-        if (error == null) {
-            return null;
-        }
-        Throwable current = error;
-        int depth = 0;
-        while (current.getCause() != null && current.getCause() != current && depth++ < 64) {
-            current = current.getCause();
-        }
-        return current;
+    private static HttpClient reactorClient() {
+        return HttpClient.create(Holder.connectionProvider()).runOn(Holder.loopResources(), false)
+                .option(ChannelOption.ALLOCATOR, Holder.allocator());
     }
 
     /**
@@ -115,12 +126,185 @@ public class Egress {
     }
 
     /**
+     * Upgrades both connections and relays WebSocket frames between them.
+     */
+    public static final class Ws {
+
+        /**
+         * Keeps transport setup on the shared gateway resources.
+         */
+        private Ws() {
+        }
+
+        /**
+         * Opens the configured upstream before upgrading the downstream connection. Each hop generates its own
+         * handshake headers and the downstream receives the protocol accepted by the upstream.
+         *
+         * @param exchange qualified inbound exchange
+         * @param context qualified routing context
+         * @param endpoint selected upstream endpoint
+         * @param opened downstream session registration
+         * @param closed downstream session removal
+         * @return completion of the upgraded connection
+         */
+        public static Mono<Void> proxy(
+                ServerWebExchange exchange,
+                org.miaixz.bus.vortex.Context context,
+                URI endpoint,
+                ConsumerX<WebSocketSession> opened,
+                ConsumerX<String> closed) {
+            return Mono.defer(() -> {
+                var incoming = exchange.getRequest().getHeaders();
+                if (!handshake(exchange, incoming)) {
+                    return Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST));
+                }
+
+                URI target = target(endpoint);
+                var outgoing = new org.springframework.http.HttpHeaders();
+                Http.headers(incoming, context.getHeaders(), outgoing);
+                List<String> connection = tokens(incoming.getOrEmpty(org.springframework.http.HttpHeaders.CONNECTION));
+                connection.forEach(outgoing::remove);
+                outgoing.remove(org.springframework.http.HttpHeaders.HOST);
+                outgoing.remove(org.springframework.http.HttpHeaders.CONNECTION);
+                outgoing.remove(org.springframework.http.HttpHeaders.UPGRADE);
+                outgoing.headerNames().stream().filter(name -> name.toLowerCase(Locale.ROOT).startsWith("sec-websocket-"))
+                        .toList().forEach(outgoing::remove);
+                String serviceHeader = org.miaixz.bus.core.net.Http.Auth.SERVICE_TOKEN_HEADER;
+                outgoing.remove(serviceHeader);
+                String serviceToken = context.outboundIdentity(endpoint);
+                if (serviceToken != null) {
+                    outgoing.set(serviceHeader, serviceToken);
+                }
+
+                var upgraded = Sinks.<Void>empty();
+                var client = new ReactorNettyWebSocketClient(reactorClient().disableRetry(true),
+                        () -> reactor.netty.http.client.WebsocketClientSpec.builder().handlePing(true));
+                var server = new HandshakeWebSocketService(new ReactorNettyRequestUpgradeStrategy(
+                        () -> reactor.netty.http.server.WebsocketServerSpec.builder().handlePing(true)));
+
+                Mono<Void> session = client.execute(target, outgoing, new WebSocketHandler() {
+
+                    @Override
+                    public List<String> getSubProtocols() {
+                        return tokens(incoming.getOrEmpty(WebSocket.PROTOCOL));
+                    }
+
+                    @Override
+                    public Mono<Void> handle(WebSocketSession upstream) {
+                        String protocol = upstream.getHandshakeInfo().getSubProtocol();
+                        return server.handleRequest(exchange, new WebSocketHandler() {
+
+                            @Override
+                            public List<String> getSubProtocols() {
+                                return protocol == null ? List.of() : List.of(protocol);
+                            }
+
+                            @Override
+                            public Mono<Void> handle(WebSocketSession downstream) {
+                                opened.accept(downstream);
+                                upgraded.tryEmitEmpty();
+                                return relay(downstream, upstream).doFinally(signal -> closed.accept(downstream.getId()));
+                            }
+
+                        });
+                    }
+
+                });
+                return Mono.when(session, upgraded.asMono().timeout(Duration.ofSeconds(timeoutSeconds(context.getAssets()))))
+                        .onErrorMap(error -> exchange.getResponse().isCommitted() || error instanceof ResponseStatusException
+                                ? error
+                                : new ResponseStatusException(error instanceof TimeoutException
+                                        ? HttpStatus.GATEWAY_TIMEOUT : HttpStatus.BAD_GATEWAY));
+            });
+        }
+
+        /**
+         * Validates the client upgrade before opening a connection to the upstream.
+         *
+         * @param exchange qualified inbound exchange
+         * @param headers original handshake headers retained by the request strategy
+         * @return whether the request is an RFC 6455 upgrade
+         */
+        private static boolean handshake(ServerWebExchange exchange, org.springframework.http.HttpHeaders headers) {
+            String key = headers.getFirst(WebSocket.KEY);
+            if (!HttpMethod.GET.equals(exchange.getRequest().getMethod())
+                    || !WebSocket.UPGRADE_TOKEN.equalsIgnoreCase(headers.getUpgrade())
+                    || tokens(headers.getConnection()).stream().noneMatch("upgrade"::equalsIgnoreCase)
+                    || !"13".equals(headers.getFirst(WebSocket.VERSION))
+                    || key == null) {
+                return false;
+            }
+            try {
+                return Base64.getDecoder().decode(key).length == 16;
+            } catch (IllegalArgumentException invalidKey) {
+                return false;
+            }
+        }
+
+        /**
+         * Parses the comma-separated tokens across repeated handshake headers.
+         *
+         * @param values header values
+         * @return tokens in the order offered by the client
+         */
+        private static List<String> tokens(List<String> values) {
+            return values.stream().flatMap(value -> Arrays.stream(value.split(","))).map(String::trim)
+                    .filter(value -> !value.isEmpty()).toList();
+        }
+
+        /**
+         * Converts the qualified HTTP listener address into its equivalent WebSocket transport.
+         *
+         * @param endpoint actual qualified upstream endpoint
+         * @return WebSocket URI with the same authority, operation and query
+         */
+        private static URI target(URI endpoint) {
+            String scheme = switch (endpoint.getScheme().toLowerCase(Locale.ROOT)) {
+                case "http", "ws" -> "ws";
+                case "https", "wss" -> "wss";
+                default -> throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
+            };
+            String address = endpoint.toASCIIString();
+            return URI.create(scheme + address.substring(address.indexOf(':')));
+        }
+
+        /**
+         * Relays in both directions until a peer closes or one transport fails.
+         *
+         * @param downstream client connection
+         * @param upstream upstream connection
+         * @return completion of the bidirectional relay
+         */
+        private static Mono<Void> relay(WebSocketSession downstream, WebSocketSession upstream) {
+            return Mono.firstWithSignal(pipe(downstream, upstream), pipe(upstream, downstream))
+                    .onErrorResume(error -> Mono.whenDelayError(downstream.close(CloseStatus.SERVER_ERROR),
+                            upstream.close(CloseStatus.SERVER_ERROR)).onErrorComplete().then(Mono.error(error)));
+        }
+
+        /**
+         * Copies frames into the recipient's buffer factory and forwards the peer's close status.
+         *
+         * @param source session to read
+         * @param recipient session to write
+         * @return completion of one direction of the relay
+         */
+        private static Mono<Void> pipe(WebSocketSession source, WebSocketSession recipient) {
+            return recipient.send(source.receive().map(message -> {
+                byte[] payload = new byte[message.getPayload().readableByteCount()];
+                message.getPayload().read(payload);
+                return new WebSocketMessage(message.getType(), recipient.bufferFactory().wrap(payload));
+            })).then(source.closeStatus().defaultIfEmpty(CloseStatus.GOING_AWAY).flatMap(recipient::close));
+        }
+
+    }
+
+    /**
      * Creates outbound requests using the shared HTTP client and connection pool from {@link Holder}.
      */
     public static final class Http {
 
         /**
-         * Utility entry point for the shared HTTP client.
+         * Prevents instantiation of the static outbound HTTP API.
          */
         private Http() {
             // No initialization required.
@@ -177,19 +361,6 @@ public class Egress {
          */
         public static WebClient.RequestBodySpec requestOnce(HttpMethod method, URI uri) {
             return ClientHolder.get().once().method(method).uri(uri);
-        }
-
-        /**
-         * Returns the shared outbound {@link WebClient}.
-         * <p>
-         * This method is exposed for framework-level integration points that need direct WebClient access. Changes
-         * applied to the shared client construction, such as global filters or codecs, apply to all consumers of this
-         * facade.
-         *
-         * @return The shared WebClient.
-         */
-        public static WebClient webClient() {
-            return client();
         }
 
         /**
@@ -307,6 +478,39 @@ public class Egress {
         }
 
         /**
+         * Copies sanitized request headers and applies values deliberately changed by the gateway. Equal values retain
+         * the complete list from the original header.
+         *
+         * @param incoming  qualified inbound headers
+         * @param qualified request headers normalized and enriched by the gateway
+         * @param outgoing  outbound HTTP headers
+         */
+        public static void headers(
+                org.springframework.http.HttpHeaders incoming,
+                Map<String, String> qualified,
+                org.springframework.http.HttpHeaders outgoing) {
+            outgoing.addAll(incoming);
+            qualified.forEach((name, value) -> {
+                if (StringKit.isNotBlank(name) && value != null && !value.equals(outgoing.getFirst(name))) {
+                    outgoing.set(name, value);
+                }
+            });
+            outgoing.headerNames().stream().filter(Args::isPrivateCredentialHeader).toList().forEach(outgoing::remove);
+        }
+
+        /**
+         * Applies a response deadline without replaying a single-send request.
+         *
+         * @param mono           outbound publisher
+         * @param timeoutSeconds timeout in seconds, or nonpositive for no deadline
+         * @param <T>            response type
+         * @return timeout-guarded publisher
+         */
+        public static <T> Mono<T> guard(Mono<T> mono, long timeoutSeconds) {
+            return timeoutSeconds > 0 ? mono.timeout(Duration.ofSeconds(timeoutSeconds)) : mono;
+        }
+
+        /**
          * Applies timeout and retry protection to one outbound request.
          *
          * @param mono           outbound publisher
@@ -326,40 +530,11 @@ public class Egress {
                 String method,
                 URI uri) {
             int effectiveRetries = Math.max(retries, 0);
-            Mono<T> guarded = guardOnce(mono, timeoutSeconds);
+            Mono<T> guarded = guard(mono, timeoutSeconds);
             if (effectiveRetries <= 0) {
                 return guarded;
             }
             return guarded.retryWhen(retrySpec(effectiveRetries, scene, method, uri));
-        }
-
-        /**
-         * Applies a response deadline without replaying a single-send request.
-         *
-         * @param mono           outbound publisher
-         * @param timeoutSeconds timeout in seconds, or nonpositive for no deadline
-         * @param <T>            response type
-         * @return timeout-guarded publisher
-         */
-        public static <T> Mono<T> guardOnce(Mono<T> mono, long timeoutSeconds) {
-            return timeoutSeconds > 0 ? mono.timeout(Duration.ofSeconds(timeoutSeconds)) : mono;
-        }
-
-        /**
-         * Creates the signed gateway client's HTTP transport. Redirects are disabled to keep signed requests on the
-         * configured endpoint, and the response buffering limit is applied to the client's codecs.
-         *
-         * @param gateway          target base URI
-         * @param maxResponseBytes maximum buffered response size
-         * @param filter           request filter for signing and target validation
-         * @return gateway HTTP client
-         */
-        public static WebClient gatewayClient(URI gateway, int maxResponseBytes, ExchangeFilterFunction filter) {
-            var transport = java.net.http.HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(Normal._5))
-                    .followRedirects(java.net.http.HttpClient.Redirect.NEVER).build();
-            return WebClient.builder().baseUrl(gateway.toASCIIString())
-                    .clientConnector(new JdkClientHttpConnector(transport))
-                    .codecs(codecs -> codecs.defaultCodecs().maxInMemorySize(maxResponseBytes)).filter(filter).build();
         }
 
         /**
@@ -380,6 +555,23 @@ public class Egress {
          */
         private static WebClient client() {
             return ClientHolder.get().standard();
+        }
+
+        /**
+         * Creates the signed gateway client's HTTP transport. Redirects are disabled to keep signed requests on the
+         * configured endpoint, and the response buffering limit is applied to the client's codecs.
+         *
+         * @param gateway          target base URI
+         * @param maxResponseBytes maximum buffered response size
+         * @param filter           request filter for signing and target validation
+         * @return gateway HTTP client
+         */
+        public static WebClient client(URI gateway, int maxResponseBytes, ExchangeFilterFunction filter) {
+            var transport = java.net.http.HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(Normal._5))
+                    .followRedirects(java.net.http.HttpClient.Redirect.NEVER).build();
+            return WebClient.builder().baseUrl(gateway.toASCIIString())
+                    .clientConnector(new JdkClientHttpConnector(transport))
+                    .codecs(codecs -> codecs.defaultCodecs().maxInMemorySize(maxResponseBytes)).filter(filter).build();
         }
 
         /**
@@ -473,14 +665,6 @@ public class Egress {
 
         }
 
-    }
-
-    /**
-     * Creates the shared Reactor Netty HTTP client from the gateway runtime resources.
-     */
-    private static HttpClient reactorClient() {
-        return HttpClient.create(Holder.connectionProvider()).runOn(Holder.loopResources(), false)
-                .option(ChannelOption.ALLOCATOR, Holder.allocator());
     }
 
     /**

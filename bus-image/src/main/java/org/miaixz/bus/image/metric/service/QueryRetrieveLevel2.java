@@ -31,7 +31,7 @@ import org.miaixz.bus.image.galaxy.data.VR;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Query/retrieve hierarchy levels with unique-key metadata and identifier-validation helpers.
+ * Defines query and retrieve hierarchy levels, their unique keys, and identifier validation rules.
  *
  * @author Kimi Liu
  */

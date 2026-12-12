@@ -33,7 +33,7 @@ import org.miaixz.bus.core.lang.Symbol;
 public final class ColorMapEdits {
 
     /**
-     * Prevents utility class instantiation.
+     * Private constructor for static color map editing operations.
      */
     private ColorMapEdits() {
         // No initialization required.

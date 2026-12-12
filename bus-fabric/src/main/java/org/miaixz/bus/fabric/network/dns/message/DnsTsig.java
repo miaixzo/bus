@@ -37,7 +37,7 @@ import org.miaixz.bus.fabric.network.dns.record.DnsRecordType;
 import org.miaixz.bus.fabric.network.dns.server.DnsTsigKey;
 
 /**
- * TSIG verification and response-signing utilities.
+ * Verifies TSIG signatures and signs DNS responses.
  *
  * @author Kimi Liu
  */

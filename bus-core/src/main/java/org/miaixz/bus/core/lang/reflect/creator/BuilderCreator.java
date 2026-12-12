@@ -61,7 +61,7 @@ public class BuilderCreator {
     };
 
     /**
-     * Prevents instantiation of this utility.
+     * Private constructor for static reflective builder creation operations.
      */
     private BuilderCreator() {
         // No initialization required.

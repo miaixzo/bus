@@ -208,7 +208,7 @@ final class WindowsNetworkParams extends AbstractNetworkParams {
     }
 
     /**
-     * Queries route rows from the IP Helper API.
+     * Reads IPv4 and IPv6 route rows from the Windows routing table.
      *
      * @return The route rows.
      */
@@ -364,7 +364,7 @@ final class WindowsNetworkParams extends AbstractNetworkParams {
     }
 
     /**
-     * A route row read from the IP Helper API.
+     * A row from the Windows routing table.
      */
     public static final class RouteRow {
 

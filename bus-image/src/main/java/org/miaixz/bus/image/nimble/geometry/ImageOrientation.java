@@ -23,7 +23,7 @@ import java.awt.*;
 import java.util.Objects;
 
 /**
- * Utilities for resolving DICOM image orientation from direction cosine vectors.
+ * Resolves DICOM image orientation from direction cosine vectors.
  *
  * @author Kimi Liu
  */

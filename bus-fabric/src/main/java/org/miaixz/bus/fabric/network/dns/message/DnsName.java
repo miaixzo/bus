@@ -34,7 +34,7 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.xyz.StringKit;
 
 /**
- * DNS domain-name normalization and wire codec utilities.
+ * Normalizes DNS domain names and encodes and decodes their wire format.
  *
  * @author Kimi Liu
  */

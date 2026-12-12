@@ -22,7 +22,7 @@ package org.miaixz.bus.opencv.img_hash;
 import org.miaixz.bus.opencv.core.Mat;
 
 /**
- * Factory methods and utility functions for perceptual image hashing.
+ * Computes perceptual image hashes using average, block mean, color moment, and other algorithms.
  * <p>
  * Static hashing operations write their encoded hash into a caller-supplied matrix. Hash representation and comparison
  * semantics are algorithm-specific; the corresponding object-oriented wrappers derive from ImgHashBase.
@@ -32,7 +32,7 @@ import org.miaixz.bus.opencv.core.Mat;
 public class Img_hash {
 
     /**
-     * Creates a Java API container. The utility operations are available through static methods.
+     * Creates a wrapper with no per-instance state.
      */
     public Img_hash() {
         // No initialization required.

@@ -18,9 +18,7 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Provides utilities and classes for regular expression operations and validation. This package includes
- * functionalities for compiling, caching, and matching regular expressions, as well as predefined patterns for common
- * validation tasks.
+ * Compiles, caches, and matches regular expressions and defines patterns for common validation tasks.
  *
  * @author Kimi Liu
  */

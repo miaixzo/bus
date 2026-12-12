@@ -18,10 +18,7 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Provides support for reading and parsing Redis RDB (Redis Database) backup files.
- * <p>
- * This package contains utilities for working with Redis persistence files in binary format, allowing applications to
- * read and interpret Redis database dumps.
+ * Reads binary Redis Database (RDB) backup files.
  *
  * @author Kimi Liu
  */

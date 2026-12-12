@@ -37,7 +37,7 @@ import org.miaixz.bus.logger.Logger;
  * <p>
  * This class traverses a file tree, reads each file, and searches for LO attributes with lengths that appear to be
  * truncated. It corrects this by changing the VR to Unknown (UN) and writing the proper 32-bit length. This is a
- * heuristic-based fix for a known issue with certain DICOM creation toolkits.
+ * heuristic-based fix for malformed attributes produced by some DICOM writers.
  * </p>
  *
  * @author Kimi Liu

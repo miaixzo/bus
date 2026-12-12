@@ -902,7 +902,7 @@ public class VortexConfiguration {
                 prefix + "gateway-response-bytes",
                 Integer.class,
                 Normal._16 * Normal._1024 * Normal._1024);
-        return Egress.Http.gatewayClient(gateway, responseBytes, (request, next) -> {
+        return Egress.Http.client(gateway, responseBytes, (request, next) -> {
             URI target = request.url();
             Address destination = gatewayAddress(target);
             if (!origin.scheme().equals(destination.scheme()) || !origin.host().equals(destination.host())

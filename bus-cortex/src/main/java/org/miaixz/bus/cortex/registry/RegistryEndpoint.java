@@ -43,7 +43,7 @@ public final class RegistryEndpoint {
     private static final Pattern PATH = Pattern.compile("(/[A-Za-z0-9_-][A-Za-z0-9._~-]*)+");
 
     /**
-     * Prevents utility class construction.
+     * Private constructor for the registry endpoint parser.
      */
     private RegistryEndpoint() {
         // No initialization required.

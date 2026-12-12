@@ -25,7 +25,7 @@ import org.miaixz.bus.core.lang.Symbol;
  * A rotated rectangle represented by its center, dimensions, and rotation angle.
  * <p>
  * The center and dimensions are mutable Java values, and the angle is measured in degrees. Vertex and
- * bounding-rectangle helpers derive their results from the current fields without allocating native image storage.
+ * bounding-rectangle calculations use the current fields without allocating native image storage.
  *
  * @author Kimi Liu
  */

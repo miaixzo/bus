@@ -57,7 +57,7 @@ public final class ProviderSelection {
             "org.miaixz.bus.metrics.nimble.prometheus.PrometheusProvider");
 
     /**
-     * Prevents utility-class instantiation.
+     * Private constructor for static metrics provider selection operations.
      */
     private ProviderSelection() {
         // No initialization required.

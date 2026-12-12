@@ -18,7 +18,7 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Provides DICOM image geometry utilities for orientation resolution, vector math, and localizer projection.
+ * Resolves DICOM image orientation and supports vector calculations and localizer projection.
  *
  * @author Kimi Liu
  */

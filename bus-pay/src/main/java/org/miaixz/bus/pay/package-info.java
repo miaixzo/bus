@@ -18,12 +18,7 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * This package provides a comprehensive toolkit for integrating with various third-party payment platforms. It aims to
- * simplify the development process by offering a unified API, abstracting away the complexities of individual payment
- * gateway SDKs. This allows developers to integrate payment functionalities with minimal effort.
- * <p>
- * The library supports a wide range of payment providers, including but not limited to Alipay, WeChat Pay, UnionPay,
- * and PayPal. It is designed to make payment integration "So easy!".
+ * Exposes a common payment API for providers including Alipay, WeChat Pay, UnionPay, and PayPal.
  *
  * @author Kimi Liu
  */

@@ -18,8 +18,7 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Provides classes related to cryptographic cipher implementations. This package contains wrappers and utilities for
- * various cipher engines, including those from JCE (Java Cryptography Extension) and Bouncy Castle.
+ * Wraps cipher engines from JCE (Java Cryptography Extension) and Bouncy Castle.
  *
  * @author Kimi Liu
  */

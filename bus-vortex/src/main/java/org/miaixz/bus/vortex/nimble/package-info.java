@@ -18,9 +18,7 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Provides monitoring and metrics collection utilities for the Vortex reactive gateway.
- * <p>
- * This package contains classes for tracking and analyzing gateway performance metrics in real-time.
+ * Collects and analyzes Vortex gateway performance metrics in real time.
  * </p>
  * <ul>
  * <li>{@link org.miaixz.bus.vortex.nimble.DefaultMonitor}: A default in-memory implementation of the

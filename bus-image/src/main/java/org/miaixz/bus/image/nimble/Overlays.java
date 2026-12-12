@@ -32,7 +32,7 @@ import org.miaixz.bus.image.galaxy.data.Sequence;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Utilities for locating, extracting and applying DICOM overlays, including overlays embedded in pixel samples.
+ * Locates, extracts, and applies DICOM overlays, including overlays embedded in pixel samples.
  *
  * @author Kimi Liu
  */

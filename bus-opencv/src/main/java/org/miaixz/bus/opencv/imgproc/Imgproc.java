@@ -47,7 +47,7 @@ import org.miaixz.bus.opencv.utils.Converters;
 public class Imgproc {
 
     /**
-     * Creates a Java API container. The utility operations are available through static methods.
+     * Creates a wrapper with no per-instance state.
      */
     public Imgproc() {
         // No initialization required.
@@ -4127,11 +4127,10 @@ public class Imgproc {
     /**
      * Finds circles in a grayscale image using the Hough transform. The function finds circles in a grayscale image
      * using a modification of the Hough transform. Note: Usually the function detects the centers of circles well.
-     * However, it may fail to find correct radii. You can assist to the function by specifying the radius range (
-     * minRadius and maxRadius ) if you know it. Or, in the case of HOUGH_GRADIENT method you may set maxRadius to a
-     * negative number to return centers only without radius search, and find the correct radius using an additional
-     * procedure. It also helps to smooth image a bit unless it's already soft. For example, GaussianBlur() with 7x7
-     * kernel and 1.5x1.5 sigma or similar blurring may help.
+     * Radius estimates may be inaccurate. Set {@code minRadius} and {@code maxRadius} when the expected range is known.
+     * With {@code HOUGH_GRADIENT}, a negative {@code maxRadius} returns only the centers so another procedure can
+     * estimate the radii. If the image is sharp, apply a light Gaussian blur, for example a 7-by-7 kernel with sigma
+     * 1.5 on each axis.
      *
      * @param image     8-bit, single-channel, grayscale input image
      * @param circles   Output vector of found circles. Each vector is encoded as 3 or 4 element floating-point vector
@@ -4177,11 +4176,10 @@ public class Imgproc {
     /**
      * Finds circles in a grayscale image using the Hough transform. The function finds circles in a grayscale image
      * using a modification of the Hough transform. Note: Usually the function detects the centers of circles well.
-     * However, it may fail to find correct radii. You can assist to the function by specifying the radius range (
-     * minRadius and maxRadius ) if you know it. Or, in the case of HOUGH_GRADIENT method you may set maxRadius to a
-     * negative number to return centers only without radius search, and find the correct radius using an additional
-     * procedure. It also helps to smooth image a bit unless it's already soft. For example, GaussianBlur() with 7x7
-     * kernel and 1.5x1.5 sigma or similar blurring may help.
+     * Radius estimates may be inaccurate. Set {@code minRadius} and {@code maxRadius} when the expected range is known.
+     * With {@code HOUGH_GRADIENT}, a negative {@code maxRadius} returns only the centers so another procedure can
+     * estimate the radii. If the image is sharp, apply a light Gaussian blur, for example a 7-by-7 kernel with sigma
+     * 1.5 on each axis.
      *
      * @param image     8-bit, single-channel, grayscale input image
      * @param circles   Output vector of found circles. Each vector is encoded as 3 or 4 element floating-point vector
@@ -4224,11 +4222,10 @@ public class Imgproc {
     /**
      * Finds circles in a grayscale image using the Hough transform. The function finds circles in a grayscale image
      * using a modification of the Hough transform. Note: Usually the function detects the centers of circles well.
-     * However, it may fail to find correct radii. You can assist to the function by specifying the radius range (
-     * minRadius and maxRadius ) if you know it. Or, in the case of HOUGH_GRADIENT method you may set maxRadius to a
-     * negative number to return centers only without radius search, and find the correct radius using an additional
-     * procedure. It also helps to smooth image a bit unless it's already soft. For example, GaussianBlur() with 7x7
-     * kernel and 1.5x1.5 sigma or similar blurring may help.
+     * Radius estimates may be inaccurate. Set {@code minRadius} and {@code maxRadius} when the expected range is known.
+     * With {@code HOUGH_GRADIENT}, a negative {@code maxRadius} returns only the centers so another procedure can
+     * estimate the radii. If the image is sharp, apply a light Gaussian blur, for example a 7-by-7 kernel with sigma
+     * 1.5 on each axis.
      *
      * @param image   8-bit, single-channel, grayscale input image
      * @param circles Output vector of found circles. Each vector is encoded as 3 or 4 element floating-point vector (x,
@@ -4268,11 +4265,10 @@ public class Imgproc {
     /**
      * Finds circles in a grayscale image using the Hough transform. The function finds circles in a grayscale image
      * using a modification of the Hough transform. Note: Usually the function detects the centers of circles well.
-     * However, it may fail to find correct radii. You can assist to the function by specifying the radius range (
-     * minRadius and maxRadius ) if you know it. Or, in the case of HOUGH_GRADIENT method you may set maxRadius to a
-     * negative number to return centers only without radius search, and find the correct radius using an additional
-     * procedure. It also helps to smooth image a bit unless it's already soft. For example, GaussianBlur() with 7x7
-     * kernel and 1.5x1.5 sigma or similar blurring may help.
+     * Radius estimates may be inaccurate. Set {@code minRadius} and {@code maxRadius} when the expected range is known.
+     * With {@code HOUGH_GRADIENT}, a negative {@code maxRadius} returns only the centers so another procedure can
+     * estimate the radii. If the image is sharp, apply a light Gaussian blur, for example a 7-by-7 kernel with sigma
+     * 1.5 on each axis.
      *
      * @param image   8-bit, single-channel, grayscale input image
      * @param circles Output vector of found circles. Each vector is encoded as 3 or 4 element floating-point vector (x,
@@ -4298,11 +4294,10 @@ public class Imgproc {
     /**
      * Finds circles in a grayscale image using the Hough transform. The function finds circles in a grayscale image
      * using a modification of the Hough transform. Note: Usually the function detects the centers of circles well.
-     * However, it may fail to find correct radii. You can assist to the function by specifying the radius range (
-     * minRadius and maxRadius ) if you know it. Or, in the case of HOUGH_GRADIENT method you may set maxRadius to a
-     * negative number to return centers only without radius search, and find the correct radius using an additional
-     * procedure. It also helps to smooth image a bit unless it's already soft. For example, GaussianBlur() with 7x7
-     * kernel and 1.5x1.5 sigma or similar blurring may help.
+     * Radius estimates may be inaccurate. Set {@code minRadius} and {@code maxRadius} when the expected range is known.
+     * With {@code HOUGH_GRADIENT}, a negative {@code maxRadius} returns only the centers so another procedure can
+     * estimate the radii. If the image is sharp, apply a light Gaussian blur, for example a 7-by-7 kernel with sigma
+     * 1.5 on each axis.
      *
      * @param image   8-bit, single-channel, grayscale input image
      * @param circles Output vector of found circles. Each vector is encoded as 3 or 4 element floating-point vector (x,

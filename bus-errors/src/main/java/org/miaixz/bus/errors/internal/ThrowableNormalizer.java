@@ -38,7 +38,7 @@ public final class ThrowableNormalizer {
     private static final int MAX_DEPTH = 64;
 
     /**
-     * Prevents construction of the stateless cause inspection utility.
+     * Private constructor for static exception cause inspection operations.
      */
     private ThrowableNormalizer() {
         // No initialization required.

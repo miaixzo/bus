@@ -28,7 +28,7 @@ import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 
 /**
- * An ordered collection of HL7 segments with message parsing, encoding and acknowledgment-building helpers.
+ * Represents ordered HL7 segments and supports parsing, encoding, and acknowledgment creation.
  *
  * @author Kimi Liu
  */

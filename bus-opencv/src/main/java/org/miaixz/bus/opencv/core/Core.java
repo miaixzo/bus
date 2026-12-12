@@ -36,7 +36,7 @@ import org.miaixz.bus.opencv.utils.Converters;
 public class Core {
 
     /**
-     * Creates a Java API container. The utility operations are available through static methods.
+     * Creates a wrapper with no per-instance state.
      */
     public Core() {
         // No initialization required.
@@ -1221,10 +1221,9 @@ public class Core {
      * Checks for the presence of at least one non-zero array element. The function returns whether there are non-zero
      * elements in src The function do not work with multi-channel arrays. If you need to check non-zero array elements
      * across all the channels, use Mat.reshape first to reinterpret the array as single-channel. Or you may extract the
-     * particular channel using either extractImageCOI, or mixChannels, or split. Note:
-     * CV_16F/CV_16BF/CV_Bool/CV_64U/CV_64S/CV_32U are not supported for src. If the location of non-zero array elements
-     * is important, REF: findNonZero is helpful. If the count of non-zero array elements is important, REF:
-     * countNonZero is helpful.
+     * particular channel using extractImageCOI, mixChannels, or split. The source cannot use CV_16F, CV_16BF, CV_Bool,
+     * CV_64U, CV_64S, or CV_32U. Use {@link #findNonZero(Mat, Mat)} to locate nonzero elements or
+     * {@link #countNonZero(Mat)} to count them.
      *
      * @param src single-channel array
      * @return true if at least one source element is nonzero
@@ -1254,9 +1253,9 @@ public class Core {
      * findNonZero(binaryImage, locations); // access pixel coordinates Point pnt = locations[i]; The function do not
      * work with multi-channel arrays. If you need to find non-zero elements across all the channels, use Mat.reshape
      * first to reinterpret the array as single-channel. Or you may extract the particular channel using either
-     * extractImageCOI, or mixChannels, or split. Note: CV_16F/CV_16BF/CV_Bool/CV_64U/CV_64S/CV_32U are not supported
-     * for src. If only count of non-zero array elements is important, REF: countNonZero is helpful. If only whether
-     * there are non-zero elements is important, REF: hasNonZero is helpful.
+     * extractImageCOI, mixChannels, or split. The source cannot use CV_16F, CV_16BF, CV_Bool, CV_64U, CV_64S, or
+     * CV_32U. Use {@link #countNonZero(Mat)} to count nonzero elements or {@link #hasNonZero(Mat)} to test whether
+     * any are present.
      *
      * @param src single-channel array
      * @param idx the output array, type of Mat or vector&lt;Point&gt;, corresponding to non-zero indices in the input

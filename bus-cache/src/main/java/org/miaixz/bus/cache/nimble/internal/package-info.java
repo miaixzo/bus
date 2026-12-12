@@ -18,7 +18,7 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Provides internal Redis backend construction utilities for cache implementations.
+ * Creates Redis backends for cache implementations.
  * <p>
  * The package isolates optional Jedis integration so Redis classes are loaded only when a Redis-backed cache is
  * selected.

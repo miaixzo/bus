@@ -151,14 +151,7 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
                 context.getHttpMethod());
 
         bodySpec.headers(headers -> {
-            headers.addAll(request.headers().asHttpHeaders());
-            context.getHeaders().forEach((name, value) -> {
-                if (StringKit.isNotBlank(name) && value != null) {
-                    headers.remove(name);
-                    headers.add(name, value);
-                }
-            });
-            headers.headerNames().stream().filter(Args::isPrivateCredentialHeader).toList().forEach(headers::remove);
+            Egress.Http.headers(request.headers().asHttpHeaders(), context.getHeaders(), headers);
             headers.remove(Http.Auth.SERVICE_TOKEN_HEADER);
             if (serviceToken != null)
                 headers.remove(Http.Header.HOST);
@@ -599,7 +592,7 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
         Mono<ResponseEntity<Flux<DataBuffer>>> response = bodySpec.retrieve()
                 .onStatus(status -> status.isError(), ReactiveErrorHandler::upstreamFailure)
                 .toEntityFlux(DataBuffer.class);
-        var guarded = single ? Egress.Http.guardOnce(response, Normal._0)
+        var guarded = single ? Egress.Http.guard(response, Normal._0)
                 : Egress.Http.guard(
                         response,
                         Normal._0,
@@ -660,7 +653,7 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
         Mono<ResponseEntity<Flux<DataBuffer>>> response = bodySpec.retrieve()
                 .onStatus(status -> status.isError(), ReactiveErrorHandler::upstreamFailure)
                 .toEntityFlux(DataBuffer.class);
-        var guarded = single ? Egress.Http.guardOnce(response, Normal._0)
+        var guarded = single ? Egress.Http.guard(response, Normal._0)
                 : Egress.Http.guard(
                         response,
                         Normal._0,

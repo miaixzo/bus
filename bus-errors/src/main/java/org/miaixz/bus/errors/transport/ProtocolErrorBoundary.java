@@ -38,7 +38,7 @@ import org.miaixz.bus.errors.*;
 public final class ProtocolErrorBoundary {
 
     /**
-     * Prevents construction of the stateless protocol boundary utility.
+     * Private constructor for static protocol error handling operations.
      */
     private ProtocolErrorBoundary() {
         // No initialization required.

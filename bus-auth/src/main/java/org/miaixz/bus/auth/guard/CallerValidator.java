@@ -32,7 +32,7 @@ import org.miaixz.bus.core.xyz.StringKit;
 public final class CallerValidator {
 
     /**
-     * Prevents instantiation of this utility class.
+     * Private constructor for static caller validation operations.
      */
     private CallerValidator() {
         // No initialization required.

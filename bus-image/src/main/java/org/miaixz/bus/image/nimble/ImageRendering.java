@@ -47,7 +47,7 @@ import org.miaixz.bus.opencv.imgproc.Imgproc;
 public class ImageRendering {
 
     /**
-     * Creates a rendering helper instance for compatibility with existing callers.
+     * Creates an instance for compatibility with existing callers.
      */
     public ImageRendering() {
         // No initialization required.

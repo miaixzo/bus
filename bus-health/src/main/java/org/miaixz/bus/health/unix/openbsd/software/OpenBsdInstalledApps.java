@@ -56,7 +56,7 @@ public final class OpenBsdInstalledApps {
     private static final Pattern OPENBSD_NAME = Pattern.compile("([^-]++(?:-(?!\\d)[^-]*+)*+)-(\\d.*+)");
 
     /**
-     * Prevents instantiation of this utility class.
+     * Private constructor for the OpenBSD application inventory.
      */
     private OpenBsdInstalledApps() {
         // No initialization required.

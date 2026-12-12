@@ -639,7 +639,7 @@ public class ApiRegistry extends StoreBackedRegistry<ApiAssets> implements Regis
     }
 
     /**
-     * Ensures the process checksum using the shared host and port checksum utility.
+     * Returns the process checksum, deriving it from the host and port when absent.
      *
      * @param instance shared process
      * @return stable process checksum

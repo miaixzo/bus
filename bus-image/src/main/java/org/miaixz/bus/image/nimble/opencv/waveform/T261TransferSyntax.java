@@ -29,7 +29,7 @@ import org.miaixz.bus.image.UID;
 public final class T261TransferSyntax {
 
     /**
-     * Prevents construction of the waveform transfer syntax utility.
+     * Private constructor for the waveform transfer syntax mapping.
      */
     private T261TransferSyntax() {
         // No initialization required.

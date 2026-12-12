@@ -53,7 +53,7 @@ public final class SolarisInstalledApps {
     private static final DateTimeFormatter FMRI_TIME = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmssX", Locale.ROOT);
 
     /**
-     * Prevents instantiation of this utility class.
+     * Private constructor for the Solaris application inventory.
      */
     private SolarisInstalledApps() {
         // No initialization required.

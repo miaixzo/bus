@@ -32,7 +32,7 @@ import org.miaixz.bus.image.nimble.opencv.lut.colormap.InterpolationSpace;
 public class CIELab {
 
     /**
-     * Creates a color conversion helper instance for compatibility with existing callers.
+     * Creates an instance for compatibility with existing callers.
      */
     public CIELab() {
         // No initialization required.

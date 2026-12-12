@@ -23,8 +23,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * A native matrix representation of a vector of four-component integer tuples, with Java array and list conversion
- * helpers.
+ * Represents four-component integer tuples in a native matrix and converts them to and from Java arrays and lists.
  * <p>
  * Each vector element is encoded with {@code CV_32S} depth and 4 matrix channels. Array and list conversion methods
  * copy component values, while constructors wrapping a Mat may share its native storage. Release the matrix data when

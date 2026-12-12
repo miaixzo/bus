@@ -30,7 +30,7 @@ import com.sun.jna.win32.W32APIOptions;
 import org.miaixz.bus.core.lang.Normal;
 
 /**
- * Extends JNA IP Helper API mapping with routing table calls.
+ * Adds Windows routing table calls to the {@link com.sun.jna.platform.win32.IPHlpAPI} mapping.
  *
  * @author Kimi Liu
  */
@@ -185,7 +185,7 @@ public interface IPHlpAPI extends com.sun.jna.platform.win32.IPHlpAPI {
             IntByReference SizePointer);
 
     /**
-     * The IP Helper API instance.
+     * Native binding for Windows IP configuration and routing table calls.
      */
     IPHlpAPI INSTANCE = Native.load("IPHlpAPI", IPHlpAPI.class, W32APIOptions.DEFAULT_OPTIONS);
 
@@ -199,7 +199,7 @@ public interface IPHlpAPI extends com.sun.jna.platform.win32.IPHlpAPI {
     int GetIpForwardTable2(short family, PointerByReference table);
 
     /**
-     * Frees a table allocated by the IP Helper API.
+     * Frees a routing table allocated by {@link #GetIpForwardTable2}.
      *
      * @param memory The table pointer to free.
      */

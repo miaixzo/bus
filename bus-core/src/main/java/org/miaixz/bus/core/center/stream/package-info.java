@@ -18,9 +18,7 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Provides enhanced Stream API functionalities and related utilities for Java 8 and beyond. This package offers various
- * wrappers and extensions to the standard Java Stream API, facilitating more convenient and powerful data processing
- * operations.
+ * Extends the Java Stream API with wrappers and additional stream operations.
  *
  * @author Kimi Liu
  */

@@ -18,8 +18,7 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Provides implementations for digest cryptographic algorithms. This package includes utilities for various hashing
- * functions like MD5, SHA-1, SHA-256, and HMAC.
+ * Implements message digests such as MD5, SHA-1, and SHA-256, and keyed message authentication with HMAC.
  *
  * @author Kimi Liu
  */

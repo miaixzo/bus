@@ -53,8 +53,7 @@ import org.miaixz.bus.mapper.parsing.ClassField;
  * field name conversion.
  *
  * <p>
- * It also includes utilities for generating MyBatis dynamic SQL tags and parameter mappings, as well as basic SQL
- * injection checking and sanitization.
+ * It also generates MyBatis dynamic SQL tags and parameter mappings, checks for SQL injection, and sanitizes SQL.
  * </p>
  *
  * @author Kimi Liu

@@ -224,7 +224,7 @@ public class TEA implements Encryptor, Decryptor, Serializable {
      *
      * @param data    input stream containing the source bytes
      * @param out     output stream receiving the transformed bytes
-     * @param isClose whether the stream helper closes the output stream after writing
+     * @param isClose whether to close the output stream after writing
      */
     @Override
     public void encrypt(final InputStream data, final OutputStream out, final boolean isClose) {
@@ -251,7 +251,7 @@ public class TEA implements Encryptor, Decryptor, Serializable {
      *
      * @param data    input stream containing the source bytes
      * @param out     output stream receiving the transformed bytes
-     * @param isClose whether the stream helper closes the output stream after writing
+     * @param isClose whether to close the output stream after writing
      */
     @Override
     public void decrypt(final InputStream data, final OutputStream out, final boolean isClose) {

@@ -18,9 +18,7 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Provides high-performance caching utilities for the Vortex reactive gateway.
- * <p>
- * This package contains a two-level cache implementation designed for optimal performance in high-throughput scenarios.
+ * Implements a two-level cache for the Vortex reactive gateway.
  * </p>
  * <ul>
  * <li>{@link org.miaixz.bus.vortex.cache.CacheManager}: A generic two-level cache manager combining L1

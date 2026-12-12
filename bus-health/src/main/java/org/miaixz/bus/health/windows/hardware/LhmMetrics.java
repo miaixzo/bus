@@ -113,7 +113,7 @@ final class LhmMetrics {
     private static final Pattern LABEL = Pattern.compile("\"(\\w++)\"=\"([^\"]*+)\"");
 
     /**
-     * Prevents instantiation of this utility class.
+     * Private constructor for the LibreHardwareMonitor metrics reader.
      */
     private LhmMetrics() {
         // No initialization required.

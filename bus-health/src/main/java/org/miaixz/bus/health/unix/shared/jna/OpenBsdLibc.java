@@ -210,7 +210,7 @@ public interface OpenBsdLibc extends CLibrary {
 
     /**
      * Returns the thread ID of the calling thread. This is used in the implementation of the thread library (-lpthread)
-     * and can appear in the output of system utilities such as ps and kdump.
+     * and can appear in the output of commands such as {@code ps} and {@code kdump}.
      *
      * @return the thread ID of the calling thread.
      */

@@ -33,7 +33,7 @@ import org.miaixz.bus.core.xyz.ArrayKit;
 import org.miaixz.bus.core.xyz.StringKit;
 
 /**
- * Utilities for applying common TLS parameters to JSSE engines.
+ * Applies common TLS parameters to JSSE engines.
  *
  * @author Kimi Liu
  */

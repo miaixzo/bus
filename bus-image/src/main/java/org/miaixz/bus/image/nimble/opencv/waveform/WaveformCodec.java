@@ -77,7 +77,7 @@ public final class WaveformCodec {
     public static final int DICOM_WF_PARAM_INTRA_PERIOD = 10;
 
     /**
-     * Prevents construction of the native waveform binding utility.
+     * Private constructor for the native waveform codec bindings.
      */
     private WaveformCodec() {
         // No initialization required.

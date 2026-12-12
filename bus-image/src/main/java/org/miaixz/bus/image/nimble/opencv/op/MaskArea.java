@@ -30,7 +30,7 @@ import org.miaixz.bus.opencv.core.*;
 import org.miaixz.bus.opencv.imgproc.Imgproc;
 
 /**
- * Shapes and fill color describing an image mask, with a drawing helper for OpenCV images.
+ * Defines the shapes and fill color of a mask and draws the mask on an OpenCV image.
  *
  * @author Kimi Liu
  */

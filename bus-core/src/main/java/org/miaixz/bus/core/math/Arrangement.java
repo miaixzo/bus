@@ -29,7 +29,7 @@ import org.miaixz.bus.core.lang.Symbol;
 /**
  * A class for handling arrangements (permutations), mathematically noted as $A(n, m)$ or $P(n, k)$.
  * <p>
- * This class provides utilities for calculating permutation counts and generating specific permutations from a dataset.
+ * Counts and generates permutations of a dataset.
  * It supports both full permutations and partial permutations of a specific length.
  * </p>
  *

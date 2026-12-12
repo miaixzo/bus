@@ -24,7 +24,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 
 /**
- * Output stream for DIMSE presentation-data values, with helpers for copying encoded input data.
+ * Writes DIMSE presentation-data values and copies encoded input data.
  *
  * @author Kimi Liu
  */

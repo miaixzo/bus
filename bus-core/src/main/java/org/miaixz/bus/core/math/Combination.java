@@ -31,7 +31,7 @@ import org.miaixz.bus.core.xyz.StringKit;
 /**
  * A class for handling combinations, noted as C(n, m).
  * <p>
- * This class provides utilities for calculating combination counts and generating specific combinations from a dataset.
+ * Counts and generates combinations of a dataset.
  * </p>
  *
  * @author Kimi Liu

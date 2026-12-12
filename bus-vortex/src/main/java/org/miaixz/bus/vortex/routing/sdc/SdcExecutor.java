@@ -80,13 +80,7 @@ public class SdcExecutor extends Coordinator<ServerRequest, ServerResponse> {
         boolean hasBody = Boolean.TRUE.equals(request.exchange().getAttribute(Context.RAW_BODY_PASSTHROUGH_ATTRIBUTE));
         var outgoing = Egress.Http.request(method, target);
         outgoing.headers(headers -> {
-            headers.addAll(request.headers().asHttpHeaders());
-            context.getHeaders().forEach((name, value) -> {
-                if (StringKit.isNotBlank(name) && value != null) {
-                    headers.set(name, value);
-                }
-            });
-            headers.headerNames().stream().filter(Args::isPrivateCredentialHeader).toList().forEach(headers::remove);
+            Egress.Http.headers(request.headers().asHttpHeaders(), context.getHeaders(), headers);
             headers.clearContentHeaders();
         });
         if (hasBody) {

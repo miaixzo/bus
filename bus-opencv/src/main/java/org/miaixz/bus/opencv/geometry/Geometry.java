@@ -36,7 +36,7 @@ import org.miaixz.bus.opencv.core.TermCriteria;
 import org.miaixz.bus.opencv.utils.Converters;
 
 /**
- * Geometric transformations, camera calibration, robust model estimation, and optimization utilities.
+ * Performs geometric transformations, camera calibration, robust model estimation, and optimization.
  * <p>
  * The static bindings expose native geometry algorithms through matrix and value-object arguments. Input layouts,
  * output ownership and model-specific options are documented by each operation; native calls require the matching
@@ -47,7 +47,7 @@ import org.miaixz.bus.opencv.utils.Converters;
 public class Geometry {
 
     /**
-     * Creates a Java API container. The utility operations are available through static methods.
+     * Creates a wrapper with no per-instance state.
      */
     public Geometry() {
         // No initialization required.

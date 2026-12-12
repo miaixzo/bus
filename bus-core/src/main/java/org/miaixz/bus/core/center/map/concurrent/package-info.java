@@ -18,7 +18,7 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * This package provides concurrent map implementations and related utilities for managing cache capacity. It includes
+ * Defines concurrent maps with weighted entries for capacity-based eviction. It includes interfaces such as
  * interfaces like {@link org.miaixz.bus.core.center.map.concurrent.Weigher} and
  * {@link org.miaixz.bus.core.center.map.concurrent.EntryWeigher} to determine the "weight" or cost of map entries,
  * enabling fine-grained control over cache eviction policies. The

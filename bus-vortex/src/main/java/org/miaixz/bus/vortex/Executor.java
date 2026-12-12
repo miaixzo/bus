@@ -47,7 +47,7 @@ import reactor.core.publisher.Mono;
  * <b>Implementation Architecture:</b><br>
  * Most implementations should extend {@link Coordinator} rather than implementing this interface directly. The
  * {@code Coordinator} abstract class provides default implementations for common functionality such as URL building,
- * JSON encoding fixes, and logging utilities.
+ * JSON encoding fixes, and logging.
  *
  * @param <I> The input type expected by this executor
  * @param <O> The output type produced by this executor

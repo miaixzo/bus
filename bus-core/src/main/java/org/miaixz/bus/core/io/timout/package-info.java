@@ -18,8 +18,7 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Provides classes related to I/O timeout mechanisms and handling. This package contains utilities and implementations
- * for managing timeouts during input/output operations, ensuring that I/O processes do not block indefinitely.
+ * Enforces deadlines on input and output operations to prevent indefinite blocking.
  *
  * @author Kimi Liu
  */

@@ -278,7 +278,7 @@ public final class ExifToDicom {
     private static final int USER_COMMENT_CODE_LENGTH = 8;
 
     /**
-     * Prevents construction of the EXIF-to-DICOM mapping utility.
+     * Private constructor for static EXIF-to-DICOM mapping operations.
      */
     private ExifToDicom() {
         // No initialization required.

@@ -26,7 +26,7 @@ import java.io.OutputStream;
 import org.miaixz.bus.image.galaxy.data.Attributes;
 
 /**
- * Input stream for DIMSE presentation-data values, with dataset decoding and bounded copy helpers.
+ * Reads DIMSE presentation-data values, decodes datasets, and copies up to a specified byte count.
  *
  * @author Kimi Liu
  */

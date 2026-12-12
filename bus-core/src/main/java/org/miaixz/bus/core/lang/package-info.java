@@ -22,19 +22,16 @@
  * <ul>
  * <li>ANSI: ANSI encoding support</li>
  * <li>Builder: Builder pattern implementations</li>
- * <li>Caller: Call stack inspection utilities</li>
- * <li>Copier: Object copying (cloning) utilities</li>
- * <li>Generator: Data generation utilities</li>
+ * <li>Caller: Call stack inspection</li>
+ * <li>Copier: Object copying and cloning</li>
+ * <li>Generator: Data generation</li>
  * <li>Getter: Abstract getter implementations</li>
- * <li>Intern: Canonical representation utilities</li>
+ * <li>Intern: Canonical representations</li>
  * <li>Loader: Abstract loader implementations</li>
  * <li>Mutable: Mutable value object wrappers</li>
  * <li>Range: Range and boundary encapsulation</li>
  * <li>Tuple: Tuple data structures</li>
  * </ul>
- *
- * <p>
- * This package provides fundamental language-level utilities and data structures that enhance Java's capabilities with
  * more expressive and convenient abstractions.
  *
  * @author Kimi Liu

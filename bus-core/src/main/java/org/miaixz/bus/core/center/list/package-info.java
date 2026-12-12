@@ -18,7 +18,7 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Provides classes for list partitioning, segmentation, and other list-related utilities.
+ * Defines bounded lists, list wrappers, and fixed-size and balanced list partitions.
  *
  * @author Kimi Liu
  */

@@ -24,8 +24,8 @@ import org.miaixz.bus.core.lang.Symbol;
 /**
  * A two-dimensional point with double-precision coordinates.
  * <p>
- * Coordinates are mutable and are not restricted to integer pixel positions. Arithmetic and containment helpers operate
- * on the current values; this Java value object does not allocate native storage.
+ * The mutable coordinates support fractional positions. Arithmetic and containment checks use their current values.
+ * Instances hold only Java values.
  *
  * @author Kimi Liu
  */

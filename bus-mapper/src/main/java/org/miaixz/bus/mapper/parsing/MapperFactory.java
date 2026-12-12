@@ -39,8 +39,7 @@ import org.miaixz.bus.mapper.builder.TableSchemaBuilder;
  * A factory for creating and managing entity class metadata.
  *
  * <p>
- * This factory uses bus-core utilities (FieldKit, ModifierKit) for high-performance reflection operations with built-in
- * caching.
+ * This factory uses {@code FieldKit} and {@code ModifierKit} for reflection and caches entity metadata.
  * </p>
  *
  * @author Kimi Liu

@@ -18,11 +18,8 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * This package contains high-level client and server implementations for various DICOM and HL7 services. It provides
- * convenient wrappers and utilities for common DICOM operations such as C-STORE, C-FIND, C-MOVE, C-GET, as well as
- * tools for converting between different data formats (e.g., DICOM to XML, JSON to DICOM). The classes in this package
- * are designed to simplify the development of DICOM applications by encapsulating the lower-level details of the DICOM
- * protocol.
+ * Implements DICOM and HL7 clients and servers, including C-STORE, C-FIND, C-MOVE, and C-GET operations.
+ * Converts between formats such as DICOM, XML, and JSON.
  *
  * @author Kimi Liu
  */

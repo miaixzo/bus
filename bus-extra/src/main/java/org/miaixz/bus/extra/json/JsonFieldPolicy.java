@@ -42,7 +42,7 @@ import org.miaixz.bus.core.xyz.FieldKit;
 public final class JsonFieldPolicy {
 
     /**
-     * Prevents construction of this utility class.
+     * Private constructor for static JSON field filtering operations.
      */
     private JsonFieldPolicy() {
         // No initialization required.

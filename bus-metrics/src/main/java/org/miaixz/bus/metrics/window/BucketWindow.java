@@ -65,7 +65,7 @@ public class BucketWindow {
     }
 
     /**
-     * Advances this independent utility by one second and clears the newly active bucket.
+     * Advances the window by one second and clears the newly active bucket.
      */
     public synchronized void advance() {
         int next = (currentBucket + 1) % RING_SIZE;

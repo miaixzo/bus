@@ -23,7 +23,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * A native matrix representation of a vector of byte values, with Java array and list conversion helpers.
+ * Represents a vector of byte values in a native matrix and converts it to and from Java arrays and lists.
  * <p>
  * Each vector element is encoded with {@code CV_8U} depth and 1 matrix channel. Array and list conversion methods copy
  * component values, while constructors wrapping a Mat may share its native storage. Release the matrix data when it is

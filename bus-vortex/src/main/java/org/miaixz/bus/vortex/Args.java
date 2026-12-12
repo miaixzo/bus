@@ -192,14 +192,15 @@ public class Args {
     public static final int ROUTE_SDC = 8;
 
     /**
-     * Names reserved for credential headers and discarded on gateway egress.
+     * Gateway-only credential names. The standard Authorization header is relayed to the selected upstream.
      */
     private static final Set<String> PRIVATE_CREDENTIAL_HEADERS = Stream
             .of(
                     Http.Auth.ACCESS_TOKEN_HEADER_KEYS,
                     Http.Auth.API_KEY_HEADER_KEYS,
                     Set.of(Http.Auth.FORWARD_PROOF_HEADER))
-            .flatMap(Collection::stream).map(Args::normalizeName).collect(Collectors.toUnmodifiableSet());
+            .flatMap(Collection::stream).filter(name -> !Http.Header.AUTHORIZATION.equalsIgnoreCase(name))
+            .map(Args::normalizeName).collect(Collectors.toUnmodifiableSet());
 
     /**
      * Top-level request fields owned by the framework's verified identity projection.

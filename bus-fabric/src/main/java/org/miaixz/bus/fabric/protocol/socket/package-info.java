@@ -18,7 +18,7 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Implements current socket exchanges, sessions, runners and server-side socket utilities.
+ * Implements client socket exchanges, session management, and server-side connection handling.
  *
  * <p>
  * Synchronous and asynchronous client opens follow {@code SocketX -> SocketCall -> Mediator -> SocketRunner}. Socket

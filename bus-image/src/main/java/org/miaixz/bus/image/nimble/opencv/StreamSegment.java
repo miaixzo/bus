@@ -36,7 +36,7 @@ import org.miaixz.bus.image.nimble.stream.SegmentedInputImageStream;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Encoded-image byte ranges and descriptor, with helpers for resolving file-backed or memory-backed codec input.
+ * Describes encoded image byte ranges and resolves file-backed or memory-backed codec input.
  *
  * @author Kimi Liu
  */

@@ -25,7 +25,7 @@ import java.util.Objects;
 import org.miaixz.bus.core.xyz.StringKit;
 
 /**
- * Patient orientation utilities for DICOM geometry.
+ * Resolves DICOM patient orientation for bipeds and quadrupeds and computes opposite directions.
  *
  * @author Kimi Liu
  */

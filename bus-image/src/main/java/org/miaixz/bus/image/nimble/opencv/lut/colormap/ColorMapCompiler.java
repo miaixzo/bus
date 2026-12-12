@@ -44,7 +44,7 @@ public final class ColorMapCompiler {
     public static final int MAX_LOOKUP_ENTRIES = 1 << ColorMap.MAX_BITS;
 
     /**
-     * Prevents utility class instantiation.
+     * Private constructor for static color map compilation operations.
      */
     private ColorMapCompiler() {
         // No initialization required.

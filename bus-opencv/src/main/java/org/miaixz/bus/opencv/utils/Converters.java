@@ -52,7 +52,7 @@ import org.miaixz.bus.opencv.core.Size;
 public class Converters {
 
     /**
-     * Creates a Java API container. The utility operations are available through static methods.
+     * Creates a wrapper with no per-instance state.
      */
     public Converters() {
         // No initialization required.

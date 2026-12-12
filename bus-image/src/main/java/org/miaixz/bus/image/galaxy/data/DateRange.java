@@ -27,7 +27,7 @@ import java.util.Objects;
 import org.miaixz.bus.core.lang.Symbol;
 
 /**
- * Start and end bounds for a date/time range, with containment and range-validation helpers.
+ * Represents a date and time range and checks containment and range validity.
  *
  * @author Kimi Liu
  */

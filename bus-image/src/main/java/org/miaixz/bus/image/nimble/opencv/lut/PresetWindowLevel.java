@@ -43,7 +43,7 @@ import org.miaixz.bus.image.nimble.stream.ImageDescriptor;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Named window/level and LUT-shape preset, with collection helpers for image-specific and modality defaults.
+ * Defines named window, level, and LUT-shape presets for individual images and modality defaults.
  *
  * @author Kimi Liu
  */
@@ -526,7 +526,7 @@ public class PresetWindowLevel {
     }
 
     /**
-     * Helper class to build preset collections from DICOM data.
+     * Collects window, level, and LUT-shape presets from DICOM data.
      *
      * @author Kimi Liu
      */

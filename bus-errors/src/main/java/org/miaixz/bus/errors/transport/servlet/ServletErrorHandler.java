@@ -61,7 +61,7 @@ public final class ServletErrorHandler {
     private static final String OPERATION = ServletErrorHandler.class.getName() + ".operation";
 
     /**
-     * Prevents construction of the stateless Servlet error utility.
+     * Private constructor for static servlet error handling operations.
      */
     private ServletErrorHandler() {
         // No initialization required.

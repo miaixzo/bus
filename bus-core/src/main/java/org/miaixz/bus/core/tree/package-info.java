@@ -18,7 +18,7 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Provides utilities for generic tree generation with the following features:
+ * Builds trees with configurable nodes, sorting, and depth.
  * <ul>
  * <li><b>Customizable Fields:</b> Each field in the tree node can be customized.</li>
  * <li><b>Sorting and Configuration:</b> Supports node sorting, tree depth configuration, and custom converters.</li>

@@ -55,7 +55,7 @@ public class ImageConversion {
     private static final int[] BANDED_RGB_OFFSETS = { 0, 0, 0 };
 
     /**
-     * Creates an image conversion utility.
+     * Creates an image converter with no per-instance state.
      */
     public ImageConversion() {
         // No initialization required.
