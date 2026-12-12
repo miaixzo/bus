@@ -33,6 +33,7 @@ import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.Args;
 import org.miaixz.bus.vortex.Context;
+import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.Formats;
 import org.miaixz.bus.vortex.magic.ErrorCode;
 import org.miaixz.bus.vortex.strategy.VettingStrategy;
@@ -62,6 +63,17 @@ public class RestVettingStrategy extends VettingStrategy {
      */
     public RestVettingStrategy(Signing signing) {
         this.signing = Objects.requireNonNull(signing);
+    }
+
+    /**
+     * Reports whether the gateway chain uses this stage.
+     *
+     * @param family requested gateway family
+     * @return whether this stage serves the requested family
+     */
+    @Override
+    public boolean supports(Family family) {
+        return family == Family.REST;
     }
 
     /**

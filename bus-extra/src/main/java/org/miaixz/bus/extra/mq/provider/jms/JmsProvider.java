@@ -157,13 +157,25 @@ public abstract class JmsProvider implements MQProvider, Closeable {
     }
 
     /**
-     * Retrieves a JMS producer instance.
+     * Creates a JMS producer bound to the configured default queue or topic.
      *
      * @return A JMS producer instance.
      * @throws MQueueException if a JMS error occurs while creating the producer.
      */
     @Override
     public Producer getProducer() {
+        return getProducer(producerGroup);
+    }
+
+    /**
+     * Creates a JMS producer bound to the selected queue or topic.
+     *
+     * @param topic configured destination name
+     * @return producer for the selected destination
+     * @throws MQueueException if JMS cannot create the producer
+     */
+    @Override
+    public Producer getProducer(String topic) {
         final MessageProducer messageProducer;
         final long startedAt = System.nanoTime();
         Logger.debug(
@@ -171,10 +183,10 @@ public abstract class JmsProvider implements MQProvider, Closeable {
                 "Extra",
                 "JMS producer creation started: provider={}, group={}, mode={}",
                 getClass().getSimpleName(),
-                producerGroup,
+                topic,
                 isTopic ? "topic" : "queue");
         try {
-            messageProducer = this.session.createProducer(createDestination(producerGroup));
+            messageProducer = this.session.createProducer(createDestination(topic));
         } catch (final JMSException e) {
             Logger.warn(
                     false,
@@ -182,7 +194,7 @@ public abstract class JmsProvider implements MQProvider, Closeable {
                     e,
                     "JMS producer creation failed: provider={}, group={}, mode={}, exception={}, elapsedMs={}",
                     getClass().getSimpleName(),
-                    producerGroup,
+                    topic,
                     isTopic ? "topic" : "queue",
                     e.getClass().getSimpleName(),
                     (System.nanoTime() - startedAt) / 1_000_000L);
@@ -193,7 +205,7 @@ public abstract class JmsProvider implements MQProvider, Closeable {
                 "Extra",
                 "JMS producer created: provider={}, group={}, mode={}, elapsedMs={}",
                 getClass().getSimpleName(),
-                producerGroup,
+                topic,
                 isTopic ? "topic" : "queue",
                 (System.nanoTime() - startedAt) / 1_000_000L);
         return new JmsProducer(this.session, messageProducer);

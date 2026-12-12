@@ -24,43 +24,28 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import jakarta.annotation.PreDestroy;
 
-import org.springframework.http.MediaType;
+import org.springframework.web.reactive.function.server.ServerRequest;
 import org.springframework.web.reactive.function.server.ServerResponse;
 import org.springframework.web.reactive.socket.WebSocketSession;
 
 import org.miaixz.bus.core.basic.normal.Errors;
-import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.cortex.Assets;
 import org.miaixz.bus.cortex.registry.ServiceRoutes;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.extra.json.JsonKit;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.Context;
+import org.miaixz.bus.vortex.Egress;
 import org.miaixz.bus.vortex.routing.Coordinator;
 
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 /**
- * An executor for managing and executing WebSocket connections and sessions.
- * <p>
- * This executor provides centralized management of WebSocket connections, including:
- * <ul>
- * <li>Session tracking and lifecycle management</li>
- * <li>Connection pooling and reuse</li>
- * <li>Message routing and broadcasting</li>
- * <li>Connection health monitoring</li>
- * <li>Building WebSocket endpoint metadata responses</li>
- * </ul>
- * <p>
- * The executor maintains a registry of active WebSocket sessions, allowing for efficient message delivery and
- * connection management across the gateway.
- * <p>
- * Generic type parameters: {@code Executor<Object, ServerResponse>}
+ * Proxies qualified WebSocket upgrades and tracks the resulting downstream sessions.
  *
  * @author Kimi Liu
  */
-public class WsExecutor extends Coordinator<Object, ServerResponse> {
+public class WsExecutor extends Coordinator<ServerRequest, ServerResponse> {
 
     /**
      * Reports failures whose ws-cleanup response or lifecycle is owned by this adapter.
@@ -87,51 +72,23 @@ public class WsExecutor extends Coordinator<Object, ServerResponse> {
     }
 
     /**
-     * Executes a WebSocket request using the provided context.
-     * <p>
-     * This method validates the WebSocket upgrade request, builds the upstream URL, and returns a response containing
-     * the WebSocket endpoint metadata.
+     * Prepares the response that opens the upgraded connection after gateway qualification.
      *
-     * @param context The request context containing the assets configuration
-     * @param input   Optional input object (may be null for WebSocket)
-     * @return A {@link Mono<ServerResponse>} containing WebSocket endpoint information
+     * @param context qualified route context
+     * @param input   inbound upgrade request
+     * @return response writer for the WebSocket relay
      */
     @Override
-    public Mono<ServerResponse> execute(Context context, Object input) {
+    public Mono<ServerResponse> execute(Context context, ServerRequest input) {
         Assets assets = context.getAssets();
-        String upstreamUrl = buildUpstreamUrl(assets);
-
-        String responseJson = JsonKit.toJsonString(
-                Map.of(
-                        "status",
-                        "websocket_ready",
-                        "message",
-                        "WebSocket endpoint configured",
-                        "upstream",
-                        upstreamUrl,
-                        "note",
-                        "Use WebSocket client to connect to this endpoint"));
-
-        return ServerResponse.ok().contentType(MediaType.APPLICATION_JSON).bodyValue(responseJson);
-    }
-
-    /**
-     * Preserves the selected listener's transport security while resolving its WebSocket target. HTTP becomes WS, HTTPS
-     * becomes WSS, and explicit WS/WSS protocol targets remain unchanged.
-     *
-     * @param assets request-local asset bound to its selected Instance
-     * @return complete upstream WebSocket URL
-     * @throws IllegalArgumentException when the resolved target uses another transport
-     */
-    private String buildUpstreamUrl(Assets assets) {
-        String target = ServiceRoutes.endpoint(assets).toASCIIString();
-        if (target.startsWith(Protocol.HTTPS_PREFIX))
-            return Protocol.WSS_PREFIX + target.substring(Protocol.HTTPS_PREFIX.length());
-        if (target.startsWith(Protocol.HTTP_PREFIX))
-            return Protocol.WS_PREFIX + target.substring(Protocol.HTTP_PREFIX.length());
-        if (!target.startsWith(Protocol.WS_PREFIX) && !target.startsWith(Protocol.WSS_PREFIX))
-            throw new IllegalArgumentException("A WebSocket transport endpoint is required");
-        return target;
+        var endpoint = ServiceRoutes.endpoint(assets);
+        return ServerResponse.ok().build(
+                (exchange, writer) -> Egress.Ws.proxy(
+                        exchange,
+                        context,
+                        endpoint,
+                        session -> registerSession(session, assets),
+                        this::unregisterSession));
     }
 
     /**

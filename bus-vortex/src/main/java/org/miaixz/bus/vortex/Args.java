@@ -43,9 +43,9 @@ import org.miaixz.bus.vortex.strategy.vetting.RestVettingStrategy;
  * A central repository for constants defining the gateway's public API contract and for binding configuration
  * properties.
  * <p>
- * This class holds constants for request parameter names, HTTP header names, and URI path prefixes that form the
- * "language" of the gateway. It also contains nested static classes that serve as models for type-safe configuration
- * binding from application properties (e.g., YAML or .properties files) using {@code @ConfigurationProperties}.
+ * This class holds constants for request parameters and HTTP headers that form the "language" of the gateway. It also
+ * contains nested static classes that serve as models for type-safe configuration binding from application properties
+ * (e.g., YAML or .properties files) using {@code @ConfigurationProperties}.
  *
  * @author Kimi Liu
  * @see RestQualifierStrategy
@@ -112,84 +112,9 @@ public class Args {
     public static final String LAST_EVENT_ID = "Last-Event-ID";
 
     /**
-     * The base URI path for standard RESTful API requests.
-     */
-    public static final String REST_PATH_PREFIX = Symbol.SLASH + "router" + Symbol.SLASH + "rest";
-
-    /**
-     * The fixed gateway path for service discovery and configuration.
-     */
-    public static final String SDC_PATH_PREFIX = Symbol.SLASH + "router" + Symbol.SLASH + "sdc";
-
-    /**
-     * The base URI path for requests to be forwarded to a Message Queue.
-     */
-    public static final String MQ_PATH_PREFIX = Symbol.SLASH + "router" + Symbol.SLASH + "mq";
-
-    /**
-     * The base URI path for requests to the MCP.
-     */
-    public static final String MCP_PATH_PREFIX = Symbol.SLASH + "router" + Symbol.SLASH + "mcp";
-
-    /**
-     * The base URI path for WebSocket connections.
-     */
-    public static final String WS_PATH_PREFIX = Symbol.SLASH + "router" + Symbol.SLASH + "ws";
-
-    /**
-     * The base URI path for Large Language Model (LLM) proxy requests.
-     */
-    public static final String LLM_PATH_PREFIX = Symbol.SLASH + "router" + Symbol.SLASH + "llm";
-
-    /**
-     * The base URI path for custom (CST) requests.
-     */
-    public static final String CST_PATH_PREFIX = Symbol.SLASH + "router" + Symbol.SLASH + "cst";
-
-    /**
      * A constant for a default API version, e.g., "1.0".
      */
     public static final String DEFAULT_VERSION = "1.0";
-
-    /**
-     * Gateway route identifier for REST forwarding over HTTP.
-     */
-    public static final int ROUTE_REST = 1;
-
-    /**
-     * Gateway route identifier for message queue forwarding.
-     */
-    public static final int ROUTE_MQ = 2;
-
-    /**
-     * Gateway route identifier for MCP requests.
-     */
-    public static final int ROUTE_MCP = 3;
-
-    /**
-     * Asset protocol identifier for native gRPC over HTTP/2.
-     */
-    public static final int ROUTE_GRPC = 4;
-
-    /**
-     * Gateway route identifier for WebSocket forwarding.
-     */
-    public static final int ROUTE_WS = 5;
-
-    /**
-     * Gateway route identifier for LLM proxy requests.
-     */
-    public static final int ROUTE_LLM = 6;
-
-    /**
-     * Gateway route identifier for public slug forwarding.
-     */
-    public static final int ROUTE_SLUG = 7;
-
-    /**
-     * Gateway route identifier for service discovery and configuration (SDC) over HTTP.
-     */
-    public static final int ROUTE_SDC = 8;
 
     /**
      * Gateway-only credential names. The standard Authorization header is relayed to the selected upstream.
@@ -216,87 +141,6 @@ public class Args {
      */
     public Args() {
         // No initialization required.
-    }
-
-    /**
-     * Checks if the given path is a RESTful API proxy request path.
-     *
-     * @param path The URL path string to check.
-     * @return {@code true} if the path starts with the REST prefix, {@code false} otherwise.
-     */
-    public static boolean isRestRequest(String path) {
-        return isPathPrefix(path, REST_PATH_PREFIX);
-    }
-
-    /**
-     * Checks if the given path is a Model Context Protocol (MCP) proxy request path.
-     *
-     * @param path The URL path string to check.
-     * @return {@code true} if the path starts with the MCP prefix, {@code false} otherwise.
-     */
-    public static boolean isMcpRequest(String path) {
-        return isPathPrefix(path, MCP_PATH_PREFIX);
-    }
-
-    /**
-     * Checks if the given path is a Message Queue (MQ) proxy request path.
-     *
-     * @param path The URL path string to check.
-     * @return {@code true} if the path starts with the MQ prefix, {@code false} otherwise.
-     */
-    public static boolean isMqRequest(String path) {
-        return isPathPrefix(path, MQ_PATH_PREFIX);
-    }
-
-    /**
-     * Checks if the given path is a WebSocket connection request path.
-     *
-     * @param path The URL path string to check.
-     * @return {@code true} if the path starts with the WebSocket prefix, {@code false} otherwise.
-     */
-    public static boolean isWsRequest(String path) {
-        return isPathPrefix(path, WS_PATH_PREFIX);
-    }
-
-    /**
-     * Checks if the given path is a custom (CST) request path.
-     *
-     * @param path The URL path string to check.
-     * @return {@code true} if the path starts with the CST prefix, {@code false} otherwise.
-     */
-    public static boolean isCstRequest(String path) {
-        return isPathPrefix(path, CST_PATH_PREFIX);
-    }
-
-    /**
-     * Checks if the given path is an LLM (Large Language Model) proxy request path.
-     *
-     * @param path The URL path string to check.
-     * @return {@code true} if the path starts with the LLM prefix, {@code false} otherwise.
-     */
-    public static boolean isLlmRequest(String path) {
-        return isPathPrefix(path, LLM_PATH_PREFIX);
-    }
-
-    /**
-     * Checks whether the request path belongs to the built-in SDC route.
-     *
-     * @param path request path
-     * @return whether the request selects SDC
-     */
-    public static boolean isSdcRequest(String path) {
-        return isPathPrefix(path, SDC_PATH_PREFIX);
-    }
-
-    /**
-     * Checks whether the path matches a built-in HTTP gateway route prefix.
-     *
-     * @param path request path
-     * @return whether a built-in route matches
-     */
-    public static boolean isKnownRequest(String path) {
-        return isRestRequest(path) || isMcpRequest(path) || isMqRequest(path) || isWsRequest(path) || isCstRequest(path)
-                || isLlmRequest(path) || isSdcRequest(path);
     }
 
     /**
@@ -343,14 +187,69 @@ public class Args {
     }
 
     /**
-     * Checks whether the path equals one public route prefix or starts with that prefix on a path-segment boundary.
-     *
-     * @param path   request path
-     * @param prefix public route prefix
-     * @return {@code true} when the request belongs to the prefix
+     * Persisted route authorization policies shared by the qualification and transport stages.
      */
-    private static boolean isPathPrefix(String path, String prefix) {
-        return path != null && (path.equals(prefix) || path.startsWith(prefix + Symbol.SLASH));
+    public enum Policy {
+
+        /**
+         * Allows access without a caller credential.
+         */
+        ANONYMOUS(0),
+
+        /**
+         * Requires a valid caller credential.
+         */
+        CREDENTIAL(1),
+
+        /**
+         * Requires authorization for the selected resource.
+         */
+        PERMISSION(2),
+
+        /**
+         * Identifies a permission-protected resource stored under the legacy policy code.
+         */
+        LEGACY_PERMISSION(3);
+
+        /**
+         * Policy code stored in the route asset.
+         */
+        private final int code;
+
+        /**
+         * Associates an authorization policy with its persisted route value.
+         *
+         * @param code policy code stored in the route asset
+         */
+        Policy(int code) {
+            this.code = code;
+        }
+
+        /**
+         * Resolves a declared API policy.
+         *
+         * @param code persisted API policy
+         * @return known policy, or null for an invalid value
+         */
+        public static Policy of(Integer code) {
+            for (Policy policy : values()) {
+                if (policy.matches(code)) {
+                    return policy;
+                }
+            }
+            return null;
+        }
+
+        /**
+         * Checks a persisted policy without converting missing values into anonymous access.
+         *
+         * @param code persisted API policy
+         * @return whether this policy owns the code
+         */
+        public boolean matches(Integer code) {
+            return code != null && this.code == code;
+        }
+
     }
 
     /**

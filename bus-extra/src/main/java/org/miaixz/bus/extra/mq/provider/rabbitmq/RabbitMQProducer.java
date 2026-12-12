@@ -20,8 +20,10 @@
 package org.miaixz.bus.extra.mq.provider.rabbitmq;
 
 import java.io.IOException;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
+import com.rabbitmq.client.AMQP;
 import com.rabbitmq.client.Channel;
 
 import org.miaixz.bus.core.lang.Normal;
@@ -142,7 +144,9 @@ public class RabbitMQProducer implements Producer {
                 message.topic(),
                 content == null ? 0 : content.length);
         try {
-            this.channel.basicPublish(exchange, message.topic(), null, content);
+            AMQP.BasicProperties properties = message.headers().isEmpty() ? null
+                    : new AMQP.BasicProperties.Builder().headers(new LinkedHashMap<>(message.headers())).build();
+            this.channel.basicPublish(exchange, message.topic(), properties, content);
             Logger.debug(
                     false,
                     "Extra",
@@ -164,6 +168,16 @@ public class RabbitMQProducer implements Producer {
                     (System.nanoTime() - startedAt) / 1_000_000L);
             throw new MQueueException(e);
         }
+    }
+
+    /**
+     * Reports support for native message headers.
+     *
+     * @return true because this adapter maps headers to broker metadata
+     */
+    @Override
+    public boolean headers() {
+        return true;
     }
 
     /**

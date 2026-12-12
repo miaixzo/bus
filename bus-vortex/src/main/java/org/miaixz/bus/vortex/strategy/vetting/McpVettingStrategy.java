@@ -33,11 +33,14 @@ import org.springframework.web.server.ServerWebExchange;
 
 import org.miaixz.bus.core.Order;
 import org.miaixz.bus.core.net.Http;
+import org.miaixz.bus.core.net.Port;
+import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.core.xyz.UrlKit;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.Args;
 import org.miaixz.bus.vortex.Context;
+import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.Holder;
 import org.miaixz.bus.vortex.strategy.VettingStrategy;
 
@@ -60,6 +63,17 @@ public class McpVettingStrategy extends VettingStrategy {
      */
     public McpVettingStrategy() {
         // No initialization required.
+    }
+
+    /**
+     * Reports whether the gateway chain uses this stage.
+     *
+     * @param family requested gateway family
+     * @return whether this stage serves the requested family
+     */
+    @Override
+    public boolean supports(Family family) {
+        return family == Family.MCP;
     }
 
     /**
@@ -171,74 +185,80 @@ public class McpVettingStrategy extends VettingStrategy {
         if (StringKit.isBlank(origin)) {
             return;
         }
+        URI actual;
         try {
-            URI originUri = UrlKit.toURI(origin);
-            if (StringKit.isBlank(originUri.getScheme()) || originUri.getHost() == null) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Malformed MCP Origin");
-            }
-            List<String> trustedOrigins = Holder.getMcpTrustedOrigins();
-            boolean trusted = trustedOrigins.isEmpty() ? sameHostOrigin(originUri, request)
-                    : trustedOrigins.stream().anyMatch(candidate -> trustedOriginMatches(candidate, originUri));
-            if (!trusted) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Untrusted MCP Origin");
-            }
-        } catch (RuntimeException ex) {
+            actual = UrlKit.toURI(origin);
+        } catch (RuntimeException invalid) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Malformed MCP Origin");
+        }
+        if (!httpOrigin(actual)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Malformed MCP Origin");
+        }
+        List<String> trusted = Holder.getMcpTrustedOrigins();
+        boolean accepted = trusted.isEmpty() ? sameOrigin(request.getURI(), actual)
+                : trusted.stream().anyMatch(candidate -> trustedOriginMatches(candidate, actual));
+        if (!accepted) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Untrusted MCP Origin");
         }
     }
 
     /**
-     * Checks whether the Origin equals the current request origin.
-     * <p>
-     * Origin matching uses scheme and host only; gateway deployments commonly terminate and forward different ports.
+     * Checks a configured trusted origin against the request Origin.
      *
-     * @param originUri parsed Origin URI
-     * @param request   current request
-     * @return {@code true} when both origins match
+     * @param candidate explicitly configured origin
+     * @param actual    parsed request Origin
+     * @return whether the configured origin matches
      */
-    private boolean sameHostOrigin(URI originUri, ServerHttpRequest request) {
-        String requestHost = request.getHeaders().getHost() == null ? request.getURI().getHost()
-                : request.getHeaders().getHost().getHostString();
-        return sameOrigin(getProtocol(request), requestHost, originUri);
-    }
-
-    /**
-     * Checks whether a configured trusted origin matches the request Origin URI.
-     *
-     * @param candidate configured trusted origin
-     * @param originUri parsed Origin URI
-     * @return {@code true} when the configured origin matches
-     */
-    private boolean trustedOriginMatches(String candidate, URI originUri) {
+    private boolean trustedOriginMatches(String candidate, URI actual) {
         if (StringKit.isBlank(candidate)) {
             return false;
         }
-        String trusted = candidate.trim();
         try {
-            URI trustedUri = UrlKit.toURI(trusted);
-            if (StringKit.isBlank(trustedUri.getScheme()) || trustedUri.getHost() == null) {
-                return false;
-            }
-            return sameOrigin(trustedUri.getScheme(), trustedUri.getHost(), originUri);
-        } catch (RuntimeException ex) {
+            URI configured = UrlKit.toURI(candidate.trim());
+            return httpOrigin(configured) && sameOrigin(configured, actual);
+        } catch (RuntimeException invalid) {
             return false;
         }
     }
 
     /**
-     * Checks whether one origin tuple matches a request Origin URI without comparing ports.
+     * Validates the scheme and authority of an HTTP origin.
      *
-     * @param expectedScheme trusted or request scheme
-     * @param expectedHost   trusted or request host
-     * @param actual         parsed Origin URI
-     * @return {@code true} when the origin tuple matches the URI origin
+     * @param origin parsed origin URI
+     * @return whether it has HTTP origin form
      */
-    private boolean sameOrigin(String expectedScheme, String expectedHost, URI actual) {
-        if (StringKit.isBlank(expectedScheme) || StringKit.isBlank(expectedHost) || actual == null
-                || StringKit.isBlank(actual.getScheme()) || StringKit.isBlank(actual.getHost())) {
-            return false;
+    private static boolean httpOrigin(URI origin) {
+        return origin != null
+                && (Protocol.HTTP.name.equalsIgnoreCase(origin.getScheme())
+                        || Protocol.HTTPS.name.equalsIgnoreCase(origin.getScheme()))
+                && origin.getHost() != null && origin.getUserInfo() == null && origin.getRawQuery() == null
+                && origin.getRawFragment() == null && (StringKit.isBlank(origin.getRawPath())
+                        || org.miaixz.bus.core.lang.Symbol.SLASH.equals(origin.getRawPath()));
+    }
+
+    /**
+     * Compares HTTP origins using scheme, host and effective port.
+     *
+     * @param expected trusted or current request URI
+     * @param actual   parsed request Origin
+     * @return whether the URIs share an origin
+     */
+    private static boolean sameOrigin(URI expected, URI actual) {
+        return actual.getScheme().equalsIgnoreCase(expected.getScheme())
+                && actual.getHost().equalsIgnoreCase(expected.getHost()) && port(expected) == port(actual);
+    }
+
+    /**
+     * Resolves the default HTTP or HTTPS port when an origin omits its port.
+     *
+     * @param uri parsed HTTP URI
+     * @return effective port
+     */
+    private static int port(URI uri) {
+        if (uri.getPort() >= 0) {
+            return uri.getPort();
         }
-        return expectedScheme.equalsIgnoreCase(actual.getScheme()) && expectedHost.equalsIgnoreCase(actual.getHost());
+        return Protocol.HTTPS.name.equalsIgnoreCase(uri.getScheme()) ? Port._443.getPort() : Port._80.getPort();
     }
 
 }

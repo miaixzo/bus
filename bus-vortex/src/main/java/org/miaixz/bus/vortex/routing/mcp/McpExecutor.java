@@ -132,8 +132,7 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
             return buildErrorResponse(HttpStatus.BAD_REQUEST, ErrorCode._100800.getKey(), "MCP route asset is missing");
         }
         Assets target = context.getAssets();
-        if (target == null || !Type.MCP.is(RegistryAssets.typeOf(target))
-                || !Integer.valueOf(Args.ROUTE_MCP).equals(target.getProtocol())
+        if (target == null || !Type.MCP.is(RegistryAssets.typeOf(target)) || !Family.MCP.matches(target.getProtocol())
                 || StringKit.isBlank(target.getMethod()) || StringKit.isBlank(target.getUrl())
                 || (target.getStatus() != null && !Integer.valueOf(1).equals(target.getStatus()))) {
             return buildErrorResponse(
@@ -173,18 +172,13 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
             headers.remove(Http.Auth.SERVICE_TOKEN_HEADER);
             if (serviceToken != null)
                 headers.set(Http.Auth.SERVICE_TOKEN_HEADER, serviceToken);
-            String forwardedFor = request.headers().firstHeader("X-Forwarded-For");
-            String clientIp = context.getX_request_ip();
-            if (StringKit.isNotBlank(clientIp)) {
-                headers.set(
-                        "X-Forwarded-For",
-                        StringKit.isBlank(forwardedFor) ? clientIp
-                                : forwardedFor + Symbol.COMMA + Symbol.SPACE + clientIp);
+            if (StringKit.isNotBlank(context.getX_request_ip())) {
+                headers.set(Http.Header.X_FORWARDED_FOR, context.getX_request_ip());
             }
-            headers.set(
-                    "X-Forwarded-Proto",
-                    request.uri().getScheme() == null ? Protocol.HTTP.name : request.uri().getScheme());
-            headers.set("X-Request-Id", context.getX_request_id());
+            if (request.uri().getScheme() != null) {
+                headers.set(Http.Header.X_FORWARDED_PROTO, request.uri().getScheme());
+            }
+            headers.set(Http.Header.X_REQUEST_ID, context.getX_request_id());
         });
         Logger.debug(
                 true,
@@ -205,11 +199,11 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
         Logger.debug(
                 true,
                 "Vortex",
-                "Request parameters: protocol=mcp, clientIp={}, method={}, path={}, parameters={}",
+                "Request parameters: protocol=mcp, clientIp={}, method={}, path={}, parameterNames={}",
                 ip,
                 method,
                 path,
-                request.queryParams().toSingleValueMap());
+                request.queryParams().keySet());
         Logger.info(
                 true,
                 "Vortex",

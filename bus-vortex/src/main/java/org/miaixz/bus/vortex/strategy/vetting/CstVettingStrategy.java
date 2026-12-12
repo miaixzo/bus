@@ -20,6 +20,7 @@
 package org.miaixz.bus.vortex.strategy.vetting;
 
 import org.miaixz.bus.core.Order;
+import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.strategy.VettingStrategy;
 
 /**
@@ -38,6 +39,17 @@ public class CstVettingStrategy extends VettingStrategy {
      */
     public CstVettingStrategy() {
         super();
+    }
+
+    /**
+     * Reports whether the gateway chain uses this stage.
+     *
+     * @param family requested gateway family
+     * @return whether this stage serves the requested family
+     */
+    @Override
+    public boolean supports(Family family) {
+        return family == Family.CST;
     }
 
 }

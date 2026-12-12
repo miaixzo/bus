@@ -302,9 +302,7 @@ public class Holder {
     public static MemoryPressure memoryPressure() {
         return Instances.get(
                 MEMORY_PRESSURE_KEY,
-                () -> new MemoryPressure(Holder::usedDirectMemoryBytes, PlatformDependent.maxDirectMemory(),
-                        get().getDirectMemoryHighWatermark(), get().getDirectMemoryLowWatermark(),
-                        get().getMemorySampleIntervalMillis()));
+                () -> new MemoryPressure(Holder::usedDirectMemoryBytes, PlatformDependent.maxDirectMemory(), get()));
     }
 
     /**

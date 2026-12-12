@@ -73,9 +73,9 @@ public class McpRouter implements Router<ServerRequest, ServerResponse> {
         Logger.debug(
                 true,
                 "Vortex",
-                "MCP request parameters: clientIp={}, parameters={}",
+                "MCP request parameters: clientIp={}, parameterNames={}",
                 ip,
-                request.queryParams().toSingleValueMap());
+                request.queryParams().keySet());
         return this.executor.execute(context, request);
     }
 

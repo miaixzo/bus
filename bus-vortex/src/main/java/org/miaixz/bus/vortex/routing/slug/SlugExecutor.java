@@ -106,7 +106,7 @@ public class SlugExecutor implements Executor<ServerRequest, ServerResponse> {
             headers.remove(HttpHeaders.CONTENT_LENGTH);
             if (StringKit.isNotBlank(context.getX_request_domain())) {
                 headers.set(HttpHeaders.HOST, context.getX_request_domain());
-                headers.set("X-Forwarded-Host", context.getX_request_domain());
+                headers.set(Http.Header.X_FORWARDED_HOST, context.getX_request_domain());
             }
         });
 

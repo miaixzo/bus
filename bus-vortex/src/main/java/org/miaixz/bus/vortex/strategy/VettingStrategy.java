@@ -35,6 +35,7 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.vortex.Context;
+import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.magic.ErrorCode;
 
 import reactor.core.publisher.Mono;
@@ -70,11 +71,11 @@ public class VettingStrategy extends AbstractStrategy {
      * Proxy headers consumed by Vortex before routing and replaced by normalized request context fields.
      */
     private static final List<String> PROXY_HEADERS = List.of(
-            "Forwarded",
-            "X-Forwarded-For",
-            "X-Forwarded-Host",
+            Http.Header.FORWARDED,
+            Http.Header.X_FORWARDED_FOR,
+            Http.Header.X_FORWARDED_HOST,
             "X-Forwarded-Port",
-            "X-Forwarded-Proto",
+            Http.Header.X_FORWARDED_PROTO,
             "X-Forwarded-Prefix",
             "X-Forwarded-Ssl");
 
@@ -83,6 +84,18 @@ public class VettingStrategy extends AbstractStrategy {
      */
     public VettingStrategy() {
         // No initialization required.
+    }
+
+    /**
+     * Selects the declared protocol of a specialized strategy or the protocols that use the generic stage.
+     *
+     * @param family requested gateway family
+     * @return whether this stage participates in the chain
+     */
+    @Override
+    public boolean supports(Family family) {
+        Integer declared = protocol();
+        return declared != null ? family.matches(declared) : family == Family.MQ || family == Family.WS;
     }
 
     /**
@@ -142,6 +155,10 @@ public class VettingStrategy extends AbstractStrategy {
         headers.addAll(request.getHeaders());
         sanitizeForwardHeaders(headers);
         context.setHeaders(headers.toSingleValueMap());
+        if (Family.WS.matchesPath(request.getPath().pathWithinApplication().value())) {
+            headers.addAll(HttpHeaders.CONNECTION, request.getHeaders().getOrEmpty(HttpHeaders.CONNECTION));
+            headers.addAll(HttpHeaders.UPGRADE, request.getHeaders().getOrEmpty(HttpHeaders.UPGRADE));
+        }
 
         ServerHttpRequest requestDecorator = new ServerHttpRequestDecorator(request) {
 

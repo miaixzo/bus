@@ -72,6 +72,7 @@ public class RocketMQProducer implements Producer {
         final org.apache.rocketmq.common.message.Message rocketMessage = new org.apache.rocketmq.common.message.Message(
                 message.topic(), content);
         try {
+            message.headers().forEach(rocketMessage::putUserProperty);
             this.producer.send(rocketMessage);
             Logger.debug(
                     false,
@@ -92,6 +93,16 @@ public class RocketMQProducer implements Producer {
                     (System.nanoTime() - startedAt) / 1_000_000L);
             throw new MQueueException(e);
         }
+    }
+
+    /**
+     * Reports support for native message headers.
+     *
+     * @return true because this adapter maps headers to broker metadata
+     */
+    @Override
+    public boolean headers() {
+        return true;
     }
 
     /**

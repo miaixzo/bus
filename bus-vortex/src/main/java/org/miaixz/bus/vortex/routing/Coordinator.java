@@ -43,8 +43,8 @@ import reactor.core.publisher.Mono;
  * <li>Resource management lifecycle hooks</li>
  * </ul>
  * <p>
- * Subclasses inherit endpoint construction, JSON encoding, logging, and lifecycle hooks and implement
- * protocol-specific execution.
+ * Subclasses inherit endpoint construction, JSON encoding, logging, and lifecycle hooks and implement protocol-specific
+ * execution.
  * <p>
  * Generic type parameters are passed through from the {@link Executor} interface:
  * <ul>

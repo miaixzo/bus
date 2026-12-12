@@ -23,6 +23,7 @@ import org.springframework.web.server.ServerWebExchange;
 
 import org.miaixz.bus.core.Order;
 import org.miaixz.bus.vortex.Context;
+import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.strategy.RequestStrategy;
 
 import reactor.core.publisher.Mono;
@@ -43,6 +44,17 @@ public class RestRequestStrategy extends RequestStrategy {
      */
     public RestRequestStrategy() {
         super();
+    }
+
+    /**
+     * Reports whether the gateway chain uses this stage.
+     *
+     * @param family requested gateway family
+     * @return whether this stage serves the requested family
+     */
+    @Override
+    public boolean supports(Family family) {
+        return family == Family.REST;
     }
 
     /**

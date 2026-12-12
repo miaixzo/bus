@@ -22,7 +22,6 @@ package org.miaixz.bus.vortex.routing.slug;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
@@ -39,9 +38,11 @@ import org.miaixz.bus.core.xyz.UrlKit;
 import org.miaixz.bus.cortex.Assets;
 import org.miaixz.bus.cortex.Keying;
 import org.miaixz.bus.cortex.Type;
-import org.miaixz.bus.extra.json.JsonKit;
+import org.miaixz.bus.extra.json.JsonValue;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.Args;
+import org.miaixz.bus.vortex.Egress;
+import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.registry.AssetsRegistry;
 
 /**
@@ -343,7 +344,7 @@ public class SlugRouteMatcher {
      */
     private Match match(String path, Assets assets) {
         if (assets == null || !Objects.equals(Type.API.key(), assets.getType())
-                || !Objects.equals(Args.ROUTE_SLUG, assets.getProtocol())) {
+                || !Family.SLUG.matches(assets.getProtocol())) {
             return null;
         }
         Match best = null;
@@ -400,14 +401,14 @@ public class SlugRouteMatcher {
      * @return normalized route definitions
      */
     private List<Route> routes(Assets assets) {
-        Map<?, ?> metadata = metadata(assets);
-        if (metadata.isEmpty()) {
+        Metadata metadata = metadata(assets);
+        if (metadata == null) {
             return List.of();
         }
         List<Route> resolved = new ArrayList<>();
-        Object routeDefinitions = metadata.get("routes");
-        if (routeDefinitions instanceof Iterable<?> values) {
-            for (Object value : values) {
+        JsonValue routeDefinitions = metadata.routes();
+        if (routeDefinitions instanceof JsonValue.ArrayValue values) {
+            for (JsonValue value : values.values()) {
                 Route route = route(value, assets.getUrl());
                 if (route != null) {
                     resolved.add(route);
@@ -419,10 +420,10 @@ public class SlugRouteMatcher {
                 resolved.add(route);
             }
         }
-        for (String prefix : prefixes(metadata.get("prefix"))) {
+        for (String prefix : prefixes(metadata.prefix())) {
             resolved.add(new Route(prefix, assets.getUrl()));
         }
-        for (String prefix : prefixes(metadata.get("prefixes"))) {
+        for (String prefix : prefixes(metadata.prefixes())) {
             resolved.add(new Route(prefix, assets.getUrl()));
         }
         return resolved.stream().filter(route -> StringKit.isNotBlank(route.prefix()))
@@ -433,17 +434,17 @@ public class SlugRouteMatcher {
      * Parses and normalizes slug metadata from an asset.
      *
      * @param assets resolved slug asset
-     * @return normalized metadata map
+     * @return normalized metadata, or null for a missing or invalid declaration
      */
-    private Map<?, ?> metadata(Assets assets) {
-        if (assets == null || StringKit.isBlank(assets.getMetadata())) {
-            return Map.of();
+    private Metadata metadata(Assets assets) {
+        if (assets == null) {
+            return null;
         }
         try {
-            return JsonKit.toMap(assets.getMetadata());
+            return Egress.configuration(assets.getMetadata(), Metadata.class);
         } catch (RuntimeException e) {
-            Logger.warn(false, "Vortex", e, "Public slug metadata cannot be parsed");
-            return Map.of();
+            Logger.warn(false, "Vortex", "Public slug metadata cannot be parsed: {}", e.getClass().getSimpleName());
+            return null;
         }
     }
 
@@ -454,15 +455,16 @@ public class SlugRouteMatcher {
      * @param defaultTemplate asset URL used when the route does not declare a template
      * @return normalized route definition, or {@code null} when invalid
      */
-    private Route route(Object value, String defaultTemplate) {
-        if (!(value instanceof Map<?, ?> map)) {
+    private Route route(JsonValue value, String defaultTemplate) {
+        if (!(value instanceof JsonValue.ObjectValue object)) {
             return null;
         }
-        String prefix = normalizePrefix(StringKit.toString(map.get("prefix")));
+        Definition definition = Egress.configuration(object, Definition.class);
+        String prefix = normalizePrefix(text(definition.prefix()));
         if (StringKit.isBlank(prefix)) {
             return null;
         }
-        String template = StringKit.toString(map.get("template"));
+        String template = text(definition.template());
         return new Route(prefix, StringKit.isBlank(template) ? defaultTemplate : template);
     }
 
@@ -472,18 +474,18 @@ public class SlugRouteMatcher {
      * @param value raw prefix metadata value
      * @return normalized prefix list
      */
-    private List<String> prefixes(Object value) {
-        if (value instanceof Iterable<?> values) {
+    private List<String> prefixes(JsonValue value) {
+        if (value instanceof JsonValue.ArrayValue values) {
             List<String> prefixes = new ArrayList<>();
-            for (Object item : values) {
-                String prefix = normalizePrefix(StringKit.toString(item));
+            for (JsonValue item : values.values()) {
+                String prefix = normalizePrefix(text(item));
                 if (StringKit.isNotBlank(prefix)) {
                     prefixes.add(prefix);
                 }
             }
             return prefixes;
         }
-        String text = StringKit.toString(value);
+        String text = text(value);
         if (StringKit.isBlank(text)) {
             return List.of();
         }
@@ -539,6 +541,35 @@ public class SlugRouteMatcher {
      */
     private record Route(String prefix, String template) {
 
+    }
+
+    /**
+     * Reads only string-valued short-link paths.
+     *
+     * @param value declared path
+     * @return path text, or null for an invalid representation
+     */
+    private static String text(JsonValue value) {
+        return value instanceof JsonValue.StringValue text ? text.value() : null;
+    }
+
+    /**
+     * Accepts the existing route object or list and the single or multiple prefix declarations.
+     *
+     * @param routes   declared route object or list
+     * @param prefix   single prefix or its historical list form
+     * @param prefixes additional prefixes
+     */
+    private record Metadata(JsonValue routes, JsonValue prefix, JsonValue prefixes) {
+    }
+
+    /**
+     * Declares the prefix and optional target template for a short link.
+     *
+     * @param prefix   public path prefix
+     * @param template optional target template
+     */
+    private record Definition(JsonValue prefix, JsonValue template) {
     }
 
 }

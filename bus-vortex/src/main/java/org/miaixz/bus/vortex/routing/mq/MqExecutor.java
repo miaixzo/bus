@@ -22,15 +22,14 @@ package org.miaixz.bus.vortex.routing.mq;
 import java.util.Map;
 import java.util.Objects;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.web.reactive.function.server.ServerResponse;
 
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.cortex.Assets;
-import org.miaixz.bus.cortex.registry.ServiceRoutes;
 import org.miaixz.bus.extra.json.JsonKit;
-import org.miaixz.bus.extra.mq.Message;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.Context;
 import org.miaixz.bus.vortex.Delivery;
@@ -85,10 +84,20 @@ public class MqExecutor extends Coordinator<String, ServerResponse> {
      */
     @Override
     public Mono<ServerResponse> execute(Context context, String input) {
-        Assets assets = context.getAssets();
-        String payload = input;
+        return execute(context, input, HttpHeaders.EMPTY);
+    }
 
-        Mono<String> ackMono = send(assets, payload);
+    /**
+     * Publishes the qualified request with its headers available to the framework's outbound credential policy.
+     *
+     * @param context qualified gateway context
+     * @param input   message payload
+     * @param headers qualified inbound headers
+     * @return broker acknowledgment
+     */
+    public Mono<ServerResponse> execute(Context context, String input, HttpHeaders headers) {
+        Assets assets = context.getAssets();
+        Mono<String> ackMono = send(assets, input, headers);
 
         Delivery delivery = Delivery.of(assets.getStream());
         if (delivery == Delivery.DOWNLOAD) {
@@ -149,32 +158,19 @@ public class MqExecutor extends Coordinator<String, ServerResponse> {
      * @return A {@code Mono<String>} that emits the acknowledgment JSON when the message is sent successfully.
      */
     public Mono<String> send(Assets assets, String payload) {
-        Message message = new Message() {
+        return send(assets, payload, HttpHeaders.EMPTY);
+    }
 
-            /**
-             * Returns the MQ topic resolved from the asset method name.
-             *
-             * @return target topic name
-             */
-            @Override
-            public String topic() {
-                return assets.getMethod();
-            }
-
-            /**
-             * Returns the outgoing MQ payload encoded as UTF-8 bytes.
-             *
-             * @return serialized payload bytes
-             */
-            @Override
-            public byte[] content() {
-                return payload.getBytes(Charset.UTF_8);
-            }
-
-        };
-
-        String brokerUrl = ServiceRoutes.resolve(assets).getRawAuthority();
-        return mq.send(brokerUrl, message)
+    /**
+     * Sends a message and keeps acknowledgment rendering separate from credential selection.
+     *
+     * @param assets  qualified MQ route
+     * @param payload message body
+     * @param headers qualified request headers
+     * @return serialized acknowledgment
+     */
+    private Mono<String> send(Assets assets, String payload, HttpHeaders headers) {
+        return mq.send(assets, headers, payload.getBytes(Charset.UTF_8))
                 .then(Mono.fromSupplier(() -> JsonKit.toJsonString(Map.of("status", "Request forwarded to MQ"))));
     }
 

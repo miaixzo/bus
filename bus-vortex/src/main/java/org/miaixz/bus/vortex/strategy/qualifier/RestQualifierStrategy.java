@@ -23,6 +23,7 @@ import org.miaixz.bus.core.Order;
 import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.cortex.Assets;
 import org.miaixz.bus.vortex.Context;
+import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.guard.IdentityGuard;
 import org.miaixz.bus.vortex.guard.SignatureVerifier;
 import org.miaixz.bus.vortex.magic.ErrorCode;
@@ -59,6 +60,17 @@ public class RestQualifierStrategy extends QualifierStrategy {
      */
     public RestQualifierStrategy(AuthorizeProvider provider, AssetsRegistry registry, IdentityGuard identities) {
         super(provider, registry, identities);
+    }
+
+    /**
+     * Reports whether the gateway chain uses this stage.
+     *
+     * @param family requested gateway family
+     * @return whether this stage serves the requested family
+     */
+    @Override
+    public boolean supports(Family family) {
+        return family == Family.REST;
     }
 
     /**

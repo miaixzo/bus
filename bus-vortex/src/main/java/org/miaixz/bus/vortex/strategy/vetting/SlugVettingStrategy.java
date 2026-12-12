@@ -23,8 +23,8 @@ import org.springframework.web.server.ServerWebExchange;
 
 import org.miaixz.bus.core.Order;
 import org.miaixz.bus.core.lang.exception.ValidateException;
-import org.miaixz.bus.vortex.Args;
 import org.miaixz.bus.vortex.Context;
+import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.magic.ErrorCode;
 import org.miaixz.bus.vortex.strategy.VettingStrategy;
 
@@ -52,7 +52,7 @@ public class SlugVettingStrategy extends VettingStrategy {
      */
     @Override
     public Integer protocol() {
-        return Args.ROUTE_SLUG;
+        return Family.SLUG.code();
     }
 
     /**

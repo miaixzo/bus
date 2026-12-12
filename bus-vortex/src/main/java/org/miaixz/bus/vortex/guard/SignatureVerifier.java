@@ -31,7 +31,6 @@ import org.springframework.web.server.ServerWebExchange;
 import org.miaixz.bus.auth.guard.CallerValidator;
 import org.miaixz.bus.auth.guard.SignValidator;
 import org.miaixz.bus.auth.guard.SignValidator.RequestMode;
-import org.miaixz.bus.core.basic.normal.Consts;
 import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
@@ -124,7 +123,7 @@ public class SignatureVerifier {
                     name -> value(context, name),
                     () -> value(context.getParameters(), Args.SIGN),
                     // Public routes still accept a signing credential independently of authentication switches.
-                    () -> Consts.ZERO.equals(assets.getPolicy())
+                    () -> Args.Policy.ANONYMOUS.matches(assets.getPolicy())
                             ? CallerValidator.credential(context.getHeaders(), true, true)
                             : context.clientCredential(),
                     context.getBearerMaxLength(),

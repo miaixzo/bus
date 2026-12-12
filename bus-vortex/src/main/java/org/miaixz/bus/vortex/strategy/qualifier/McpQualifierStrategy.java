@@ -22,13 +22,13 @@ package org.miaixz.bus.vortex.strategy.qualifier;
 import org.springframework.web.server.ServerWebExchange;
 
 import org.miaixz.bus.core.Order;
-import org.miaixz.bus.core.basic.normal.Consts;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.cortex.Assets;
 import org.miaixz.bus.cortex.Keying;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.Args;
 import org.miaixz.bus.vortex.Context;
+import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.guard.IdentityGuard;
 import org.miaixz.bus.vortex.guard.SignatureVerifier;
 import org.miaixz.bus.vortex.magic.ErrorCode;
@@ -68,6 +68,17 @@ public class McpQualifierStrategy extends QualifierStrategy {
      */
     public McpQualifierStrategy(AuthorizeProvider provider, AssetsRegistry registry, IdentityGuard identities) {
         super(provider, registry, identities);
+    }
+
+    /**
+     * Reports whether the gateway chain uses this stage.
+     *
+     * @param family requested gateway family
+     * @return whether this stage serves the requested family
+     */
+    @Override
+    public boolean supports(Family family) {
+        return family == Family.MCP;
     }
 
     /**
@@ -131,7 +142,8 @@ public class McpQualifierStrategy extends QualifierStrategy {
                         assets.getSigning(),
                         match.remainingPath());
                 Mono<Void> validationMono = this.validateOperation(context, assets);
-                Mono<Void> authMono = !Consts.ZERO.equals(assets.getPolicy()) ? this.authorize(context) : Mono.empty();
+                Mono<Void> authMono = !Args.Policy.ANONYMOUS.matches(assets.getPolicy()) ? this.authorize(context)
+                        : Mono.empty();
                 return validationMono.then(authMono).then(
                         SignatureVerifier.verifyMcp(
                                 exchange,

@@ -29,9 +29,10 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
 
 import org.miaixz.bus.core.basic.normal.Consts;
-import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.cortex.registry.RegistryAssets;
+import org.miaixz.bus.vortex.Args;
 import org.miaixz.bus.vortex.Context;
+import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.Strategy;
 import org.miaixz.bus.vortex.guard.AdmissionGate;
 import org.miaixz.bus.vortex.guard.CredentialAuthorizer;
@@ -92,6 +93,17 @@ public final class GrpcQualifierStrategy implements Strategy {
     }
 
     /**
+     * Reports whether the gateway chain uses this stage.
+     *
+     * @param family requested gateway family
+     * @return whether this stage serves the requested family
+     */
+    @Override
+    public boolean supports(Family family) {
+        return family == Family.GRPC;
+    }
+
+    /**
      * Verifies the caller against the matched asset and retains the resolution for confirmation at response write time.
      *
      * @param exchange current server exchange
@@ -128,7 +140,7 @@ public final class GrpcQualifierStrategy implements Strategy {
      * @return empty completion on allow, or the corresponding gateway failure
      */
     private Mono<Void> authorize(Context context) {
-        if (context.getAssets().getPolicy() == Normal._0) {
+        if (Args.Policy.ANONYMOUS.matches(context.getAssets().getPolicy())) {
             return Mono.empty();
         }
         var credential = context.clientCredential();

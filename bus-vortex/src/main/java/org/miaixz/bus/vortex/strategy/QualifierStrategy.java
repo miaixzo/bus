@@ -51,6 +51,7 @@ import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.Args;
 import org.miaixz.bus.vortex.Channel;
 import org.miaixz.bus.vortex.Context;
+import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.Formats;
 import org.miaixz.bus.vortex.guard.CredentialAuthorizer;
 import org.miaixz.bus.vortex.guard.IdentityGuard;
@@ -116,6 +117,19 @@ public class QualifierStrategy extends AbstractStrategy {
     }
 
     /**
+     * Selects the declared protocol of a specialized strategy or the protocols that use the generic stage.
+     *
+     * @param family requested gateway family
+     * @return whether this stage participates in the chain
+     */
+    @Override
+    public boolean supports(Family family) {
+        Integer declared = protocol();
+        return declared != null ? family.matches(declared)
+                : family == Family.MQ || family == Family.WS || family == Family.LLM;
+    }
+
+    /**
      * Resolves a generic route asset, validates its HTTP verb, and performs policy authorization.
      *
      * @param exchange current exchange
@@ -166,7 +180,7 @@ public class QualifierStrategy extends AbstractStrategy {
                         assets.getInstances() == null ? Normal._0 : assets.getInstances().size(),
                         assets.getUrl());
                 Mono<Void> validationMono = validateOperation(context, assets);
-                Mono<Void> authMono = !Consts.ZERO.equals(assets.getPolicy())
+                Mono<Void> authMono = !Args.Policy.ANONYMOUS.matches(assets.getPolicy())
                         ? Mono.defer(() -> this.authorize(context))
                         : Mono.empty();
                 return validationMono.then(authMono).then(finalizeParameters(exchange, context));
@@ -199,7 +213,7 @@ public class QualifierStrategy extends AbstractStrategy {
                 match = findRoute(exchange, route);
             } catch (RuntimeException unavailable) {
                 if (unavailable instanceof ResponseStatusException
-                        || Args.isRestRequest(exchange.getRequest().getPath().pathWithinApplication().value())) {
+                        || Family.REST.matchesPath(exchange.getRequest().getPath().pathWithinApplication().value())) {
                     validateIdentity(exchange, null);
                 }
                 throw unavailable;
@@ -392,7 +406,7 @@ public class QualifierStrategy extends AbstractStrategy {
         final Integer policy = context.getAssets().getPolicy();
         context.getParameters().keySet().removeIf(Args::isAuthorizationParameter);
 
-        if (policy == null || policy < Consts.ZERO || policy > Consts.THREE) {
+        if (Args.Policy.of(policy) == null) {
             Logger.error(
                     false,
                     "Vortex",
@@ -402,7 +416,7 @@ public class QualifierStrategy extends AbstractStrategy {
             return Mono.error(new ValidateException(ErrorCode._100160));
         }
 
-        if (Consts.ZERO.equals(policy)) {
+        if (Args.Policy.ANONYMOUS.matches(policy)) {
             Logger.info(
                     true,
                     "Vortex",
@@ -557,7 +571,7 @@ public class QualifierStrategy extends AbstractStrategy {
      * @param context request context
      */
     protected void removeForwardingControlParameters(Context context) {
-        boolean anonymous = Consts.ZERO.equals(context.getAssets().getPolicy());
+        boolean anonymous = Args.Policy.ANONYMOUS.matches(context.getAssets().getPolicy());
         context.getParameters().keySet().removeIf(
                 name -> Args.isForwardingControlParameter(name) || anonymous && Args.isAuthorizationParameter(name));
     }

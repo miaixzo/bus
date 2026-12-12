@@ -145,7 +145,7 @@ public abstract class AbstractStrategy implements Strategy {
         HttpHeaders headers = request.getHeaders();
         String protocol = getProtocol(request);
 
-        String forwardedHeader = headers.getFirst("Forwarded");
+        String forwardedHeader = headers.getFirst(Http.Header.FORWARDED);
         if (StringKit.hasText(forwardedHeader)) {
             String hostPrefix = "host" + Symbol.EQUAL;
             Optional<String> authority = Arrays.stream(forwardedHeader.split(Symbol.SEMICOLON)).map(String::trim)
@@ -158,7 +158,7 @@ public abstract class AbstractStrategy implements Strategy {
             }
         }
 
-        String forwardedHostHeader = headers.getFirst("X-Forwarded-Host");
+        String forwardedHostHeader = headers.getFirst(Http.Header.X_FORWARDED_HOST);
         if (StringKit.hasText(forwardedHostHeader)) {
             String authority = forwardedHostHeader.split(Symbol.COMMA)[0].trim();
             Logger.debug(true, "Vortex", "Authority resolved from the X-Forwarded-Host header");
@@ -203,7 +203,7 @@ public abstract class AbstractStrategy implements Strategy {
     protected String getClientIp(ServerHttpRequest request) {
         HttpHeaders headers = request.getHeaders();
 
-        String ip = headers.getFirst("X-Forwarded-For");
+        String ip = headers.getFirst(Http.Header.X_FORWARDED_FOR);
         if (StringKit.hasText(ip) && !Normal.UNKNOWN.equalsIgnoreCase(ip)) {
             if (ip.contains(Symbol.COMMA)) {
                 String[] ips = ip.split(Symbol.COMMA);
@@ -219,7 +219,7 @@ public abstract class AbstractStrategy implements Strategy {
             return ip.trim();
         }
 
-        ip = headers.getFirst("X-Real-IP");
+        ip = headers.getFirst(Http.Header.X_REAL_IP);
         if (StringKit.hasText(ip) && !Normal.UNKNOWN.equalsIgnoreCase(ip)) {
             Logger.debug(true, "Vortex", "Client IP resolved from the X-Real-IP header");
             return ip.trim();
@@ -294,7 +294,7 @@ public abstract class AbstractStrategy implements Strategy {
     protected String getProtocol(ServerHttpRequest request) {
         HttpHeaders headers = request.getHeaders();
 
-        String forwardedHeader = headers.getFirst("Forwarded");
+        String forwardedHeader = headers.getFirst(Http.Header.FORWARDED);
         if (StringKit.hasText(forwardedHeader)) {
             String protoPrefix = "proto" + Symbol.EQUAL;
             Optional<String> proto = Arrays.stream(forwardedHeader.split(Symbol.SEMICOLON)).map(String::trim)
@@ -310,7 +310,7 @@ public abstract class AbstractStrategy implements Strategy {
             }
         }
 
-        String forwardedProtoHeader = headers.getFirst("X-Forwarded-Proto");
+        String forwardedProtoHeader = headers.getFirst(Http.Header.X_FORWARDED_PROTO);
         if (StringKit.hasText(forwardedProtoHeader)) {
             String protocol = forwardedProtoHeader.split(Symbol.COMMA)[0].trim();
             Logger.debug(true, "Vortex", "Protocol resolved from the X-Forwarded-Proto header");

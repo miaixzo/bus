@@ -27,7 +27,6 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
-import org.miaixz.bus.core.basic.normal.Consts;
 import org.miaixz.bus.core.center.function.PredicateX;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
@@ -47,6 +46,7 @@ import org.miaixz.bus.cortex.registry.ServiceRoutes;
 import org.miaixz.bus.errors.ClassifiedException;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.Args;
+import org.miaixz.bus.vortex.Family;
 
 import reactor.core.publisher.Mono;
 
@@ -677,7 +677,7 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
      * @return whether its protocol is native gRPC
      */
     private static boolean isGrpc(Assets asset) {
-        return Integer.valueOf(Args.ROUTE_GRPC).equals(asset.getProtocol());
+        return Family.GRPC.matches(asset.getProtocol());
     }
 
     /**
@@ -842,7 +842,8 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
             if ((request.appIdPart() != null && !Objects.equals(request.appIdPart(), candidate.appIdPart()))
                     || (request.typePart() != null && request.typePart() != candidate.typePart())
                     || !Objects.equals(request.versionPart(), candidate.versionPart())
-                    || !Objects.equals(method.verb(), candidate.verbPart()) || !Consts.ZERO.equals(asset.getPolicy())
+                    || !Objects.equals(method.verb(), candidate.verbPart())
+                    || !Args.Policy.ANONYMOUS.matches(asset.getPolicy())
                     || !Objects.equals(Signing.NONE.code(), asset.getSigning()) || !accepts.test(asset)) {
                 continue;
             }
@@ -906,8 +907,8 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
      */
     private RouteMatch prefixRouteMatch(Keying.RegistrySpec spec) {
         String requestPath = spec.methodPart();
-        boolean mcpRequest = Args.isMcpRequest(requestPath);
-        boolean llmRequest = Args.isLlmRequest(requestPath);
+        boolean mcpRequest = Family.MCP.matchesPath(requestPath);
+        boolean llmRequest = Family.LLM.matchesPath(requestPath);
         if (!mcpRequest && !llmRequest) {
             return null;
         }
@@ -1055,8 +1056,7 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
      * @return {@code true} when the asset belongs to MCP routing
      */
     private boolean isMcp(Assets asset) {
-        return asset != null && Type.MCP.is(RegistryAssets.typeOf(asset))
-                && Integer.valueOf(Args.ROUTE_MCP).equals(asset.getProtocol());
+        return asset != null && Type.MCP.is(RegistryAssets.typeOf(asset)) && Family.MCP.matches(asset.getProtocol());
     }
 
     /**
@@ -1066,7 +1066,7 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
      * @return {@code true} when the asset uses the LLM protocol
      */
     private boolean isLlm(Assets asset) {
-        return asset != null && Integer.valueOf(Args.ROUTE_LLM).equals(asset.getProtocol());
+        return asset != null && Family.LLM.matches(asset.getProtocol());
     }
 
     /**
@@ -1080,13 +1080,13 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
             return null;
         }
         String normalized = method.trim();
-        while (normalized.length() > Args.MCP_PATH_PREFIX.length() + 1 && normalized.endsWith(Symbol.SLASH)) {
+        while (normalized.length() > Family.MCP.path().length() + 1 && normalized.endsWith(Symbol.SLASH)) {
             normalized = normalized.substring(0, normalized.length() - 1);
         }
-        if (!normalized.startsWith(Args.MCP_PATH_PREFIX + Symbol.SLASH)) {
+        if (!normalized.startsWith(Family.MCP.path() + Symbol.SLASH)) {
             return null;
         }
-        String servicePath = normalized.substring((Args.MCP_PATH_PREFIX + Symbol.SLASH).length());
+        String servicePath = normalized.substring((Family.MCP.path() + Symbol.SLASH).length());
         if (StringKit.isBlank(servicePath) || servicePath.contains(Symbol.STAR)
                 || servicePath.contains(Symbol.DOUBLE_DOT) || servicePath.contains(Symbol.FORWARDSLASH)) {
             return null;

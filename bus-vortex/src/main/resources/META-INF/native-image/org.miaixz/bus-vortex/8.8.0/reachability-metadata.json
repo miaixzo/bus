@@ -8,56 +8,7 @@
           "parameterTypes": []
         },
         {
-          "name": "isCstRequest",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
           "name": "isForwardingControlParameter",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "isKnownRequest",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "isLlmRequest",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "isMcpRequest",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "isMqRequest",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "isPathPrefix",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "isRestRequest",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "isWsRequest",
           "parameterTypes": [
             "java.lang.String"
           ]
@@ -131,6 +82,63 @@
         {
           "name": "self",
           "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.vortex.cache.CacheManager",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "clear",
+          "parameterTypes": []
+        },
+        {
+          "name": "get",
+          "parameterTypes": [
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "getL1Size",
+          "parameterTypes": []
+        },
+        {
+          "name": "getStats",
+          "parameterTypes": []
+        },
+        {
+          "name": "hitRate",
+          "parameterTypes": []
+        },
+        {
+          "name": "put",
+          "parameterTypes": [
+            "java.lang.Object",
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "remove",
+          "parameterTypes": [
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "setPerformanceMonitor",
+          "parameterTypes": [
+            "org.miaixz.bus.vortex.Monitor"
+          ]
         }
       ]
     },
@@ -361,116 +369,36 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.vortex.Egress$Mq$Options",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.util.Map",
+            "java.lang.String",
+            "java.lang.String",
+            "org.miaixz.bus.vortex.Egress$Mq$TokenExchange"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.vortex.Egress$Mq$TokenExchange",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.vortex.Filter"
-    },
-    {
-      "type": "org.miaixz.bus.vortex.Holder",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.vortex.Registry",
-      "methods": [
-        {
-          "name": "init",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.vortex.Vortex",
-      "fields": [
-        {
-          "name": "disposableServer"
-        },
-        {
-          "name": "httpServer"
-        },
-        {
-          "name": "running"
-        }
-      ],
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "reactor.netty.http.server.HttpServer"
-          ]
-        },
-        {
-          "name": "isRunning",
-          "parameterTypes": []
-        },
-        {
-          "name": "start",
-          "parameterTypes": []
-        },
-        {
-          "name": "stop",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.vortex.cache.CacheManager",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "long",
-            "long"
-          ]
-        },
-        {
-          "name": "clear",
-          "parameterTypes": []
-        },
-        {
-          "name": "get",
-          "parameterTypes": [
-            "java.lang.Object"
-          ]
-        },
-        {
-          "name": "getL1Size",
-          "parameterTypes": []
-        },
-        {
-          "name": "getStats",
-          "parameterTypes": []
-        },
-        {
-          "name": "hitRate",
-          "parameterTypes": []
-        },
-        {
-          "name": "put",
-          "parameterTypes": [
-            "java.lang.Object",
-            "java.lang.Object"
-          ]
-        },
-        {
-          "name": "remove",
-          "parameterTypes": [
-            "java.lang.Object"
-          ]
-        },
-        {
-          "name": "setPerformanceMonitor",
-          "parameterTypes": [
-            "org.miaixz.bus.vortex.Monitor"
-          ]
-        }
-      ]
     },
     {
       "type": "org.miaixz.bus.vortex.filter.AbstractFilter",
@@ -572,6 +500,12 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.vortex.guard.CredentialAuthorizer"
+    },
+    {
+      "type": "org.miaixz.bus.vortex.guard.IdentityGuard"
+    },
+    {
       "type": "org.miaixz.bus.vortex.handler.AbstractHandler",
       "methods": [
         {
@@ -602,6 +536,15 @@
             "org.springframework.web.server.ServerWebExchange",
             "java.lang.Throwable"
           ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.vortex.Holder",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
         }
       ]
     },
@@ -697,12 +640,6 @@
           "parameterTypes": []
         }
       ]
-    },
-    {
-      "type": "org.miaixz.bus.vortex.guard.CredentialAuthorizer"
-    },
-    {
-      "type": "org.miaixz.bus.vortex.guard.IdentityGuard"
     },
     {
       "type": "org.miaixz.bus.vortex.magic.ErrorCode",
@@ -1343,10 +1280,7 @@
       "type": "org.miaixz.bus.vortex.magic.Performance",
       "fields": [
         {
-          "name": "directMemoryHighWatermark"
-        },
-        {
-          "name": "directMemoryLowWatermark"
+          "name": "bufferAcquireTimeoutSeconds"
         },
         {
           "name": "cacheExpireMs"
@@ -1355,16 +1289,40 @@
           "name": "cacheSize"
         },
         {
+          "name": "directMemoryHighWatermark"
+        },
+        {
+          "name": "directMemoryLowWatermark"
+        },
+        {
+          "name": "downloadMinimumBytesPerSecond"
+        },
+        {
+          "name": "downloadNoProgressTimeoutSeconds"
+        },
+        {
           "name": "fullSyncOnStartup"
         },
         {
-          "name": "maxConnections"
+          "name": "heapMemoryEmergencyWatermark"
+        },
+        {
+          "name": "heapMemoryHighWatermark"
+        },
+        {
+          "name": "heapMemoryLowWatermark"
         },
         {
           "name": "maxBufferedRequestSize"
         },
         {
           "name": "maxBufferedResponseSize"
+        },
+        {
+          "name": "maxConnections"
+        },
+        {
+          "name": "maxDownloadRequests"
         },
         {
           "name": "maxInFlightRequests"
@@ -1376,13 +1334,43 @@
           "name": "maxProducerCacheSize"
         },
         {
+          "name": "maxRealtimeStreamingRequests"
+        },
+        {
           "name": "maxRequestSize"
         },
         {
           "name": "maxRetries"
         },
         {
+          "name": "maxTotalStreamingRequests"
+        },
+        {
+          "name": "maxTransformResponseSize"
+        },
+        {
           "name": "mcpTrustedOrigins"
+        },
+        {
+          "name": "memorySampleIntervalMillis"
+        },
+        {
+          "name": "mqCoreThreads"
+        },
+        {
+          "name": "mqMaxThreads"
+        },
+        {
+          "name": "mqQueueCapacity"
+        },
+        {
+          "name": "mqShutdownSeconds"
+        },
+        {
+          "name": "mqWorkerIdleSeconds"
+        },
+        {
+          "name": "multipartMemoryThresholdBytes"
         },
         {
           "name": "outboundEvictSeconds"
@@ -1406,6 +1394,12 @@
           "name": "pendingAcquireTimeoutSeconds"
         },
         {
+          "name": "requestBufferBudgetBytes"
+        },
+        {
+          "name": "responseBufferBudgetBytes"
+        },
+        {
           "name": "sanitizeNullLikeParameters"
         },
         {
@@ -1415,55 +1409,18 @@
           "name": "syncIntervalSeconds"
         },
         {
-          "name": "multipartMemoryThresholdBytes"
-        },
-        {
-          "name": "requestBufferBudgetBytes"
-        },
-        {
-          "name": "responseBufferBudgetBytes"
-        },
-        {
           "name": "transformBufferBudgetBytes"
-        },
-        {
-          "name": "maxTransformResponseSize"
-        },
-        {
-          "name": "bufferAcquireTimeoutSeconds"
-        },
-        {
-          "name": "maxTotalStreamingRequests"
-        },
-        {
-          "name": "maxDownloadRequests"
-        },
-        {
-          "name": "maxRealtimeStreamingRequests"
-        },
-        {
-          "name": "memorySampleIntervalMillis"
-        },
-        {
-          "name": "writeBufferLowWatermarkBytes"
         },
         {
           "name": "writeBufferHighWatermarkBytes"
         },
         {
-          "name": "downloadNoProgressTimeoutSeconds"
-        },
-        {
-          "name": "downloadMinimumBytesPerSecond"
+          "name": "writeBufferLowWatermarkBytes"
         }
       ],
       "methods": [
         {
-          "name": "$default$directMemoryHighWatermark",
-          "parameterTypes": []
-        },
-        {
-          "name": "$default$directMemoryLowWatermark",
+          "name": "$default$bufferAcquireTimeoutSeconds",
           "parameterTypes": []
         },
         {
@@ -1475,11 +1432,23 @@
           "parameterTypes": []
         },
         {
-          "name": "$default$fullSyncOnStartup",
+          "name": "$default$directMemoryHighWatermark",
           "parameterTypes": []
         },
         {
-          "name": "$default$maxConnections",
+          "name": "$default$directMemoryLowWatermark",
+          "parameterTypes": []
+        },
+        {
+          "name": "$default$downloadMinimumBytesPerSecond",
+          "parameterTypes": []
+        },
+        {
+          "name": "$default$downloadNoProgressTimeoutSeconds",
+          "parameterTypes": []
+        },
+        {
+          "name": "$default$fullSyncOnStartup",
           "parameterTypes": []
         },
         {
@@ -1488,6 +1457,14 @@
         },
         {
           "name": "$default$maxBufferedResponseSize",
+          "parameterTypes": []
+        },
+        {
+          "name": "$default$maxConnections",
+          "parameterTypes": []
+        },
+        {
+          "name": "$default$maxDownloadRequests",
           "parameterTypes": []
         },
         {
@@ -1503,6 +1480,10 @@
           "parameterTypes": []
         },
         {
+          "name": "$default$maxRealtimeStreamingRequests",
+          "parameterTypes": []
+        },
+        {
           "name": "$default$maxRequestSize",
           "parameterTypes": []
         },
@@ -1511,7 +1492,23 @@
           "parameterTypes": []
         },
         {
+          "name": "$default$maxTotalStreamingRequests",
+          "parameterTypes": []
+        },
+        {
+          "name": "$default$maxTransformResponseSize",
+          "parameterTypes": []
+        },
+        {
           "name": "$default$mcpTrustedOrigins",
+          "parameterTypes": []
+        },
+        {
+          "name": "$default$memorySampleIntervalMillis",
+          "parameterTypes": []
+        },
+        {
+          "name": "$default$multipartMemoryThresholdBytes",
           "parameterTypes": []
         },
         {
@@ -1543,6 +1540,14 @@
           "parameterTypes": []
         },
         {
+          "name": "$default$requestBufferBudgetBytes",
+          "parameterTypes": []
+        },
+        {
+          "name": "$default$responseBufferBudgetBytes",
+          "parameterTypes": []
+        },
+        {
           "name": "$default$sanitizeNullLikeParameters",
           "parameterTypes": []
         },
@@ -1552,6 +1557,18 @@
         },
         {
           "name": "$default$syncIntervalSeconds",
+          "parameterTypes": []
+        },
+        {
+          "name": "$default$transformBufferBudgetBytes",
+          "parameterTypes": []
+        },
+        {
+          "name": "$default$writeBufferHighWatermarkBytes",
+          "parameterTypes": []
+        },
+        {
+          "name": "$default$writeBufferLowWatermarkBytes",
           "parameterTypes": []
         },
         {
@@ -1566,6 +1583,10 @@
         },
         {
           "name": "builder",
+          "parameterTypes": []
+        },
+        {
+          "name": "getBufferAcquireTimeoutSeconds",
           "parameterTypes": []
         },
         {
@@ -1585,6 +1606,26 @@
           "parameterTypes": []
         },
         {
+          "name": "getDownloadMinimumBytesPerSecond",
+          "parameterTypes": []
+        },
+        {
+          "name": "getDownloadNoProgressTimeoutSeconds",
+          "parameterTypes": []
+        },
+        {
+          "name": "getHeapMemoryEmergencyWatermark",
+          "parameterTypes": []
+        },
+        {
+          "name": "getHeapMemoryHighWatermark",
+          "parameterTypes": []
+        },
+        {
+          "name": "getHeapMemoryLowWatermark",
+          "parameterTypes": []
+        },
+        {
           "name": "getMaxBufferedRequestSize",
           "parameterTypes": []
         },
@@ -1594,6 +1635,10 @@
         },
         {
           "name": "getMaxConnections",
+          "parameterTypes": []
+        },
+        {
+          "name": "getMaxDownloadRequests",
           "parameterTypes": []
         },
         {
@@ -1609,6 +1654,10 @@
           "parameterTypes": []
         },
         {
+          "name": "getMaxRealtimeStreamingRequests",
+          "parameterTypes": []
+        },
+        {
           "name": "getMaxRequestSize",
           "parameterTypes": []
         },
@@ -1617,7 +1666,43 @@
           "parameterTypes": []
         },
         {
+          "name": "getMaxTotalStreamingRequests",
+          "parameterTypes": []
+        },
+        {
+          "name": "getMaxTransformResponseSize",
+          "parameterTypes": []
+        },
+        {
           "name": "getMcpTrustedOrigins",
+          "parameterTypes": []
+        },
+        {
+          "name": "getMemorySampleIntervalMillis",
+          "parameterTypes": []
+        },
+        {
+          "name": "getMqCoreThreads",
+          "parameterTypes": []
+        },
+        {
+          "name": "getMqMaxThreads",
+          "parameterTypes": []
+        },
+        {
+          "name": "getMqQueueCapacity",
+          "parameterTypes": []
+        },
+        {
+          "name": "getMqShutdownSeconds",
+          "parameterTypes": []
+        },
+        {
+          "name": "getMqWorkerIdleSeconds",
+          "parameterTypes": []
+        },
+        {
+          "name": "getMultipartMemoryThresholdBytes",
           "parameterTypes": []
         },
         {
@@ -1649,11 +1734,31 @@
           "parameterTypes": []
         },
         {
+          "name": "getRequestBufferBudgetBytes",
+          "parameterTypes": []
+        },
+        {
+          "name": "getResponseBufferBudgetBytes",
+          "parameterTypes": []
+        },
+        {
           "name": "getStartupDelaySeconds",
           "parameterTypes": []
         },
         {
           "name": "getSyncIntervalSeconds",
+          "parameterTypes": []
+        },
+        {
+          "name": "getTransformBufferBudgetBytes",
+          "parameterTypes": []
+        },
+        {
+          "name": "getWriteBufferHighWatermarkBytes",
+          "parameterTypes": []
+        },
+        {
+          "name": "getWriteBufferLowWatermarkBytes",
           "parameterTypes": []
         },
         {
@@ -1663,6 +1768,12 @@
         {
           "name": "isSanitizeNullLikeParameters",
           "parameterTypes": []
+        },
+        {
+          "name": "setBufferAcquireTimeoutSeconds",
+          "parameterTypes": [
+            "int"
+          ]
         },
         {
           "name": "setCacheExpireMs",
@@ -1689,6 +1800,42 @@
           ]
         },
         {
+          "name": "setDownloadMinimumBytesPerSecond",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "setDownloadNoProgressTimeoutSeconds",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "setFullSyncOnStartup",
+          "parameterTypes": [
+            "boolean"
+          ]
+        },
+        {
+          "name": "setHeapMemoryEmergencyWatermark",
+          "parameterTypes": [
+            "double"
+          ]
+        },
+        {
+          "name": "setHeapMemoryHighWatermark",
+          "parameterTypes": [
+            "double"
+          ]
+        },
+        {
+          "name": "setHeapMemoryLowWatermark",
+          "parameterTypes": [
+            "double"
+          ]
+        },
+        {
           "name": "setMaxBufferedRequestSize",
           "parameterTypes": [
             "long"
@@ -1701,13 +1848,13 @@
           ]
         },
         {
-          "name": "setFullSyncOnStartup",
+          "name": "setMaxConnections",
           "parameterTypes": [
-            "boolean"
+            "int"
           ]
         },
         {
-          "name": "setMaxConnections",
+          "name": "setMaxDownloadRequests",
           "parameterTypes": [
             "int"
           ]
@@ -1731,6 +1878,12 @@
           ]
         },
         {
+          "name": "setMaxRealtimeStreamingRequests",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
           "name": "setMaxRequestSize",
           "parameterTypes": [
             "long"
@@ -1743,9 +1896,63 @@
           ]
         },
         {
+          "name": "setMaxTotalStreamingRequests",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "setMaxTransformResponseSize",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
           "name": "setMcpTrustedOrigins",
           "parameterTypes": [
             "java.util.List"
+          ]
+        },
+        {
+          "name": "setMemorySampleIntervalMillis",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "setMqCoreThreads",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "setMqMaxThreads",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "setMqQueueCapacity",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "setMqShutdownSeconds",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "setMqWorkerIdleSeconds",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "setMultipartMemoryThresholdBytes",
+          "parameterTypes": [
+            "int"
           ]
         },
         {
@@ -1791,6 +1998,18 @@
           ]
         },
         {
+          "name": "setRequestBufferBudgetBytes",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "setResponseBufferBudgetBytes",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
           "name": "setSanitizeNullLikeParameters",
           "parameterTypes": [
             "boolean"
@@ -1809,181 +2028,9 @@
           ]
         },
         {
-          "name": "$default$multipartMemoryThresholdBytes",
-          "parameterTypes": []
-        },
-        {
-          "name": "$default$requestBufferBudgetBytes",
-          "parameterTypes": []
-        },
-        {
-          "name": "$default$responseBufferBudgetBytes",
-          "parameterTypes": []
-        },
-        {
-          "name": "$default$transformBufferBudgetBytes",
-          "parameterTypes": []
-        },
-        {
-          "name": "$default$maxTransformResponseSize",
-          "parameterTypes": []
-        },
-        {
-          "name": "$default$bufferAcquireTimeoutSeconds",
-          "parameterTypes": []
-        },
-        {
-          "name": "$default$maxTotalStreamingRequests",
-          "parameterTypes": []
-        },
-        {
-          "name": "$default$maxDownloadRequests",
-          "parameterTypes": []
-        },
-        {
-          "name": "$default$maxRealtimeStreamingRequests",
-          "parameterTypes": []
-        },
-        {
-          "name": "$default$memorySampleIntervalMillis",
-          "parameterTypes": []
-        },
-        {
-          "name": "$default$writeBufferLowWatermarkBytes",
-          "parameterTypes": []
-        },
-        {
-          "name": "$default$writeBufferHighWatermarkBytes",
-          "parameterTypes": []
-        },
-        {
-          "name": "$default$downloadNoProgressTimeoutSeconds",
-          "parameterTypes": []
-        },
-        {
-          "name": "$default$downloadMinimumBytesPerSecond",
-          "parameterTypes": []
-        },
-        {
-          "name": "getMultipartMemoryThresholdBytes",
-          "parameterTypes": []
-        },
-        {
-          "name": "getRequestBufferBudgetBytes",
-          "parameterTypes": []
-        },
-        {
-          "name": "getResponseBufferBudgetBytes",
-          "parameterTypes": []
-        },
-        {
-          "name": "getTransformBufferBudgetBytes",
-          "parameterTypes": []
-        },
-        {
-          "name": "getMaxTransformResponseSize",
-          "parameterTypes": []
-        },
-        {
-          "name": "getBufferAcquireTimeoutSeconds",
-          "parameterTypes": []
-        },
-        {
-          "name": "getMaxTotalStreamingRequests",
-          "parameterTypes": []
-        },
-        {
-          "name": "getMaxDownloadRequests",
-          "parameterTypes": []
-        },
-        {
-          "name": "getMaxRealtimeStreamingRequests",
-          "parameterTypes": []
-        },
-        {
-          "name": "getMemorySampleIntervalMillis",
-          "parameterTypes": []
-        },
-        {
-          "name": "getWriteBufferLowWatermarkBytes",
-          "parameterTypes": []
-        },
-        {
-          "name": "getWriteBufferHighWatermarkBytes",
-          "parameterTypes": []
-        },
-        {
-          "name": "getDownloadNoProgressTimeoutSeconds",
-          "parameterTypes": []
-        },
-        {
-          "name": "getDownloadMinimumBytesPerSecond",
-          "parameterTypes": []
-        },
-        {
-          "name": "setMultipartMemoryThresholdBytes",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "setRequestBufferBudgetBytes",
-          "parameterTypes": [
-            "long"
-          ]
-        },
-        {
-          "name": "setResponseBufferBudgetBytes",
-          "parameterTypes": [
-            "long"
-          ]
-        },
-        {
           "name": "setTransformBufferBudgetBytes",
           "parameterTypes": [
             "long"
-          ]
-        },
-        {
-          "name": "setMaxTransformResponseSize",
-          "parameterTypes": [
-            "long"
-          ]
-        },
-        {
-          "name": "setBufferAcquireTimeoutSeconds",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "setMaxTotalStreamingRequests",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "setMaxDownloadRequests",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "setMaxRealtimeStreamingRequests",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "setMemorySampleIntervalMillis",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "setWriteBufferLowWatermarkBytes",
-          "parameterTypes": [
-            "int"
           ]
         },
         {
@@ -1993,15 +2040,9 @@
           ]
         },
         {
-          "name": "setDownloadNoProgressTimeoutSeconds",
+          "name": "setWriteBufferLowWatermarkBytes",
           "parameterTypes": [
             "int"
-          ]
-        },
-        {
-          "name": "setDownloadMinimumBytesPerSecond",
-          "parameterTypes": [
-            "long"
           ]
         }
       ]
@@ -2011,6 +2052,16 @@
       "methods": [
         {
           "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "bufferAcquireTimeoutSeconds",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "build",
           "parameterTypes": []
         },
         {
@@ -2026,13 +2077,79 @@
           ]
         },
         {
+          "name": "directMemoryHighWatermark",
+          "parameterTypes": [
+            "double"
+          ]
+        },
+        {
+          "name": "directMemoryLowWatermark",
+          "parameterTypes": [
+            "double"
+          ]
+        },
+        {
+          "name": "downloadMinimumBytesPerSecond",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "downloadNoProgressTimeoutSeconds",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
           "name": "fullSyncOnStartup",
           "parameterTypes": [
             "boolean"
           ]
         },
         {
+          "name": "heapMemoryEmergencyWatermark",
+          "parameterTypes": [
+            "double"
+          ]
+        },
+        {
+          "name": "heapMemoryHighWatermark",
+          "parameterTypes": [
+            "double"
+          ]
+        },
+        {
+          "name": "heapMemoryLowWatermark",
+          "parameterTypes": [
+            "double"
+          ]
+        },
+        {
+          "name": "maxBufferedRequestSize",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "maxBufferedResponseSize",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
           "name": "maxConnections",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "maxDownloadRequests",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "maxInFlightRequests",
           "parameterTypes": [
             "int"
           ]
@@ -2050,7 +2167,31 @@
           ]
         },
         {
+          "name": "maxRealtimeStreamingRequests",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
           "name": "maxRequestSize",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "maxRetries",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "maxTotalStreamingRequests",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "maxTransformResponseSize",
           "parameterTypes": [
             "long"
           ]
@@ -2059,6 +2200,48 @@
           "name": "mcpTrustedOrigins",
           "parameterTypes": [
             "java.util.List"
+          ]
+        },
+        {
+          "name": "memorySampleIntervalMillis",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "mqCoreThreads",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "mqMaxThreads",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "mqQueueCapacity",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "mqShutdownSeconds",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "mqWorkerIdleSeconds",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "multipartMemoryThresholdBytes",
+          "parameterTypes": [
+            "int"
           ]
         },
         {
@@ -2104,10 +2287,26 @@
           ]
         },
         {
+          "name": "requestBufferBudgetBytes",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "responseBufferBudgetBytes",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
           "name": "sanitizeNullLikeParameters",
           "parameterTypes": [
             "boolean"
           ]
+        },
+        {
+          "name": "self",
+          "parameterTypes": []
         },
         {
           "name": "startupDelaySeconds",
@@ -2126,99 +2325,9 @@
           "parameterTypes": []
         },
         {
-          "name": "multipartMemoryThresholdBytes",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "maxBufferedRequestSize",
-          "parameterTypes": [
-            "long"
-          ]
-        },
-        {
-          "name": "maxBufferedResponseSize",
-          "parameterTypes": [
-            "long"
-          ]
-        },
-        {
-          "name": "requestBufferBudgetBytes",
-          "parameterTypes": [
-            "long"
-          ]
-        },
-        {
-          "name": "responseBufferBudgetBytes",
-          "parameterTypes": [
-            "long"
-          ]
-        },
-        {
           "name": "transformBufferBudgetBytes",
           "parameterTypes": [
             "long"
-          ]
-        },
-        {
-          "name": "maxTransformResponseSize",
-          "parameterTypes": [
-            "long"
-          ]
-        },
-        {
-          "name": "bufferAcquireTimeoutSeconds",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "maxInFlightRequests",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "maxTotalStreamingRequests",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "maxDownloadRequests",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "maxRealtimeStreamingRequests",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "directMemoryHighWatermark",
-          "parameterTypes": [
-            "double"
-          ]
-        },
-        {
-          "name": "directMemoryLowWatermark",
-          "parameterTypes": [
-            "double"
-          ]
-        },
-        {
-          "name": "memorySampleIntervalMillis",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "writeBufferLowWatermarkBytes",
-          "parameterTypes": [
-            "int"
           ]
         },
         {
@@ -2228,30 +2337,10 @@
           ]
         },
         {
-          "name": "downloadNoProgressTimeoutSeconds",
+          "name": "writeBufferLowWatermarkBytes",
           "parameterTypes": [
             "int"
           ]
-        },
-        {
-          "name": "downloadMinimumBytesPerSecond",
-          "parameterTypes": [
-            "long"
-          ]
-        },
-        {
-          "name": "maxRetries",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "self",
-          "parameterTypes": []
-        },
-        {
-          "name": "build",
-          "parameterTypes": []
         }
       ]
     },
@@ -2706,6 +2795,15 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.vortex.Registry",
+      "methods": [
+        {
+          "name": "init",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.vortex.registry.AbstractRegistry",
       "fields": [
         {
@@ -3052,6 +3150,29 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.vortex.registry.GrpcRegistry$Metadata",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.extra.json.JsonValue"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.vortex.registry.GrpcRegistry$Options",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.extra.json.JsonValue",
+            "org.miaixz.bus.extra.json.JsonValue"
+          ]
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.vortex.registry.LimiterRegistry",
       "methods": [
         {
@@ -3101,39 +3222,6 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.vortex.routing.McpRouter",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.vortex.routing.mcp.McpExecutor"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.vortex.routing.MqRouter",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.vortex.routing.mq.MqExecutor"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.vortex.routing.RestRouter",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.vortex.routing.rest.RestExecutor"
-          ]
-        }
-      ]
-    },
-    {
       "type": "org.miaixz.bus.vortex.routing.llm.LlmExecutor$ProviderConfig",
       "methods": [
         {
@@ -3142,7 +3230,20 @@
             "java.lang.String",
             "java.lang.String",
             "java.lang.String",
+            "java.lang.String",
+            "java.util.List",
             "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.vortex.routing.llm.LlmExecutor$Providers",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.List"
           ]
         }
       ]
@@ -3781,6 +3882,17 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.vortex.routing.McpRouter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.vortex.routing.mcp.McpExecutor"
+          ]
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.vortex.routing.mq.MqExecutor",
       "methods": [
         {
@@ -3790,11 +3902,70 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.vortex.routing.MqRouter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.vortex.routing.mq.MqExecutor"
+          ]
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.vortex.routing.rest.RestExecutor",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.vortex.routing.rest.RestExecutor$RetiredForwarding",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.extra.json.JsonValue",
+            "org.miaixz.bus.extra.json.JsonValue"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.vortex.routing.RestRouter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.vortex.routing.rest.RestExecutor"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.vortex.routing.slug.SlugRouteMatcher$Definition",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.extra.json.JsonValue",
+            "org.miaixz.bus.extra.json.JsonValue"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.vortex.routing.slug.SlugRouteMatcher$Metadata",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.extra.json.JsonValue",
+            "org.miaixz.bus.extra.json.JsonValue",
+            "org.miaixz.bus.extra.json.JsonValue"
+          ]
         }
       ]
     },
@@ -3910,8 +4081,7 @@
         {
           "name": "<init>",
           "parameterTypes": [
-            "java.lang.String",
-            "org.miaixz.bus.core.center.function.PredicateX",
+            "org.miaixz.bus.vortex.Family",
             "org.miaixz.bus.core.center.function.PredicateX"
           ]
         },
@@ -3922,15 +4092,11 @@
           ]
         },
         {
+          "name": "family",
+          "parameterTypes": []
+        },
+        {
           "name": "hashCode",
-          "parameterTypes": []
-        },
-        {
-          "name": "pathMatcher",
-          "parameterTypes": []
-        },
-        {
-          "name": "route",
           "parameterTypes": []
         },
         {
@@ -3939,6 +4105,40 @@
         },
         {
           "name": "toString",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.vortex.Vortex",
+      "fields": [
+        {
+          "name": "disposableServer"
+        },
+        {
+          "name": "httpServer"
+        },
+        {
+          "name": "running"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "reactor.netty.http.server.HttpServer"
+          ]
+        },
+        {
+          "name": "isRunning",
+          "parameterTypes": []
+        },
+        {
+          "name": "start",
+          "parameterTypes": []
+        },
+        {
+          "name": "stop",
           "parameterTypes": []
         }
       ]

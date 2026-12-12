@@ -19,8 +19,6 @@
 */
 package org.miaixz.bus.vortex.routing;
 
-import java.util.Map;
-
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferLimitException;
 import org.springframework.web.reactive.function.server.ServerRequest;
@@ -123,13 +121,8 @@ public class MqRouter implements Router<ServerRequest, ServerResponse> {
                                 context.getX_request_ip(),
                                 input.path(),
                                 body.length());
-                        Logger.debug(
-                                true,
-                                "Vortex",
-                                "Request parameters: protocol=mq, clientIp={}, parameters={}",
-                                context.getX_request_ip(),
-                                Map.of("body", body));
-                        return executor.execute(context, body).doFinally(signal -> bufferedBody.close());
+                        return executor.execute(context, body, input.headers().asHttpHeaders())
+                                .doFinally(signal -> bufferedBody.close());
                     });
         });
     }

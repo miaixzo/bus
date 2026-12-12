@@ -157,37 +157,6 @@ public class Context extends Tracer {
     private transient boolean outboundIdentityUsed;
 
     /**
-     * Installs the service identity decision for the currently selected route.
-     *
-     * @param resolver request-local function that checks and signs the final URI
-     */
-    public synchronized void bindOutboundIdentity(FunctionX<URI, String> resolver) {
-        if (outboundIdentityUsed || outboundIdentity != null)
-            throw new IllegalStateException("Outbound service identity is already bound");
-        outboundIdentity = Objects.requireNonNull(resolver);
-    }
-
-    /**
-     * Completes the deferred decision and returns an authenticated outbound token, if configured.
-     *
-     * @param target final HTTP request URI
-     * @return newly signed token or the token already prepared by the local callback path
-     */
-    public String outboundIdentity(URI target) {
-        FunctionX<URI, String> resolver;
-        synchronized (this) {
-            if (outboundIdentityUsed)
-                throw new IllegalStateException("Outbound service identity was already evaluated");
-            resolver = outboundIdentity;
-            if (resolver == null)
-                return headers.asStringMap().get(Http.Auth.SERVICE_TOKEN_HEADER);
-            outboundIdentity = null;
-            outboundIdentityUsed = true;
-        }
-        return resolver.apply(target);
-    }
-
-    /**
      * The remaining request path produced by route resolution. Prefix-routed protocols can use this value for
      * downstream path rewriting without repeating route matching in executors.
      */
@@ -260,6 +229,37 @@ public class Context extends Tracer {
         this.bearerMaxLength = bearerGuard.maxLength();
         this.apiKeyMaxLength = apiKeyGuard.maxLength();
         this.signingEnabled = signingEnabled;
+    }
+
+    /**
+     * Installs the service identity decision for the currently selected route.
+     *
+     * @param resolver request-local function that checks and signs the final URI
+     */
+    public synchronized void bindOutboundIdentity(FunctionX<URI, String> resolver) {
+        if (outboundIdentityUsed || outboundIdentity != null)
+            throw new IllegalStateException("Outbound service identity is already bound");
+        outboundIdentity = Objects.requireNonNull(resolver);
+    }
+
+    /**
+     * Completes the deferred decision and returns an authenticated outbound token, if configured.
+     *
+     * @param target final HTTP request URI
+     * @return newly signed token or the token already prepared by the local callback path
+     */
+    public String outboundIdentity(URI target) {
+        FunctionX<URI, String> resolver;
+        synchronized (this) {
+            if (outboundIdentityUsed)
+                throw new IllegalStateException("Outbound service identity was already evaluated");
+            resolver = outboundIdentity;
+            if (resolver == null)
+                return headers.asStringMap().get(Http.Auth.SERVICE_TOKEN_HEADER);
+            outboundIdentity = null;
+            outboundIdentityUsed = true;
+        }
+        return resolver.apply(target);
     }
 
     /**

@@ -20,8 +20,8 @@
 /**
  * Provides cluster coordination components for multi-instance Vortex deployments.
  * <p>
- * Synchronizes runtime state across nodes, including service discovery snapshots,
- * routing metadata, and distributed gateway assets.
+ * Synchronizes runtime state across nodes, including service discovery snapshots, routing metadata, and distributed
+ * gateway assets.
  * <ul>
  * <li>{@link org.miaixz.bus.vortex.cluster.ClusterSynchronizer}: Coordinates cluster state synchronization.</li>
  * </ul>

@@ -38,8 +38,8 @@ import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.cortex.Assets;
 import org.miaixz.bus.cortex.registry.MetadataCodec;
 import org.miaixz.bus.cortex.registry.ServiceRoutes;
-import org.miaixz.bus.vortex.Args;
 import org.miaixz.bus.vortex.Context;
+import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.registry.AssetsRegistry.GrpcTarget;
 import org.miaixz.bus.vortex.routing.slug.SlugRouteMatcher;
 
@@ -188,17 +188,17 @@ public final class IdentityGuard {
      */
     public void qualified(ServerWebExchange exchange, Assets assets) {
         String path = exchange.getRequest().getPath().pathWithinApplication().value();
-        boolean control = Args.isSdcRequest(path);
-        boolean sdcAsset = assets != null && Integer.valueOf(Args.ROUTE_SDC).equals(assets.getProtocol());
+        boolean control = Family.SDC.matchesPath(path);
+        boolean sdcAsset = assets != null && Family.SDC.matches(assets.getProtocol());
         if (assets != null && control != sdcAsset) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
 
-        boolean rest = Args.isRestRequest(path);
+        boolean rest = Family.REST.matchesPath(path);
         Integer visible = assets == null ? null : assets.getVisible();
         GuardEvaluator.Asset assetPolicy = assets != null
                 && (rest || sdcAsset || GuardEvaluator.isPrivateAsset(visible)) ? policy(assets, true, false) : null;
-        boolean restrictedCaller = sdcAsset && (assetPolicy != null || !Args.SDC_PATH_PREFIX.equals(path));
+        boolean restrictedCaller = sdcAsset && (assetPolicy != null || !Family.SDC.path().equals(path));
         InboundDecision decision = identity.acceptGateway(
                 path,
                 takeTokens(exchange),
@@ -269,7 +269,8 @@ public final class IdentityGuard {
         var caller = verified(exchange);
         GuardEvaluator.Asset policy = asset == null ? null : policy(asset, false, true);
         String assetId = asset == null ? null : asset.getId();
-        if (asset != null && (Args.isRestRequest(route) || Args.isMcpRequest(route))) {
+        if (asset != null
+                && (Family.REST.matchesPath(route) || Family.MCP.matchesPath(route) || Family.WS.matchesPath(route))) {
             context.bindOutboundIdentity(
                     uri -> issued(
                             identity.forward(
@@ -291,8 +292,8 @@ public final class IdentityGuard {
                 caller,
                 assetId);
         String token = issued(decision);
-        if (token != null && (Args.isWsRequest(route) || Args.isMqRequest(route)
-                || exchange.getAttribute(SlugRouteMatcher.MATCH_ATTRIBUTE) != null)) {
+        if (token != null
+                && (Family.MQ.matchesPath(route) || exchange.getAttribute(SlugRouteMatcher.MATCH_ATTRIBUTE) != null)) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
         }
         return forward(exchange, context, token);
@@ -388,7 +389,7 @@ public final class IdentityGuard {
      * @return required for SDC, or null for a configurable route
      */
     private static Mode fixedInbound(String path) {
-        return Args.isSdcRequest(path) ? Mode.REQUIRED : null;
+        return Family.SDC.matchesPath(path) ? Mode.REQUIRED : null;
     }
 
 }

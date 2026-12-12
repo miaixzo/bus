@@ -20,12 +20,15 @@
 package org.miaixz.bus.extra.mq.provider.rocketmq;
 
 import java.io.IOException;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
 
 import org.apache.rocketmq.client.consumer.MQPushConsumer;
 import org.apache.rocketmq.client.consumer.listener.ConsumeConcurrentlyStatus;
 import org.apache.rocketmq.client.consumer.listener.MessageListenerConcurrently;
 import org.apache.rocketmq.client.exception.MQClientException;
+import org.apache.rocketmq.common.message.MessageConst;
 import org.apache.rocketmq.common.message.MessageExt;
 
 import org.miaixz.bus.core.lang.Symbol;
@@ -124,7 +127,12 @@ public class RocketMQConsumer implements Consumer {
             final long startedAt = System.nanoTime();
             return ProtocolErrorBoundary.deliver(this.boundary, "rocketmq", () -> {
                 for (final MessageExt msg : msgs) {
-                    messageHandler.handle(new RawMessage(msg.getTopic(), msg.getBody()));
+                    Map<String, String> headers = new LinkedHashMap<>();
+                    if (msg.getProperties() != null) {
+                        headers.putAll(msg.getProperties());
+                        MessageConst.STRING_HASH_SET.forEach(headers::remove);
+                    }
+                    messageHandler.handle(new RawMessage(msg.getTopic(), msg.getBody(), headers));
                 }
                 Logger.debug(
                         false,

@@ -45,6 +45,16 @@ public interface MQProvider {
     Producer getProducer();
 
     /**
+     * Gets a producer for one destination when the broker binds the destination at producer creation.
+     *
+     * @param topic configured message destination
+     * @return producer for the selected destination or the broker's dynamically routed producer
+     */
+    default Producer getProducer(String topic) {
+        return getProducer();
+    }
+
+    /**
      * Retrieves a {@link Consumer} instance associated with this MQ provider. The consumer is used for receiving
      * messages from the MQ system.
      *

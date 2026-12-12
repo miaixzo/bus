@@ -27,8 +27,8 @@ import org.springframework.web.server.ServerWebExchange;
 import org.miaixz.bus.core.Order;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.net.Http;
-import org.miaixz.bus.vortex.Args;
 import org.miaixz.bus.vortex.Context;
+import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.strategy.RequestStrategy;
 
 import reactor.core.publisher.Mono;
@@ -48,7 +48,7 @@ public class SdcRequestStrategy extends RequestStrategy {
      */
     @Override
     public Integer protocol() {
-        return Args.ROUTE_SDC;
+        return Family.SDC.code();
     }
 
     /**

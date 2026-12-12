@@ -25,7 +25,6 @@ import java.util.Map;
 
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.core.io.buffer.DataBuffer;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.web.server.ResponseStatusException;
@@ -125,16 +124,31 @@ public class OpenAIProvider implements LlmProvider {
      * @throws IllegalArgumentException if type, endpoint, or apiKey is blank.
      */
     public OpenAIProvider(final String type, final String endpoint, final String apiKey, final String model) {
+        this(type, endpoint, apiKey, model, false);
+    }
+
+    /**
+     * Creates a provider that uses a stored API key or a caller credential supplied with each request.
+     *
+     * @param type     provider type
+     * @param endpoint configured provider endpoint
+     * @param apiKey   provider key in configured-key mode
+     * @param model    default model
+     * @param relay    whether the provider requires a per-call credential
+     */
+    OpenAIProvider(String type, String endpoint, String apiKey, String model, boolean relay) {
         Assert.notBlank(type, "Provider type must not be blank");
         Assert.notBlank(endpoint, "Endpoint URL must not be blank");
-        Assert.notBlank(apiKey, "API key must not be blank");
+        if (!relay) {
+            Assert.notBlank(apiKey, "API key must not be blank");
+        }
 
         this.type = type;
         String normalizedEndpoint = UrlKit.normalize(endpoint, false);
         this.endpoint = normalizedEndpoint.endsWith(Symbol.SLASH)
                 ? normalizedEndpoint.substring(0, normalizedEndpoint.length() - 1)
                 : normalizedEndpoint;
-        this.apiKey = apiKey;
+        this.apiKey = relay ? null : apiKey;
         this.model = model;
 
         Logger.info(true, "Vortex", "Initialized {} provider: endpoint={}", type, endpoint);
@@ -155,15 +169,28 @@ public class OpenAIProvider implements LlmProvider {
      */
     @Override
     public Mono<LlmResponse> chat(final LlmRequest request) {
+        return chat(request, null);
+    }
+
+    /**
+     * Sends a non-streaming completion using the authorization selected for this call.
+     *
+     * @param request       chat completion request
+     * @param authorization caller's Authorization value, or null for the configured provider key
+     * @return provider response
+     */
+    @Override
+    public Mono<LlmResponse> chat(final LlmRequest request, final String authorization) {
         final Map<String, Object> requestBody = toRequestBody(request, false);
 
         Logger.debug(true, "Vortex", "Sending non-streaming request to {}: model={}", type, request.getModel());
 
-        return Egress.Http.request(HttpMethod.POST, chatCompletionsUri())
-                .header(Http.Header.AUTHORIZATION, Http.Auth.BEARER_PREFIX + this.apiKey)
+        return Egress.Http.authorizedRequest(chatCompletionsUri(), apiKey, authorization)
                 .header(Http.Header.CONTENT_TYPE, MediaType.APPLICATION_JSON)
                 .bodyValue(JsonKit.toJsonString(requestBody)).retrieve()
-                .onStatus(status -> status.isError(), ReactiveErrorHandler::upstreamFailure)
+                .onStatus(
+                        status -> status.isError() || authorization != null && !status.is2xxSuccessful(),
+                        ReactiveErrorHandler::upstreamFailure)
                 .toEntityFlux(
                         DataBuffer.class)
                 .flatMap(
@@ -201,16 +228,29 @@ public class OpenAIProvider implements LlmProvider {
      */
     @Override
     public Flux<String> stream(final LlmRequest request) {
+        return stream(request, null);
+    }
+
+    /**
+     * Sends a streaming completion using the authorization selected for this call.
+     *
+     * @param request       chat completion request
+     * @param authorization caller's Authorization value, or null for the configured provider key
+     * @return provider response
+     */
+    @Override
+    public Flux<String> stream(final LlmRequest request, final String authorization) {
         final Map<String, Object> requestBody = toRequestBody(request, true);
 
         Logger.debug(true, "Vortex", "Sending streaming request to {}: model={}", type, request.getModel());
 
-        return Egress.Http.request(HttpMethod.POST, chatCompletionsUri())
-                .header(Http.Header.AUTHORIZATION, Http.Auth.BEARER_PREFIX + this.apiKey)
+        return Egress.Http.authorizedRequest(chatCompletionsUri(), apiKey, authorization)
                 .header(Http.Header.CONTENT_TYPE, MediaType.APPLICATION_JSON)
                 .bodyValue(JsonKit.toJsonString(requestBody)).retrieve()
-                .onStatus(status -> status.isError(), ReactiveErrorHandler::upstreamFailure).bodyToFlux(STREAM_EVENT)
-                .<String>handle((event, sink) -> {
+                .onStatus(
+                        status -> status.isError() || authorization != null && !status.is2xxSuccessful(),
+                        ReactiveErrorHandler::upstreamFailure)
+                .bodyToFlux(STREAM_EVENT).<String>handle((event, sink) -> {
                     if ("error".equalsIgnoreCase(event.event())) {
                         sink.error(new ResponseStatusException(HttpStatus.BAD_GATEWAY));
                     } else if (event.data() != null) {

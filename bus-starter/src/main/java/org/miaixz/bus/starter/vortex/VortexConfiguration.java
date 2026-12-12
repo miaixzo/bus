@@ -70,10 +70,10 @@ import org.miaixz.bus.starter.cortex.CortexConfiguration;
 import org.miaixz.bus.starter.errors.ErrorsConfiguration;
 import org.miaixz.bus.starter.errors.ErrorsProperties;
 import org.miaixz.bus.starter.errors.ErrorsProperties.Target;
-import org.miaixz.bus.vortex.Args;
 import org.miaixz.bus.vortex.Egress;
 import org.miaixz.bus.vortex.Executor;
 import org.miaixz.bus.vortex.Factory;
+import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.Filter;
 import org.miaixz.bus.vortex.Handler;
 import org.miaixz.bus.vortex.Holder;
@@ -261,15 +261,15 @@ public class VortexConfiguration {
             @Qualifier("sdc") Router<ServerRequest, ?> sdcRouter) {
         Map<Integer, Router<ServerRequest, ?>> routers = Map.ofEntries(
                 // HTTP outbound routes, each with its own strategy chain and executor.
-                Map.entry(Args.ROUTE_REST, restRouter),
-                Map.entry(Args.ROUTE_LLM, llmRouter),
-                Map.entry(Args.ROUTE_SLUG, slugRouter),
-                Map.entry(Args.ROUTE_SDC, sdcRouter),
+                Map.entry(Family.REST.code(), restRouter),
+                Map.entry(Family.LLM.code(), llmRouter),
+                Map.entry(Family.SLUG.code(), slugRouter),
+                Map.entry(Family.SDC.code(), sdcRouter),
                 // Protocol and message broker adapters.
-                Map.entry(Args.ROUTE_MQ, mqRouter),
-                Map.entry(Args.ROUTE_MCP, mcpRouter),
-                Map.entry(Args.ROUTE_GRPC, grpcRouter),
-                Map.entry(Args.ROUTE_WS, wsRouter));
+                Map.entry(Family.MQ.code(), mqRouter),
+                Map.entry(Family.MCP.code(), mcpRouter),
+                Map.entry(Family.GRPC.code(), grpcRouter),
+                Map.entry(Family.WS.code(), wsRouter));
         VortexHandler vortexHandler = new VortexHandler(handlers, routers);
 
         String routePath = this.properties.getPath();

@@ -20,6 +20,7 @@
 package org.miaixz.bus.extra.mq.provider.kafka;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Properties;
 
 import org.apache.kafka.clients.producer.ProducerRecord;
@@ -82,7 +83,10 @@ public class KafkaProducer implements Producer {
                 message.topic(),
                 content == null ? 0 : content.length);
         try {
-            this.producer.send(new ProducerRecord<>(message.topic(), content));
+            var record = new ProducerRecord<String, byte[]>(message.topic(), content);
+            message.headers()
+                    .forEach((name, value) -> record.headers().add(name, value.getBytes(StandardCharsets.UTF_8)));
+            this.producer.send(record);
             Logger.debug(
                     false,
                     "Extra",
@@ -102,6 +106,16 @@ public class KafkaProducer implements Producer {
                     (System.nanoTime() - startedAt) / 1_000_000L);
             throw e;
         }
+    }
+
+    /**
+     * Reports support for native message headers.
+     *
+     * @return true because this adapter maps headers to broker metadata
+     */
+    @Override
+    public boolean headers() {
+        return true;
     }
 
     /**

@@ -20,23 +20,28 @@
 package org.miaixz.bus.vortex;
 
 import java.io.IOException;
-import java.net.ConnectException;
-import java.net.SocketTimeoutException;
+import java.lang.reflect.Type;
 import java.net.URI;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Properties;
+import java.util.Set;
 import java.util.concurrent.*;
+import java.util.regex.Pattern;
 
 import org.reactivestreams.Publisher;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.client.reactive.JdkClientHttpConnector;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
+import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.client.ExchangeFilterFunction;
 import org.springframework.web.reactive.function.client.ExchangeStrategies;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -50,23 +55,42 @@ import org.springframework.web.reactive.socket.server.upgrade.ReactorNettyReques
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
 
+import org.miaixz.bus.auth.source.protocol.oauth2.GrantType;
+import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2.Parameters;
+import org.miaixz.bus.auth.source.protocol.oauth2.TokenExchangeGrant;
 import org.miaixz.bus.core.basic.normal.Errors;
+import org.miaixz.bus.core.bean.copier.ValueProvider;
 import org.miaixz.bus.core.cache.provider.LRUCache;
 import org.miaixz.bus.core.center.function.BiFunctionX;
 import org.miaixz.bus.core.center.function.ConsumerX;
 import org.miaixz.bus.core.center.function.FunctionX;
+import org.miaixz.bus.core.convert.Convert;
+import org.miaixz.bus.core.data.id.ID;
+import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Normal;
-import org.miaixz.bus.core.net.Protocol;
+import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.net.Http.Auth;
 import org.miaixz.bus.core.net.Http.WebSocket;
+import org.miaixz.bus.core.net.Protocol;
+import org.miaixz.bus.core.text.NamingCase;
+import org.miaixz.bus.core.xyz.ExceptionKit;
+import org.miaixz.bus.core.xyz.RecordKit;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.cortex.Assets;
+import org.miaixz.bus.cortex.registry.ServiceRoutes;
 import org.miaixz.bus.errors.ComponentFailure;
 import org.miaixz.bus.errors.ErrorBoundary;
 import org.miaixz.bus.errors.ErrorContext;
 import org.miaixz.bus.errors.FailureFacts;
 import org.miaixz.bus.errors.recovery.RecoveryCoordinator;
 import org.miaixz.bus.errors.recovery.RecoveryPlan;
+import org.miaixz.bus.extra.json.JsonKit;
+import org.miaixz.bus.extra.json.JsonValue;
 import org.miaixz.bus.extra.mq.*;
+import org.miaixz.bus.extra.mq.provider.activemq.ActiveMQProvider;
+import org.miaixz.bus.extra.mq.provider.kafka.KafkaProvider;
+import org.miaixz.bus.extra.mq.provider.rabbitmq.RabbitMQProvider;
+import org.miaixz.bus.extra.mq.provider.rocketmq.RocketMQProvider;
 import org.miaixz.bus.fabric.Context;
 import org.miaixz.bus.fabric.Fabric;
 import org.miaixz.bus.fabric.protocol.http.HttpResponse;
@@ -126,6 +150,271 @@ public class Egress {
     }
 
     /**
+     * Binds route metadata to a typed protocol configuration. Property spelling follows the same camel-case conversion
+     * for hyphenated, underscored and camel-case names.
+     *
+     * @param metadata configured route JSON
+     * @param type     protocol configuration record
+     * @param <T>      configuration type
+     * @return bound configuration, or null if no configuration was specified
+     * @throws IllegalArgumentException if the metadata is not an object or its properties normalize to duplicate names
+     */
+    public static <T extends Record> T configuration(String metadata, Class<T> type) {
+        if (StringKit.isBlank(metadata)) {
+            return null;
+        }
+        JsonValue document = JsonKit.readValue(metadata.getBytes(Charset.UTF_8), 64, true);
+        if (!(document instanceof JsonValue.ObjectValue options)) {
+            throw new IllegalArgumentException("Route metadata must be a JSON object");
+        }
+        return configuration(options, type);
+    }
+
+    /**
+     * Binds a decoded object to an outbound configuration record with normalized property names.
+     *
+     * @param options decoded route metadata
+     * @param type    protocol configuration record
+     * @param <T>     configuration type
+     * @return bound configuration
+     * @throws IllegalArgumentException if multiple properties normalize to the same name
+     */
+    public static <T extends Record> T configuration(JsonValue.ObjectValue options, Class<T> type) {
+        Map<String, JsonValue> members = members(options);
+        return type.cast(RecordKit.newInstance(type, new ValueProvider<>() {
+
+            /**
+             * Reads a record property and converts it to the component type when needed.
+             *
+             * @param key    normalized name of the record component
+             * @param target record component type
+             * @return the converted value, the original JSON value for a JSON component, or {@code null} if absent
+             */
+            @Override
+            public Object value(String key, Type target) {
+                JsonValue value = members.get(key);
+                if (value == null || target == JsonValue.class) {
+                    return value;
+                }
+                return Convert.convert(target, properties(value));
+            }
+
+            /**
+             * Checks whether the configuration supplied a member for the record component.
+             *
+             * @param key normalized name of the record component
+             * @return whether the member is present
+             */
+            @Override
+            public boolean containsKey(String key) {
+                return members.containsKey(key);
+            }
+
+        }));
+    }
+
+    /**
+     * Normalizes the property names of one object while preserving its JSON values.
+     *
+     * @param object decoded configuration object
+     * @return normalized configuration members
+     */
+    private static Map<String, JsonValue> members(JsonValue.ObjectValue object) {
+        Map<String, JsonValue> result = new LinkedHashMap<>();
+        object.values().forEach((key, member) -> {
+            String name = NamingCase.toCamelCase(key.replace(Symbol.C_MINUS, Symbol.C_UNDERLINE));
+            if (result.putIfAbsent(name, member) != null) {
+                throw new IllegalArgumentException("Duplicate configuration property " + name);
+            }
+        });
+        return result;
+    }
+
+    /**
+     * Normalizes configuration property names before binding and rejects ambiguous declarations.
+     *
+     * @param value parsed configuration value
+     * @return Java value with consistently named properties
+     */
+    private static Object properties(JsonValue value) {
+        if (value instanceof JsonValue.ObjectValue object) {
+            Map<String, Object> result = new LinkedHashMap<>();
+            members(object).forEach((name, member) -> result.put(name, properties(member)));
+            return result;
+        }
+        if (value instanceof JsonValue.ArrayValue array) {
+            return array.values().stream().map(Egress::properties).toList();
+        }
+        return JsonKit.toJavaValue(value);
+    }
+
+    /**
+     * Ensures a configured credential recipient is an absolute HTTP endpoint without embedded credentials.
+     *
+     * @param target configured provider or token endpoint
+     */
+    private static void validateHttpTarget(URI target) {
+        String scheme = target.getScheme();
+        if (!(Protocol.HTTP.toString().equalsIgnoreCase(scheme) || Protocol.HTTPS.toString().equalsIgnoreCase(scheme))
+                || target.getHost() == null || target.getUserInfo() != null || target.getFragment() != null) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
+        }
+    }
+
+    /**
+     * Selects standard credentials for protocols that opt in to relaying the caller's Bearer token.
+     */
+    public enum Authorization {
+
+        /**
+         * Retains delivery without a caller credential.
+         */
+        NONE,
+
+        /**
+         * Uses the configured provider credential.
+         */
+        PROVIDER,
+
+        /**
+         * Relays the caller's original Bearer value to the selected upstream.
+         */
+        RELAY,
+
+        /**
+         * Uses an OAuth 2.0 token exchange for the selected recipient.
+         */
+        EXCHANGE;
+
+        /**
+         * Allowed syntax for a single RFC 6750 Bearer credential.
+         */
+        private static final Pattern BEARER = Pattern.compile("(?i:Bearer) +[A-Za-z0-9._~+/-]+=*");
+
+        /**
+         * Maximum accepted lifetime in seconds of a token placed on a queue.
+         */
+        private static final int MAX_QUEUE_TOKEN_LIFETIME = 300;
+
+        /**
+         * Parses the explicitly supported authorization mode for a configured protocol.
+         *
+         * @param mode      configured authorization mode
+         * @param fallback  mode for existing routes with no explicit setting
+         * @param supported modes supported by this protocol
+         * @return outbound credential policy
+         */
+        public static Authorization read(String mode, Authorization fallback, Set<Authorization> supported) {
+            if (mode == null) {
+                return fallback;
+            }
+            for (Authorization candidate : supported) {
+                if (candidate.name().equalsIgnoreCase(mode)) {
+                    return candidate;
+                }
+            }
+            throw new IllegalArgumentException("Unsupported outbound authorization mode");
+        }
+
+        /**
+         * Reads the exact Bearer value from the qualified request. Multiple values are ambiguous and are rejected.
+         *
+         * @param headers qualified inbound headers
+         * @return standard Authorization value for the configured upstream
+         */
+        public static String relay(org.springframework.http.HttpHeaders headers) {
+            List<String> values = headers.getOrEmpty(org.springframework.http.HttpHeaders.AUTHORIZATION);
+            if (values.size() != 1 || !BEARER.matcher(values.getFirst()).matches()) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+            }
+            return values.getFirst();
+        }
+
+        /**
+         * Exchanges the qualified Bearer token for a short-lived token scoped to the configured consumer.
+         *
+         * @param headers        qualified inbound headers
+         * @param exchange       configured OAuth token endpoint and registered client
+         * @param timeoutSeconds route deadline
+         * @return Bearer credential to place in the native message header
+         */
+        private static Mono<String> exchange(
+                org.springframework.http.HttpHeaders headers,
+                Mq.TokenExchange exchange,
+                long timeoutSeconds) {
+            String subject = Auth
+                    .bearerToken(Map.of(org.springframework.http.HttpHeaders.AUTHORIZATION, relay(headers)));
+            URI endpoint = URI.create(exchange.tokenEndpoint());
+
+            validateHttpTarget(endpoint);
+            var form = BodyInserters.fromFormData(Parameters.GRANT_TYPE, GrantType.TOKEN_EXCHANGE.value())
+                    .with(Parameters.SUBJECT_TOKEN, subject)
+                    .with(Parameters.SUBJECT_TOKEN_TYPE, TokenExchangeGrant.ACCESS_TOKEN_TYPE)
+                    .with(Parameters.REQUESTED_TOKEN_TYPE, TokenExchangeGrant.ACCESS_TOKEN_TYPE)
+                    .with(Parameters.AUDIENCE, exchange.audience()).with(Parameters.CLIENT_ID, exchange.clientId());
+            if (exchange.clientSecret() != null) {
+                form.with(Parameters.CLIENT_SECRET, exchange.clientSecret());
+            }
+
+            return Http
+                    .guard(
+                            Http.requestOnce(HttpMethod.POST, endpoint)
+                                    .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                                    .accept(MediaType.APPLICATION_JSON).body(form)
+                                    .exchangeToMono(
+                                            response -> response.statusCode().is2xxSuccessful()
+                                                    ? response.bodyToMono(byte[].class)
+                                                            .map(body -> exchanged(body, subject))
+                                                    : Mono.error(new ResponseStatusException(HttpStatus.BAD_GATEWAY)))
+                                    .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.BAD_GATEWAY))),
+                            timeoutSeconds)
+                    .onErrorMap(
+                            error -> new ResponseStatusException(
+                                    error instanceof TimeoutException ? HttpStatus.GATEWAY_TIMEOUT
+                                            : HttpStatus.BAD_GATEWAY));
+        }
+
+        /**
+         * Validates the exchange response before any message is submitted to the broker.
+         *
+         * @param body    token response bytes
+         * @param subject original caller token
+         * @return validated short-lived Bearer value
+         */
+        private static String exchanged(byte[] body, String subject) {
+            if (JsonKit.readValue(body, 64, true) instanceof JsonValue.ObjectValue token) {
+                String accessToken = required(token, Parameters.ACCESS_TOKEN);
+                String value = Auth.BEARER_PREFIX + accessToken;
+                if (!accessToken.equals(subject) && Auth.BEARER.equalsIgnoreCase(required(token, Parameters.TOKEN_TYPE))
+                        && TokenExchangeGrant.ACCESS_TOKEN_TYPE.equals(required(token, Parameters.ISSUED_TOKEN_TYPE))
+                        && token.values().get(Parameters.EXPIRES_IN) instanceof JsonValue.NumberValue expires
+                        && expires.value().intValueExact() > 0
+                        && expires.value().intValueExact() <= MAX_QUEUE_TOKEN_LIFETIME
+                        && BEARER.matcher(value).matches()) {
+                    return value;
+                }
+            }
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
+        }
+
+        /**
+         * Reads a required OAuth option without coercing JSON values.
+         *
+         * @param options typed JSON metadata
+         * @param name    standard field name
+         * @return configured string value
+         */
+        private static String required(JsonValue.ObjectValue options, String name) {
+            if (options.values().get(name) instanceof JsonValue.StringValue value
+                    && StringKit.isNotBlank(value.value())) {
+                return value.value();
+            }
+            throw new IllegalArgumentException("Missing or invalid OAuth field " + name);
+        }
+
+    }
+
+    /**
      * Upgrades both connections and relays WebSocket frames between them.
      */
     public static final class Ws {
@@ -141,10 +430,10 @@ public class Egress {
          * handshake headers and the downstream receives the protocol accepted by the upstream.
          *
          * @param exchange qualified inbound exchange
-         * @param context qualified routing context
+         * @param context  qualified routing context
          * @param endpoint selected upstream endpoint
-         * @param opened downstream session registration
-         * @param closed downstream session removal
+         * @param opened   downstream session registration
+         * @param closed   downstream session removal
          * @return completion of the upgraded connection
          */
         public static Mono<Void> proxy(
@@ -167,8 +456,9 @@ public class Egress {
                 outgoing.remove(org.springframework.http.HttpHeaders.HOST);
                 outgoing.remove(org.springframework.http.HttpHeaders.CONNECTION);
                 outgoing.remove(org.springframework.http.HttpHeaders.UPGRADE);
-                outgoing.headerNames().stream().filter(name -> name.toLowerCase(Locale.ROOT).startsWith("sec-websocket-"))
-                        .toList().forEach(outgoing::remove);
+                outgoing.headerNames().stream()
+                        .filter(name -> name.toLowerCase(Locale.ROOT).startsWith("sec-websocket-")).toList()
+                        .forEach(outgoing::remove);
                 String serviceHeader = org.miaixz.bus.core.net.Http.Auth.SERVICE_TOKEN_HEADER;
                 outgoing.remove(serviceHeader);
                 String serviceToken = context.outboundIdentity(endpoint);
@@ -176,45 +466,83 @@ public class Egress {
                     outgoing.set(serviceHeader, serviceToken);
                 }
 
+                List<String> protocols = tokens(incoming.getOrEmpty(WebSocket.PROTOCOL));
+                var upgrade = exchange.mutate().request(request -> request.headers(headers -> {
+                    headers.setConnection(org.springframework.http.HttpHeaders.UPGRADE);
+                    if (!protocols.isEmpty()) {
+                        headers.set(WebSocket.PROTOCOL, String.join(",", protocols));
+                    }
+                })).build();
                 var upgraded = Sinks.<Void>empty();
-                var client = new ReactorNettyWebSocketClient(reactorClient().disableRetry(true),
+                var finished = Sinks.<Void>empty();
+                var client = new ReactorNettyWebSocketClient(reactorClient().disableRetry(true).followRedirect(false),
                         () -> reactor.netty.http.client.WebsocketClientSpec.builder().handlePing(true));
                 var server = new HandshakeWebSocketService(new ReactorNettyRequestUpgradeStrategy(
                         () -> reactor.netty.http.server.WebsocketServerSpec.builder().handlePing(true)));
 
                 Mono<Void> session = client.execute(target, outgoing, new WebSocketHandler() {
 
+                    /**
+                     * Offers the upstream the subprotocols advertised by the client.
+                     *
+                     * @return the client's subprotocols in request order
+                     */
                     @Override
                     public List<String> getSubProtocols() {
-                        return tokens(incoming.getOrEmpty(WebSocket.PROTOCOL));
+                        return protocols;
                     }
 
+                    /**
+                     * Starts the downstream upgrade after the upstream handshake has succeeded.
+                     *
+                     * @param upstream connected upstream session
+                     * @return completion of the downstream upgrade and frame relay
+                     */
                     @Override
                     public Mono<Void> handle(WebSocketSession upstream) {
                         String protocol = upstream.getHandshakeInfo().getSubProtocol();
-                        return server.handleRequest(exchange, new WebSocketHandler() {
+                        return server.handleRequest(upgrade, new WebSocketHandler() {
 
+                            /**
+                             * Offers the downstream the subprotocol selected by the upstream.
+                             *
+                             * @return the negotiated subprotocol, or an empty list if none was selected
+                             */
                             @Override
                             public List<String> getSubProtocols() {
                                 return protocol == null ? List.of() : List.of(protocol);
                             }
 
+                            /**
+                             * Registers the downstream session and relays frames until the connection closes.
+                             *
+                             * @param downstream upgraded client session
+                             * @return completion of the bidirectional relay
+                             */
                             @Override
                             public Mono<Void> handle(WebSocketSession downstream) {
                                 opened.accept(downstream);
                                 upgraded.tryEmitEmpty();
-                                return relay(downstream, upstream).doFinally(signal -> closed.accept(downstream.getId()));
+                                return relay(downstream, upstream).doOnSuccess(value -> finished.tryEmitEmpty())
+                                        .doOnError(finished::tryEmitError).doOnCancel(finished::tryEmitEmpty)
+                                        .doFinally(signal -> closed.accept(downstream.getId()));
                             }
 
-                        });
+                        }).then(finished.asMono());
                     }
 
                 });
-                return Mono.when(session, upgraded.asMono().timeout(Duration.ofSeconds(timeoutSeconds(context.getAssets()))))
-                        .onErrorMap(error -> exchange.getResponse().isCommitted() || error instanceof ResponseStatusException
-                                ? error
-                                : new ResponseStatusException(error instanceof TimeoutException
-                                        ? HttpStatus.GATEWAY_TIMEOUT : HttpStatus.BAD_GATEWAY));
+                return Mono
+                        .when(
+                                session,
+                                upgraded.asMono().timeout(Duration.ofSeconds(timeoutSeconds(context.getAssets()))))
+                        .onErrorMap(
+                                error -> exchange.getResponse().isCommitted()
+                                        || error instanceof ResponseStatusException
+                                                ? error
+                                                : new ResponseStatusException(
+                                                        error instanceof TimeoutException ? HttpStatus.GATEWAY_TIMEOUT
+                                                                : HttpStatus.BAD_GATEWAY));
             });
         }
 
@@ -222,7 +550,7 @@ public class Egress {
          * Validates the client upgrade before opening a connection to the upstream.
          *
          * @param exchange qualified inbound exchange
-         * @param headers original handshake headers retained by the request strategy
+         * @param headers  original handshake headers retained by the request strategy
          * @return whether the request is an RFC 6455 upgrade
          */
         private static boolean handshake(ServerWebExchange exchange, org.springframework.http.HttpHeaders headers) {
@@ -230,8 +558,7 @@ public class Egress {
             if (!HttpMethod.GET.equals(exchange.getRequest().getMethod())
                     || !WebSocket.UPGRADE_TOKEN.equalsIgnoreCase(headers.getUpgrade())
                     || tokens(headers.getConnection()).stream().noneMatch("upgrade"::equalsIgnoreCase)
-                    || !"13".equals(headers.getFirst(WebSocket.VERSION))
-                    || key == null) {
+                    || !WebSocket.VERSION_13.equals(headers.getFirst(WebSocket.VERSION)) || key == null) {
                 return false;
             }
             try {
@@ -272,19 +599,22 @@ public class Egress {
          * Relays in both directions until a peer closes or one transport fails.
          *
          * @param downstream client connection
-         * @param upstream upstream connection
+         * @param upstream   upstream connection
          * @return completion of the bidirectional relay
          */
         private static Mono<Void> relay(WebSocketSession downstream, WebSocketSession upstream) {
-            return Mono.firstWithSignal(pipe(downstream, upstream), pipe(upstream, downstream))
-                    .onErrorResume(error -> Mono.whenDelayError(downstream.close(CloseStatus.SERVER_ERROR),
-                            upstream.close(CloseStatus.SERVER_ERROR)).onErrorComplete().then(Mono.error(error)));
+            return Mono.firstWithSignal(pipe(downstream, upstream), pipe(upstream, downstream)).onErrorResume(
+                    error -> Mono
+                            .whenDelayError(
+                                    downstream.close(CloseStatus.SERVER_ERROR),
+                                    upstream.close(CloseStatus.SERVER_ERROR))
+                            .onErrorComplete().then(Mono.error(error)));
         }
 
         /**
          * Copies frames into the recipient's buffer factory and forwards the peer's close status.
          *
-         * @param source session to read
+         * @param source    session to read
          * @param recipient session to write
          * @return completion of one direction of the relay
          */
@@ -364,6 +694,28 @@ public class Egress {
         }
 
         /**
+         * Opens the provider request with its configured API key or an explicitly permitted caller credential. Caller
+         * credentials use a single-send client that cannot follow redirects.
+         *
+         * @param target        actual configured provider endpoint
+         * @param apiKey        configured provider key
+         * @param authorization selected caller credential, or null for provider-key authentication
+         * @return provider request with a single Authorization header
+         */
+        public static WebClient.RequestBodySpec authorizedRequest(URI target, String apiKey, String authorization) {
+            if (authorization != null) {
+                validateHttpTarget(target);
+                return requestOnce(HttpMethod.POST, target)
+                        .header(org.springframework.http.HttpHeaders.AUTHORIZATION, authorization);
+            }
+            if (StringKit.isBlank(apiKey)) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+            }
+            return request(HttpMethod.POST, target)
+                    .header(org.springframework.http.HttpHeaders.AUTHORIZATION, Auth.BEARER_PREFIX + apiKey);
+        }
+
+        /**
          * Checks whether outbound HTTP resources have already been initialized.
          * <p>
          * This is primarily useful for diagnostics and lifecycle checks because resource creation is lazy and
@@ -382,17 +734,9 @@ public class Egress {
          * @return {@code true} when the cause chain represents a transient outbound failure
          */
         public static boolean isRetryable(Throwable error) {
-            Throwable current = error;
-            int depth = 0;
-            while (current != null && depth++ < 64) {
-                if (current instanceof TimeoutException || current instanceof SocketTimeoutException
-                        || current instanceof ConnectException || current instanceof PrematureCloseException
-                        || current instanceof IOException) {
-                    return true;
-                }
-                current = current.getCause();
-            }
-            return false;
+            return ExceptionKit.getThrowableList(error).stream().anyMatch(
+                    cause -> cause instanceof TimeoutException || cause instanceof PrematureCloseException
+                            || cause instanceof IOException);
         }
 
         /**
@@ -781,14 +1125,25 @@ public class Egress {
         private static final ComponentFailure FAILURES = new ComponentFailure("vortex", "mq-cleanup");
 
         /**
-         * Broker resources cached by address, also used as the lock protecting their active sends.
+         * MQ modes supported by the gateway's native message delivery.
          */
-        private final LRUCache<String, CachedProducer> producerCache;
+        private static final Set<Authorization> AUTHORIZATION_MODES = Set
+                .of(Authorization.NONE, Authorization.RELAY, Authorization.EXCHANGE);
+
+        /**
+         * Broker resources cached by destination and synchronized to protect active sends during eviction.
+         */
+        private final LRUCache<Destination, CachedProducer> producerCache;
 
         /**
          * Worker pool that drains accepted sends before closing the producer cache.
          */
         private final ThreadPoolExecutor workers;
+
+        /**
+         * Maximum wait for accepted MQ sends on shutdown.
+         */
+        private final int shutdownSeconds;
 
         /**
          * Creates the bounded producer cache and the dedicated sending pool.
@@ -802,9 +1157,14 @@ public class Egress {
                 }
             });
 
+            Performance performance = Holder.get();
             int processors = Runtime.getRuntime().availableProcessors();
-            this.workers = new ThreadPoolExecutor(processors * 2, processors * 4, 60L, TimeUnit.SECONDS,
-                    new LinkedBlockingQueue<>(1000), task -> {
+            int core = performance.getMqCoreThreads() == 0 ? processors * 2 : performance.getMqCoreThreads();
+            int maximum = performance.getMqMaxThreads() == 0 ? Math.max(core, processors * 4)
+                    : performance.getMqMaxThreads();
+            this.shutdownSeconds = performance.getMqShutdownSeconds();
+            this.workers = new ThreadPoolExecutor(core, maximum, performance.getMqWorkerIdleSeconds(), TimeUnit.SECONDS,
+                    new LinkedBlockingQueue<>(performance.getMqQueueCapacity()), task -> {
                         Thread thread = new Thread(task, "vortex-mq-producer-pool");
                         thread.setDaemon(true);
                         thread.setPriority(Thread.NORM_PRIORITY);
@@ -826,6 +1186,70 @@ public class Egress {
         }
 
         /**
+         * Sends a qualified gateway request to its selected broker and topic. Enabled credentials travel solely in
+         * native message metadata.
+         *
+         * @param asset   qualified broker route
+         * @param headers qualified request headers
+         * @param payload unchanged message payload
+         * @return completion after the producer accepts the message
+         */
+        public Mono<Void> send(Assets asset, org.springframework.http.HttpHeaders headers, byte[] payload) {
+            return Mono.defer(() -> {
+                URI endpoint = asset.getInstances() == null ? ServiceRoutes.endpoint(asset)
+                        : ServiceRoutes.resolve(asset);
+                Options options = configuration(asset.getMetadata(), Options.class);
+                Broker provider = Broker.of(endpoint, options == null ? null : options.provider());
+                String broker = provider.address(endpoint);
+                Map<String, String> properties = options == null || options.properties() == null ? Map.of()
+                        : Map.copyOf(options.properties());
+                String producerGroup = options == null ? null : options.producerGroup();
+                Authorization authorization = options == null ? Authorization.NONE
+                        : Authorization.read(options.authorization(), Authorization.NONE, AUTHORIZATION_MODES);
+                return switch (authorization) {
+                    case NONE -> send(
+                            broker,
+                            provider,
+                            properties,
+                            producerGroup,
+                            new RawMessage(asset.getMethod(), payload));
+                    case RELAY -> send(
+                            broker,
+                            provider,
+                            properties,
+                            producerGroup,
+                            message(asset, payload, Authorization.relay(headers)));
+                    case EXCHANGE -> {
+                        if (options.tokenExchange() == null) {
+                            yield Mono.error(new IllegalArgumentException("Missing MQ token exchange configuration"));
+                        }
+                        yield Authorization.exchange(headers, options.tokenExchange(), timeoutSeconds(asset)).flatMap(
+                                token -> send(
+                                        broker,
+                                        provider,
+                                        properties,
+                                        producerGroup,
+                                        message(asset, payload, token)));
+                    }
+                    case PROVIDER -> Mono.error(new IllegalArgumentException("Unsupported MQ authorization mode"));
+                };
+            });
+        }
+
+        /**
+         * Builds the native broker message after selecting the standard credential for this send.
+         *
+         * @param asset         qualified MQ route
+         * @param payload       unchanged message payload
+         * @param authorization selected standard Authorization value
+         * @return message with a single credential header
+         */
+        private static RawMessage message(Assets asset, byte[] payload, String authorization) {
+            return new RawMessage(asset.getMethod(), payload,
+                    Map.of(org.springframework.http.HttpHeaders.AUTHORIZATION, authorization));
+        }
+
+        /**
          * Sends a message using a cached producer on the MQ worker pool.
          *
          * @param brokerUrl broker address and port
@@ -833,11 +1257,32 @@ public class Egress {
          * @return completion after the producer accepts the message
          */
         public Mono<Void> send(String brokerUrl, Message message) {
+            URI endpoint = URI.create(brokerUrl);
+            Broker provider = Broker.of(endpoint, null);
+            return send(provider.address(endpoint), provider, Map.of(), null, message);
+        }
+
+        /**
+         * Enqueues a message for the previously selected provider and destination.
+         *
+         * @param brokerUrl     validated native broker address
+         * @param broker        selected provider
+         * @param properties    adapter-specific settings
+         * @param producerGroup configured RocketMQ producer group, or {@code null} to generate one
+         * @param message       message and native headers
+         * @return completion of the send
+         */
+        private Mono<Void> send(
+                String brokerUrl,
+                Broker broker,
+                Map<String, String> properties,
+                String producerGroup,
+                Message message) {
             return Mono.create(sink -> {
                 try {
                     workers.execute(() -> {
                         try {
-                            sendMessage(brokerUrl, message);
+                            sendMessage(brokerUrl, broker, properties, producerGroup, message);
                             sink.success();
                         } catch (Throwable error) {
                             sink.error(error);
@@ -852,17 +1297,35 @@ public class Egress {
         /**
          * Pins the producer until the blocking send finishes so cache eviction can defer closing it.
          *
-         * @param brokerUrl broker address and port
-         * @param message   message to send
+         * @param brokerUrl     broker address and port
+         * @param broker        selected broker provider
+         * @param properties    adapter-specific settings
+         * @param producerGroup configured RocketMQ producer group, or {@code null} to generate one
+         * @param message       message to send
          */
-        private void sendMessage(String brokerUrl, Message message) {
+        private void sendMessage(
+                String brokerUrl,
+                Broker broker,
+                Map<String, String> properties,
+                String producerGroup,
+                Message message) {
+            boolean headed = !message.headers().isEmpty();
+            String topic = headed && broker == Broker.ACTIVEMQ ? message.topic() : null;
+            var destination = new Destination(brokerUrl, broker, properties, producerGroup, topic);
             CachedProducer entry;
             synchronized (producerCache) {
-                entry = producerCache.get(brokerUrl, true, 0, () -> {
+                entry = producerCache.get(destination, true, 0, () -> {
                     Logger.info(true, "Vortex", "Creating MQ producer: brokerUrlChars={}", brokerUrl.length());
-                    MQProvider provider = MQFactory.createEngine(MQConfig.of(brokerUrl));
+                    Properties settings = new Properties();
+                    settings.putAll(properties);
+                    MQProvider provider = MQFactory.createEngine(
+                            MQConfig.of(brokerUrl).setCustomEngine(broker.engine).setProperties(settings));
                     try {
-                        return new CachedProducer(provider, Objects.requireNonNull(provider.getProducer()));
+                        if (provider instanceof RocketMQProvider rocket) {
+                            rocket.setProducerGroup(StringKit.isBlank(producerGroup) ? ID.objectId() : producerGroup);
+                        }
+                        Producer producer = topic == null ? provider.getProducer() : provider.getProducer(topic);
+                        return new CachedProducer(provider, Objects.requireNonNull(producer));
                     } catch (RuntimeException | Error error) {
                         if (provider instanceof AutoCloseable resource) {
                             closeResource(resource);
@@ -874,6 +1337,9 @@ public class Egress {
             }
             try {
                 synchronized (entry) {
+                    if (headed && !entry.producer.headers()) {
+                        throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
+                    }
                     entry.producer.send(message);
                 }
             } finally {
@@ -913,18 +1379,166 @@ public class Egress {
         }
 
         /**
-         * Stops accepting sends and waits for the pool to release its producers.
+         * Stops accepting new sends and waits for the workers to finish the sends they already accepted.
          */
         @Override
         public void close() {
             workers.shutdown();
             try {
-                if (!workers.awaitTermination(5, TimeUnit.SECONDS)) {
+                if (!workers.awaitTermination(shutdownSeconds, TimeUnit.SECONDS)) {
                     Logger.warn("MQ workers are still draining accepted sends");
                 }
             } catch (InterruptedException error) {
                 Thread.currentThread().interrupt();
             }
+        }
+
+        /**
+         * Configuration for a broker route.
+         *
+         * @param provider      broker engine name, inferred from an unambiguous URL when absent
+         * @param properties    native broker adapter properties
+         * @param producerGroup optional RocketMQ producer group
+         * @param authorization outbound credential policy
+         * @param tokenExchange OAuth settings for the exchange policy
+         */
+        private record Options(String provider, Map<String, String> properties, String producerGroup,
+                String authorization, TokenExchange tokenExchange) {
+        }
+
+        /**
+         * Broker engines and the address formats accepted by their respective adapters.
+         */
+        private enum Broker {
+
+            /**
+             * ActiveMQ adapter for TCP and SSL broker URLs.
+             */
+            ACTIVEMQ(ActiveMQProvider.class, Protocol.TCP.toString(),
+                    Set.of(Protocol.TCP.toString(), Protocol.SSL.toString())),
+
+            /**
+             * RabbitMQ adapter for AMQP and AMQPS broker URLs.
+             */
+            RABBITMQ(RabbitMQProvider.class, "amqp", Set.of("amqp", "amqps")),
+
+            /**
+             * Kafka adapter that takes the broker authority from the configured URL.
+             */
+            KAFKA(KafkaProvider.class, null, Set.of(Protocol.KAFKA.toString().toLowerCase(Locale.ROOT))),
+
+            /**
+             * RocketMQ adapter that takes the name server authority from the configured URL.
+             */
+            ROCKETMQ(RocketMQProvider.class, null, Set.of("rocketmq"));
+
+            /**
+             * Provider class selected by the MQ factory.
+             */
+            private final Class<? extends MQProvider> engine;
+
+            /**
+             * Native scheme used for an HTTP-style address, or {@code null} if the adapter takes an authority.
+             */
+            private final String defaultScheme;
+
+            /**
+             * URL schemes that identify this broker adapter.
+             */
+            private final Set<String> schemes;
+
+            /**
+             * Associates a broker provider with the URL schemes and address format it accepts.
+             *
+             * @param engine        provider class selected by the MQ factory
+             * @param defaultScheme native scheme for HTTP-style addresses, or {@code null} for an authority
+             * @param schemes       schemes that identify this broker
+             */
+            Broker(Class<? extends MQProvider> engine, String defaultScheme, Set<String> schemes) {
+                this.engine = engine;
+                this.defaultScheme = defaultScheme;
+                this.schemes = schemes;
+            }
+
+            /**
+             * Resolves an explicit provider or identifies the provider from a broker URL.
+             *
+             * @param endpoint broker endpoint
+             * @param selected configured provider
+             * @return selected adapter
+             * @throws IllegalArgumentException if neither the selection nor the URL identifies a supported broker
+             */
+            private static Broker of(URI endpoint, String selected) {
+                String scheme = endpoint.getScheme();
+                for (Broker candidate : values()) {
+                    if (selected != null ? candidate.name().equalsIgnoreCase(selected)
+                            : scheme != null && candidate.schemes.contains(scheme.toLowerCase(Locale.ROOT))) {
+                        return candidate;
+                    }
+                }
+                throw new IllegalArgumentException("MQ route requires a supported broker provider");
+            }
+
+            /**
+             * Renders an endpoint for the selected adapter and rejects conflicting protocols.
+             *
+             * @param endpoint configured broker URL
+             * @return address in the adapter's native format
+             * @throws IllegalArgumentException if the URL scheme conflicts with the selected broker
+             */
+            private String address(URI endpoint) {
+                String scheme = endpoint.getScheme().toLowerCase(Locale.ROOT);
+                if (schemes.contains(scheme)) {
+                    return defaultScheme == null ? endpoint.getRawAuthority() : endpoint.toASCIIString();
+                }
+                if (Protocol.HTTP.toString().equalsIgnoreCase(scheme)
+                        || Protocol.HTTPS.toString().equalsIgnoreCase(scheme)) {
+                    return defaultScheme == null ? endpoint.getRawAuthority()
+                            : defaultScheme + Symbol.COLON + Symbol.FORWARDSLASH + endpoint.getRawAuthority();
+                }
+                throw new IllegalArgumentException("MQ broker URL does not match its provider");
+            }
+
+        }
+
+        /**
+         * OAuth client registration used to exchange the caller credential for a consumer token.
+         *
+         * @param tokenEndpoint trusted token endpoint
+         * @param audience      configured recipient
+         * @param clientId      registered OAuth client
+         * @param clientSecret  optional registered client credential
+         */
+        private record TokenExchange(String tokenEndpoint, String audience, String clientId, String clientSecret) {
+
+            /**
+             * Requires the token endpoint, recipient and client to be explicitly configured.
+             *
+             * @param tokenEndpoint trusted OAuth token endpoint
+             * @param audience      configured token recipient
+             * @param clientId      registered OAuth client identifier
+             * @param clientSecret  optional registered client credential
+             * @throws IllegalArgumentException if the endpoint, audience, or client identifier is blank
+             */
+            private TokenExchange {
+                if (StringKit.isBlank(tokenEndpoint) || StringKit.isBlank(audience) || StringKit.isBlank(clientId)) {
+                    throw new IllegalArgumentException("Incomplete MQ token exchange configuration");
+                }
+            }
+
+        }
+
+        /**
+         * Identifies a broker producer and the topic to which it is bound when forwarding headers.
+         *
+         * @param address       broker address
+         * @param broker        selected provider
+         * @param properties    native broker settings
+         * @param producerGroup optional RocketMQ producer group
+         * @param topic         topic bound to an ActiveMQ producer for messages with headers, or {@code null}
+         */
+        private record Destination(String address, Broker broker, Map<String, String> properties, String producerGroup,
+                String topic) {
         }
 
         /**

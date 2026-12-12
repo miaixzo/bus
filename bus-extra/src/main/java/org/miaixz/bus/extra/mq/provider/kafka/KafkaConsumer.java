@@ -20,7 +20,9 @@
 package org.miaixz.bus.extra.mq.provider.kafka;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.Properties;
 import java.util.regex.Pattern;
 
@@ -120,7 +122,13 @@ public class KafkaConsumer implements Consumer {
         int batchSize = records.count();
         try {
             for (final ConsumerRecord<String, byte[]> record : records) {
-                messageHandler.handle(new RawMessage(record.topic(), record.value()));
+                var headers = new LinkedHashMap<String, String>();
+                record.headers().forEach(header -> {
+                    if (header.value() != null) {
+                        headers.put(header.key(), new String(header.value(), StandardCharsets.UTF_8));
+                    }
+                });
+                messageHandler.handle(new RawMessage(record.topic(), record.value(), headers));
             }
             Logger.debug(
                     false,

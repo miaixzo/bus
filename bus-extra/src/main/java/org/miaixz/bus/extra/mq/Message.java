@@ -20,6 +20,7 @@
 package org.miaixz.bus.extra.mq;
 
 import java.nio.charset.Charset;
+import java.util.Map;
 
 import org.miaixz.bus.core.xyz.StringKit;
 
@@ -46,6 +47,15 @@ public interface Message {
      * @return The message content as a {@code byte[]}.
      */
     byte[] content();
+
+    /**
+     * Returns the string headers carried in the broker's native message metadata.
+     *
+     * @return message headers, empty when no headers were supplied
+     */
+    default Map<String, String> headers() {
+        return Map.of();
+    }
 
     /**
      * Retrieves the message content as a string, decoding it using the specified character set. This is a convenience

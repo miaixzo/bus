@@ -40,6 +40,9 @@ import org.miaixz.bus.cortex.Assets;
 import org.miaixz.bus.cortex.Signing;
 import org.miaixz.bus.cortex.Type;
 import org.miaixz.bus.cortex.registry.MetadataCodec;
+import org.miaixz.bus.extra.json.JsonValue;
+import org.miaixz.bus.vortex.Args;
+import org.miaixz.bus.vortex.Egress;
 
 /**
  * Validates native gRPC route definitions and indexes them by canonical asset key and inbound RPC coordinates.
@@ -49,16 +52,6 @@ import org.miaixz.bus.cortex.registry.MetadataCodec;
  * @author Kimi Liu
  */
 public final class GrpcRegistry {
-
-    /**
-     * Asset metadata field containing native gRPC settings.
-     */
-    private static final String GRPC_METADATA = "grpc";
-
-    /**
-     * gRPC metadata field containing the optional fixed origin.
-     */
-    private static final String UPSTREAM_METADATA = "upstream";
 
     /**
      * Matches a protobuf service name and one exact method name.
@@ -147,12 +140,15 @@ public final class GrpcRegistry {
      * @throws IllegalArgumentException if the native route configuration is invalid
      */
     public static Route from(Assets asset) {
-        Map<String, Object> metadata = MetadataCodec.root(asset.getMetadata());
-        if (!metadata.containsKey(GRPC_METADATA)) {
+        Metadata metadata = Egress.configuration(asset.getMetadata(), Metadata.class);
+        if (metadata == null || metadata.grpc() == null) {
             return null;
         }
-        if (!(metadata.get(GRPC_METADATA) instanceof Map<?, ?> grpc)
-                || !(grpc.get("authority") instanceof String host)) {
+        if (!(metadata.grpc() instanceof JsonValue.ObjectValue settings)) {
+            throw new IllegalArgumentException("gRPC route metadata must be an object");
+        }
+        Options options = Egress.configuration(settings, Options.class);
+        if (!(options.authority() instanceof JsonValue.StringValue host)) {
             throw new IllegalArgumentException("gRPC asset requires metadata.grpc.authority");
         }
         String path = asset.getUrl();
@@ -162,33 +158,33 @@ public final class GrpcRegistry {
                 || asset.getId().isBlank() || asset.getApp_id() == null || asset.getApp_id().isBlank()) {
             throw new IllegalArgumentException("gRPC asset requires a registered API and an exact POST RPC path");
         }
-        Integer policy = asset.getPolicy();
+        Args.Policy policy = Args.Policy.of(asset.getPolicy());
         boolean privateRoute = Consts.FALSE.equals(asset.getVisible());
         if ((!privateRoute && !Consts.TRUE.equals(asset.getVisible())) || policy == null
-                || (policy != Normal._0 && policy != Normal._2 && policy != Normal._3)
-                || !Integer.valueOf(Signing.NONE.code()).equals(asset.getSigning())
+                || policy == Args.Policy.CREDENTIAL || !Integer.valueOf(Signing.NONE.code()).equals(asset.getSigning())
                 || asset.getMock() != null && asset.getMock() != Normal._0) {
             throw new IllegalArgumentException("Invalid gRPC visibility, policy, signing or mock");
         }
-        if (policy != Normal._0 && (asset.getScope() == null || !asset.getScope().matches("[a-z][a-z0-9._:-]{0,63}"))) {
+        if (policy != Args.Policy.ANONYMOUS
+                && (asset.getScope() == null || !asset.getScope().matches("[a-z][a-z0-9._:-]{0,63}"))) {
             throw new IllegalArgumentException("Protected gRPC routes require an action scope");
         }
         var identity = GuardEvaluator.asset(MetadataCodec.serviceIdentity(asset.getMetadata()), true, true);
         if (identity != null && identity.inbound() != null && identity.inbound() != GuardEvaluator.Mode.REQUIRED) {
             throw new IllegalArgumentException("gRPC assets can only require service identity");
         }
-        if (policy == Normal._0 && !privateRoute
+        if (policy == Args.Policy.ANONYMOUS && !privateRoute
                 || privateRoute && (identity == null || !identity.requiresRestrictedCaller())) {
             throw new IllegalArgumentException("Private gRPC routes require a restricted service caller");
         }
         URI upstream = null;
-        if (grpc.containsKey(UPSTREAM_METADATA)) {
-            if (!(grpc.get(UPSTREAM_METADATA) instanceof String target)) {
+        if (options.upstream() != null) {
+            if (!(options.upstream() instanceof JsonValue.StringValue target)) {
                 throw new IllegalArgumentException("gRPC upstream must be an HTTP or HTTPS origin");
             }
-            upstream = parseOrigin(target);
+            upstream = parseOrigin(target.value());
         }
-        return new Route(new Key(authority(host), path), upstream);
+        return new Route(new Key(authority(host.value()), path), upstream);
     }
 
     /**
@@ -281,6 +277,23 @@ public final class GrpcRegistry {
      */
     record Match(String primary, Route route) {
 
+    }
+
+    /**
+     * Route metadata containing the native gRPC configuration.
+     *
+     * @param grpc native route configuration, preserving a malformed value for validation
+     */
+    private record Metadata(JsonValue grpc) {
+    }
+
+    /**
+     * gRPC authority and origin declarations. The binder preserves their JSON types for strict validation.
+     *
+     * @param authority published wire authority
+     * @param upstream  optional fixed origin
+     */
+    private record Options(JsonValue authority, JsonValue upstream) {
     }
 
 }

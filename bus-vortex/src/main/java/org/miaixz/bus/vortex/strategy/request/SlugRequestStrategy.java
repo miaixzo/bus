@@ -31,8 +31,8 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.errors.transport.http.RouteFailure;
 import org.miaixz.bus.errors.transport.reactive.ReactiveErrorHandler;
 import org.miaixz.bus.logger.Logger;
-import org.miaixz.bus.vortex.Args;
 import org.miaixz.bus.vortex.Context;
+import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.magic.ErrorCode;
 import org.miaixz.bus.vortex.routing.slug.SlugRouteMatcher;
 import org.miaixz.bus.vortex.strategy.RequestStrategy;
@@ -73,7 +73,7 @@ public class SlugRequestStrategy extends RequestStrategy {
      */
     @Override
     public Integer protocol() {
-        return Args.ROUTE_SLUG;
+        return Family.SLUG.code();
     }
 
     /**
@@ -83,7 +83,7 @@ public class SlugRequestStrategy extends RequestStrategy {
      * @return {@code true} when matched
      */
     @Override
-    public boolean supports(ServerWebExchange exchange) {
+    protected boolean matches(ServerWebExchange exchange) {
         if (this.matcher.match(exchange) != null) {
             return true;
         }
@@ -127,10 +127,10 @@ public class SlugRequestStrategy extends RequestStrategy {
             Logger.debug(
                     true,
                     "Vortex",
-                    "Public slug request parameters: clientIp={}, path={}, parameters={}",
+                    "Public slug request parameters: clientIp={}, path={}, parameterNames={}",
                     context.getX_request_ip(),
                     exchange.getRequest().getURI().getPath(),
-                    context.getParameters());
+                    context.getParameters().keySet());
             return chain.apply(prepared);
         });
     }

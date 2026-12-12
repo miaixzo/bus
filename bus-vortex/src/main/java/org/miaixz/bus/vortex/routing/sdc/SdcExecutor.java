@@ -28,6 +28,7 @@ import org.springframework.core.io.buffer.DataBufferLimitException;
 import org.springframework.core.io.buffer.PooledDataBuffer;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.server.ServerRequest;
@@ -147,8 +148,8 @@ public class SdcExecutor extends Coordinator<ServerRequest, ServerResponse> {
             response.contentLength(declaredLength);
         }
         var body = upstream.getBody();
-        if (body == null || HttpMethod.HEAD.equals(method) || status.is1xxInformational() || status.value() == 204
-                || status.value() == 304) {
+        if (body == null || HttpMethod.HEAD.equals(method) || status.is1xxInformational()
+                || status.isSameCodeAs(HttpStatus.NO_CONTENT) || status.isSameCodeAs(HttpStatus.NOT_MODIFIED)) {
             return Octets.discard(body).then(response.build());
         }
         if (delivery != Delivery.BUFFERED) {

@@ -23,6 +23,7 @@ import java.io.Serial;
 import java.lang.reflect.Array;
 import java.util.*;
 
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.vortex.Holder;
 
 /**
@@ -111,7 +112,7 @@ public class Parameter extends AbstractMap<String, Object> {
         if (value instanceof CharSequence sequence) {
             String text = sequence.toString();
             String normalized = text.trim();
-            if ("null".equalsIgnoreCase(normalized) || "undefined".equalsIgnoreCase(normalized)) {
+            if (Normal.NULL.equalsIgnoreCase(normalized) || Normal.UNDEFINED.equalsIgnoreCase(normalized)) {
                 return null;
             }
             return text;

@@ -157,7 +157,7 @@ public class VortexHandler {
             }
 
             boolean grpc = GrpcCall.isCandidate(exchange);
-            if (grpc != Integer.valueOf(Args.ROUTE_GRPC).equals(protocol)) {
+            if (grpc != Family.GRPC.matches(protocol)) {
                 throw new RouteFailure(ErrorCode._100800, HttpStatus.FORBIDDEN, HttpHeaders.EMPTY);
             }
             Router<ServerRequest, ?> router = routers.get(protocol);
@@ -344,7 +344,7 @@ public class VortexHandler {
      */
     private long routeTimeoutSeconds(Assets assets, ServerRequest request) {
         long timeout = Egress.timeoutSeconds(assets);
-        if (assets.getProtocol() != null && assets.getProtocol() == Args.ROUTE_MCP
+        if (Family.MCP.matches(assets.getProtocol())
                 && Http.Method.GET.value().equalsIgnoreCase(request.method().name())) {
             return timeout * 10;
         }

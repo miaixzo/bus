@@ -24,6 +24,8 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
 
+import org.miaixz.bus.vortex.magic.Performance;
+
 /**
  * Samples heap and Netty direct-memory usage on a dedicated daemon thread.
  * <p>
@@ -70,6 +72,21 @@ public class MemoryPressure implements AutoCloseable {
     private final ScheduledExecutorService sampler;
 
     /**
+     * Heap usage ratio at which every new request is rejected.
+     */
+    private final double heapEmergency;
+
+    /**
+     * Heap usage ratio at which buffering is throttled.
+     */
+    private final double heapHigh;
+
+    /**
+     * Heap usage ratio below which normal admission can resume if direct memory has also recovered.
+     */
+    private final double heapLow;
+
+    /**
      * Latest sampled state, published lock-free to request threads.
      */
     private volatile Level level = Level.NORMAL;
@@ -85,6 +102,40 @@ public class MemoryPressure implements AutoCloseable {
      */
     public MemoryPressure(LongSupplier directUsed, long directMaximum, double directHighWatermark,
             double directLowWatermark, int intervalMillis) {
+        this(directUsed, directMaximum, directHighWatermark, directLowWatermark, intervalMillis, new Performance());
+    }
+
+    /**
+     * Starts sampling with the configured direct and heap pressure thresholds.
+     *
+     * @param directUsed    supplier for currently allocated direct bytes
+     * @param directMaximum maximum direct memory in bytes
+     * @param performance   gateway pressure configuration
+     */
+    public MemoryPressure(LongSupplier directUsed, long directMaximum, Performance performance) {
+        this(directUsed, directMaximum, performance.getDirectMemoryHighWatermark(),
+                performance.getDirectMemoryLowWatermark(), performance.getMemorySampleIntervalMillis(), performance);
+    }
+
+    /**
+     * Validates the pressure thresholds and starts periodic heap and direct-memory sampling.
+     *
+     * @param directUsed          supplier for currently allocated direct bytes
+     * @param directMaximum       maximum direct memory in bytes
+     * @param directHighWatermark realtime admission threshold
+     * @param directLowWatermark  direct memory recovery threshold
+     * @param intervalMillis      sampling interval in milliseconds
+     * @param performance         heap admission configuration
+     * @throws IllegalArgumentException if the memory limits, thresholds, or sampling interval are invalid
+     */
+    private MemoryPressure(LongSupplier directUsed, long directMaximum, double directHighWatermark,
+            double directLowWatermark, int intervalMillis, Performance performance) {
+        heapEmergency = performance.getHeapMemoryEmergencyWatermark();
+        heapHigh = performance.getHeapMemoryHighWatermark();
+        heapLow = performance.getHeapMemoryLowWatermark();
+        if (!(heapLow >= 0 && heapLow < heapHigh && heapHigh < heapEmergency && heapEmergency <= 1)) {
+            throw new IllegalArgumentException("invalid heap memory pressure configuration");
+        }
         if (directUsed == null || directMaximum <= 0 || directHighWatermark <= 0 || directHighWatermark >= 0.90d
                 || directLowWatermark < 0 || directLowWatermark >= directHighWatermark || intervalMillis <= 0) {
             throw new IllegalArgumentException("invalid memory pressure configuration");
@@ -110,15 +161,15 @@ public class MemoryPressure implements AutoCloseable {
         Runtime runtime = Runtime.getRuntime();
         double heapRatio = (double) (runtime.totalMemory() - runtime.freeMemory()) / runtime.maxMemory();
         double directRatio = (double) Math.max(0, this.directUsed.getAsLong()) / this.directMaximum;
-        if (heapRatio >= 0.85d || directRatio >= this.directEmergencyThreshold) {
+        if (heapRatio >= heapEmergency || directRatio >= this.directEmergencyThreshold) {
             this.level = Level.EMERGENCY;
-        } else if (heapRatio >= 0.75d) {
+        } else if (heapRatio >= heapHigh) {
             this.level = Level.BUFFERING_THROTTLED;
         } else if (directRatio >= this.directStreamingThreshold) {
             this.level = Level.STREAMING_THROTTLED;
         } else if (directRatio >= this.directDownloadThreshold) {
             this.level = Level.DOWNLOAD_THROTTLED;
-        } else if (heapRatio < 0.65d && directRatio < this.directRecoveryThreshold) {
+        } else if (heapRatio < heapLow && directRatio < this.directRecoveryThreshold) {
             this.level = Level.NORMAL;
         }
     }
@@ -144,7 +195,7 @@ public class MemoryPressure implements AutoCloseable {
     /**
      * Reports whether heap pressure blocks new body materialization.
      *
-     * @return whether new work that materializes a complete body must wait
+     * @return whether new work that materializes a complete body must be rejected
      */
     public boolean rejectBuffering() {
         return this.level == Level.BUFFERING_THROTTLED || rejectAll();
@@ -193,11 +244,11 @@ public class MemoryPressure implements AutoCloseable {
          */
         STREAMING_THROTTLED,
         /**
-         * New body materialization waits for heap recovery.
+         * New work that materializes a complete body is rejected.
          */
         BUFFERING_THROTTLED,
         /**
-         * Every new request is rejected until both memory domains recover.
+         * Every new request is rejected.
          */
         EMERGENCY
     }

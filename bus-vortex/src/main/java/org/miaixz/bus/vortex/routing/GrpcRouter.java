@@ -39,7 +39,7 @@ public final class GrpcRouter implements Router<ServerRequest, ServerResponse> {
     private final GrpcExecutor executor;
 
     /**
-     * Creates the router for {@link org.miaixz.bus.vortex.Args#ROUTE_GRPC}.
+     * Creates the router for {@link org.miaixz.bus.vortex.Family#GRPC}.
      *
      * @param executor native streaming executor
      */

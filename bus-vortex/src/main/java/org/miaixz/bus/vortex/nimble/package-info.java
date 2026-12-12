@@ -19,7 +19,6 @@
 */
 /**
  * Collects and analyzes Vortex gateway performance metrics in real time.
- * </p>
  * <ul>
  * <li>{@link org.miaixz.bus.vortex.nimble.DefaultMonitor}: A default in-memory implementation of the
  * {@link org.miaixz.bus.vortex.Monitor} interface for tracking request metrics, cache statistics, and database

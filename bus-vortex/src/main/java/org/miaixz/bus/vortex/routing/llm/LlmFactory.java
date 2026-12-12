@@ -19,34 +19,33 @@
 */
 package org.miaixz.bus.vortex.routing.llm;
 
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.miaixz.bus.core.lang.Assert;
-import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.logger.Logger;
 
 /**
  * Factory for creating and caching {@link LlmProvider} instances.
  * <p>
- * This factory creates providers dynamically based on provider configuration. Providers are cached by a composite key
- * (type + endpoint + apiKey) to avoid repeated creation.
+ * The factory caches clients for configured OpenAI-compatible endpoints.
  *
  * @author Kimi Liu
  */
 public class LlmFactory {
 
     /**
-     * Cache for storing created LLM provider instances.
-     * <p>
-     * The cache key is a composite string in the format: {@code "type:endpoint:apiKey"}. This ensures that providers
-     * with the same configuration are reused, avoiding redundant object creation and connection establishment.
-     * </p>
-     * <p>
-     * Thread-safe: Uses {@link ConcurrentHashMap} to support concurrent access from multiple threads.
-     * </p>
+     * Provider names supported when their endpoints implement the OpenAI chat completions protocol.
      */
-    private final Map<String, LlmProvider> providerCache = new ConcurrentHashMap<>();
+    private static final Set<String> OPENAI_COMPATIBLE = Set
+            .of("openai", "openai-compatible", "gemini", "qwen", "vllm", "ollama", "azure");
+
+    /**
+     * Providers cached per configured endpoint, model and credential policy.
+     */
+    private final Map<Key, LlmProvider> providerCache = new ConcurrentHashMap<>();
 
     /**
      * Creates an LLM provider factory.
@@ -65,16 +64,36 @@ public class LlmFactory {
      * @return The LLM provider instance.
      */
     public LlmProvider getProvider(final String type, final String endpoint, final String apiKey, final String model) {
+        return getProvider(type, endpoint, apiKey, model, false);
+    }
+
+    /**
+     * Reuses a provider for the configured endpoint, model, and authorization mode. In relay mode the caller's
+     * authorization is supplied per request and the provider holds no credential.
+     *
+     * @param type     provider type
+     * @param endpoint configured provider endpoint
+     * @param apiKey   configured key required for provider authentication
+     * @param model    default model
+     * @param relay    whether each call supplies an independent Authorization value
+     * @return provider for the configured authentication mode
+     */
+    LlmProvider getProvider(String type, String endpoint, String apiKey, String model, boolean relay) {
         Assert.notBlank(type, "Provider type must not be blank");
         Assert.notBlank(endpoint, "Endpoint URL must not be blank");
-        Assert.notBlank(apiKey, "API key must not be blank");
+        if (!relay) {
+            Assert.notBlank(apiKey, "API key must not be blank");
+        }
 
-        final String cacheKey = type + Symbol.COLON + endpoint + Symbol.COLON + apiKey;
+        if (!OPENAI_COMPATIBLE.contains(type.toLowerCase(Locale.ROOT))) {
+            throw new IllegalArgumentException("Expected an OpenAI-compatible LLM provider");
+        }
+        var cacheKey = new Key(type, endpoint, relay ? null : apiKey, model, relay);
 
         return providerCache.computeIfAbsent(cacheKey, key -> {
             Logger.info(true, "Vortex", "Creating provider: type={}, endpoint={}", type, endpoint);
 
-            return new OpenAIProvider(type, endpoint, apiKey, model);
+            return new OpenAIProvider(type, endpoint, apiKey, model, relay);
         });
     }
 
@@ -93,6 +112,29 @@ public class LlmFactory {
      */
     public int getCacheSize() {
         return providerCache.size();
+    }
+
+    /**
+     * Separates provider configurations without concatenating URL and credential values into one string.
+     *
+     * @param type     configured provider name
+     * @param endpoint configured provider base URL
+     * @param apiKey   configured credential for provider authentication
+     * @param model    fallback model
+     * @param relay    whether the caller supplies Authorization
+     */
+    private record Key(String type, String endpoint, String apiKey, String model, boolean relay) {
+
+        /**
+         * Describes the key without exposing the cached credential.
+         *
+         * @return provider name
+         */
+        @Override
+        public String toString() {
+            return type;
+        }
+
     }
 
 }

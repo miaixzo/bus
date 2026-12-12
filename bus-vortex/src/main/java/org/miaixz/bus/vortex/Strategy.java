@@ -51,13 +51,13 @@ public interface Strategy {
     }
 
     /**
-     * Returns whether this strategy's dynamic protocol chain supports the current request.
+     * Reports whether a fixed gateway chain uses this strategy.
      *
-     * @param exchange The current server exchange.
-     * @return {@code true} when this strategy can handle the request
+     * @param family requested gateway family
+     * @return whether the strategy contributes to the chain
      */
-    default boolean supports(ServerWebExchange exchange) {
-        return false;
+    default boolean supports(Family family) {
+        return family.matches(protocol());
     }
 
     /**

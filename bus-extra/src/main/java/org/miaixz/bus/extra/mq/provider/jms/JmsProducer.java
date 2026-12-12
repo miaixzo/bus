@@ -84,6 +84,9 @@ public class JmsProducer implements Producer {
             bytesMessage = this.session.createBytesMessage();
             // Write the content of the bus.extra.mq.Message into the BytesMessage
             bytesMessage.writeBytes(content);
+            for (var header : message.headers().entrySet()) {
+                bytesMessage.setStringProperty(header.getKey(), header.getValue());
+            }
             // Send the BytesMessage using the JMS MessageProducer
             this.producer.send(bytesMessage);
             Logger.debug(
@@ -106,6 +109,16 @@ public class JmsProducer implements Producer {
             // Wrap any JMSException in an MQueueException for consistent error handling
             throw new MQueueException(e);
         }
+    }
+
+    /**
+     * Reports support for native message headers.
+     *
+     * @return true because this adapter maps headers to broker metadata
+     */
+    @Override
+    public boolean headers() {
+        return true;
     }
 
     /**

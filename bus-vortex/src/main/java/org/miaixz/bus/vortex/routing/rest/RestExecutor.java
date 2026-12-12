@@ -132,8 +132,7 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
                 targetUri);
 
         HttpMethod downstreamMethod = HttpMethod.valueOf(context.getHttpMethod().value());
-        var cortex = MetadataCodec.nested(MetadataCodec.root(assets.getMetadata()), MetadataCodec.ROOT);
-        if (cortex.containsKey("forwardDecision") || cortex.containsKey("forward")) {
+        if (RetiredForwarding.declared(assets)) {
             return Mono.error(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE));
         }
         String serviceToken = context.outboundIdentity(targetUri);
@@ -885,6 +884,35 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
             headers.remove(HttpHeaders.CONTENT_LENGTH);
             headers.remove(Http.Auth.FORWARD_PROOF_HEADER);
         });
+    }
+
+    /**
+     * Represents the retired forwarding options so their presence can be rejected before Egress.
+     *
+     * @param forwardDecision former forwarding decision option
+     * @param forward         former forwarding option
+     */
+    private record RetiredForwarding(JsonValue forwardDecision, JsonValue forward) {
+
+        /**
+         * Checks whether the reserved platform metadata still declares either retired option.
+         *
+         * @param asset qualified REST route
+         * @return whether the route declares a retired option
+         */
+        private static boolean declared(Assets asset) {
+            if (StringKit.isBlank(asset.getMetadata())) {
+                return false;
+            }
+            JsonValue decoded = JsonKit.readValue(asset.getMetadata().getBytes(Charset.UTF_8), 64, true);
+            if (decoded instanceof JsonValue.ObjectValue root
+                    && root.values().get(MetadataCodec.ROOT) instanceof JsonValue.ObjectValue platform) {
+                RetiredForwarding options = Egress.configuration(platform, RetiredForwarding.class);
+                return options.forwardDecision() != null || options.forward() != null;
+            }
+            return false;
+        }
+
     }
 
 }

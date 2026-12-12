@@ -45,6 +45,7 @@ import org.miaixz.bus.extra.json.JsonKit;
 import org.miaixz.bus.extra.json.JsonValue;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.Context;
+import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.Holder;
 import org.miaixz.bus.vortex.Octets;
 import org.miaixz.bus.vortex.magic.ErrorCode;
@@ -68,6 +69,19 @@ public class RequestStrategy extends AbstractStrategy {
      */
     public RequestStrategy() {
         // No initialization required.
+    }
+
+    /**
+     * Selects the declared protocol of a specialized strategy or the protocols that use the generic stage.
+     *
+     * @param family requested gateway family
+     * @return whether this stage participates in the chain
+     */
+    @Override
+    public boolean supports(Family family) {
+        Integer declared = protocol();
+        return declared != null ? family.matches(declared)
+                : family == Family.MQ || family == Family.WS || family == Family.LLM;
     }
 
     /**
@@ -153,6 +167,16 @@ public class RequestStrategy extends AbstractStrategy {
     }
 
     /**
+     * Determines whether this strategy's dynamic chain handles the current request.
+     *
+     * @param exchange current server exchange
+     * @return whether this strategy selects its dynamic chain
+     */
+    protected boolean matches(ServerWebExchange exchange) {
+        return false;
+    }
+
+    /**
      * Handles GET requests by extracting parameters directly from the URL query.
      *
      * @param exchange The current server exchange.
@@ -172,9 +196,9 @@ public class RequestStrategy extends AbstractStrategy {
             Logger.debug(
                     true,
                     "Vortex",
-                    "Request parameters: strategy=request, clientIp={}, parameters={}",
+                    "Request parameters: strategy=request, clientIp={}, parameterNames={}",
                     context.getX_request_ip(),
-                    context.getParameters());
+                    context.getParameters().keySet());
             Logger.info(
                     true,
                     "Vortex",
@@ -260,9 +284,9 @@ public class RequestStrategy extends AbstractStrategy {
             Logger.debug(
                     true,
                     "Vortex",
-                    "Request parameters: strategy=request, clientIp={}, parameters={}",
+                    "Request parameters: strategy=request, clientIp={}, parameterNames={}",
                     context.getX_request_ip(),
-                    context.getParameters());
+                    context.getParameters().keySet());
 
             ServerHttpRequest newRequest = new ServerHttpRequestDecorator(exchange.getRequest()) {
 
@@ -511,9 +535,9 @@ public class RequestStrategy extends AbstractStrategy {
             Logger.debug(
                     true,
                     "Vortex",
-                    "Request parameters: strategy=request, clientIp={}, parameters={}",
+                    "Request parameters: strategy=request, clientIp={}, parameterNames={}",
                     context.getX_request_ip(),
-                    context.getParameters());
+                    context.getParameters().keySet());
             Logger.debug(
                     true,
                     "Vortex",

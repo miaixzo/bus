@@ -4831,6 +4831,14 @@
           ]
         },
         {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "byte[]",
+            "java.util.Map"
+          ]
+        },
+        {
           "name": "content",
           "parameterTypes": []
         },
@@ -4842,6 +4850,10 @@
         },
         {
           "name": "hashCode",
+          "parameterTypes": []
+        },
+        {
+          "name": "headers",
           "parameterTypes": []
         },
         {

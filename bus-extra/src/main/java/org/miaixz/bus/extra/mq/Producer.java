@@ -37,4 +37,13 @@ public interface Producer extends Closeable {
      */
     void send(Message message);
 
+    /**
+     * Reports whether the broker adapter preserves headers in its native message metadata.
+     *
+     * @return whether header-bearing messages can be delivered intact
+     */
+    default boolean headers() {
+        return false;
+    }
+
 }

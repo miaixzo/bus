@@ -29,6 +29,7 @@ import org.springframework.web.server.ServerWebExchange;
 
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.net.Http;
+import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.Strategy;
 import org.miaixz.bus.vortex.magic.GrpcCall;
 
@@ -42,6 +43,17 @@ import reactor.netty.http.server.HttpServerRequest;
  */
 @Order(org.miaixz.bus.core.Order.SECOND)
 public final class GrpcVettingStrategy implements Strategy {
+
+    /**
+     * Reports whether the gateway chain uses this stage.
+     *
+     * @param family requested gateway family
+     * @return whether this stage serves the requested family
+     */
+    @Override
+    public boolean supports(Family family) {
+        return family == Family.GRPC;
+    }
 
     /**
      * Requires HTTP/2, POST and a supported native media type, and checks credential metadata without reading DATA.

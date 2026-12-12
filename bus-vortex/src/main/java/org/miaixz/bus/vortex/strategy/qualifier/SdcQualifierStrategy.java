@@ -24,6 +24,7 @@ import org.springframework.web.server.ServerWebExchange;
 import org.miaixz.bus.core.Order;
 import org.miaixz.bus.vortex.Args;
 import org.miaixz.bus.vortex.Context;
+import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.guard.IdentityGuard;
 import org.miaixz.bus.vortex.provider.AuthorizeProvider;
 import org.miaixz.bus.vortex.registry.AssetsRegistry;
@@ -67,7 +68,7 @@ public class SdcQualifierStrategy extends QualifierStrategy {
      */
     @Override
     public Integer protocol() {
-        return Args.ROUTE_SDC;
+        return Family.SDC.code();
     }
 
     /**

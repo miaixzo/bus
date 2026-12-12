@@ -21,6 +21,7 @@ package org.miaixz.bus.vortex.routing.llm;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferLimitException;
@@ -34,12 +35,12 @@ import org.miaixz.bus.core.basic.normal.Consts;
 import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.exception.ValidateException;
-import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.cortex.Assets;
 import org.miaixz.bus.errors.transport.reactive.ReactiveErrorHandler;
 import org.miaixz.bus.extra.json.JsonKit;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.Context;
+import org.miaixz.bus.vortex.Egress;
 import org.miaixz.bus.vortex.Holder;
 import org.miaixz.bus.vortex.Octets;
 import org.miaixz.bus.vortex.guard.AdmissionGate;
@@ -52,13 +53,11 @@ import reactor.core.publisher.Mono;
 /**
  * Executor for Large Language Model (LLM) proxy requests.
  * <p>
- * This executor supports multiple providers per project API key, allowing a single project API key to access models
- * from different LLM services (OpenAIProvider, Gemini, Qwen, VLLM, Ollama, etc.). The actual model API keys are stored
- * in Assets metadata.
+ * Routes configured models to OpenAI-compatible HTTP endpoints. Provider credentials are read from route metadata.
  *
  * @author Kimi Liu
  */
-public class LlmExecutor extends Coordinator {
+public class LlmExecutor extends Coordinator<LlmExecutor.Input, ServerResponse> {
 
     /**
      * The factory for creating and caching LLM provider instances.
@@ -85,13 +84,13 @@ public class LlmExecutor extends Coordinator {
      * parsed request model is live. Streaming responses additionally own a realtime-stream permit through completion,
      * failure or client cancellation.
      *
-     * @param context The request context containing Assets, model name, and request body.
-     * @param args    Additional arguments (not used for LLM requests).
+     * @param context The qualified request context containing the route asset.
+     * @param args    The selected model and its inbound request.
      * @return A {@link Mono} emitting the server response.
      */
     @Override
-    public Mono<ServerResponse> execute(final Context context, final Object args) {
-        final String modelName = (String) context.getParameters().get("modelName");
+    public Mono<ServerResponse> execute(final Context context, final Input args) {
+        final String modelName = args.model();
         final Assets assets = context.getAssets();
 
         Logger.debug(true, "Vortex", "{} Executing LLM request for model: {}", context.getX_request_ip(), modelName);
@@ -106,8 +105,10 @@ public class LlmExecutor extends Coordinator {
         }
 
         final ProviderConfig providerConfig;
+        final boolean relay;
         try {
             providerConfig = findProviderForModel(assets, modelName);
+            relay = providerConfig != null && providerConfig.mode() == Egress.Authorization.RELAY;
         } catch (Exception e) {
             return error(
                     HttpStatus.INTERNAL_SERVER_ERROR,
@@ -136,7 +137,8 @@ public class LlmExecutor extends Coordinator {
                     providerConfig.type,
                     providerConfig.endpoint,
                     providerConfig.apiKey,
-                    providerConfig.model);
+                    providerConfig.model,
+                    relay);
         } catch (Exception e) {
             return error(
                     HttpStatus.INTERNAL_SERVER_ERROR,
@@ -146,7 +148,8 @@ public class LlmExecutor extends Coordinator {
                     "Failed to create provider");
         }
 
-        final ServerRequest serverRequest = (ServerRequest) context.getParameters().get("serverRequest");
+        final ServerRequest serverRequest = args.request();
+        final String authorization = relay ? Egress.Authorization.relay(serverRequest.headers().asHttpHeaders()) : null;
         return Octets
                 .readForParsing(
                         serverRequest.bodyToFlux(DataBuffer.class),
@@ -164,12 +167,6 @@ public class LlmExecutor extends Coordinator {
                             context.getX_request_ip(),
                             modelName,
                             body.length());
-                    Logger.debug(
-                            true,
-                            "Vortex",
-                            "Request parameters: clientIp={}, parameters={}",
-                            context.getX_request_ip(),
-                            Map.of("body", body));
                     final LlmRequest request;
                     try {
                         request = parseRequest(body, modelName);
@@ -201,7 +198,7 @@ public class LlmExecutor extends Coordinator {
                                         "Realtime streaming capacity exhausted");
                             }
                             return lease;
-                        }, lease -> provider.stream(request), AdmissionGate.Lease::close);
+                        }, lease -> provider.stream(request, authorization), AdmissionGate.Lease::close);
                         return ServerResponse.ok().contentType(MediaType.TEXT_EVENT_STREAM)
                                 .body(streamBody, String.class).doFinally(signal -> bufferedBody.close());
                     } else {
@@ -211,7 +208,7 @@ public class LlmExecutor extends Coordinator {
                                 "{} Non-streaming response for model: {}",
                                 context.getX_request_ip(),
                                 modelName);
-                        return provider.chat(request)
+                        return provider.chat(request, authorization)
                                 .flatMap(
                                         response -> ServerResponse.ok().contentType(MediaType.APPLICATION_JSON)
                                                 .bodyValue(response))
@@ -273,24 +270,14 @@ public class LlmExecutor extends Coordinator {
      * @return The matching {@link ProviderConfig}, or {@code null} if not found.
      */
     private ProviderConfig findProviderForModel(final Assets assets, final String modelName) {
-        final String metadata = assets.getMetadata();
-        if (StringKit.isBlank(metadata)) {
-            return null;
-        }
-
-        Object decoded = JsonKit.toJavaValue(JsonKit.readValue(metadata.getBytes(Charset.UTF_8), 64, true));
-        if (!(decoded instanceof Map<?, ?> root) || !(root.get("providers") instanceof List<?> providers)) {
-            return null;
-        }
-
-        for (Object value : providers) {
-            if (value instanceof Map<?, ?> provider && provider.get("models") instanceof List<?> models
-                    && models.contains(modelName)) {
-                return new ProviderConfig((String) provider.get("type"), (String) provider.get("endpoint"),
-                        (String) provider.get("apiKey"), (String) provider.get("model"));
+        Providers options = Egress.configuration(assets.getMetadata(), Providers.class);
+        if (options != null && options.providers() != null) {
+            for (ProviderConfig provider : options.providers()) {
+                if (provider != null && provider.models() != null && provider.models().contains(modelName)) {
+                    return provider;
+                }
             }
         }
-
         return null;
     }
 
@@ -310,79 +297,48 @@ public class LlmExecutor extends Coordinator {
     }
 
     /**
-     * Internal class to hold provider configuration extracted from Assets metadata.
-     * <p>
-     * This class encapsulates the configuration details required to create and use an LLM provider. The configuration
-     * is typically parsed from the Assets metadata JSON, which contains an array of provider configurations.
-     * </p>
-     * <p>
-     * Example metadata structure:
-     * </p>
+     * Carries the selected model and inbound HTTP request after qualification.
      *
-     * <pre>
-     * {
-     *   "providers": [
-     *     {
-     *       "type": "openai",
-     *       "endpoint": "https://api.openai.com",
-     *       "apiKey": "sk-...",
-     *       "model": "gpt-4",
-     *       "models": ["gpt-4", "gpt-3.5-turbo"]
-     *     }
-     *   ]
-     * }
-     * </pre>
-     *
-     * @author Kimi Liu
+     * @param model   selected model name
+     * @param request qualified inbound HTTP request
      */
-    static class ProviderConfig {
+    public record Input(String model, ServerRequest request) {
+    }
+
+    /**
+     * Providers configured for the LLM route.
+     *
+     * @param providers configured providers and their model capabilities
+     */
+    private record Providers(List<ProviderConfig> providers) {
+    }
+
+    /**
+     * Configuration for one model provider.
+     *
+     * @param type          provider type
+     * @param endpoint      upstream base URL
+     * @param apiKey        provider API key
+     * @param model         default model
+     * @param models        model identifiers routed to the provider
+     * @param authorization outbound credential policy
+     */
+    private record ProviderConfig(String type, String endpoint, String apiKey, String model, List<String> models,
+            String authorization) {
 
         /**
-         * The provider type identifier.
-         * <p>
-         * Examples: "openai", "gemini", "qwen", "vllm", "ollama", "azure".
-         * </p>
+         * Authorization modes supported by LLM providers.
          */
-        final String type;
+        private static final Set<Egress.Authorization> AUTHORIZATION_MODES = Set
+                .of(Egress.Authorization.PROVIDER, Egress.Authorization.RELAY);
 
         /**
-         * The base endpoint URL of the LLM service.
-         * <p>
-         * Example: "https://api.openai.com".
-         * </p>
-         */
-        final String endpoint;
-
-        /**
-         * The API key for authenticating requests to the LLM service.
-         * <p>
-         * This key is used in the Authorization header as "Bearer {apiKey}".
-         * </p>
-         */
-        final String apiKey;
-
-        /**
-         * The default model name for this provider.
-         * <p>
-         * Examples: "gpt-4", "gemini-pro", "qwen-turbo". This is used as a fallback when the request does not specify a
-         * model.
-         * </p>
-         */
-        final String model;
-
-        /**
-         * Constructs a new {@code ProviderConfig} with the specified configuration.
+         * Resolves the configured authorization policy for this provider.
          *
-         * @param type     The provider type identifier.
-         * @param endpoint The base endpoint URL.
-         * @param apiKey   The API key for authentication.
-         * @param model    The default model name.
+         * @return provider-key authentication or caller Authorization relay
          */
-        ProviderConfig(String type, String endpoint, String apiKey, String model) {
-            this.type = type;
-            this.endpoint = endpoint;
-            this.apiKey = apiKey;
-            this.model = model;
+        private Egress.Authorization mode() {
+            return Egress.Authorization.read(authorization, Egress.Authorization.PROVIDER, AUTHORIZATION_MODES);
         }
 
     }

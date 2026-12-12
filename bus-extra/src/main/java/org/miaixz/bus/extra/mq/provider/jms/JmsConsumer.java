@@ -20,6 +20,8 @@
 package org.miaixz.bus.extra.mq.provider.jms;
 
 import java.io.IOException;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import jakarta.jms.BytesMessage;
 import jakarta.jms.JMSException;
@@ -165,6 +167,28 @@ public class JmsConsumer implements Consumer {
      * @author Kimi Liu
      */
     private record JmsMessage(String topic, jakarta.jms.Message jmsMessage) implements Message {
+
+        /**
+         * Reads the string properties exposed as message headers by JMS.
+         *
+         * @return immutable native message properties
+         */
+        @Override
+        public Map<String, String> headers() {
+            Map<String, String> headers = new LinkedHashMap<>();
+            try {
+                var names = jmsMessage.getPropertyNames();
+                while (names.hasMoreElements()) {
+                    String name = (String) names.nextElement();
+                    if (jmsMessage.getObjectProperty(name) instanceof String value) {
+                        headers.put(name, value);
+                    }
+                }
+                return Map.copyOf(headers);
+            } catch (JMSException error) {
+                throw new MQueueException(error);
+            }
+        }
 
         /**
          * Retrieves the content of the message as a byte array. Supports {@link TextMessage} and {@link BytesMessage}.

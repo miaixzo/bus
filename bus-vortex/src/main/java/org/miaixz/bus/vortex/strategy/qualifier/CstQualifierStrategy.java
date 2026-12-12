@@ -25,6 +25,7 @@ import org.miaixz.bus.core.Order;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.vortex.Args;
 import org.miaixz.bus.vortex.Context;
+import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.guard.IdentityGuard;
 import org.miaixz.bus.vortex.provider.AuthorizeProvider;
 import org.miaixz.bus.vortex.registry.AssetsRegistry;
@@ -61,6 +62,17 @@ public class CstQualifierStrategy extends QualifierStrategy {
      */
     public CstQualifierStrategy(AuthorizeProvider provider, AssetsRegistry registry, IdentityGuard identities) {
         super(provider, registry, identities);
+    }
+
+    /**
+     * Reports whether the gateway chain uses this stage.
+     *
+     * @param family requested gateway family
+     * @return whether this stage serves the requested family
+     */
+    @Override
+    public boolean supports(Family family) {
+        return family == Family.CST;
     }
 
     /**

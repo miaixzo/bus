@@ -26,8 +26,8 @@ import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.cortex.Assets;
 import org.miaixz.bus.logger.Logger;
-import org.miaixz.bus.vortex.Args;
 import org.miaixz.bus.vortex.Context;
+import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.guard.IdentityGuard;
 import org.miaixz.bus.vortex.guard.SignatureVerifier;
 import org.miaixz.bus.vortex.magic.ErrorCode;
@@ -80,7 +80,7 @@ public class SlugQualifierStrategy extends QualifierStrategy {
      */
     @Override
     public Integer protocol() {
-        return Args.ROUTE_SLUG;
+        return Family.SLUG.code();
     }
 
     /**

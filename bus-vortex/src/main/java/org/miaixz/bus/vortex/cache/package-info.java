@@ -19,7 +19,6 @@
 */
 /**
  * Implements a two-level cache for the Vortex reactive gateway.
- * </p>
  * <ul>
  * <li>{@link org.miaixz.bus.vortex.cache.CacheManager}: A generic two-level cache manager combining L1
  * (ConcurrentHashMap) and L2 (Caffeine) caches with automatic LRU eviction and performance monitoring support.</li>

@@ -196,6 +196,24 @@ public class Performance {
     private double directMemoryLowWatermark = 0.50d;
 
     /**
+     * Heap ratio at which emergency admission rules apply.
+     */
+    @Builder.Default
+    private double heapMemoryEmergencyWatermark = 0.85d;
+
+    /**
+     * Heap ratio at which buffered requests are throttled.
+     */
+    @Builder.Default
+    private double heapMemoryHighWatermark = 0.75d;
+
+    /**
+     * Heap ratio below which throttled traffic may recover.
+     */
+    @Builder.Default
+    private double heapMemoryLowWatermark = 0.65d;
+
+    /**
      * Sampling interval for heap and direct-memory pressure.
      */
     @Builder.Default
@@ -290,6 +308,36 @@ public class Performance {
      */
     @Builder.Default
     private int maxProducerCacheSize = 1000;
+
+    /**
+     * Core MQ send workers. Zero derives the limit from available processors.
+     */
+    @Builder.Default
+    private int mqCoreThreads = 0;
+
+    /**
+     * Maximum MQ send workers. Zero derives the limit from available processors.
+     */
+    @Builder.Default
+    private int mqMaxThreads = 0;
+
+    /**
+     * Maximum number of MQ sends awaiting a worker.
+     */
+    @Builder.Default
+    private int mqQueueCapacity = 1000;
+
+    /**
+     * Time in seconds extra MQ workers can remain idle.
+     */
+    @Builder.Default
+    private int mqWorkerIdleSeconds = 60;
+
+    /**
+     * Time in seconds to wait for accepted MQ sends when stopping.
+     */
+    @Builder.Default
+    private int mqShutdownSeconds = 5;
 
     /**
      * Registry L2 cache maximum size (number of assets).
