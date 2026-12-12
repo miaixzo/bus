@@ -21,7 +21,7 @@ package org.miaixz.bus.starter.annotation;
 
 import java.lang.annotation.*;
 
-import org.springframework.context.annotation.Import;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 
 import org.miaixz.bus.starter.tempus.TempusConfiguration;
 
@@ -37,7 +37,7 @@ import org.miaixz.bus.starter.tempus.TempusConfiguration;
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ ElementType.TYPE })
-@Import({ TempusConfiguration.class })
+@ImportAutoConfiguration(TempusConfiguration.class)
 public @interface EnableTempus {
 
 }

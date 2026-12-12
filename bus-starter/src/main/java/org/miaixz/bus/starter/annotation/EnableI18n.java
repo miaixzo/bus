@@ -21,7 +21,7 @@ package org.miaixz.bus.starter.annotation;
 
 import java.lang.annotation.*;
 
-import org.springframework.context.annotation.Import;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 
 import org.miaixz.bus.starter.i18n.I18nConfiguration;
 
@@ -38,7 +38,7 @@ import org.miaixz.bus.starter.i18n.I18nConfiguration;
 @Documented
 @Target({ ElementType.TYPE })
 @Retention(RetentionPolicy.RUNTIME)
-@Import({ I18nConfiguration.class })
+@ImportAutoConfiguration(I18nConfiguration.class)
 public @interface EnableI18n {
 
 }

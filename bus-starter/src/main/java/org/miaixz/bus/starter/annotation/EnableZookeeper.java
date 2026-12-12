@@ -21,7 +21,7 @@ package org.miaixz.bus.starter.annotation;
 
 import java.lang.annotation.*;
 
-import org.springframework.context.annotation.Import;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 
 import org.miaixz.bus.starter.zookeeper.ZookeeperConfiguration;
 
@@ -34,7 +34,7 @@ import org.miaixz.bus.starter.zookeeper.ZookeeperConfiguration;
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.TYPE)
-@Import(ZookeeperConfiguration.class)
+@ImportAutoConfiguration(ZookeeperConfiguration.class)
 public @interface EnableZookeeper {
 
 }

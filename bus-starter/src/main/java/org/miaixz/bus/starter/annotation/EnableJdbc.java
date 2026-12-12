@@ -21,7 +21,7 @@ package org.miaixz.bus.starter.annotation;
 
 import java.lang.annotation.*;
 
-import org.springframework.context.annotation.Import;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 
 import org.miaixz.bus.spring.jdbc.DataSource;
 import org.miaixz.bus.starter.jdbc.JdbcConfiguration;
@@ -39,7 +39,7 @@ import org.miaixz.bus.starter.jdbc.JdbcConfiguration;
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ ElementType.TYPE })
-@Import(JdbcConfiguration.class)
+@ImportAutoConfiguration(JdbcConfiguration.class)
 public @interface EnableJdbc {
 
 }

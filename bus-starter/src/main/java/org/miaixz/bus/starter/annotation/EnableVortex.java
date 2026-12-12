@@ -21,16 +21,16 @@ package org.miaixz.bus.starter.annotation;
 
 import java.lang.annotation.*;
 
-import org.springframework.context.annotation.Import;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 
 import org.miaixz.bus.starter.vortex.VortexConfiguration;
 
 /**
  * Enables Vortex reactive routing and gateway features.
  * <p>
- * This annotation imports the {@link VortexConfiguration}, which sets up the WebFlux-based routing engine. It
- * configures a series of filters for concerns like security, rate limiting, and authorization, and establishes the core
- * routing logic. Native HTTP error selection uses {@code bus.errors.routing} with the {@code vortex} target.
+ * Imports {@link VortexConfiguration} after application bean definitions so default routers can back off by type.
+ * Vortex configures the WebFlux routing engine and its security, rate limiting, and authorization filters. Native HTTP
+ * error selection uses {@code bus.errors.routing} with the {@code vortex} target.
  *
  * @author Kimi Liu
  */
@@ -38,7 +38,7 @@ import org.miaixz.bus.starter.vortex.VortexConfiguration;
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ ElementType.TYPE })
-@Import({ VortexConfiguration.class })
+@ImportAutoConfiguration(VortexConfiguration.class)
 public @interface EnableVortex {
 
 }

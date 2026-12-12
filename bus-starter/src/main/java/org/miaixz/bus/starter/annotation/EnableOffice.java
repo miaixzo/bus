@@ -21,7 +21,7 @@ package org.miaixz.bus.starter.annotation;
 
 import java.lang.annotation.*;
 
-import org.springframework.context.annotation.Import;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 
 import org.miaixz.bus.starter.office.OfficeConfiguration;
 
@@ -37,7 +37,7 @@ import org.miaixz.bus.starter.office.OfficeConfiguration;
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ ElementType.TYPE })
-@Import({ OfficeConfiguration.class })
+@ImportAutoConfiguration(OfficeConfiguration.class)
 public @interface EnableOffice {
 
 }

@@ -23,7 +23,7 @@ import java.lang.annotation.*;
 
 import org.mybatis.spring.mapper.MapperFactoryBean;
 import org.springframework.beans.factory.support.BeanNameGenerator;
-import org.springframework.context.annotation.Import;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.starter.mapper.MapperConfiguration;
@@ -42,7 +42,7 @@ import org.miaixz.bus.starter.mapper.MapperConfiguration;
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.TYPE)
-@Import(MapperConfiguration.class)
+@ImportAutoConfiguration(MapperConfiguration.class)
 public @interface EnableMapper {
 
     /**

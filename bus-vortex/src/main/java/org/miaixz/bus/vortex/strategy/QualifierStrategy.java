@@ -53,7 +53,6 @@ import org.miaixz.bus.vortex.Channel;
 import org.miaixz.bus.vortex.Context;
 import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.Formats;
-import org.miaixz.bus.vortex.guard.CredentialAuthorizer;
 import org.miaixz.bus.vortex.guard.IdentityGuard;
 import org.miaixz.bus.vortex.magic.Delegate;
 import org.miaixz.bus.vortex.magic.ErrorCode;
@@ -76,11 +75,6 @@ public class QualifierStrategy extends AbstractStrategy {
      * Provider used to validate route credentials and load authorization attributes.
      */
     protected final AuthorizeProvider provider;
-
-    /**
-     * Shared provider adapter for classifying the credential authorization result.
-     */
-    private final CredentialAuthorizer credentialAuthorizer;
 
     /**
      * Registry used by qualifier strategies to resolve route assets.
@@ -111,7 +105,6 @@ public class QualifierStrategy extends AbstractStrategy {
      */
     public QualifierStrategy(AuthorizeProvider provider, AssetsRegistry registry, IdentityGuard identities) {
         this.provider = provider;
-        this.credentialAuthorizer = new CredentialAuthorizer(provider);
         this.registry = registry;
         this.identities = identities;
     }
@@ -433,17 +426,19 @@ public class QualifierStrategy extends AbstractStrategy {
                     "Required credential missing: strategy=qualifier, clientIp={}, policy={}",
                     context.getX_request_ip(),
                     policy);
-            return rejectCredential(this.credentialAuthorizer.reject(Delegate.Failure.UNAUTHENTICATED));
+            return Mono.error(
+                    new ValidateException(Errors.Entry
+                            .of(Http.Status.UNAUTHORIZED, ErrorCode._100160.getKey(), ErrorCode._100160.getValue())));
         }
 
-        return this.credentialAuthorizer.authorize(
+        return this.provider.evaluate(
                 Principal.builder().channel(context.getChannel().getType()).context(context).type(credential.type())
                         .value(credential.value()).build())
                 .flatMap(decision -> {
-                    if (decision.allowed()) {
+                    if (decision.getMessage().status() == null) {
                         Map<String, Object> authMap = new HashMap<>();
                         BeanKit.beanToMap(
-                                decision.result().getAuthorize(),
+                                decision.getAuthorize(),
                                 authMap,
                                 CopyOptions.of().setTransientSupport(false).setIgnoreCase(true)
                                         .setIgnoreProperties("id"));
@@ -468,7 +463,7 @@ public class QualifierStrategy extends AbstractStrategy {
                         return Mono.empty();
                     }
 
-                    var message = decision.result().getMessage();
+                    var message = decision.getMessage();
                     Logger.error(
                             false,
                             "Vortex",
@@ -486,16 +481,12 @@ public class QualifierStrategy extends AbstractStrategy {
      * Sends a rejected credential decision through the existing HTTP error boundary.
      *
      * @param decision failed credential verification with a public error code
-     * @return reactive validation error with the HTTP status associated with the failure
+     * @return reactive validation error carrying the rejection status and public error
      */
-    private static Mono<Void> rejectCredential(CredentialAuthorizer.Decision decision) {
-        int status = switch (decision.failure()) {
-            case UNAUTHENTICATED -> Http.Status.UNAUTHORIZED;
-            case PERMISSION_DENIED -> Http.Status.FORBIDDEN;
-            case UNAVAILABLE -> Http.Status.SERVICE_UNAVAILABLE;
-        };
-        var message = decision.result().getMessage();
-        return Mono.error(new ValidateException(Errors.Entry.of(status, message.getCode(), message.getDesc())));
+    private static Mono<Void> rejectCredential(Delegate decision) {
+        var message = decision.getMessage();
+        return Mono
+                .error(new ValidateException(Errors.Entry.of(message.status(), message.getCode(), message.getDesc())));
     }
 
     /**

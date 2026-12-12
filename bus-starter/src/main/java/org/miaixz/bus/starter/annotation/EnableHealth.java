@@ -21,7 +21,7 @@ package org.miaixz.bus.starter.annotation;
 
 import java.lang.annotation.*;
 
-import org.springframework.context.annotation.Import;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 
 import org.miaixz.bus.starter.health.HealthConfiguration;
 
@@ -37,7 +37,7 @@ import org.miaixz.bus.starter.health.HealthConfiguration;
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.TYPE)
-@Import({ HealthConfiguration.class })
+@ImportAutoConfiguration(HealthConfiguration.class)
 public @interface EnableHealth {
 
 }

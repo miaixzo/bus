@@ -21,7 +21,7 @@ package org.miaixz.bus.starter.annotation;
 
 import java.lang.annotation.*;
 
-import org.springframework.context.annotation.Import;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 
 import org.miaixz.bus.starter.pay.PayConfiguration;
 
@@ -34,7 +34,7 @@ import org.miaixz.bus.starter.pay.PayConfiguration;
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.TYPE)
-@Import(PayConfiguration.class)
+@ImportAutoConfiguration(PayConfiguration.class)
 public @interface EnablePay {
 
 }

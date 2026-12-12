@@ -21,7 +21,7 @@ package org.miaixz.bus.starter.annotation;
 
 import java.lang.annotation.*;
 
-import org.springframework.context.annotation.Import;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 
 import org.miaixz.bus.starter.cors.CorsConfiguration;
 
@@ -38,7 +38,7 @@ import org.miaixz.bus.starter.cors.CorsConfiguration;
 @Documented
 @Target({ ElementType.TYPE })
 @Retention(RetentionPolicy.RUNTIME)
-@Import({ CorsConfiguration.class })
+@ImportAutoConfiguration(CorsConfiguration.class)
 public @interface EnableCors {
 
 }

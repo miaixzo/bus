@@ -35,10 +35,10 @@ import org.miaixz.bus.vortex.Context;
 import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.Strategy;
 import org.miaixz.bus.vortex.guard.AdmissionGate;
-import org.miaixz.bus.vortex.guard.CredentialAuthorizer;
 import org.miaixz.bus.vortex.guard.IdentityGuard;
 import org.miaixz.bus.vortex.magic.GrpcCall;
 import org.miaixz.bus.vortex.magic.Principal;
+import org.miaixz.bus.vortex.provider.AuthorizeProvider;
 import org.miaixz.bus.vortex.registry.AssetsRegistry;
 
 import reactor.core.publisher.Mono;
@@ -62,9 +62,9 @@ public final class GrpcQualifierStrategy implements Strategy {
      */
     private final IdentityGuard identities;
     /**
-     * Client credential authorizer shared with HTTP.
+     * Client credential provider shared with HTTP.
      */
-    private final CredentialAuthorizer credentials;
+    private final AuthorizeProvider provider;
     /**
      * Concurrent credential authorization permits for this listener.
      */
@@ -79,15 +79,15 @@ public final class GrpcQualifierStrategy implements Strategy {
      *
      * @param registry                   registry used to resolve the asset and choose its target
      * @param identities                 inbound service identity verifier
-     * @param credentials                shared client credential authorizer
+     * @param provider                   shared client credential provider
      * @param maxConcurrentAuthorization maximum concurrent credential checks
      * @param timeout                    timeout for a credential check
      */
-    public GrpcQualifierStrategy(AssetsRegistry registry, IdentityGuard identities, CredentialAuthorizer credentials,
+    public GrpcQualifierStrategy(AssetsRegistry registry, IdentityGuard identities, AuthorizeProvider provider,
             int maxConcurrentAuthorization, Duration timeout) {
         this.registry = registry;
         this.identities = identities;
-        this.credentials = credentials;
+        this.provider = provider;
         this.authorizations = new Semaphore(maxConcurrentAuthorization);
         this.timeout = timeout;
     }
@@ -150,16 +150,12 @@ public final class GrpcQualifierStrategy implements Strategy {
         context.setBearer(credential.value());
         var principal = Principal.builder().context(context).channel(context.getChannel().getType()).type(Consts.ONE)
                 .value(credential.value()).build();
-        return AdmissionGate.withPermit(authorizations, () -> credentials.authorize(principal).flatMap(decision -> {
-            if (decision.allowed()) {
+        return AdmissionGate.withPermit(authorizations, () -> provider.evaluate(principal).flatMap(decision -> {
+            Integer status = decision.getMessage().status();
+            if (status == null) {
                 return Mono.empty();
             }
-            HttpStatus status = switch (decision.failure()) {
-                case UNAUTHENTICATED -> HttpStatus.UNAUTHORIZED;
-                case PERMISSION_DENIED -> HttpStatus.FORBIDDEN;
-                case UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
-            };
-            return Mono.error(new ResponseStatusException(status));
+            return Mono.error(new ResponseStatusException(HttpStatus.valueOf(status)));
         }).then().timeout(timeout, Mono.error(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE))));
     }
 

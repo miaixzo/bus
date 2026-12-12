@@ -23,7 +23,9 @@ import org.miaixz.bus.core.basic.entity.Authorize;
 import org.miaixz.bus.core.basic.entity.Message;
 import org.miaixz.bus.core.basic.normal.Consts;
 import org.miaixz.bus.core.basic.normal.Errors;
+import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.xyz.ObjectKit;
+import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.magic.Delegate;
 import org.miaixz.bus.vortex.magic.ErrorCode;
@@ -41,6 +43,46 @@ import reactor.core.publisher.Mono;
  * @author Kimi Liu
  */
 public interface AuthorizeProvider {
+
+    /**
+     * Evaluates the presented credentials and requires verified authorization attributes for a successful result.
+     *
+     * @param principal presented credentials and the resolved asset context
+     * @return verified authorization or a classified rejection
+     */
+    default Mono<Delegate> evaluate(Principal principal) {
+        var unavailable = Mono.fromSupplier(
+                () -> Delegate.builder()
+                        .message(
+                                Message.<Void>builder().status(Http.Status.SERVICE_UNAVAILABLE)
+                                        .code(ErrorCode._503.getKey()).desc(ErrorCode._503.getValue()).build())
+                        .build());
+        return Mono.defer(() -> authorize(principal)).mapNotNull(result -> {
+            var message = result.getMessage();
+            Integer status = message == null ? null : message.status();
+            if (status == null) {
+                return result.isOk() && result.getAuthorize() != null ? result : null;
+            }
+            Errors error = switch (status) {
+                case Http.Status.UNAUTHORIZED -> ErrorCode._100160;
+                case Http.Status.FORBIDDEN -> ErrorCode._100800;
+                case Http.Status.SERVICE_UNAVAILABLE -> ErrorCode._503;
+                default -> null;
+            };
+            if (error == null) {
+                return null;
+            }
+            if (StringKit.isNotBlank(message.getCode()) && !result.isOk()) {
+                return result;
+            }
+            return Delegate.builder()
+                    .message(Message.<Void>builder().status(status).code(error.getKey()).desc(error.getValue()).build())
+                    .build();
+        }).switchIfEmpty(unavailable).onErrorResume(error -> {
+            Logger.warn("Credential provider failed: errorType={}", error.getClass().getName());
+            return unavailable;
+        });
+    }
 
     /**
      * Asynchronously validates the provided principal and performs the authorization process. This default method acts
@@ -62,56 +104,34 @@ public interface AuthorizeProvider {
     default Mono<Delegate> authorize(Principal principal) {
         if (ObjectKit.isEmpty(principal)) {
             Logger.warn(false, "Vortex", "Access validation failed: principal entity is null or empty.");
-            return Mono.just(rejectCredential(Delegate.Failure.UNAUTHENTICATED));
+        } else {
+            final Integer type = principal.getType();
+            final Integer policy = principal.getContext() == null || principal.getContext().getAssets() == null ? null
+                    : principal.getContext().getAssets().getPolicy();
+            if (policy != null && (policy < Consts.ONE || policy > Consts.THREE)) {
+                Logger.warn(
+                        false,
+                        "Vortex",
+                        "Unsupported assets policy: {}. Route policy must be in range 1..3.",
+                        policy);
+            } else if (Consts.ONE.equals(type)) {
+                return this.token(principal);
+            } else if (Consts.TWO.equals(type)) {
+                return this.apiKey(principal);
+            } else {
+                Logger.warn(
+                        false,
+                        "Vortex",
+                        "Unsupported principal type: {}. Override the 'authorize' method to handle it.",
+                        type);
+            }
         }
-
-        final Integer type = principal.getType();
-        final Integer policy = principal.getContext() == null || principal.getContext().getAssets() == null ? null
-                : principal.getContext().getAssets().getPolicy();
-        if (policy != null && (policy < Consts.ONE || policy > Consts.THREE)) {
-            Logger.warn(false, "Vortex", "Unsupported assets policy: {}. Route policy must be in range 1..3.", policy);
-            return Mono.just(rejectCredential(Delegate.Failure.UNAUTHENTICATED));
-        }
-
-        final boolean isTokenBased = Consts.ONE.equals(type);
-        final boolean isApiKeyBased = Consts.TWO.equals(type);
-        if (isTokenBased) {
-            return this.token(principal);
-        } else if (isApiKeyBased) {
-            return this.apiKey(principal);
-        }
-        Logger.warn(
-                false,
-                "Vortex",
-                "Unsupported principal type: {}. Override the 'authorize' method to handle it.",
-                principal.getType());
-        return Mono.just(rejectCredential(Delegate.Failure.UNAUTHENTICATED));
-    }
-
-    /**
-     * Supplies the public error for a credential rejection. Applications can provide their own registered errors.
-     *
-     * @param failure protocol-independent rejection category
-     * @return error code and description for the rejection
-     */
-    default Errors credentialError(Delegate.Failure failure) {
-        return switch (failure) {
-            case UNAUTHENTICATED -> ErrorCode._100160;
-            case PERMISSION_DENIED -> ErrorCode._100800;
-            case UNAVAILABLE -> ErrorCode._503;
-        };
-    }
-
-    /**
-     * Creates a rejected credential result using the provider's public error for the given category.
-     *
-     * @param failure protocol-independent rejection category
-     * @return a classified credential rejection
-     */
-    default Delegate rejectCredential(Delegate.Failure failure) {
-        Errors error = credentialError(failure);
-        return Delegate.builder().failure(failure)
-                .message(Message.<Void>builder().code(error.getKey()).desc(error.getValue()).build()).build();
+        return Mono.just(
+                Delegate.builder()
+                        .message(
+                                Message.<Void>builder().status(Http.Status.UNAUTHORIZED)
+                                        .code(ErrorCode._100160.getKey()).desc(ErrorCode._100160.getValue()).build())
+                        .build());
     }
 
     /**
@@ -125,7 +145,12 @@ public interface AuthorizeProvider {
      * @return A {@code Mono<Delegate>} emitting the authorization result.
      */
     default Mono<Delegate> token(Principal principal) {
-        return Mono.just(rejectCredential(Delegate.Failure.UNAUTHENTICATED));
+        return Mono.just(
+                Delegate.builder()
+                        .message(
+                                Message.<Void>builder().status(Http.Status.UNAUTHORIZED)
+                                        .code(ErrorCode._100160.getKey()).desc(ErrorCode._100160.getValue()).build())
+                        .build());
     }
 
     /**
@@ -139,7 +164,12 @@ public interface AuthorizeProvider {
      * @return A {@code Mono<Delegate>} emitting the authorization result.
      */
     default Mono<Delegate> apiKey(Principal principal) {
-        return Mono.just(rejectCredential(Delegate.Failure.UNAUTHENTICATED));
+        return Mono.just(
+                Delegate.builder()
+                        .message(
+                                Message.<Void>builder().status(Http.Status.UNAUTHORIZED)
+                                        .code(ErrorCode._100160.getKey()).desc(ErrorCode._100160.getValue()).build())
+                        .build());
     }
 
     /**

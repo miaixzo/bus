@@ -21,7 +21,7 @@ package org.miaixz.bus.starter.annotation;
 
 import java.lang.annotation.*;
 
-import org.springframework.context.annotation.Import;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 
 import org.miaixz.bus.starter.wrapper.WrapperConfiguration;
 
@@ -40,7 +40,7 @@ import org.miaixz.bus.starter.wrapper.WrapperConfiguration;
 @EnableJson
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ ElementType.TYPE, ElementType.METHOD, ElementType.FIELD })
-@Import(WrapperConfiguration.class)
+@ImportAutoConfiguration(WrapperConfiguration.class)
 public @interface EnableWrapper {
 
 }

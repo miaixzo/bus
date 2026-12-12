@@ -50,6 +50,8 @@ import org.springframework.web.server.adapter.ForwardedHeaderTransformer;
 import org.springframework.web.server.adapter.WebHttpHandlerBuilder;
 
 import org.miaixz.bus.auth.guard.GuardEvaluator;
+import org.miaixz.bus.core.basic.entity.Message;
+import org.miaixz.bus.core.basic.normal.ErrorCode;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.net.Http;
@@ -82,7 +84,6 @@ import org.miaixz.bus.vortex.Strategy;
 import org.miaixz.bus.vortex.Vortex;
 import org.miaixz.bus.vortex.filter.AdmissionFilter;
 import org.miaixz.bus.vortex.filter.PrimaryFilter;
-import org.miaixz.bus.vortex.guard.CredentialAuthorizer;
 import org.miaixz.bus.vortex.guard.IdentityGuard;
 import org.miaixz.bus.vortex.handler.ErrorsHandler;
 import org.miaixz.bus.vortex.handler.VortexHandler;
@@ -251,14 +252,14 @@ public class VortexConfiguration {
     public Factory vortexServerFactory(
             List<Filter> filters,
             List<Handler> handlers,
-            @Qualifier("http") Router<ServerRequest, ?> restRouter,
-            @Qualifier("mq") Router<ServerRequest, ?> mqRouter,
-            @Qualifier("mcp") Router<ServerRequest, ?> mcpRouter,
-            @Qualifier("grpc") Router<ServerRequest, ?> grpcRouter,
-            @Qualifier("ws") Router<ServerRequest, ?> wsRouter,
-            @Qualifier("llm") Router<ServerRequest, ?> llmRouter,
-            @Qualifier("slug") Router<ServerRequest, ?> slugRouter,
-            @Qualifier("sdc") Router<ServerRequest, ?> sdcRouter) {
+            RestRouter restRouter,
+            MqRouter mqRouter,
+            McpRouter mcpRouter,
+            GrpcRouter grpcRouter,
+            WsRouter wsRouter,
+            LlmRouter llmRouter,
+            SlugRouter slugRouter,
+            SdcRouter sdcRouter) {
         Map<Integer, Router<ServerRequest, ?>> routers = Map.ofEntries(
                 // HTTP outbound routes, each with its own strategy chain and executor.
                 Map.entry(Family.REST.code(), restRouter),
@@ -347,9 +348,9 @@ public class VortexConfiguration {
      * @param executor native streaming executor
      * @return router for protocol 4
      */
-    @Bean(name = "grpc")
-    @ConditionalOnMissingBean(name = "grpc")
-    public Router<ServerRequest, ServerResponse> grpc(GrpcExecutor executor) {
+    @Bean
+    @ConditionalOnMissingBean(GrpcRouter.class)
+    public GrpcRouter grpc(GrpcExecutor executor) {
         return new GrpcRouter(executor);
     }
 
@@ -392,16 +393,16 @@ public class VortexConfiguration {
      *
      * @param registry   shared registry and instance selector
      * @param identities shared service identity adapter
-     * @param authorizer shared client credential authorizer
+     * @param provider   shared client credential provider
      * @return configured native qualification strategy
      */
     @Bean
     public GrpcQualifierStrategy grpcQualifierStrategy(
             AssetsRegistry registry,
             IdentityGuard identities,
-            CredentialAuthorizer authorizer) {
+            AuthorizeProvider provider) {
         var grpc = properties.getGrpc();
-        return new GrpcQualifierStrategy(registry, identities, authorizer, grpc.getMaxConcurrentAuthorization(),
+        return new GrpcQualifierStrategy(registry, identities, provider, grpc.getMaxConcurrentAuthorization(),
                 grpc.getAuthorizationTimeout());
     }
 
@@ -449,9 +450,9 @@ public class VortexConfiguration {
      * @param executor The McpExecutor instance to be used by the router.
      * @return A new instance of McpRouter.
      */
-    @Bean(name = "mcp")
-    @ConditionalOnMissingBean(name = "mcp")
-    public Router<ServerRequest, ServerResponse> mcp(McpExecutor executor) {
+    @Bean
+    @ConditionalOnMissingBean(McpRouter.class)
+    public McpRouter mcp(McpExecutor executor) {
         return new McpRouter(executor);
     }
 
@@ -462,25 +463,21 @@ public class VortexConfiguration {
      * @param executor The MqExecutor instance to be used by the router.
      * @return A new instance of MqRouter.
      */
-    @Bean(name = "mq")
-    @ConditionalOnMissingBean(name = "mq")
-    public Router<ServerRequest, ServerResponse> mq(MqExecutor executor) {
+    @Bean
+    @ConditionalOnMissingBean(MqRouter.class)
+    public MqRouter mq(MqExecutor executor) {
         return new MqRouter(executor);
     }
 
     /**
-     * Configures and provides the HTTP/REST router bean. This router is responsible for handling HTTP-specific routing
-     * logic.
-     * <p>
-     * Note: The method name is {@code rest} to align with the new architecture naming convention (RestExecutor), but
-     * the bean name remains {@code "http"} for backward compatibility with existing configurations.
+     * Provides the default router for REST forwarding.
      *
      * @param executor The RestExecutor instance to be used by the router.
      * @return A new instance of RestRouter.
      */
-    @Bean(name = "http")
-    @ConditionalOnMissingBean(name = "http")
-    public Router<ServerRequest, ServerResponse> rest(RestExecutor executor) {
+    @Bean
+    @ConditionalOnMissingBean(RestRouter.class)
+    public RestRouter rest(RestExecutor executor) {
         return new RestRouter(executor);
     }
 
@@ -491,9 +488,9 @@ public class VortexConfiguration {
      * @param executor The WsExecutor instance to be used by the router.
      * @return A new instance of WsRouter.
      */
-    @Bean(name = "ws")
-    @ConditionalOnMissingBean(name = "ws")
-    public Router<ServerRequest, ServerResponse> ws(WsExecutor executor) {
+    @Bean
+    @ConditionalOnMissingBean(WsRouter.class)
+    public WsRouter ws(WsExecutor executor) {
         return new WsRouter(executor);
     }
 
@@ -504,9 +501,9 @@ public class VortexConfiguration {
      * @param executor The LlmExecutor instance to be used by the router.
      * @return A new instance of LlmRouter.
      */
-    @Bean(name = "llm")
-    @ConditionalOnMissingBean(name = "llm")
-    public Router<ServerRequest, ServerResponse> llm(LlmExecutor executor) {
+    @Bean
+    @ConditionalOnMissingBean(LlmRouter.class)
+    public LlmRouter llm(LlmExecutor executor) {
         return new LlmRouter(executor);
     }
 
@@ -516,9 +513,9 @@ public class VortexConfiguration {
      * @param executor SDC executor
      * @return SDC router
      */
-    @Bean(name = "sdc")
-    @ConditionalOnMissingBean(name = "sdc")
-    public Router<ServerRequest, ServerResponse> sdc(SdcExecutor executor) {
+    @Bean
+    @ConditionalOnMissingBean(SdcRouter.class)
+    public SdcRouter sdc(SdcExecutor executor) {
         return new SdcRouter(executor);
     }
 
@@ -528,9 +525,9 @@ public class VortexConfiguration {
      * @param executor The SlugExecutor instance to be used by the router.
      * @return A new instance of SlugRouter.
      */
-    @Bean(name = "slug")
-    @ConditionalOnMissingBean(name = "slug")
-    public Router<ServerRequest, ServerResponse> slug(SlugExecutor executor) {
+    @Bean
+    @ConditionalOnMissingBean(SlugRouter.class)
+    public SlugRouter slug(SlugExecutor executor) {
         return new SlugRouter(executor);
     }
 
@@ -685,22 +682,14 @@ public class VortexConfiguration {
              */
             @Override
             public Mono<Delegate> authorize(Principal principal) {
-                return Mono.just(rejectCredential(Delegate.Failure.UNAUTHENTICATED));
+                return Mono.just(
+                        Delegate.builder().message(
+                                Message.<Void>builder().status(Http.Status.UNAUTHORIZED)
+                                        .code(ErrorCode._100160.getKey()).desc(ErrorCode._100160.getValue()).build())
+                                .build());
             }
 
         };
-    }
-
-    /**
-     * Exposes the shared authorization provider adapter for native gRPC.
-     *
-     * @param provider configured client authorization provider
-     * @return adapter that classifies the provider response
-     */
-    @Bean
-    @ConditionalOnMissingBean(CredentialAuthorizer.class)
-    public CredentialAuthorizer credentialAuthorizer(AuthorizeProvider provider) {
-        return new CredentialAuthorizer(provider);
     }
 
     /**
@@ -1052,17 +1041,25 @@ public class VortexConfiguration {
     }
 
     /**
-     * Defines the StrategyFactory bean. This factory is responsible for providing the correct chain of {@link Strategy}
-     * instances based on the incoming request. Spring will inject all available {@link Strategy} beans into the
-     * constructor.
+     * Assembles the configured strategy chains with a default qualifier for shared protocols.
      *
-     * @param strategies A list of all available {@link Strategy} beans, injected by Spring.
-     * @return A new instance of StrategyFactory.
+     * @param strategies        available strategy beans
+     * @param authorizeProvider authorizer for the shared qualifier
+     * @param assetsRegistry    runtime asset registry for the shared qualifier
+     * @param identities        service identity guard for the shared qualifier
+     * @return factory for the assembled chains
      */
     @Bean
     @ConditionalOnMissingBean(StrategyFactory.class)
-    public StrategyFactory strategyFactory(List<Strategy> strategies) {
-        return new StrategyFactory(strategies);
+    public StrategyFactory strategyFactory(
+            List<Strategy> strategies,
+            AuthorizeProvider authorizeProvider,
+            AssetsRegistry assetsRegistry,
+            IdentityGuard identities) {
+        var defaultQualifier = strategies.stream().filter(strategy -> strategy.getClass() == QualifierStrategy.class)
+                .map(QualifierStrategy.class::cast).findFirst()
+                .orElseGet(() -> new QualifierStrategy(authorizeProvider, assetsRegistry, identities));
+        return new StrategyFactory(strategies, defaultQualifier);
     }
 
     /**

@@ -21,7 +21,7 @@ package org.miaixz.bus.starter.annotation;
 
 import java.lang.annotation.*;
 
-import org.springframework.context.annotation.Import;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 
 import org.miaixz.bus.starter.elastic.ElasticConfiguration;
 
@@ -38,7 +38,7 @@ import org.miaixz.bus.starter.elastic.ElasticConfiguration;
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ ElementType.TYPE })
-@Import({ ElasticConfiguration.class })
+@ImportAutoConfiguration(ElasticConfiguration.class)
 public @interface EnableElastic {
 
 }

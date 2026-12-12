@@ -500,9 +500,6 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.vortex.guard.CredentialAuthorizer"
-    },
-    {
       "type": "org.miaixz.bus.vortex.guard.IdentityGuard"
     },
     {

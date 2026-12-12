@@ -21,7 +21,7 @@ package org.miaixz.bus.starter.annotation;
 
 import java.lang.annotation.*;
 
-import org.springframework.context.annotation.Import;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 
 import org.miaixz.bus.starter.image.ImageConfiguration;
 
@@ -37,7 +37,7 @@ import org.miaixz.bus.starter.image.ImageConfiguration;
 @Documented
 @Target({ ElementType.TYPE })
 @Retention(RetentionPolicy.RUNTIME)
-@Import({ ImageConfiguration.class })
+@ImportAutoConfiguration(ImageConfiguration.class)
 public @interface EnableImage {
 
 }

@@ -75,6 +75,16 @@ public class StrategyFactory {
      * @param chain A list of all available {@link Strategy} beans, injected by the Spring container.
      */
     public StrategyFactory(List<Strategy> chain) {
+        this(chain, null);
+    }
+
+    /**
+     * Builds the strategy chains and supplies the default qualifier to active families that use it.
+     *
+     * @param chain            available strategies
+     * @param defaultQualifier shared qualifier used when an active family has no override, or {@code null}
+     */
+    public StrategyFactory(List<Strategy> chain, QualifierStrategy defaultQualifier) {
         Logger.info(true, "Vortex", "Strategy chain initialization started: discoveredStrategies={}", chain.size());
         chain = new ArrayList<>(chain);
         chain.sort(AnnotationAwareOrderComparator.INSTANCE);
@@ -102,6 +112,10 @@ public class StrategyFactory {
         Map<Family, List<Strategy>> builtChains = new EnumMap<>(Family.class);
         for (ChainSpec spec : this.chainSpecs) {
             List<Strategy> routeChain = buildChain(chain, spec.strategyFilter());
+            if (defaultQualifier != null && defaultQualifier.supports(spec.family())
+                    && routeChain.stream().anyMatch(strategy -> strategy.supports(spec.family()))) {
+                routeChain = selectQualifier(routeChain, spec.family(), defaultQualifier);
+            }
             validate(routeChain, spec.family(), spec.family().path());
             builtChains.put(spec.family(), routeChain);
             Logger.info(
@@ -286,6 +300,34 @@ public class StrategyFactory {
      */
     private List<Strategy> buildChain(List<Strategy> strategies, PredicateX<Strategy> filter) {
         return strategies.stream().filter(filter).collect(Collectors.toUnmodifiableList());
+    }
+
+    /**
+     * Selects one qualifier for a family that supports the shared default.
+     *
+     * @param chain            strategies selected for the family
+     * @param family           family reported when multiple qualifiers claim the chain
+     * @param defaultQualifier qualifier used when no override claims the family
+     * @return chain with either its override or the default qualifier
+     */
+    private List<Strategy> selectQualifier(List<Strategy> chain, Family family, QualifierStrategy defaultQualifier) {
+        List<Strategy> overrides = chain.stream().filter(QualifierStrategy.class::isInstance)
+                .filter(strategy -> strategy != defaultQualifier).toList();
+        if (overrides.size() > 1) {
+            List<String> names = overrides.stream().map(strategy -> strategy.getClass().getName()).toList();
+            throw new IllegalStateException("Multiple qualifier strategies for " + family + ": " + names);
+        }
+        if (!overrides.isEmpty()) {
+            return chain.stream().filter(strategy -> strategy != defaultQualifier).toList();
+        }
+        if (chain.stream().filter(strategy -> strategy == defaultQualifier).count() == 1) {
+            return chain;
+        }
+        List<Strategy> completed = new ArrayList<>(chain);
+        completed.removeIf(strategy -> strategy == defaultQualifier);
+        completed.add(defaultQualifier);
+        completed.sort(AnnotationAwareOrderComparator.INSTANCE);
+        return List.copyOf(completed);
     }
 
     /**
