@@ -59,13 +59,13 @@ public class XmlProvider implements Provider<Object, String> {
      * The entire synchronous, CPU-bound operation is wrapped in a {@link Mono} and executed on the
      * {@code Schedulers.boundedElastic()} pool to avoid blocking the event loop.
      *
-     * @param input The object to be serialized.
+     * @param input The JSON object text or Java object to serialize.
      * @return A {@code Mono} emitting the serialized XML string.
      */
     @Override
     public Mono<String> serialize(Object input) {
         return Mono.fromCallable(() -> {
-            Map<String, Object> map = JsonKit.toMap(input);
+            Map<String, Object> map = input instanceof String json ? JsonKit.toMap(json) : JsonKit.toMap(input);
             String buffer = XmlKit.mapToXmlString(map, "response");
             String standalone = Symbol.SPACE + "standalone" + Symbol.EQUAL + Symbol.DOUBLE_QUOTES + "[^"
                     + Symbol.DOUBLE_QUOTES + "]*" + Symbol.DOUBLE_QUOTES;

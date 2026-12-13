@@ -24,6 +24,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.CancellationException;
 import java.util.stream.Collectors;
 
 import org.springframework.http.HttpHeaders;
@@ -33,6 +34,8 @@ import org.springframework.web.reactive.function.server.ServerResponse;
 import org.springframework.web.server.ServerWebExchange;
 
 import org.miaixz.bus.core.basic.normal.Consts;
+import org.miaixz.bus.core.center.function.BiFunctionX;
+import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.cortex.Assets;
@@ -106,13 +109,13 @@ public class VortexHandler {
      * <li>Validate the Assets configuration</li>
      * <li>Execute pre-handle logic for all interceptors</li>
      * <li>Delegate to the selected {@link Router} to prepare the response</li>
-     * <li>Execute post-handle and after-completion logic for all interceptors</li>
-     * <li>Log successful request duration and propagate failures to the gateway error boundary</li>
+     * <li>Run post-handlers before dispatch and completion handlers after the response write</li>
+     * <li>Propagate failures to the gateway error boundary</li>
      * </ol>
      *
      * @param request the client's {@link ServerRequest} containing full request information
      * @return reactive response descriptor. For native gRPC, the response write opens the upstream after the
-     *         post-handle and after-completion callbacks. The request strategy enforces the call deadline.
+     *         post-handle callbacks. The request strategy enforces the call deadline.
      */
     public Mono<ServerResponse> handle(ServerRequest request) {
         return Mono.deferContextual(contextView -> {
@@ -174,80 +177,55 @@ public class VortexHandler {
                     path,
                     router.getClass().getSimpleName());
 
-            return executePreHandle(exchange, router).flatMap(preHandleResult -> {
-                if (!preHandleResult) {
-                    throw new ValidateException(ErrorCode._100800);
-                }
-
-                if (Integer.valueOf(Consts.ONE).equals(assets.getMock())) {
-                    Logger.info(
-                            true,
-                            "Vortex",
-                            "Returning mock data for method: clientIp={}, method={}, path={}, event=MOCK_MODE, {}",
-                            ip,
-                            method,
-                            path,
-                            assets.getMethod());
-
-                    return handleMockResponse(context, assets).flatMap(
-                            response -> executePostHandlers(exchange, router, response, null).thenReturn(response))
-                            .doOnSuccess(serverResponse -> {
-                                long duration = System.currentTimeMillis() - context.getTimestamp();
-                                Logger.info(
-                                        false,
-                                        "Vortex",
-                                        "Method: clientIp={}, method={}, path={}, event=MOCK_SUCCESS, {}, Duration: {}ms",
-                                        ip,
-                                        method,
-                                        path,
-                                        assets.getMethod(),
-                                        duration);
-                                if (serverResponse != null) {
-                                    Logger.info(
-                                            false,
-                                            "Vortex",
-                                            "Status: clientIp={}, method={}, path={}, event=MOCK_COMPLETE, {}",
-                                            ip,
-                                            method,
-                                            path,
-                                            serverResponse.statusCode().value());
-                                }
-                            }).onErrorResume(
-                                    Throwable.class,
-                                    error -> executePostHandlersThenError(exchange, router, error));
-                }
-
-                Mono<?> routed = router.route(request);
-                return (grpc ? routed : routed.timeout(Duration.ofSeconds(routeTimeoutSeconds(assets, request))))
-                        .cast(ServerResponse.class)
-                        .flatMap(
-                                response -> executePostHandlers(exchange, router, response, null).thenReturn(response)
-                                        .doOnError(error -> Octets.closeOwnedResponse(response))
-                                        .doOnCancel(() -> Octets.closeOwnedResponse(response)))
-                        .doOnDiscard(ServerResponse.class, Octets::closeOwnedResponse).doOnSuccess(serverResponse -> {
-                            long duration = System.currentTimeMillis() - context.getTimestamp();
-                            Logger.info(
-                                    false,
-                                    "Vortex",
-                                    "Method: clientIp={}, method={}, path={}, event=REQUEST_SUCCESS, {}, Duration: {}ms",
-                                    ip,
-                                    method,
-                                    path,
-                                    assets.getMethod(),
-                                    duration);
-                            if (serverResponse != null) {
-                                Logger.info(
-                                        false,
-                                        "Vortex",
-                                        "Status: clientIp={}, method={}, path={}, event=REQUEST_COMPLETE, {}",
-                                        ip,
-                                        method,
-                                        path,
-                                        serverResponse.statusCode().value());
-                            }
-                        })
-                        .onErrorResume(Throwable.class, error -> executePostHandlersThenError(exchange, router, error));
-            });
+            FunctionX<Router<ServerRequest, ?>, Mono<Void>> success = selected -> Mono.empty();
+            BiFunctionX<Router<ServerRequest, ?>, Throwable, Mono<Void>> failure = (
+                    selected,
+                    error) -> complete(exchange, selected, null, error);
+            FunctionX<Router<ServerRequest, ?>, Mono<Void>> cancel = selected -> complete(
+                    exchange,
+                    selected,
+                    null,
+                    new CancellationException());
+            return Mono
+                    .usingWhen(Mono.just(router), selected -> executePreHandle(exchange, selected).flatMap(accepted -> {
+                        if (!accepted) {
+                            return Mono.error(new ValidateException(ErrorCode._100800));
+                        }
+                        Mono<?> routed = Integer.valueOf(Consts.ONE).equals(assets.getMock())
+                                ? handleMockResponse(context, assets)
+                                : selected.route(request);
+                        return (grpc ? routed
+                                : routed.timeout(Duration.ofSeconds(routeTimeoutSeconds(assets, request))))
+                                        .cast(ServerResponse.class)
+                                        .switchIfEmpty(Mono.error(new ValidateException(ErrorCode._100800)))
+                                        .flatMap(response -> {
+                                            FunctionX<Handler, Mono<Void>> post = handler -> handler
+                                                    .postHandle(exchange, selected, null, response);
+                                            return Flux.fromIterable(handlers).concatMap(post).then(Mono.just(response))
+                                                    .doOnError(error -> Octets.closeOwnedResponse(response))
+                                                    .doOnCancel(() -> Octets.closeOwnedResponse(response));
+                                        }).map(response -> Octets.onWrite(response, write -> {
+                                            FunctionX<ServerResponse, Mono<Void>> written = result -> complete(
+                                                    exchange,
+                                                    selected,
+                                                    result,
+                                                    null);
+                                            BiFunctionX<ServerResponse, Throwable, Mono<Void>> failed = (
+                                                    result,
+                                                    error) -> complete(exchange, selected, result, error);
+                                            FunctionX<ServerResponse, Mono<Void>> cancelled = result -> complete(
+                                                    exchange,
+                                                    selected,
+                                                    result,
+                                                    new CancellationException());
+                                            return Mono.usingWhen(
+                                                    Mono.just(response),
+                                                    ignored -> write,
+                                                    written,
+                                                    failed,
+                                                    cancelled);
+                                        }));
+                    }), success, failure, cancel).doOnDiscard(ServerResponse.class, Octets::closeOwnedResponse);
         });
     }
 
@@ -263,72 +241,41 @@ public class VortexHandler {
      * @return {@link Mono<Boolean>} indicating whether all pre-handle steps passed (true = all passed)
      */
     private Mono<Boolean> executePreHandle(ServerWebExchange exchange, Router<ServerRequest, ?> router) {
-        return Flux.fromIterable(handlers).concatMap(handler -> handler.preHandle(exchange, router, null))
-                .all(Boolean::booleanValue);
+        FunctionX<Handler, Mono<Boolean>> pre = handler -> handler.preHandle(exchange, router, null);
+        return Flux.fromIterable(handlers).concatMap(pre).all(Boolean::booleanValue);
     }
 
     /**
-     * Sequentially executes post-handle and after-completion logic of all interceptors.
-     * <p>
-     * First invokes {@link Handler#postHandle} for all handlers in sequence (only if no error), then invokes
-     * {@link Handler#afterCompletion}. Completion callbacks should be executed regardless of success or failure.
-     * </p>
+     * Completes the interceptor chain after the response write or a failure before the write started. A failed callback
+     * is reported independently so subsequent handlers still see the original outcome.
      *
-     * @param exchange the current request/response context
-     * @param router   the selected routing strategy instance (with wildcard return type)
-     * @param response response descriptor, or {@code null} if routing failed. A native gRPC descriptor has yet to open
-     *                 the upstream stream.
-     * @param error    the error that occurred (may be null if request succeeded)
-     * @return {@link Mono<Void>} that completes when all post handlers have finished
+     * @param exchange current exchange
+     * @param router   selected router
+     * @param response prepared response, or {@code null} if routing failed
+     * @param error    routing, write or cancellation failure, or {@code null} on success
+     * @return completion of all registered callbacks in order
      */
-    private Mono<Void> executePostHandlers(
+    private Mono<Void> complete(
             ServerWebExchange exchange,
             Router<ServerRequest, ?> router,
-            Object response,
+            ServerResponse response,
             Throwable error) {
-        ServerResponse serverResponse = response instanceof ServerResponse ? (ServerResponse) response : null;
-
-        Mono<Void> postHandle = Mono.empty();
-        if (error == null) {
-            postHandle = Flux.fromIterable(handlers)
-                    .concatMap(handler -> handler.postHandle(exchange, router, null, serverResponse)).then();
-        }
-
-        Mono<Void> afterCompletion = Flux.fromIterable(handlers)
-                .concatMap(handler -> handler.afterCompletion(exchange, router, null, serverResponse, error)).then();
-
-        return postHandle.then(afterCompletion);
-    }
-
-    /**
-     * Executes completion handlers for a failed request and rethrows the original routing error.
-     * <p>
-     * Handler failures are attached as suppressed exceptions so a null response or cleanup failure cannot hide the
-     * original failure, including critical errors such as {@link OutOfMemoryError}.
-     * </p>
-     *
-     * @param exchange the current request/response context
-     * @param router   the selected routing strategy instance
-     * @param error    the original routing error
-     * @return {@link Mono} that always terminates with the original error
-     */
-    private Mono<ServerResponse> executePostHandlersThenError(
-            ServerWebExchange exchange,
-            Router<ServerRequest, ?> router,
-            Throwable error) {
-        return executePostHandlers(exchange, router, null, error).onErrorResume(handlerError -> {
-            if (handlerError != error) {
-                error.addSuppressed(handlerError);
-                var phase = exchange.getResponse().isCommitted() ? ErrorContext.Phase.COMMITTED
-                        : ErrorContext.Phase.OPEN;
-                ErrorBoundary.diagnose(
-                        new ErrorContext("vortex", "http", phase),
-                        "vortex-post-handler",
-                        handlerError,
-                        exchange.getRequest().getId());
-            }
-            return Mono.empty();
-        }).then(Mono.error(error));
+        FunctionX<Handler, Mono<Void>> after = handler -> Mono
+                .defer(() -> handler.afterCompletion(exchange, router, null, response, error))
+                .onErrorResume(failure -> {
+                    if (error != null && error != failure) {
+                        error.addSuppressed(failure);
+                    }
+                    var phase = exchange.getResponse().isCommitted() ? ErrorContext.Phase.COMMITTED
+                            : ErrorContext.Phase.OPEN;
+                    ErrorBoundary.diagnose(
+                            new ErrorContext("vortex", "http", phase),
+                            "vortex-after-completion",
+                            failure,
+                            exchange.getRequest().getId());
+                    return Mono.empty();
+                });
+        return Flux.fromIterable(handlers).concatMap(after).then();
     }
 
     /**

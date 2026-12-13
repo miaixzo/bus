@@ -23,6 +23,7 @@ import org.springframework.web.reactive.function.server.ServerRequest;
 import org.springframework.web.reactive.function.server.ServerResponse;
 
 import org.miaixz.bus.vortex.Context;
+import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.Router;
 import org.miaixz.bus.vortex.routing.sdc.SdcExecutor;
 
@@ -47,6 +48,16 @@ public class SdcRouter implements Router<ServerRequest, ServerResponse> {
      */
     public SdcRouter(SdcExecutor executor) {
         this.executor = executor;
+    }
+
+    /**
+     * Identifies the protocol used for automatic router registration.
+     *
+     * @return the {@link Family#SDC} dispatch family
+     */
+    @Override
+    public Family family() {
+        return Family.SDC;
     }
 
     /**

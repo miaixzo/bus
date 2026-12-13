@@ -23,7 +23,8 @@ import java.lang.annotation.Annotation;
 import java.lang.reflect.Proxy;
 
 import org.springframework.core.env.Environment;
-import org.springframework.util.Assert;
+
+import org.miaixz.bus.core.lang.Assert;
 
 /**
  * A wrapper for annotations that allows their attributes to be resolved against a Spring {@link Environment}.

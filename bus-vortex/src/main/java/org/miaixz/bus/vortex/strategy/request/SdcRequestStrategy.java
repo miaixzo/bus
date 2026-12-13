@@ -19,8 +19,6 @@
 */
 package org.miaixz.bus.vortex.strategy.request;
 
-import java.util.LinkedHashMap;
-
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.web.server.ServerWebExchange;
 
@@ -68,14 +66,8 @@ public class SdcRequestStrategy extends RequestStrategy {
             boolean body = contentLength > 0 || request.getHeaders().getFirst(Http.Header.TRANSFER_ENCODING) != null
                     || contentLength < 0 && request.getHeaders().getContentType() != null
                             && context.getHttpMethod().permitsBody();
-            var query = new LinkedHashMap<String, String>();
-            request.getQueryParams().forEach((name, values) -> {
-                String value = values.isEmpty() ? null : values.getFirst();
-                query.put(name, value == null ? Normal.EMPTY : value);
-            });
             ServerWebExchange prepared = prepare(exchange, context, false);
-            context.setQuery(query);
-            context.getParameters().putAll(context.getQuery());
+            context.getParameters().putAll(context.getQueryValues());
             if (body) {
                 prepared.getAttributes().put(Context.RAW_BODY_PASSTHROUGH_ATTRIBUTE, Boolean.TRUE);
             }

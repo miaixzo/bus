@@ -21,12 +21,10 @@ package org.miaixz.bus.errors.transport.reactive;
 
 import java.io.Serial;
 import java.util.Arrays;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
 import org.springframework.http.*;
-import org.springframework.util.MultiValueMap;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.server.ServerResponse;
@@ -310,7 +308,28 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
             Throwable failure,
             Errors.Entry error,
             FunctionX<Errors.Entry, Mono<ServerResponse>> renderer) {
-        return Mono.just(new ProtocolResponse(status, type, failure, error, renderer));
+        return ServerResponse.status(status).build((exchange, writerContext) -> {
+            var context = ReactiveErrorHandler.context(exchange, exchange.getAttribute(POLICY));
+            var operation = ReactiveErrorHandler.operation(exchange, ErrorBoundary.standard());
+            var decision = operation.decide(
+                    context,
+                    new FailureFacts(FailureFacts.Source.LOCAL, protocolEntry(type, error), status.value(), true),
+                    failure);
+            if (decision.action() == ErrorDecision.Action.PROPAGATE && failure != null) {
+                return Mono.error(failure);
+            }
+            if (decision.action() != ErrorDecision.Action.RENDER || !operation.claimTermination()) {
+                return Mono.empty();
+            }
+            return writeResponse(
+                    exchange,
+                    operation,
+                    context,
+                    decision,
+                    failure,
+                    () -> renderer.apply(decision.publicError())
+                            .flatMap(response -> response.writeTo(exchange, writerContext)));
+        });
     }
 
     /**
@@ -551,81 +570,6 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
          * @return response-write completion
          */
         Mono<Void> write(ServerWebExchange exchange, String code, String description);
-
-    }
-
-    /**
-     * Associates a protocol error with the actual write and its terminal observation.
-     *
-     * @param error    public protocol error definition
-     * @param renderer protocol response encoder
-     * @param status   verified status
-     * @param type     semantic classification supplied by the protocol
-     * @param failure  diagnostic cause
-     */
-    private record ProtocolResponse(HttpStatusCode status, Errors.Type type, Throwable failure, Errors.Entry error,
-            FunctionX<Errors.Entry, Mono<ServerResponse>> renderer) implements ServerResponse {
-
-        /**
-         * Returns the formatted response status.
-         *
-         * @return formatted response status
-         */
-        @Override
-        public HttpStatusCode statusCode() {
-            return status;
-        }
-
-        /**
-         * Returns the formatted response headers.
-         *
-         * @return formatted response headers
-         */
-        @Override
-        public HttpHeaders headers() {
-            return HttpHeaders.EMPTY;
-        }
-
-        /**
-         * Returns the formatted response cookies.
-         *
-         * @return formatted response cookies
-         */
-        @Override
-        public MultiValueMap<String, ResponseCookie> cookies() {
-            return org.springframework.util.CollectionUtils.toMultiValueMap(Map.of());
-        }
-
-        /**
-         * Writes the response after claiming termination for this exchange.
-         *
-         * @param exchange      active exchange
-         * @param writerContext response codec context
-         * @return response completion
-         */
-        @Override
-        public Mono<Void> writeTo(ServerWebExchange exchange, ServerResponse.Context writerContext) {
-            var context = ReactiveErrorHandler.context(exchange, exchange.getAttribute(POLICY));
-            var operation = ReactiveErrorHandler.operation(exchange, ErrorBoundary.standard());
-            var decision = operation.decide(
-                    context,
-                    new FailureFacts(FailureFacts.Source.LOCAL, protocolEntry(type, error), status.value(), true),
-                    this.failure);
-            if (decision.action() == ErrorDecision.Action.PROPAGATE && this.failure != null) {
-                return Mono.error(this.failure);
-            }
-            if (decision.action() != ErrorDecision.Action.RENDER || !operation.claimTermination()) {
-                return Mono.empty();
-            }
-            return writeResponse(
-                    exchange,
-                    operation,
-                    context,
-                    decision,
-                    this.failure,
-                    () -> renderer.apply(decision.publicError())
-                            .flatMap(response -> response.writeTo(exchange, writerContext)));
-        }
 
     }
 

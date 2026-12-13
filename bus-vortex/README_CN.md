@@ -59,7 +59,7 @@ public class Assets {
     private String app_id;         // 应用标识
     private String method;         // 逻辑 API 方法名
     private Integer verb;          // HTTP 动词编码：1=GET ... 9=CONNECT
-    private Integer policy;        // 访问策略：0 匿名，1-6 鉴权
+    private Integer policy;        // 访问策略：0 匿名，1 凭证，2/3 资源权限
     private Integer sign;          // 签名校验开关
     private String version;        // API 版本（匹配请求参数 'v'）
     private String host;           // 目标主机名
@@ -188,7 +188,7 @@ public class AuthProviderImpl implements AuthorizeProvider {
 ```java
 
 @Component
-@Order("123")
+@Order(123)
 public class CustomFilter implements WebFilter {
     // TODO: 实现过滤器逻辑
 }
@@ -361,11 +361,23 @@ putQueryParameter("lang","en");
 | bus.vortex.port                                        | int     | 8765         | 网关服务器端口                                              |
 | bus.vortex.path | String | 未设置 | 网关路由前缀，未设置或设为 `/` 时接收所有路径。 |
 | bus.vortex.condition                                   | boolean | false        | 是否启用自定义 Spring MVC 条件桥接                          |
-| bus.vortex.limit.enabled                               | boolean | false        | 启用限流                                                    |
+| bus.vortex.limit.enabled                               | boolean | true         | 启用限流                                                    |
 | bus.vortex.performance.max-connections                 | int     | 5000         | 出站 HTTP 连接池最大连接数                                  |
 | bus.vortex.performance.pending-acquire-timeout-seconds | int     | 5            | 等待获取出站连接的最长时间                                  |
 | bus.vortex.performance.pending-acquire-max-count | int | 5000 | 出站连接等待队列上限。设为 `0` 时使用 `max-connections`。 |
 | bus.vortex.performance.sanitize-null-like-parameters   | boolean | true         | 在路由前移除 `null` / `"null"` / `"undefined"` 参数         |
+
+### 路由与扩展约定
+
+- 用 `Family.of(protocol)` 查协议，用 `Family.resolve(path)` 匹配固定入口。gRPC 由监听器识别，Slug 按已发布路径匹配。CST 有独立策略链，共用 REST 资源和路由器。
+- Starter 按 `Router.family()` 收集路由器。每个带编号的协议只能有一个路由器，缺失或重复都会导致启动失败。返回 `null` 的适配器不参与自动收集。替换内置实现时应声明具体路由器类型，确保默认装配可以退让。
+- 通过 `Strategy.supports(Family)` 声明策略适用范围。自定义授权由 `AuthorizeProvider` 实现。策略 1 要求有效凭证，2 和 3 还要求资源权限。需要校验签名许可证的应用应在授权实现中显式验证。SDC 使用服务身份。
+- `Context.getQuery()` 只提供首值。鉴权和转发使用 `getQueryValues()`，重复字段按输入顺序保留。表单写出使用 `forEachParameter`。调用方凭证只转发给允许接收该凭证的目标。LLM 默认使用提供方凭证，MQ 由消息代理配置决定转发方式。
+- `bus.vortex.limit.enabled` 默认开启，控制资源限流，包括 MCP 和 LLM。关闭后仍执行容量保护。资源限流复用注册表的 `Keying`。
+- 注册表、LLM 客户端与 MQ 生产者通过 `CacheX` 使用 Bus 的 `CaffeineCache`。注册数据只在显式变更时替换。LLM 客户端按容量和写入时间淘汰，MQ 生产者在淘汰后等待已开始的发送完成再释放。
+- `AssetsRegistry.refresh()` 在初始化成功后发布新路由。刷新期间的在线写入和删除立即生效并优先于快照，失败或取消时保留在线路由。异步加载请写入 `init(Registry<Assets> target)` 提供的目标注册表。缓存过期不会删除已发布的路由。
+- 同一进程内的监听器共享性能配置，最后一个监听器停止时释放共享客户端。每个进入 `AdmissionFilter` 的请求记一次统计，写出失败、取消及非 OK 的 gRPC 状态均计为失败。
+- 协议实现包继续导出。扩展优先使用 `Router`、`Strategy`、`AuthorizeProvider` 和 `Keying`。旧的 `RestRouter.routeLocal` 已移除，依赖回环地址和调用方限制的回调需在迁移时保留原有准入条件。
 
 ### 网关错误响应
 

@@ -23,6 +23,7 @@ import org.springframework.web.reactive.function.server.ServerRequest;
 import org.springframework.web.reactive.function.server.ServerResponse;
 
 import org.miaixz.bus.vortex.Context;
+import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.Router;
 import org.miaixz.bus.vortex.routing.slug.SlugExecutor;
 
@@ -47,6 +48,16 @@ public class SlugRouter implements Router<ServerRequest, ServerResponse> {
      */
     public SlugRouter(SlugExecutor executor) {
         this.executor = executor;
+    }
+
+    /**
+     * Identifies the protocol used for automatic router registration.
+     *
+     * @return the {@link Family#SLUG} dispatch family
+     */
+    @Override
+    public Family family() {
+        return Family.SLUG;
     }
 
     /**

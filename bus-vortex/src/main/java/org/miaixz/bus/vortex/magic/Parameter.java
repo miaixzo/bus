@@ -23,7 +23,10 @@ import java.io.Serial;
 import java.lang.reflect.Array;
 import java.util.*;
 
+import org.miaixz.bus.core.center.function.BiConsumerX;
 import org.miaixz.bus.core.lang.Normal;
+import org.miaixz.bus.core.lang.exception.ValidateException;
+import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.vortex.Holder;
 
 /**
@@ -70,6 +73,94 @@ public class Parameter extends AbstractMap<String, Object> {
         this.objectView = Collections.unmodifiableMap(this);
         this.stringView = stringOnly ? Collections.unmodifiableMap((Map<String, String>) (Map<?, ?>) this.values)
                 : null;
+    }
+
+    /**
+     * Accepts decoded query or form fields. Each repeated field retains its order and duplicate values. A field without
+     * an explicit value is represented by an empty string.
+     *
+     * @param fields decoded fields grouped by name
+     */
+    public void ingestFields(Map<?, ?> fields) {
+        if (fields == null) {
+            return;
+        }
+        fields.forEach((key, value) -> {
+            if (key == null) {
+                return;
+            }
+            String name = key.toString();
+            if (value instanceof Collection<?> items) {
+                List<String> values = items.stream().map(StringKit::toStringOrEmpty)
+                        .filter(item -> sanitizeValue(item) != null).toList();
+                if (!values.isEmpty()) {
+                    writeSanitized(name, values.size() == 1 ? values.getFirst() : values);
+                }
+            } else if (value instanceof String text) {
+                put(name, text);
+            }
+        });
+    }
+
+    /**
+     * Resolves a scalar control field for route selection and signing without flattening the business payload. An exact
+     * key takes precedence over an unambiguous case-insensitive match.
+     *
+     * @param fields   decoded request fields
+     * @param name     canonical control name
+     * @param repeated whether lists represent repeated HTTP fields
+     * @return first field value, or {@code null} if absent
+     * @throws ValidateException if case variants supply conflicting values
+     */
+    public static String value(Map<?, ?> fields, String name, boolean repeated) {
+        if (fields == null || fields.isEmpty() || StringKit.isBlank(name)) {
+            return null;
+        }
+        if (fields.containsKey(name)) {
+            return scalar(fields.get(name), repeated);
+        }
+        boolean matched = false;
+        String value = null;
+        for (var entry : fields.entrySet()) {
+            if (entry.getKey() != null && name.equalsIgnoreCase(entry.getKey().toString())) {
+                String candidate = scalar(entry.getValue(), repeated);
+                if (matched && !Objects.equals(value, candidate)) {
+                    throw new ValidateException(ErrorCode._100101);
+                }
+                matched = true;
+                value = candidate;
+            }
+        }
+        return value;
+    }
+
+    /**
+     * Reads the scalar representation expected by gateway controls.
+     *
+     * @param value    scalar or ordered field values
+     * @param repeated whether lists contain individual HTTP field occurrences
+     * @return first submitted value, or {@code null} if empty
+     */
+    private static String scalar(Object value, boolean repeated) {
+        if (repeated && value instanceof List<?> items) {
+            value = items.isEmpty() ? null : items.getFirst();
+        }
+        return Objects.toString(value, null);
+    }
+
+    /**
+     * Emits individual occurrences for HTTP query, form and multipart writers.
+     *
+     * @param consumer destination for each field occurrence
+     */
+    public void forEachValue(BiConsumerX<String, String> consumer) {
+        values.forEach((name, value) -> {
+            if (value instanceof List<?> list) {
+                list.forEach(item -> consumer.accept(name, StringKit.toStringOrEmpty(item)));
+            } else {
+                consumer.accept(name, StringKit.toStringOrEmpty(value));
+            }
+        });
     }
 
     /**

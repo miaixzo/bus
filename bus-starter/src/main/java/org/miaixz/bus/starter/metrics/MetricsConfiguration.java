@@ -29,11 +29,11 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
-import org.springframework.util.ClassUtils;
 
 import org.miaixz.bus.cache.CacheX;
 import org.miaixz.bus.cache.Collector;
 import org.miaixz.bus.core.lang.Normal;
+import org.miaixz.bus.core.xyz.ClassKit;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.metrics.Metrics;
@@ -113,7 +113,7 @@ public class MetricsConfiguration {
      * @return matching bean names without creating the beans
      */
     private static String[] beanNamesForType(ApplicationContext applicationContext, String typeName) {
-        Class<?> type = ClassUtils.resolveClassName(typeName, applicationContext.getClassLoader());
+        Class<?> type = ClassKit.loadClass(typeName, false, applicationContext.getClassLoader());
         return applicationContext.getBeanNamesForType(type, true, false);
     }
 
@@ -268,7 +268,7 @@ public class MetricsConfiguration {
          * @param missing   destination for missing class names
          */
         private static void check(ClassLoader loader, String className, List<String> missing) {
-            if (!ClassUtils.isPresent(className, loader)) {
+            if (!ClassKit.isPresent(className, loader)) {
                 missing.add(className);
             }
         }

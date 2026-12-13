@@ -24,6 +24,7 @@ import java.util.List;
 
 import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.instance.Instances;
+import org.miaixz.bus.errors.ErrorContext;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.guard.AdmissionGate;
 import org.miaixz.bus.vortex.guard.AsyncByteBudget;
@@ -113,6 +114,11 @@ public class Holder {
     private static final String INIT_MARKER_KEY = "vortex:performance:initialized";
 
     /**
+     * Listeners sharing the process-wide runtime, guarded by the holder class monitor.
+     */
+    private static int listeners;
+
+    /**
      * Keeps Vortex shared-resource access on the static holder API.
      */
     public Holder() {
@@ -139,11 +145,17 @@ public class Holder {
      * @param performance The performance configuration to set (must not be null)
      * @throws IllegalArgumentException if performance is null
      */
-    public static void of(Performance performance) {
+    public static synchronized void of(Performance performance) {
         if (performance == null) {
             throw new IllegalArgumentException("Performance configuration cannot be null");
         }
 
+        if (listeners > 0) {
+            if (!get().equals(performance)) {
+                throw new IllegalStateException("Active gateway listeners must share the same performance profile");
+            }
+            return;
+        }
         Instances.put(PERFORMANCE_KEY, performance);
         Instances.put(INIT_MARKER_KEY, Boolean.TRUE);
         Logger.info(true, "Vortex", "Performance profile applied");
@@ -179,8 +191,8 @@ public class Holder {
         Logger.info(true, "Vortex", "- Outbound Max Life: {} minutes", outboundMaxLifeMinutes(performance));
         Logger.info(true, "Vortex", "- Outbound Evict: {} seconds", outboundEvictSeconds(performance));
         Logger.info(true, "Vortex", "- Max Producer Cache Size: {}", performance.getMaxProducerCacheSize());
-        Logger.info(true, "Vortex", "- L2 Cache Size: {}", performance.getCacheSize());
-        Logger.info(true, "Vortex", "- L2 Cache Expire: {} ms", performance.getCacheExpireMs());
+        Logger.info(true, "Vortex", "- Bounded Cache Size: {}", performance.getCacheSize());
+        Logger.info(true, "Vortex", "- Bounded Cache Expire: {} ms", performance.getCacheExpireMs());
         Logger.info(true, "Vortex", "- Sync Interval: {} seconds", performance.getSyncIntervalSeconds());
         Logger.info(true, "Vortex", "- Full Sync On Startup: {}", performance.isFullSyncOnStartup());
         Logger.info(true, "Vortex", "- Startup Delay: {} seconds", performance.getStartupDelaySeconds());
@@ -464,7 +476,10 @@ public class Holder {
      * <p>
      * Closing a budget fails queued acquisitions; already granted leases can still return their ownership safely.
      */
-    public static void closeCapacityResources() {
+    public static synchronized void closeCapacityResources() {
+        if (listeners > 0) {
+            return;
+        }
         MemoryPressure pressure = Instances.get(MEMORY_PRESSURE_KEY, () -> null);
         if (pressure != null) {
             pressure.close();
@@ -480,6 +495,38 @@ public class Holder {
         }
         if (transform != null) {
             transform.close();
+        }
+        Instances.remove(MEMORY_PRESSURE_KEY);
+        Instances.remove(ADMISSION_GATE_KEY);
+        Instances.remove(REQUEST_BUFFER_BUDGET_KEY);
+        Instances.remove(RESPONSE_BUFFER_BUDGET_KEY);
+        Instances.remove(TRANSFORM_BUFFER_BUDGET_KEY);
+    }
+
+    /**
+     * Retains the shared transport and admission resources before a listener binds.
+     */
+    static synchronized void retain() {
+        listeners++;
+    }
+
+    /**
+     * Disposes shared resources once the last listener stops or fails to bind.
+     *
+     * @param lifecycle diagnostic context for transport shutdown
+     */
+    static synchronized void release(ErrorContext lifecycle) {
+        if (--listeners != 0) {
+            return;
+        }
+        try {
+            Egress.Grpc.close();
+            Egress.Http.close(lifecycle);
+        } finally {
+            Instances.remove(CONNECTION_PROVIDER_KEY);
+            Instances.remove(LOOP_RESOURCES_KEY);
+            Instances.remove(ALLOCATOR_KEY);
+            closeCapacityResources();
         }
     }
 
@@ -545,22 +592,22 @@ public class Holder {
     }
 
     /**
-     * Gets the L2 cache maximum size (number of assets).
+     * Gets the bounded cache maximum size (number of entries).
      * <p>
-     * Used by AbstractRegistry's Caffeine cache for the second-level cache layer.
+     * Applies to independent caches and cached LLM clients.
      *
-     * @return The L2 cache maximum size
+     * @return The bounded cache maximum size
      */
     public static long getCacheSize() {
         return get().getCacheSize();
     }
 
     /**
-     * Gets the L2 cache expiration time in milliseconds.
+     * Gets the bounded cache expiration time in milliseconds.
      * <p>
-     * Used by AbstractRegistry's Caffeine cache for time-based eviction.
+     * Controls expiration for independent caches and cached LLM clients.
      *
-     * @return The L2 cache expiration time in milliseconds
+     * @return The bounded cache expiration time in milliseconds
      */
     public static long getCacheExpireMs() {
         return get().getCacheExpireMs();

@@ -20,6 +20,7 @@
 package org.miaixz.bus.vortex.registry;
 
 import org.miaixz.bus.core.Lifecycle;
+import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.cortex.Assets;
 import org.miaixz.bus.vortex.magic.Metrics;
 import org.miaixz.bus.vortex.magic.Transmit;
@@ -77,8 +78,9 @@ public class ServerRegistry {
      * @return A {@code Flux} emitting a {@link Transmit} for each configured server.
      */
     public Flux<Transmit> getAllServerStatus() {
+        FunctionX<Assets, Mono<Transmit>> status = this::buildServerStatusView;
         return Mono.fromCallable(() -> assetsRegistry.getAll()).subscribeOn(Schedulers.boundedElastic())
-                .flatMapMany(Flux::fromIterable).flatMap(this::buildServerStatusView);
+                .flatMapIterable(assets -> assets).flatMap(status);
     }
 
     /**

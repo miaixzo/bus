@@ -64,6 +64,16 @@ public class LlmRouter implements Router<ServerRequest, ServerResponse> {
     }
 
     /**
+     * Identifies the protocol used for automatic router registration.
+     *
+     * @return the {@link Family#LLM} dispatch family
+     */
+    @Override
+    public Family family() {
+        return Family.LLM;
+    }
+
+    /**
      * Routes an LLM request to the appropriate executor.
      * <p>
      * This method extracts the model name from the URL path (e.g., {@code /router/llm/gpt-4}) and delegates to the

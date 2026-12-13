@@ -19,13 +19,9 @@
 */
 package org.miaixz.bus.vortex.routing.llm;
 
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
-
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.logger.Logger;
+import org.miaixz.bus.vortex.cache.CacheManager;
 
 /**
  * Factory for creating and caching {@link LlmProvider} instances.
@@ -37,15 +33,9 @@ import org.miaixz.bus.logger.Logger;
 public class LlmFactory {
 
     /**
-     * Provider names supported when their endpoints implement the OpenAI chat completions protocol.
+     * Bounded clients indexed by route settings without storing credentials in the key.
      */
-    private static final Set<String> OPENAI_COMPATIBLE = Set
-            .of("openai", "openai-compatible", "gemini", "qwen", "vllm", "ollama", "azure");
-
-    /**
-     * Providers cached per configured endpoint, model and credential policy.
-     */
-    private final Map<Key, LlmProvider> providerCache = new ConcurrentHashMap<>();
+    private final CacheManager<Key, OpenAIProvider> providerCache = new CacheManager<>();
 
     /**
      * Creates an LLM provider factory.
@@ -57,7 +47,7 @@ public class LlmFactory {
     /**
      * Gets or creates an LLM provider for the specified configuration.
      *
-     * @param type     The provider type (e.g., "openai", "gemini", "qwen").
+     * @param type     The deployment name of an OpenAI-compatible service.
      * @param endpoint The endpoint URL of the LLM service.
      * @param apiKey   The API key for authentication.
      * @param model    The default model to use.
@@ -85,23 +75,24 @@ public class LlmFactory {
             Assert.notBlank(apiKey, "API key must not be blank");
         }
 
-        if (!OPENAI_COMPATIBLE.contains(type.toLowerCase(Locale.ROOT))) {
-            throw new IllegalArgumentException("Expected an OpenAI-compatible LLM provider");
+        var key = new Key(type, endpoint, model, relay);
+        synchronized (providerCache) {
+            OpenAIProvider current = providerCache.get(key);
+            if (current == null || !current.accepts(relay ? null : apiKey)) {
+                current = new OpenAIProvider(type, endpoint, apiKey, model, relay);
+                providerCache.put(key, current);
+            }
+            return current;
         }
-        var cacheKey = new Key(type, endpoint, relay ? null : apiKey, model, relay);
-
-        return providerCache.computeIfAbsent(cacheKey, key -> {
-            Logger.info(true, "Vortex", "Creating provider: type={}, endpoint={}", type, endpoint);
-
-            return new OpenAIProvider(type, endpoint, apiKey, model, relay);
-        });
     }
 
     /**
      * Clears the provider cache. Useful for testing or when configuration changes.
      */
     public void clearCache() {
-        providerCache.clear();
+        synchronized (providerCache) {
+            providerCache.clear();
+        }
         Logger.info(true, "Vortex", "Provider cache cleared");
     }
 
@@ -111,19 +102,18 @@ public class LlmFactory {
      * @return The cache size.
      */
     public int getCacheSize() {
-        return providerCache.size();
+        return Math.toIntExact(providerCache.getL1Size());
     }
 
     /**
-     * Separates provider configurations without concatenating URL and credential values into one string.
+     * Identifies an OpenAI-compatible endpoint independently of credential rotation.
      *
      * @param type     configured provider name
      * @param endpoint configured provider base URL
-     * @param apiKey   configured credential for provider authentication
      * @param model    fallback model
      * @param relay    whether the caller supplies Authorization
      */
-    private record Key(String type, String endpoint, String apiKey, String model, boolean relay) {
+    private record Key(String type, String endpoint, String model, boolean relay) {
 
         /**
          * Describes the key without exposing the cached credential.

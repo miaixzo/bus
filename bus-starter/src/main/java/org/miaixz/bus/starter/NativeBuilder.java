@@ -38,9 +38,9 @@ import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.core.io.support.ResourcePatternResolver;
 import org.springframework.core.type.classreading.SimpleMetadataReaderFactory;
 import org.springframework.javapoet.CodeBlock;
-import org.springframework.util.ClassUtils;
 
 import org.miaixz.bus.core.lang.Normal;
+import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.reflect.creator.BuilderCreator;
 
 /**
@@ -95,7 +95,7 @@ public class NativeBuilder implements BeanFactoryInitializationAotProcessor {
         try {
             for (String name : packages) {
                 String pattern = ResourcePatternResolver.CLASSPATH_ALL_URL_PREFIX
-                        + ClassUtils.convertClassNameToResourcePath(name) + "/**/*.class";
+                        + name.replace(Symbol.C_DOT, Symbol.C_SLASH) + "/**/*.class";
                 for (var resource : resolver.getResources(pattern)) {
                     var metadata = reader.getMetadataReader(resource).getClassMetadata();
                     if (metadata.isIndependent() && metadata.isConcrete()

@@ -45,10 +45,10 @@ import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.core.annotation.AnnotationUtils;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalApplicationListenerAdapter;
-import org.springframework.util.Assert;
-import org.springframework.util.ObjectUtils;
 
+import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.annotation.AfterCommit;
+import org.miaixz.bus.core.xyz.ArrayKit;
 
 /**
  * Discovers Core commit listeners and connects them to Spring's transactional event synchronization.
@@ -254,7 +254,7 @@ public class AfterCommitListenerProcessor
                 return;
             }
             if (result.getClass().isArray()) {
-                for (Object event : ObjectUtils.toObjectArray(result)) {
+                for (Object event : ArrayKit.wrap(result)) {
                     context.publishEvent(event);
                 }
             } else if (result instanceof Collection<?> events) {

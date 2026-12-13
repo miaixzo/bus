@@ -20,6 +20,7 @@
 package org.miaixz.bus.starter.vortex;
 
 import java.net.URI;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -238,40 +239,31 @@ public class VortexConfiguration {
      *
      * @param filters    A list of all available {@link Filter} beans, injected by Spring.
      * @param handlers   A list of all available {@link Handler} beans, injected by Spring.
-     * @param restRouter The REST forwarding router bean.
-     * @param mqRouter   The MQ router bean.
-     * @param mcpRouter  The MCP router bean.
-     * @param grpcRouter The native gRPC router bean.
-     * @param wsRouter   The WebSocket router bean.
-     * @param llmRouter  The LLM router bean.
-     * @param slugRouter The public slug forwarding router bean.
-     * @param sdcRouter  The service discovery and configuration router bean.
+     * @param candidates protocol routers discovered in this application context
      * @return factory for the gateway listener
+     * @throws IllegalStateException if multiple routers claim a protocol or a required router is missing
      */
     @Bean
     public Factory vortexServerFactory(
             List<Filter> filters,
             List<Handler> handlers,
-            RestRouter restRouter,
-            MqRouter mqRouter,
-            McpRouter mcpRouter,
-            GrpcRouter grpcRouter,
-            WsRouter wsRouter,
-            LlmRouter llmRouter,
-            SlugRouter slugRouter,
-            SdcRouter sdcRouter) {
-        Map<Integer, Router<ServerRequest, ?>> routers = Map.ofEntries(
-                // HTTP outbound routes, each with its own strategy chain and executor.
-                Map.entry(Family.REST.code(), restRouter),
-                Map.entry(Family.LLM.code(), llmRouter),
-                Map.entry(Family.SLUG.code(), slugRouter),
-                Map.entry(Family.SDC.code(), sdcRouter),
-                // Protocol and message broker adapters.
-                Map.entry(Family.MQ.code(), mqRouter),
-                Map.entry(Family.MCP.code(), mcpRouter),
-                Map.entry(Family.GRPC.code(), grpcRouter),
-                Map.entry(Family.WS.code(), wsRouter));
-        VortexHandler vortexHandler = new VortexHandler(handlers, routers);
+            List<Router<ServerRequest, ?>> candidates) {
+        Map<Integer, Router<ServerRequest, ?>> routers = new LinkedHashMap<>();
+        for (Router<ServerRequest, ?> router : candidates) {
+            Family family = router.family();
+            if (family == null) {
+                continue;
+            }
+            if (family.code() == null || routers.putIfAbsent(family.code(), router) != null) {
+                throw new IllegalStateException("Invalid or duplicate gateway router for " + family);
+            }
+        }
+        for (Family family : Family.values()) {
+            if (family.code() != null && !routers.containsKey(family.code())) {
+                throw new IllegalStateException("Missing gateway router for " + family);
+            }
+        }
+        VortexHandler vortexHandler = new VortexHandler(handlers, Map.copyOf(routers));
 
         String routePath = this.properties.getPath();
         routePath = StringKit.isBlank(routePath) ? Symbol.SLASH + Symbol.STAR + Symbol.STAR : routePath.trim();
@@ -834,24 +826,6 @@ public class VortexConfiguration {
     }
 
     /**
-     * Provides the basic qualifier strategy bean. This strategy resolves route assets and applies authorization for
-     * routes that do not yet have protocol-specific qualification.
-     *
-     * @param authorizeProvider The AuthorizeProvider for handling authorization logic.
-     * @param assetsRegistry    The AssetsRegistry for accessing API asset information.
-     * @param identities        The shared adapter for service identity on resolved assets.
-     * @return A new instance of QualifierStrategy.
-     */
-    @Bean
-    @ConditionalOnMissingBean(QualifierStrategy.class)
-    public QualifierStrategy qualifierStrategy(
-            AuthorizeProvider authorizeProvider,
-            AssetsRegistry assetsRegistry,
-            IdentityGuard identities) {
-        return new QualifierStrategy(authorizeProvider, assetsRegistry, identities);
-    }
-
-    /**
      * Creates the gateway identity adapter with the shared rule evaluator and trusted audience resolver.
      *
      * @param identity         shared service identity evaluator
@@ -1003,12 +977,16 @@ public class VortexConfiguration {
      * Provides the LimitStrategy bean. This strategy applies rate limiting to requests.
      *
      * @param limiterRegistryProvider The LimiterRegistry provider for managing rate limiter configurations.
-     * @return A new instance of LimitStrategy.
+     * @param assetsRegistry          registry providing the effective route key and asset quotas
+     * @return the shared resource limiter
      */
     @Bean
     @ConditionalOnMissingBean(LimiterStrategy.class)
-    public LimiterStrategy limitStrategy(ObjectProvider<LimiterRegistry> limiterRegistryProvider) {
-        return new LimiterStrategy(limiterRegistryProvider.getIfAvailable(LimiterRegistry::new));
+    public LimiterStrategy limitStrategy(
+            ObjectProvider<LimiterRegistry> limiterRegistryProvider,
+            AssetsRegistry assetsRegistry) {
+        return new LimiterStrategy(limiterRegistryProvider.getIfAvailable(LimiterRegistry::new), assetsRegistry,
+                properties.getLimit().isEnabled());
     }
 
     /**
@@ -1056,10 +1034,7 @@ public class VortexConfiguration {
             AuthorizeProvider authorizeProvider,
             AssetsRegistry assetsRegistry,
             IdentityGuard identities) {
-        var defaultQualifier = strategies.stream().filter(strategy -> strategy.getClass() == QualifierStrategy.class)
-                .map(QualifierStrategy.class::cast).findFirst()
-                .orElseGet(() -> new QualifierStrategy(authorizeProvider, assetsRegistry, identities));
-        return new StrategyFactory(strategies, defaultQualifier);
+        return new StrategyFactory(strategies, new QualifierStrategy(authorizeProvider, assetsRegistry, identities));
     }
 
     /**

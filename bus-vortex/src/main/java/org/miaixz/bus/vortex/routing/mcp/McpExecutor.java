@@ -43,6 +43,7 @@ import org.springframework.web.server.ServerWebExchange;
 
 import org.miaixz.bus.core.basic.normal.Consts;
 import org.miaixz.bus.core.basic.normal.Errors;
+import org.miaixz.bus.core.center.function.ConsumerX;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
@@ -518,7 +519,7 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
                     return responseBuilder.body(BodyInserters.fromDataBuffers(bodyFlux));
                 })
                 .doOnSubscribe(
-                        subscription -> Logger.info(
+                        (ConsumerX<Object>) ignored -> Logger.info(
                                 true,
                                 "Vortex",
                                 "Request subscribed (Streaming).: protocol=mcp, clientIp={}, method={}, path={}, event=MCP_ROUTER_SUBSCRIBE",
@@ -787,9 +788,7 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
                 downstreamPrefix,
                 gatewayPrefix);
         var bufferFactory = dataBuffer.factory();
-        if (dataBuffer instanceof PooledDataBuffer pooledDataBuffer && pooledDataBuffer.isAllocated()) {
-            pooledDataBuffer.release();
-        }
+        Octets.release(dataBuffer);
         return bufferFactory.wrap(rewritten.getBytes(Charset.UTF_8));
     }
 
@@ -907,7 +906,7 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
                             });
                 })
                 .doOnSubscribe(
-                        subscription -> Logger.info(
+                        (ConsumerX<Object>) ignored -> Logger.info(
                                 true,
                                 "Vortex",
                                 "Request subscribed (Buffering).: protocol=mcp, clientIp={}, method={}, path={}, event=MCP_ROUTER_SUBSCRIBE",

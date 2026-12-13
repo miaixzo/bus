@@ -22,7 +22,6 @@ package org.miaixz.bus.vortex.strategy;
 import java.time.Duration;
 import java.util.concurrent.TimeoutException;
 
-import org.reactivestreams.Publisher;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferLimitException;
 import org.springframework.http.HttpStatus;
@@ -32,6 +31,7 @@ import org.springframework.web.server.ServerWebExchange;
 
 import org.miaixz.bus.core.Order;
 import org.miaixz.bus.core.lang.Charset;
+import org.miaixz.bus.errors.transport.reactive.ReactiveResponseGuard;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.*;
 import org.miaixz.bus.vortex.magic.GrpcCall;
@@ -140,66 +140,42 @@ public class ResponseStrategy extends AbstractStrategy {
      * @return The decorated {@link ServerHttpResponseDecorator}.
      */
     private ServerHttpResponseDecorator processXml(ServerWebExchange exchange, Context context) {
-        return new ServerHttpResponseDecorator(exchange.getResponse()) {
-
-            /**
-             * Intercepts and transforms the response body to XML format.
-             * <p>
-             * This override:
-             * <ol>
-             * <li>Requires and validates the original Content-Length</li>
-             * <li>Acquires exact input capacity and reads directly into one array</li>
-             * <li>Acquires bounded output capacity before serialization</li>
-             * <li>Serializes the JSON text through the XML provider</li>
-             * <li>Retains both leases until the transformed response write terminates</li>
-             * </ol>
-             *
-             * @param body publisher emitting the original response buffers
-             * @return completion of the transformed network write
-             */
-            @Override
-            public Mono<Void> writeWith(Publisher<? extends DataBuffer> body) {
-                Flux<? extends DataBuffer> flux = Flux.from(body);
-
-                getDelegate().getHeaders().setContentType(Formats.XML.getMediaType());
-                return Octets.readForParsing(
-                        flux,
-                        Math.toIntExact(Holder.get().getMaxTransformResponseSize()),
-                        Holder.transformBufferBudget(),
-                        getDelegate().getHeaders().getContentLength()).flatMap(bufferedBody -> {
-                            String bodyString = new String(bufferedBody.bytes(), Charset.UTF_8);
-                            Provider provider = Formats.XML.getProvider();
-                            return Holder.transformBufferBudget().acquire(Holder.get().getMaxTransformResponseSize())
-                                    .timeout(Duration.ofSeconds(Holder.get().getBufferAcquireTimeoutSeconds()))
-                                    .onErrorMap(
-                                            TimeoutException.class,
-                                            error -> new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                                                    "Transform output capacity wait timed out", error))
-                                    .flatMap(outputLease -> provider.serialize(bodyString).flatMap(xmlBody -> {
-                                        String xmlString = xmlBody.toString();
-                                        byte[] xmlBytes = xmlString.getBytes(Charset.UTF_8);
-                                        if (xmlBytes.length > Math
-                                                .toIntExact(Holder.get().getMaxTransformResponseSize())) {
-                                            return Mono.error(
-                                                    new DataBufferLimitException("Exceeded XML response limit of "
-                                                            + Math.toIntExact(
-                                                                    Holder.get().getMaxTransformResponseSize())
-                                                            + " bytes"));
-                                        }
-                                        getDelegate().getHeaders().setContentLength(xmlBytes.length);
-                                        Logger.trace(
-                                                false,
-                                                "Vortex",
-                                                "Response formatted to XML: strategy=response, clientIp={}, xml={}",
-                                                context.getX_request_ip(),
-                                                xmlString);
-                                        return super.writeWith(Mono.just(bufferFactory().wrap(xmlBytes)));
-                                    }).doFinally(signalType -> outputLease.close()))
-                                    .doFinally(signalType -> bufferedBody.close());
-                        });
-            }
-
-        };
+        return ReactiveResponseGuard.decorate(exchange.getResponse(), (response, flux) -> {
+            response.getHeaders().setContentType(Formats.XML.getMediaType());
+            return Octets.readForParsing(
+                    flux,
+                    Math.toIntExact(Holder.get().getMaxTransformResponseSize()),
+                    Holder.transformBufferBudget(),
+                    response.getHeaders().getContentLength()).flatMap(bufferedBody -> {
+                        String bodyString = new String(bufferedBody.bytes(), Charset.UTF_8);
+                        Provider provider = Formats.XML.getProvider();
+                        return Holder.transformBufferBudget().acquire(Holder.get().getMaxTransformResponseSize())
+                                .timeout(Duration.ofSeconds(Holder.get().getBufferAcquireTimeoutSeconds()))
+                                .onErrorMap(
+                                        TimeoutException.class,
+                                        error -> new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                                                "Transform output capacity wait timed out", error))
+                                .flatMap(outputLease -> provider.serialize(bodyString).flatMap(xmlBody -> {
+                                    String xmlString = xmlBody.toString();
+                                    byte[] xmlBytes = xmlString.getBytes(Charset.UTF_8);
+                                    if (xmlBytes.length > Math.toIntExact(Holder.get().getMaxTransformResponseSize())) {
+                                        return Mono.error(
+                                                new DataBufferLimitException("Exceeded XML response limit of "
+                                                        + Math.toIntExact(Holder.get().getMaxTransformResponseSize())
+                                                        + " bytes"));
+                                    }
+                                    response.getHeaders().setContentLength(xmlBytes.length);
+                                    Logger.trace(
+                                            false,
+                                            "Vortex",
+                                            "Response formatted to XML: strategy=response, clientIp={}, xml={}",
+                                            context.getX_request_ip(),
+                                            xmlString);
+                                    return response.writeWith(Mono.just(response.bufferFactory().wrap(xmlBytes)));
+                                }).doFinally(signalType -> outputLease.close()))
+                                .doFinally(signalType -> bufferedBody.close());
+                    });
+        });
     }
 
     /**
@@ -214,39 +190,25 @@ public class ResponseStrategy extends AbstractStrategy {
      * @return The decorated {@link ServerHttpResponseDecorator}.
      */
     private ServerHttpResponseDecorator processBinary(ServerWebExchange exchange, Context context) {
-        return new ServerHttpResponseDecorator(exchange.getResponse()) {
+        return ReactiveResponseGuard.decorate(exchange.getResponse(), (response, body) -> {
+            Logger.debug(
+                    true,
+                    "Vortex",
+                    "Binary stream response processing started: strategy=response, clientIp={}",
+                    context.getX_request_ip());
 
-            /**
-             * Handles binary data streams without conversion.
-             * <p>
-             * This override ensures binary data (files, images, PDFs) is streamed directly without string conversion
-             * that could corrupt the data. It preserves the original binary stream and sets appropriate headers.
-             *
-             * @param body The publisher emitting the binary response data buffers
-             * @return A Mono signaling completion of the write operation
-             */
-            @Override
-            public Mono<Void> writeWith(Publisher<? extends DataBuffer> body) {
+            response.getHeaders().setContentType(Formats.BINARY.getMediaType());
+
+            Flux<? extends DataBuffer> flux = body.doOnNext(dataBuffer -> {
                 Logger.debug(
                         true,
                         "Vortex",
-                        "Binary stream response processing started: strategy=response, clientIp={}",
-                        context.getX_request_ip());
-
-                getDelegate().getHeaders().setContentType(Formats.BINARY.getMediaType());
-
-                Flux<? extends DataBuffer> flux = Flux.from(body).doOnNext(dataBuffer -> {
-                    Logger.debug(
-                            true,
-                            "Vortex",
-                            "Binary data chunk emitted: strategy=response, clientIp={}, bytes={}",
-                            context.getX_request_ip(),
-                            dataBuffer.readableByteCount());
-                });
-                return super.writeWith(flux);
-            }
-
-        };
+                        "Binary data chunk emitted: strategy=response, clientIp={}, bytes={}",
+                        context.getX_request_ip(),
+                        dataBuffer.readableByteCount());
+            });
+            return response.writeWith(flux);
+        });
     }
 
 }

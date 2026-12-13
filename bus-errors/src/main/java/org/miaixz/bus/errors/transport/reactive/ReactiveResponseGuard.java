@@ -19,17 +19,22 @@
 */
 package org.miaixz.bus.errors.transport.reactive;
 
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.time.Duration;
 
-import org.reactivestreams.Publisher;
+import org.springframework.core.ReactiveAdapterRegistry;
 import org.springframework.core.io.buffer.DataBuffer;
-import org.springframework.core.io.buffer.DataBufferUtils;
+import org.springframework.core.io.buffer.DataBuffers;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.server.reactive.HttpHandler;
 import org.springframework.http.server.reactive.ServerHttpResponse;
 import org.springframework.http.server.reactive.ServerHttpResponseDecorator;
 
 import org.miaixz.bus.core.basic.normal.Consts;
+import org.miaixz.bus.core.center.function.BiFunctionX;
+import org.miaixz.bus.core.lang.reflect.method.MethodInvoker;
+import org.miaixz.bus.core.xyz.MethodKit;
 import org.miaixz.bus.errors.ErrorBoundary;
 import org.miaixz.bus.errors.ErrorContext;
 import org.miaixz.bus.errors.FailureFacts;
@@ -45,6 +50,21 @@ import reactor.core.publisher.Mono;
 public final class ReactiveResponseGuard extends ServerHttpResponseDecorator {
 
     /**
+     * Identifies the immediate caller of the shared Spring delegation hook.
+     */
+    private static final StackWalker CALLER = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
+
+    /**
+     * Standard WebFlux operation for writing a single response stream.
+     */
+    private static final String WRITE = "writeWith";
+
+    /**
+     * Standard WebFlux operation for writing independently flushed groups.
+     */
+    private static final String FLUSH = "writeAndFlushWith";
+
+    /**
      * Correlation ID assigned by the reactive server.
      */
     private final String requestId;
@@ -57,19 +77,54 @@ public final class ReactiveResponseGuard extends ServerHttpResponseDecorator {
     /**
      * Whether the common boundary owns the current error response.
      */
-    private boolean approved;
+    private volatile boolean approved;
+
+    /**
+     * Optional body formatter for a response layered above the error boundary.
+     */
+    private final BiFunctionX<ServerHttpResponse, Flux<? extends DataBuffer>, Mono<Void>> writer;
+
+    /**
+     * Delegates WebFlux output operations while keeping the original response as the Spring decorator's delegate.
+     * Native transport lookup follows that delegate without entering the write interceptor.
+     */
+    private final ServerHttpResponse output;
 
     /**
      * Wraps one server response for the lifetime of its HTTP exchange.
      *
      * @param response  server-owned response
      * @param requestId server-generated request ID
-     * @param boundary  shared error boundary
+     * @param boundary  error boundary for the server response, absent on a formatting layer
+     * @param writer    ordinary body writer, absent on the error boundary
      */
-    private ReactiveResponseGuard(ServerHttpResponse response, String requestId, ErrorBoundary boundary) {
+    private ReactiveResponseGuard(ServerHttpResponse response, String requestId, ErrorBoundary boundary,
+            BiFunctionX<ServerHttpResponse, Flux<? extends DataBuffer>, Mono<Void>> writer) {
         super(response);
         this.requestId = requestId;
         this.boundary = boundary;
+        this.writer = writer;
+        this.output = (ServerHttpResponse) Proxy.newProxyInstance(
+                ServerHttpResponse.class.getClassLoader(),
+                new Class<?>[] { ServerHttpResponse.class },
+                this::write);
+    }
+
+    /**
+     * Spring uses the same delegate for body writes and native transport lookup. Only its two inherited write methods
+     * need the output interceptor. A missing caller frame keeps interception enabled.
+     *
+     * @return the intercepted output for writes or the underlying response for unwrapping and metadata access
+     */
+    @Override
+    public ServerHttpResponse getDelegate() {
+        boolean writing = CALLER.walk(
+                frames -> frames.skip(1).findFirst()
+                        .map(
+                                frame -> frame.getDeclaringClass() == ServerHttpResponseDecorator.class
+                                        && (WRITE.equals(frame.getMethodName()) || FLUSH.equals(frame.getMethodName())))
+                        .orElse(true));
+        return writing ? output : super.getDelegate();
     }
 
     /**
@@ -81,7 +136,21 @@ public final class ReactiveResponseGuard extends ServerHttpResponseDecorator {
      */
     public static HttpHandler guard(HttpHandler handler, ErrorBoundary boundary) {
         return (request, response) -> handler
-                .handle(request, new ReactiveResponseGuard(response, request.getId(), boundary));
+                .handle(request, new ReactiveResponseGuard(response, request.getId(), boundary, null));
+    }
+
+    /**
+     * Adapts ordinary response writes to a Reactor body stream. Flush groups and empty responses retain the delegate's
+     * original behavior.
+     *
+     * @param response response to decorate
+     * @param writer   writes the body to the supplied delegate and signals completion
+     * @return response that delegates each body write to the supplied writer
+     */
+    public static ServerHttpResponseDecorator decorate(
+            ServerHttpResponse response,
+            BiFunctionX<ServerHttpResponse, Flux<? extends DataBuffer>, Mono<Void>> writer) {
+        return new ReactiveResponseGuard(response, null, null, writer);
     }
 
     /**
@@ -91,7 +160,7 @@ public final class ReactiveResponseGuard extends ServerHttpResponseDecorator {
      */
     static void approve(ServerHttpResponse response) {
         while (response instanceof ServerHttpResponseDecorator decorator) {
-            if (decorator instanceof ReactiveResponseGuard guard) {
+            if (decorator instanceof ReactiveResponseGuard guard && guard.writer == null) {
                 guard.approved = true;
                 return;
             }
@@ -121,33 +190,62 @@ public final class ReactiveResponseGuard extends ServerHttpResponseDecorator {
      * @return completion after release and cancellation
      */
     private static Mono<Void> discard(Flux<? extends DataBuffer> body) {
-        return body.take(1).doOnNext(DataBufferUtils::release).doOnDiscard(DataBuffer.class, DataBufferUtils::release)
-                .then().timeout(Duration.ofSeconds(1), Mono.empty()).onErrorResume(failure -> Mono.empty());
+        return body.take(1).doOnNext(DataBuffers::release).doOnDiscard(DataBuffer.class, DataBuffers::release).then()
+                .timeout(Duration.ofSeconds(1), Mono.empty()).onErrorResume(failure -> Mono.empty());
     }
 
     /**
-     * Allows approved error output and successful bodies through without buffering.
+     * Handles ordinary and grouped writes while leaving successful body streams and flush boundaries intact. The error
+     * decision is deferred until subscription, when the response status is known.
      *
-     * @param body body publisher from the response writer
-     * @return response completion
+     * @param proxy  internal output adapter
+     * @param method HTTP response operation
+     * @param args   original operation arguments
+     * @return result of the requested response operation
      */
-    @Override
-    public Mono<Void> writeWith(Publisher<? extends DataBuffer> body) {
-        return Mono.defer(
-                () -> blocked() ? discard(Flux.from(body)).then(Mono.defer(this::reject)) : super.writeWith(body));
+    private Object write(Object proxy, Method method, Object[] args) {
+        if (method.getDeclaringClass() == Object.class) {
+            if (MethodKit.isEqualsMethod(method)) {
+                return proxy == args[0];
+            }
+            if (MethodKit.isHashCodeMethod(method)) {
+                return System.identityHashCode(proxy);
+            }
+        }
+        boolean grouped = FLUSH.equals(method.getName());
+        if (grouped || WRITE.equals(method.getName())) {
+            Object body = args[0];
+            if (writer == null) {
+                return Mono.defer(() -> {
+                    if (!blocked()) {
+                        return ((Mono<?>) MethodInvoker.invokeExact(super.getDelegate(), method, args)).then();
+                    }
+                    Flux<DataBuffer> buffers = grouped
+                            ? Flux.concat(stream(body).map(ReactiveResponseGuard::<DataBuffer>stream), 1)
+                            : stream(body);
+                    return discard(buffers).then(Mono.defer(this::reject));
+                });
+            }
+            if (!grouped) {
+                return writer.apply(super.getDelegate(), stream(body));
+            }
+        }
+        return MethodInvoker.invokeExact(super.getDelegate(), method, args);
     }
 
     /**
-     * Allows approved streams and prevents a flush from committing an unapproved HTTP error.
+     * Adapts a WebFlux body or flush group without collecting buffers or subscribing ahead of the writer.
      *
-     * @param body publishers grouped by flush boundary
-     * @return response completion
+     * @param source body supplied by the HTTP response contract
+     * @param <T>    buffer or flush group element type
+     * @return lazily consumed stream
      */
-    @Override
-    public Mono<Void> writeAndFlushWith(Publisher<? extends Publisher<? extends DataBuffer>> body) {
-        return Mono.defer(
-                () -> blocked() ? discard(Flux.from(body).concatMap(Flux::from, 1)).then(Mono.defer(this::reject))
-                        : super.writeAndFlushWith(body));
+    private static <T> Flux<T> stream(Object source) {
+        var adapter = ReactiveAdapterRegistry.getSharedInstance().getAdapter(null, source);
+        if (adapter == null) {
+            throw new IllegalArgumentException("Unsupported reactive response body");
+        }
+        return Flux.from(adapter.<T>toPublisher(source));
     }
 
     /**
@@ -167,7 +265,7 @@ public final class ReactiveResponseGuard extends ServerHttpResponseDecorator {
      */
     private boolean blocked() {
         var status = getStatusCode();
-        return !this.approved && !isCommitted() && status != null && status.isError();
+        return writer == null && !this.approved && !isCommitted() && status != null && status.isError();
     }
 
     /**
@@ -181,7 +279,7 @@ public final class ReactiveResponseGuard extends ServerHttpResponseDecorator {
         var operation = this.boundary.open();
         var decision = operation
                 .decide(context, new FailureFacts(FailureFacts.Source.LOCAL, null, status.value()), null);
-        return completeSafely(getDelegate(), status)
+        return completeSafely(super.getDelegate(), status)
                 .doFinally(signal -> operation.observe(context, decision, true, null, this.requestId, signal.name()));
     }
 

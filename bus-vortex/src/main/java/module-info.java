@@ -49,7 +49,6 @@ module bus.vortex {
     requires static io.netty.transport;
     requires static jakarta.annotation;
     requires static lombok;
-    requires static org.reactivestreams;
     requires static reactor.core;
     requires static reactor.netty.core;
     requires static reactor.netty.http;

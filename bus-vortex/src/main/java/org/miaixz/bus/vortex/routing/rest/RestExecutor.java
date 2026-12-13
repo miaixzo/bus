@@ -20,8 +20,6 @@
 package org.miaixz.bus.vortex.routing.rest;
 
 import java.net.URI;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 
 import org.springframework.core.io.buffer.DataBuffer;
@@ -32,9 +30,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.codec.multipart.Part;
-import org.springframework.util.LinkedMultiValueMap;
-import org.springframework.util.MultiValueMap;
+import org.springframework.http.client.MultipartBodyBuilder;
 import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.server.ServerRequest;
@@ -42,10 +38,12 @@ import org.springframework.web.reactive.function.server.ServerResponse;
 import org.springframework.web.server.ResponseStatusException;
 
 import org.miaixz.bus.core.basic.normal.Errors;
+import org.miaixz.bus.core.center.function.ConsumerX;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.annotation.NonNull;
+import org.miaixz.bus.core.lang.mutable.MutableObject;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.core.xyz.UrlKit;
@@ -389,9 +387,18 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
             String path) {
         Map<String, Object> params = context.getParameters();
         if (!params.isEmpty()) {
-            MultiValueMap<String, String> multiValueMap = new LinkedMultiValueMap<>(params.size());
-            params.forEach((k, v) -> multiValueMap.add(k, String.valueOf(v)));
-            bodySpec.contentType(MediaType.APPLICATION_FORM_URLENCODED).bodyValue(multiValueMap);
+            var form = new MutableObject<BodyInserters.FormInserter<String>>();
+            context.forEachParameter((name, value) -> {
+                if (form.get() == null) {
+                    form.set(BodyInserters.fromFormData(name, value));
+                } else {
+                    form.get().with(name, value);
+                }
+            });
+            bodySpec.contentType(MediaType.APPLICATION_FORM_URLENCODED);
+            if (form.get() != null) {
+                bodySpec.body(form.get());
+            }
             Logger.info(
                     true,
                     "Vortex",
@@ -427,17 +434,17 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
             String ip,
             String method,
             String path) {
-        Map<String, Part> fileParts = context.getFileParts();
+        var fileParts = context.getFilePartValues();
         Map<String, Object> params = context.getParameters();
         if (!fileParts.isEmpty() || !params.isEmpty()) {
-            MultiValueMap<String, Object> multipartData = new LinkedMultiValueMap<>();
+            var multipartData = new MultipartBodyBuilder();
             fileParts.forEach((name, part) -> {
                 if (!Args.isAuthorizationParameter(name)) {
-                    multipartData.add(name, part);
+                    part.forEach(file -> multipartData.part(name, file));
                 }
             });
-            params.forEach((k, v) -> multipartData.add(k, String.valueOf(v)));
-            bodySpec.body(BodyInserters.fromMultipartData(multipartData));
+            context.forEachParameter(multipartData::part);
+            bodySpec.body(BodyInserters.fromMultipartData(multipartData.build()));
             Logger.info(
                     true,
                     "Vortex",
@@ -463,58 +470,10 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
         URI routeUri = UrlKit.toURI(assets.getUrl());
         String routeUrl = stripQueryAndFragment(assets.getUrl());
         String routeBaseUrl = routeUri.isAbsolute() ? routeUrl : joinPath(baseUrl, routeUrl);
-        String rawQuery = buildForwardQuery(context, routeUri.getRawQuery(), array);
-        return UrlKit
-                .toURI(StringKit.isBlank(rawQuery) ? routeBaseUrl : routeBaseUrl + Symbol.QUESTION_MARK + rawQuery);
-    }
-
-    /**
-     * Builds the downstream REST query string after removing gateway control parameters.
-     *
-     * @param context       request context
-     * @param assetRawQuery query configured on the route URL, if any
-     * @param array         whether to forward verified parameters instead of the untrusted original array query
-     * @return raw query string
-     */
-    private String buildForwardQuery(Context context, String assetRawQuery, boolean array) {
-        List<String> parts = new ArrayList<>();
-        if (StringKit.isNotBlank(assetRawQuery)) {
-            parts.add(assetRawQuery);
+        if (StringKit.isNotBlank(routeUri.getRawQuery())) {
+            routeBaseUrl += Symbol.QUESTION_MARK + routeUri.getRawQuery();
         }
-        Map<String, String> query = context.getQuery();
-        if (!array && !query.isEmpty()) {
-            query.forEach((key, value) -> {
-                if (!Args.isAuthorizationParameter(key)) {
-                    addQueryPair(parts, key, value);
-                }
-            });
-        }
-
-        if (context.getHttpMethod() == Http.Method.GET || array) {
-            Map<String, Object> parameters = context.getParameters();
-            if (!parameters.isEmpty()) {
-                parameters.forEach((key, value) -> {
-                    parts.removeIf(part -> part.startsWith(key + Symbol.EQUAL));
-                    addQueryPair(parts, key, String.valueOf(value));
-                });
-            }
-        }
-
-        return String.join(Symbol.AND, parts);
-    }
-
-    /**
-     * Adds one query pair using UrlKit encoding rules.
-     *
-     * @param parts query parts
-     * @param key   parameter key
-     * @param value parameter value
-     */
-    private void addQueryPair(List<String> parts, String key, String value) {
-        if (Args.isForwardingControlParameter(key)) {
-            return;
-        }
-        parts.add(UrlKit.toQuery(Map.of(key, StringKit.toStringOrEmpty(value)), Charset.UTF_8));
+        return context.forwardUri(routeBaseUrl, context.getHttpMethod() == Http.Method.GET || array);
     }
 
     /**
@@ -601,7 +560,7 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
                         targetUri);
         return guarded.flatMap(responseEntity -> buildStreamingResponse(responseEntity, delivery, ip, method, path))
                 .doOnSubscribe(
-                        subscription -> Logger.info(
+                        (ConsumerX<Object>) ignored -> Logger.info(
                                 true,
                                 "Vortex",
                                 "Request subscribed (Streaming).: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_SUBSCRIBE",
@@ -672,7 +631,7 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
 
             return buildBufferedResponse(responseEntity, ip, method, path);
         }).doOnSubscribe(
-                subscription -> Logger.info(
+                (ConsumerX<Object>) ignored -> Logger.info(
                         true,
                         "Vortex",
                         "Request subscribed (Buffering).: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_SUBSCRIBE",

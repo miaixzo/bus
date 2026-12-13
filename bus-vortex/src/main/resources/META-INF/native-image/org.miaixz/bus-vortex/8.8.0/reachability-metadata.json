@@ -351,40 +351,7 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.vortex.Egress$Http$ClientHolder",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.vortex.Egress$Mq",
-      "methods": [
-        {
-          "name": "close",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.vortex.Egress$Mq$Options",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.util.Map",
-            "java.lang.String",
-            "java.lang.String",
-            "org.miaixz.bus.vortex.Egress$Mq$TokenExchange"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.vortex.Egress$Mq$TokenExchange",
+      "type": "org.miaixz.bus.vortex.Egress$Authorization$TokenExchange",
       "methods": [
         {
           "name": "<init>",
@@ -396,6 +363,18 @@
           ]
         }
       ]
+    },
+    {
+      "type": "org.miaixz.bus.vortex.Egress$Http$ClientHolder",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.vortex.Egress$Mq"
     },
     {
       "type": "org.miaixz.bus.vortex.Filter"
@@ -2808,9 +2787,6 @@
         },
         {
           "name": "keyGenerator"
-        },
-        {
-          "name": "registry"
         }
       ],
       "methods": [
@@ -3014,12 +2990,6 @@
             "java.lang.String",
             "java.lang.String",
             "java.util.Set"
-          ]
-        },
-        {
-          "name": "lambda$new$8bb628d5$1",
-          "parameterTypes": [
-            "org.miaixz.bus.cortex.Assets"
           ]
         },
         {
@@ -3899,6 +3869,30 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.vortex.routing.mq.MqExecutor$Transport",
+      "methods": [
+        {
+          "name": "close",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.vortex.routing.mq.MqExecutor$Transport$Options",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.util.Map",
+            "java.lang.String",
+            "java.lang.String",
+            "org.miaixz.bus.vortex.Egress$Authorization$TokenExchange"
+          ]
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.vortex.routing.MqRouter",
       "methods": [
         {
@@ -4069,40 +4063,6 @@
           "parameterTypes": [
             "java.util.List"
           ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.vortex.strategy.StrategyFactory$ChainSpec",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.vortex.Family",
-            "org.miaixz.bus.core.center.function.PredicateX"
-          ]
-        },
-        {
-          "name": "equals",
-          "parameterTypes": [
-            "java.lang.Object"
-          ]
-        },
-        {
-          "name": "family",
-          "parameterTypes": []
-        },
-        {
-          "name": "hashCode",
-          "parameterTypes": []
-        },
-        {
-          "name": "strategyFilter",
-          "parameterTypes": []
-        },
-        {
-          "name": "toString",
-          "parameterTypes": []
         }
       ]
     },

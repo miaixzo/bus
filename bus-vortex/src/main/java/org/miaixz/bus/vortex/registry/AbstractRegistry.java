@@ -20,12 +20,13 @@
 package org.miaixz.bus.vortex.registry;
 
 import java.util.Collection;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.List;
 
 import org.springframework.beans.factory.InitializingBean;
 
+import org.miaixz.bus.cache.magic.CacheExpire;
 import org.miaixz.bus.core.center.function.FunctionX;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.Monitor;
 import org.miaixz.bus.vortex.Registry;
@@ -36,26 +37,8 @@ import reactor.core.publisher.Mono;
 /**
  * An abstract, generic, thread-safe base class for creating in-memory registries.
  * <p>
- * This class provides the core functionality for a key-value store, using a {@link ConcurrentHashMap} for thread-safe
- * operations. It is designed to be extended by concrete registry implementations (e.g., {@link AssetsRegistry}), which
- * must provide a key generation strategy.
- * <p>
- * <b>Performance Optimization (Two-Level Cache Architecture):</b>
- * </p>
- * <ul>
- * <li>Uses {@link CacheManager} to manage two-level caching</li>
- * <li>L1 Cache: ConcurrentHashMap (hot data, ultra-fast access)</li>
- * <li>L2 Cache: Caffeine (full data set, LRU eviction)</li>
- * <li>Query order: L1 → L2 → null</li>
- * <li>Update strategy: Write-through to both cache levels</li>
- * </ul>
- * <p>
- * <b>Responsibility Separation:</b>
- * </p>
- * <ul>
- * <li>AbstractRegistry: Registry business logic</li>
- * <li>CacheManager: Generic cache management (reusable by other components)</li>
- * </ul>
+ * Registered entries share a single {@link org.miaixz.bus.cache.CacheX} store. Registration, removal and snapshot
+ * publication control membership independently of the lifetime of derived caches.
  *
  * @param <T> The type of objects to be stored in the registry.
  * @author Kimi Liu
@@ -63,17 +46,9 @@ import reactor.core.publisher.Mono;
 public abstract class AbstractRegistry<T> implements Registry<T>, InitializingBean {
 
     /**
-     * Cache Manager: Encapsulates L2 cache logic.
+     * Authoritative entries and lookup statistics for this registry.
      */
     protected final CacheManager<String, T> cacheManager;
-
-    /**
-     * The underlying thread-safe map that stores the registered items.
-     * <p>
-     * L1 Cache: ConcurrentHashMap, provides the fastest access.
-     * </p>
-     */
-    private final Map<String, T> registry = new ConcurrentHashMap<>();
 
     /**
      * The function used to generate a unique key for each item stored in the registry.
@@ -81,10 +56,10 @@ public abstract class AbstractRegistry<T> implements Registry<T>, InitializingBe
     protected FunctionX<T, String> keyGenerator;
 
     /**
-     * Constructor: Initializes the cache manager.
+     * Creates a registry whose entries remain live until explicitly removed or replaced.
      */
     public AbstractRegistry() {
-        this.cacheManager = new CacheManager<>();
+        this.cacheManager = new CacheManager<>(Long.MAX_VALUE, CacheExpire.FOREVER);
     }
 
     /**
@@ -126,30 +101,22 @@ public abstract class AbstractRegistry<T> implements Registry<T>, InitializingBe
 
     /**
      * Registers an item in the registry with a specific key.
-     * <p>
-     * Updates both the registry (L1 cache) and the cache manager (L2 cache).
-     * </p>
      *
      * @param key  The unique key for the item.
      * @param item The item to register.
      */
     @Override
     public void register(String key, T item) {
-        this.registry.put(key, item);
         this.cacheManager.put(key, item);
     }
 
     /**
      * Removes an item from the registry by its key.
-     * <p>
-     * Removes from both the registry (L1 cache) and the cache manager (L2 cache).
-     * </p>
      *
      * @param key The key of the item to remove.
      */
     @Override
     public void destroy(String key) {
-        this.registry.remove(key);
         this.cacheManager.remove(key);
     }
 
@@ -197,54 +164,41 @@ public abstract class AbstractRegistry<T> implements Registry<T>, InitializingBe
 
     /**
      * Asynchronously clears the registry and then calls the asynchronous {@link #init()} method.
-     * <p>
-     * Clears both the registry (L1 cache) and the cache manager (L2 cache).
-     * </p>
      *
      * @return A {@code Mono<Void>} that completes when the registry is cleared and re-initialized.
      */
     @Override
     public Mono<Void> refresh() {
-        return Mono.fromRunnable(this::clear).then(init());
+        return Mono.fromRunnable(this::clear).then(Mono.defer(this::init));
     }
 
     /**
-     * Clears both levels of registry storage so subclasses can clear their indexes in the same publication boundary.
+     * Clears the authoritative registry so subclasses can clear their indexes in the same publication boundary.
      */
     protected final void clear() {
-        this.registry.clear();
         this.cacheManager.clear();
     }
 
     /**
+     * Replaces registered entries from a completed candidate while the caller holds its publication lock.
+     *
+     * @param candidate fully initialized registry
+     */
+    protected final void replaceEntries(AbstractRegistry<T> candidate) {
+        var entries = candidate.cacheManager.scan(Normal.EMPTY);
+        clear();
+        entries.forEach(cacheManager::put);
+    }
+
+    /**
      * Retrieves an item from the registry by its key.
-     * <p>
-     * Query order:
-     * </p>
-     * <ol>
-     * <li>Check L1 cache (registry)</li>
-     * <li>If not found, check L2 cache (cacheManager)</li>
-     * <li>If found in L2, promote to L1</li>
-     * <li>If not found in either, return null</li>
-     * </ol>
      *
      * @param key The key of the item to retrieve.
      * @return The item associated with the key, or {@code null} if not found.
      */
     @Override
     public T get(String key) {
-        T item = this.registry.get(key);
-        if (item != null) {
-            return item;
-        }
-
-        item = this.cacheManager.get(key);
-        if (item != null) {
-            this.registry.put(key, item);
-            return item;
-        }
-
-        return null;
+        return cacheManager.get(key);
     }
 
     /**
@@ -254,7 +208,7 @@ public abstract class AbstractRegistry<T> implements Registry<T>, InitializingBe
      */
     @Override
     public Collection<T> getAll() {
-        return this.registry.values();
+        return List.copyOf(cacheManager.scan(Normal.EMPTY).values());
     }
 
     /**

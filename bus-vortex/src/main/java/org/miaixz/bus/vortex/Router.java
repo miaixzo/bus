@@ -45,6 +45,16 @@ import reactor.core.publisher.Mono;
 public interface Router<I, O> {
 
     /**
+     * Identifies the protocol handled by a router discovered by the gateway starter. Routers supplied directly in a
+     * dispatch map or used as local adapters may omit this declaration.
+     *
+     * @return the dispatch family, or {@code null} for an unbound adapter
+     */
+    default Family family() {
+        return null;
+    }
+
+    /**
      * Routes the request to the target service.
      * <p>
      * Implementations of this method must retrieve the {@link Context} and {@link Assets} from the reactive stream to
@@ -63,7 +73,7 @@ public interface Router<I, O> {
      * <li>REST/HTTP: {@code Router<ServerRequest, ServerResponse>}</li>
      * <li>WebSocket: {@code Router<ServerRequest, ServerResponse>}</li>
      * <li>Native gRPC: {@code Router<ServerRequest, ServerResponse>}</li>
-     * <li>Message Queue: {@code Router<ServerRequest, String>}</li>
+     * <li>Message Queue: {@code Router<ServerRequest, ServerResponse>}</li>
      * <li>MCP: {@code Router<ServerRequest, ServerResponse>}</li>
      * </ul>
      *

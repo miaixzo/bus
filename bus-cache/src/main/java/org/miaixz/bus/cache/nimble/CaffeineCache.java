@@ -22,19 +22,21 @@ package org.miaixz.bus.cache.nimble;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.CacheLoader;
 import com.github.benmanes.caffeine.cache.Caffeine;
-import com.github.benmanes.caffeine.cache.LoadingCache;
 
 import org.miaixz.bus.cache.CacheX;
+import org.miaixz.bus.cache.magic.CacheExpire;
+import org.miaixz.bus.core.cache.CacheListener;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.xyz.StringKit;
 
 /**
- * An implementation of {@link CacheX} backed by a Caffeine {@link LoadingCache}.
+ * An implementation of {@link CacheX} backed by a Caffeine {@link Cache}.
  * <p>
  * This class provides a high-performance, in-memory caching solution known for its near-optimal hit rates. It supports
  * configuration of maximum size, time-based expiration, and other advanced features.
@@ -49,7 +51,7 @@ public class CaffeineCache<K, V> implements CacheX<K, V> {
     /**
      * The underlying Caffeine cache instance.
      */
-    private final LoadingCache<K, V> cache;
+    private final Cache<K, V> cache;
 
     /**
      * Constructs a {@code CaffeineCache} with a specified maximum size and expiration time.
@@ -63,6 +65,30 @@ public class CaffeineCache<K, V> implements CacheX<K, V> {
     public CaffeineCache(long size, long expire) {
         this.cache = Caffeine.newBuilder().maximumSize(size).expireAfterWrite(expire, TimeUnit.MILLISECONDS)
                 .build(key -> null); // Default loader returns null for misses.
+    }
+
+    /**
+     * Creates a cache with an explicit maintenance executor and an optional removal callback. A direct executor
+     * delivers notifications on the thread performing maintenance. The listener must avoid blocking or mutating this
+     * cache.
+     *
+     * @param size     maximum entry count, or {@link Long#MAX_VALUE} to disable capacity eviction
+     * @param expire   lifetime in milliseconds, or {@link CacheExpire#FOREVER} to disable expiration
+     * @param executor executor for maintenance and notifications
+     * @param listener optional callback for evicted, replaced and explicitly invalidated entries
+     */
+    public CaffeineCache(long size, long expire, Executor executor, CacheListener<K, V> listener) {
+        var builder = Caffeine.newBuilder().executor(executor);
+        if (size != Long.MAX_VALUE) {
+            builder.maximumSize(size);
+        }
+        if (expire != CacheExpire.FOREVER) {
+            builder.expireAfterWrite(expire, TimeUnit.MILLISECONDS);
+        }
+        if (listener != null) {
+            builder.<K, V>removalListener((key, value, cause) -> listener.onRemove(key, value));
+        }
+        this.cache = builder.build();
     }
 
     /**

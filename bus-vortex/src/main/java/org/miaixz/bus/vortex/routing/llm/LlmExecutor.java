@@ -33,6 +33,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import org.miaixz.bus.core.basic.normal.Consts;
 import org.miaixz.bus.core.basic.normal.Errors;
+import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.cortex.Assets;
@@ -188,6 +189,8 @@ public class LlmExecutor extends Coordinator<LlmExecutor.Input, ServerResponse> 
                                 "{} Streaming response for model: {}",
                                 context.getX_request_ip(),
                                 modelName);
+                        FunctionX<AdmissionGate.Lease, Flux<String>> source = lease -> provider
+                                .stream(request, authorization);
                         Flux<String> streamBody = Flux.using(() -> {
                             AdmissionGate.Lease lease = Holder.admissionGate().tryAcquireRealtimeStream();
                             if (lease == null || Holder.memoryPressure().rejectStreaming()) {
@@ -198,7 +201,7 @@ public class LlmExecutor extends Coordinator<LlmExecutor.Input, ServerResponse> 
                                         "Realtime streaming capacity exhausted");
                             }
                             return lease;
-                        }, lease -> provider.stream(request, authorization), AdmissionGate.Lease::close);
+                        }, source, AdmissionGate.Lease::close);
                         return ServerResponse.ok().contentType(MediaType.TEXT_EVENT_STREAM)
                                 .body(streamBody, String.class).doFinally(signal -> bufferedBody.close());
                     } else {

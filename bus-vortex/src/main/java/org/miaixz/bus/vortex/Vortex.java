@@ -59,7 +59,7 @@ public class Vortex implements SmartLifecycle {
     /**
      * Holds the disposable server resource once the server is bound to a port.
      */
-    private DisposableServer disposableServer;
+    private volatile DisposableServer disposableServer;
 
     /**
      * Constructs a new {@code Vortex} server manager.
@@ -76,9 +76,10 @@ public class Vortex implements SmartLifecycle {
      * @throws RuntimeException if the listener cannot be bound
      */
     @Override
-    public void start() {
+    public synchronized void start() {
         if (running.compareAndSet(false, true)) {
             try {
+                Holder.retain();
                 disposableServer = httpServer.bindNow();
                 Logger.info(true, "Vortex", "Gateway listener started: port={}", disposableServer.port());
             } catch (Exception e) {
@@ -86,6 +87,7 @@ public class Vortex implements SmartLifecycle {
                 if (disposableServer != null) {
                     disposableServer.disposeNow();
                 }
+                Holder.release(LIFECYCLE);
                 ErrorBoundary.diagnose(LIFECYCLE, "gateway-start", e, null);
                 throw new RuntimeException("Failed to bind Vortex server", e);
             }
@@ -112,7 +114,7 @@ public class Vortex implements SmartLifecycle {
      * also releases the memory sampler and request capacity resources.
      */
     @Override
-    public void stop() {
+    public synchronized void stop() {
         if (running.compareAndSet(true, false) && disposableServer != null) {
             try {
                 disposableServer.disposeNow();
@@ -121,12 +123,10 @@ public class Vortex implements SmartLifecycle {
                 ErrorBoundary.diagnose(LIFECYCLE, "gateway-stop", e, null);
             }
 
-            Egress.Grpc.close();
-            Egress.Http.close(LIFECYCLE);
+            disposableServer = null;
 
             try {
-                Holder.closeCapacityResources();
-                Logger.info(false, "Vortex", "Runtime capacity resources closed");
+                Holder.release(LIFECYCLE);
             } catch (Exception e) {
                 ErrorBoundary.diagnose(LIFECYCLE, "capacity-resources-close", e, null);
             }

@@ -22,7 +22,6 @@ package org.miaixz.bus.vortex.strategy;
 import java.net.InetSocketAddress;
 import java.util.Arrays;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 
 import org.springframework.http.HttpHeaders;
@@ -42,6 +41,7 @@ import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.Context;
 import org.miaixz.bus.vortex.Strategy;
 import org.miaixz.bus.vortex.magic.ErrorCode;
+import org.miaixz.bus.vortex.magic.Parameter;
 
 /**
  * An abstract base class for {@link Strategy} implementations, providing a collection of common methods.
@@ -84,11 +84,12 @@ public abstract class AbstractStrategy implements Strategy {
      * @return resolved value, or {@code null}
      */
     protected String value(Context context, Map<?, ?> values, String key) {
-        String value = value(values, key);
+        String value = context != null && values == context.getParameters() ? context.parameter(key)
+                : value(values, key);
         if (value != null) {
             return value;
         }
-        return context == null ? null : value(context.getQuery(), key);
+        return context == null ? null : value(context.getQueryValues(), key);
     }
 
     /**
@@ -99,28 +100,7 @@ public abstract class AbstractStrategy implements Strategy {
      * @return resolved value, or {@code null}
      */
     protected String value(Map<?, ?> values, String key) {
-        if (values == null || values.isEmpty() || StringKit.isBlank(key)) {
-            return null;
-        }
-        if (values.containsKey(key)) {
-            Object exact = values.get(key);
-            return exact == null ? null : exact.toString();
-        }
-        boolean matched = false;
-        String matchedValue = null;
-        for (Map.Entry<?, ?> entry : values.entrySet()) {
-            Object name = entry.getKey();
-            if (name != null && key.equalsIgnoreCase(name.toString())) {
-                Object value = entry.getValue();
-                String stringValue = value == null ? null : value.toString();
-                if (matched && !Objects.equals(matchedValue, stringValue)) {
-                    throw new ValidateException(ErrorCode._100101);
-                }
-                matched = true;
-                matchedValue = stringValue;
-            }
-        }
-        return matchedValue;
+        return Parameter.value(values, key, true);
     }
 
     /**

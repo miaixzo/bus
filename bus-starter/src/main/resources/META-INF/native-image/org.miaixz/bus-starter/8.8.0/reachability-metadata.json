@@ -41,8 +41,7 @@
           "name": "serviceGuardFilter",
           "parameterTypes": [
             "org.miaixz.bus.auth.guard.GuardEvaluator",
-            "org.springframework.core.env.Environment",
-            "org.springframework.beans.factory.ObjectProvider"
+            "org.springframework.core.env.Environment"
           ]
         }
       ]
@@ -234,7 +233,7 @@
           "parameterTypes": [
             "boolean",
             "java.lang.String",
-            "org.springframework.util.unit.DataSize",
+            "java.lang.String",
             "java.time.Duration",
             "java.lang.String",
             "org.miaixz.bus.cache.Options$Redis",
@@ -1914,8 +1913,8 @@
           "name": "<init>",
           "parameterTypes": [
             "boolean",
-            "org.springframework.util.unit.DataSize",
-            "org.springframework.util.unit.DataSize",
+            "java.lang.String",
+            "java.lang.String",
             "boolean",
             "boolean"
           ]

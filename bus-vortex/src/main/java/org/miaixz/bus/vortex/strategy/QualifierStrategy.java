@@ -225,7 +225,22 @@ public class QualifierStrategy extends AbstractStrategy {
      * @throws ResponseStatusException if the matched route has an instance pool with no eligible upstream
      */
     protected AssetsRegistry.RouteMatch findRoute(ServerWebExchange exchange, Keying.RegistrySpec route) {
-        return registry.resolve(route);
+        Family family = Family.resolve(exchange.getRequest().getPath().pathWithinApplication().value());
+        // IdentityGuard must see both sides of an SDC mismatch to preserve its explicit 403 decision.
+        return registry.resolve(
+                route,
+                asset -> family == Family.SDC || Family.SDC.matches(asset.getProtocol()) || accepts(family, asset));
+    }
+
+    /**
+     * Applies the same protocol constraint to route lookup and alternate method discovery.
+     *
+     * @param family fixed entry point, or {@code null} for a dynamic request
+     * @param asset  registered resource being considered
+     * @return whether the resource belongs to the selected entry point
+     */
+    private boolean accepts(Family family, Assets asset) {
+        return family == null ? Objects.equals(protocol(), asset.getProtocol()) : family.accepts(asset.getProtocol());
     }
 
     /**
@@ -310,7 +325,8 @@ public class QualifierStrategy extends AbstractStrategy {
             return new ValidateException(legacy);
         }
         if (ReactiveErrorHandler.needsRouteMethodFacts(exchange)) {
-            Set<HttpMethod> methods = this.registry.publicMethods(route);
+            Family family = Family.resolve(exchange.getRequest().getPath().pathWithinApplication().value());
+            Set<HttpMethod> methods = registry.publicMethods(route, asset -> accepts(family, asset));
             if (!methods.isEmpty()) {
                 HttpHeaders headers = new HttpHeaders();
                 headers.setAllow(methods);
@@ -502,7 +518,7 @@ public class QualifierStrategy extends AbstractStrategy {
             return null;
         }
         boolean token = EnumValue.Credential.TOKEN.equals(credential.type());
-        context.setBearer(credential.value());
+        context.setBearer(token ? credential.value() : null);
         String name = token && Http.Auth.BEARER.equalsIgnoreCase(credential.scheme()) ? Http.Auth.BEARER
                 : token ? "Token" : "API key";
         return this.selectedCredential(context, policy, token ? Consts.ONE : Consts.TWO, credential, name);

@@ -140,7 +140,11 @@ public final class GrpcQualifierStrategy implements Strategy {
      * @return empty completion on allow, or the corresponding gateway failure
      */
     private Mono<Void> authorize(Context context) {
-        if (Args.Policy.ANONYMOUS.matches(context.getAssets().getPolicy())) {
+        Args.Policy policy = Args.Policy.of(context.getAssets().getPolicy());
+        if (policy == null) {
+            return Mono.error(new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        }
+        if (policy == Args.Policy.ANONYMOUS) {
             return Mono.empty();
         }
         var credential = context.clientCredential();

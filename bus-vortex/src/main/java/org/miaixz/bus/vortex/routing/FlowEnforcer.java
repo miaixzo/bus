@@ -27,6 +27,8 @@ import org.springframework.core.io.buffer.PooledDataBuffer;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import org.miaixz.bus.core.center.function.FunctionX;
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.vortex.Delivery;
 import org.miaixz.bus.vortex.Holder;
 import org.miaixz.bus.vortex.Octets;
@@ -66,7 +68,8 @@ public class FlowEnforcer {
         if (source == null) {
             return Flux.empty();
         }
-        return Flux.using(() -> acquire(delivery), lease -> protect(source, delivery), AdmissionGate.Lease::close)
+        FunctionX<AdmissionGate.Lease, Flux<DataBuffer>> relay = lease -> protect(source, delivery);
+        return Flux.using(() -> acquire(delivery), relay, AdmissionGate.Lease::close)
                 .doOnDiscard(PooledDataBuffer.class, Octets::release);
     }
 
@@ -81,7 +84,7 @@ public class FlowEnforcer {
         Flux<DataBuffer> protectedSource = source.doOnDiscard(PooledDataBuffer.class, Octets::release);
         if (delivery == Delivery.DOWNLOAD) {
             Duration progressTimeout = Duration.ofSeconds(Holder.get().getDownloadNoProgressTimeoutSeconds());
-            return Flux.defer(() -> {
+            SupplierX<Flux<DataBuffer>> monitored = () -> {
                 long started = System.nanoTime();
                 long[] bytes = new long[1];
                 return protectedSource.<DataBuffer>handle((buffer, sink) -> {
@@ -97,7 +100,8 @@ public class FlowEnforcer {
                     }
                     sink.next(buffer);
                 });
-            }).timeout(progressTimeout);
+            };
+            return Flux.defer(monitored).timeout(progressTimeout);
         }
         return protectedSource;
     }

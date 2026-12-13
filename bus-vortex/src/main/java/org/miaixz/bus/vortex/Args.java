@@ -25,6 +25,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import lombok.Builder;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.SuperBuilder;
@@ -250,11 +251,21 @@ public class Args {
             return code != null && this.code == code;
         }
 
+        /**
+         * Determines whether the application must authorize access to the selected resource.
+         *
+         * @param code persisted policy code
+         * @return whether the policy requires a resource permission check
+         */
+        public static boolean requiresPermission(Integer code) {
+            return PERMISSION.matches(code) || LEGACY_PERMISSION.matches(code);
+        }
+
     }
 
     /**
      * A configuration properties model for rate limiting settings, typically bound from application properties under a
-     * prefix like {@code vortex.limit}.
+     * prefix like {@code bus.vortex.limit}.
      *
      * @author Kimi Liu
      */
@@ -264,15 +275,16 @@ public class Args {
     public static class Limit {
 
         /**
-         * Whether rate limiting is globally enabled.
+         * Enables configured quotas by default. Explicitly disabling this switch bypasses resource quotas only.
          */
-        private boolean enabled;
+        @Builder.Default
+        private boolean enabled = true;
 
         /**
-         * Creates an empty rate-limit configuration.
+         * Creates a configuration that enforces registered resource quotas.
          */
         public Limit() {
-            // No initialization required.
+            this.enabled = true;
         }
 
     }

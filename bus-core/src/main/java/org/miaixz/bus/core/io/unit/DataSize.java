@@ -20,6 +20,7 @@
 package org.miaixz.bus.core.io.unit;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.text.DecimalFormat;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -154,13 +155,41 @@ public class DataSize implements Comparable<DataSize> {
      *
      * @param amount The numeric amount of the data size as a {@link BigDecimal}.
      * @param unit   The {@link DataUnit} of the amount. If {@code null}, {@link DataUnit#BYTES} is used as default.
-     * @return A {@code DataSize} instance representing the specified amount and unit.
+     * @return the whole bytes after truncating any fractional byte towards zero
+     * @throws ArithmeticException if the whole byte count exceeds the range of a {@code long}
      */
     public static DataSize of(final BigDecimal amount, DataUnit unit) {
         if (null == unit) {
             unit = DataUnit.BYTES;
         }
-        return new DataSize(amount.multiply(new BigDecimal(unit.getSize().toBytes())).longValue());
+        BigDecimal bytes = amount.multiply(BigDecimal.valueOf(unit.getSize().toBytes()));
+        return new DataSize(bytes.setScale(0, RoundingMode.DOWN).longValueExact());
+    }
+
+    /**
+     * Parses a signed integer followed by an optional, case-sensitive {@link DataUnit} suffix. A bare integer
+     * represents bytes. Whitespace is ignored.
+     *
+     * @param text configured size, such as {@code 10000B} or {@code 1MB}
+     * @return the exact size in bytes
+     * @throws IllegalArgumentException if the syntax, unit or byte count is invalid
+     */
+    public static DataSize parseExact(final String text) {
+        Assert.notNull(text, "Text must not be null");
+        Matcher matcher = PATTERN.matcher(StringKit.cleanBlank(text));
+        if (!matcher.matches() || matcher.group(2) != null) {
+            throw new IllegalArgumentException("Invalid integral data size: " + text);
+        }
+        String suffix = matcher.group(3);
+        DataUnit unit = determineDataUnit(suffix, DataUnit.BYTES);
+        if (!suffix.isEmpty() && !suffix.equals(unit.getSuffix())) {
+            throw new IllegalArgumentException("Unknown data unit suffix: " + suffix);
+        }
+        try {
+            return of(Long.parseLong(matcher.group(1)), unit);
+        } catch (ArithmeticException ex) {
+            throw new IllegalArgumentException("Data size exceeds the byte range: " + text, ex);
+        }
     }
 
     /**

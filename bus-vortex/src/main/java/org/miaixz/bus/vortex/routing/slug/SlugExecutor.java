@@ -20,9 +20,6 @@
 package org.miaixz.bus.vortex.routing.slug;
 
 import java.net.URI;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
 
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.PooledDataBuffer;
@@ -32,14 +29,11 @@ import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.server.ServerRequest;
 import org.springframework.web.reactive.function.server.ServerResponse;
-import org.springframework.web.util.UriComponentsBuilder;
 
-import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.xyz.StringKit;
-import org.miaixz.bus.core.xyz.UrlKit;
 import org.miaixz.bus.cortex.Assets;
 import org.miaixz.bus.cortex.registry.ServiceRoutes;
 import org.miaixz.bus.errors.transport.reactive.ReactiveErrorHandler;
@@ -171,20 +165,10 @@ public class SlugExecutor implements Executor<ServerRequest, ServerResponse> {
         String path = SlugRouteMatcher.stripQueryAndFragment(renderedUri.toASCIIString());
         String target = renderedUri.isAbsolute() ? path : SlugRouteMatcher.joinPath(base(match.assets()), path);
 
-        List<String> queries = new ArrayList<>();
         if (StringKit.isNotBlank(renderedUri.getRawQuery())) {
-            queries.add(renderedUri.getRawQuery());
+            target += Symbol.QUESTION_MARK + renderedUri.getRawQuery();
         }
-        String forwardQuery = query(context, request);
-        if (StringKit.isNotBlank(forwardQuery)) {
-            queries.add(forwardQuery);
-        }
-
-        UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(target);
-        if (!queries.isEmpty()) {
-            builder.replaceQuery(String.join(Symbol.AND, queries));
-        }
-        return builder.build(true).toUri();
+        return context.forwardUri(target, false);
     }
 
     /**
@@ -195,26 +179,6 @@ public class SlugExecutor implements Executor<ServerRequest, ServerResponse> {
      */
     private String base(Assets assets) {
         return ServiceRoutes.resolve(assets).toASCIIString();
-    }
-
-    /**
-     * Builds the forwarded query string.
-     *
-     * @param context request context
-     * @param request server request
-     * @return raw query string
-     */
-    private String query(Context context, ServerRequest request) {
-        List<String> parts = new ArrayList<>();
-        Map<String, String> query = context.getQuery();
-        if (!query.isEmpty()) {
-            query.forEach((key, value) -> {
-                if (!Args.isForwardingControlParameter(key) && !Args.isAuthorizationParameter(key)) {
-                    parts.add(UrlKit.toQuery(Map.of(key, StringKit.toStringOrEmpty(value)), Charset.UTF_8));
-                }
-            });
-        }
-        return String.join(Symbol.AND, parts);
     }
 
 }

@@ -20,17 +20,15 @@
 package org.miaixz.bus.vortex.strategy;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 import org.springframework.core.annotation.AnnotationAwareOrderComparator;
 import org.springframework.web.server.ServerWebExchange;
 
-import org.miaixz.bus.core.center.function.PredicateX;
-import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.Strategy;
@@ -52,11 +50,6 @@ import org.miaixz.bus.vortex.strategy.vetting.GrpcVettingStrategy;
 public class StrategyFactory {
 
     /**
-     * Route specifications in selection order.
-     */
-    private final List<ChainSpec> chainSpecs;
-
-    /**
      * Pre-built ordered strategy chains keyed by family.
      */
     private final Map<Family, List<Strategy>> chains;
@@ -65,9 +58,6 @@ public class StrategyFactory {
      * Pre-built dynamic strategy chains keyed by protocol.
      */
     private final Map<Integer, List<Strategy>> dynamicChains;
-
-    /** Ordered native gRPC strategies and the shared limiter and response stages. */
-    private final List<Strategy> grpcChain;
 
     /**
      * Constructs a new {@code StrategyFactory} and pre-calculates the strategy chains.
@@ -85,221 +75,157 @@ public class StrategyFactory {
      * @param defaultQualifier shared qualifier used when an active family has no override, or {@code null}
      */
     public StrategyFactory(List<Strategy> chain, QualifierStrategy defaultQualifier) {
-        Logger.info(true, "Vortex", "Strategy chain initialization started: discoveredStrategies={}", chain.size());
-        chain = new ArrayList<>(chain);
-        chain.sort(AnnotationAwareOrderComparator.INSTANCE);
-        Logger.debug(true, "Vortex", "Strategy beans sorted by order: strategies={}", getStrategyNames(chain));
-
-        List<Strategy> sdcStrategies = chain.stream().filter(strategy -> Family.SDC.matches(strategy.protocol()))
-                .toList();
-        boolean sdcReady = sdcStrategies.stream().anyMatch(RequestStrategy.class::isInstance)
-                && sdcStrategies.stream().anyMatch(VettingStrategy.class::isInstance)
-                && sdcStrategies.stream().anyMatch(QualifierStrategy.class::isInstance)
-                && chain.stream().anyMatch(LimiterStrategy.class::isInstance)
-                && chain.stream().anyMatch(ResponseStrategy.class::isInstance);
-        this.grpcChain = buildChain(chain, this::isGrpcStrategy);
-        validate(this.grpcChain, Family.GRPC, Family.GRPC.name());
-        this.chainSpecs = List.of(
-                new ChainSpec(Family.REST, this::isRestStrategy),
-                new ChainSpec(Family.CST, this::isCstStrategy),
-                new ChainSpec(Family.MCP, this::isMcpStrategy),
-                new ChainSpec(Family.MQ, this::isMqStrategy),
-                new ChainSpec(Family.WS, this::isWsStrategy),
-                new ChainSpec(Family.LLM, this::isLlmStrategy),
-                new ChainSpec(Family.SDC,
-                        strategy -> sdcReady && (sdcStrategies.contains(strategy) || isSharedStrategy(strategy))));
-
-        Map<Family, List<Strategy>> builtChains = new EnumMap<>(Family.class);
-        for (ChainSpec spec : this.chainSpecs) {
-            List<Strategy> routeChain = buildChain(chain, spec.strategyFilter());
-            if (defaultQualifier != null && defaultQualifier.supports(spec.family())
-                    && routeChain.stream().anyMatch(strategy -> strategy.supports(spec.family()))) {
-                routeChain = selectQualifier(routeChain, spec.family(), defaultQualifier);
+        List<Strategy> ordered = new ArrayList<>(chain);
+        ordered.sort(AnnotationAwareOrderComparator.INSTANCE);
+        Map<Family, List<Strategy>> families = new EnumMap<>(Family.class);
+        for (Family family : Family.values()) {
+            List<Strategy> selected = ordered.stream().filter(strategy -> includes(family, strategy)).toList();
+            if (selected.stream().noneMatch(strategy -> strategy.supports(family))) {
+                continue;
             }
-            validate(routeChain, spec.family(), spec.family().path());
-            builtChains.put(spec.family(), routeChain);
+            if (defaultQualifier != null && defaultQualifier.supports(family)) {
+                selected = selectQualifier(selected, family, defaultQualifier);
+            }
+            if (!complete(selected, family)) {
+                if (family == Family.SDC) {
+                    continue;
+                }
+                throw new IllegalStateException("Missing required gateway stages for " + family);
+            }
+            families.put(family, selected);
             Logger.info(
                     false,
                     "Vortex",
-                    "Strategy chain built: route={}, strategyCount={}, strategies={}",
-                    spec.family().path(),
-                    routeChain.size(),
-                    getStrategyNames(routeChain));
+                    "Strategy chain built: family={}, strategies={}",
+                    family,
+                    selected.stream().map(strategy -> strategy.getClass().getSimpleName()).toList());
         }
-        this.chains = Map.copyOf(builtChains);
-        this.dynamicChains = buildDynamicChains(chain);
-
-        StringBuilder routeSummary = new StringBuilder();
-        for (ChainSpec spec : this.chainSpecs) {
-            if (routeSummary.length() > 0) {
-                routeSummary.append(Symbol.COMMA).append(Symbol.SPACE);
-            }
-            routeSummary.append(spec.family().path()).append(Symbol.EQUAL)
-                    .append(this.chains.get(spec.family()).size());
-        }
-        for (Map.Entry<Integer, List<Strategy>> entry : this.dynamicChains.entrySet()) {
-            if (routeSummary.length() > 0) {
-                routeSummary.append(Symbol.COMMA).append(Symbol.SPACE);
-            }
-            routeSummary.append("protocol-").append(entry.getKey()).append(Symbol.EQUAL)
-                    .append(entry.getValue().size());
-        }
-        Logger.info(false, "Vortex", "Strategy chain initialization completed: routes={}", routeSummary);
+        this.chains = Collections.unmodifiableMap(families);
+        this.dynamicChains = buildDynamicChains(ordered);
     }
 
     /**
-     * Selects the pre-built strategy chain for the request.
-     * <p>
-     * The listener's native gRPC marker selects the gRPC chain. Other requests match a fixed path first and then a
-     * dynamic request strategy.
+     * Selects a native call first, then a fixed entry point, then a registered dynamic route. A fixed entry with no
+     * active chain remains reserved.
      *
-     * @param exchange current server exchange
-     * @return ordered strategy chain, or an empty list if the request has no matching route
+     * @param exchange current gateway request
+     * @return ordered immutable strategies, or an empty list when no chain handles the request
      */
     public List<Strategy> getStrategiesFor(ServerWebExchange exchange) {
-        if (GrpcCall.isCandidate(exchange)) {
-            return grpcChain;
+        Family family = GrpcCall.isCandidate(exchange) ? Family.GRPC
+                : Family.resolve(exchange.getRequest().getPath().pathWithinApplication().value());
+        if (family != null) {
+            return chains.getOrDefault(family, List.of());
         }
-        String path = exchange.getRequest().getPath().pathWithinApplication().value();
-
-        final String ipTag = "N/A";
-
-        if (Logger.isDebugEnabled()) {
-            Logger.debug(true, "Vortex", "Strategy chain selection started: clientIp={}, path={}", ipTag, path);
-        }
-
-        for (ChainSpec spec : this.chainSpecs) {
-            if (spec.family().matchesPath(path)) {
-                List<Strategy> routeChain = this.chains.get(spec.family());
-                Logger.debug(
-                        false,
-                        "Vortex",
-                        "Path matched strategy chain: clientIp={}, route={}, strategyCount={}",
-                        ipTag,
-                        spec.family().path(),
-                        routeChain.size());
-                return routeChain;
+        for (List<Strategy> chain : dynamicChains.values()) {
+            for (Strategy strategy : chain) {
+                if (strategy instanceof RequestStrategy request && request.matches(exchange)) {
+                    return chain;
+                }
             }
         }
-
-        List<Strategy> routeChain = dynamicChain(exchange);
-        if (!routeChain.isEmpty()) {
-            return routeChain;
-        }
-
-        Logger.debug(false, "Vortex", "No strategy chain matched: clientIp={}, path={}", ipTag, path);
         return List.of();
     }
 
     /**
-     * Determines if a strategy is applicable to REST/API requests.
+     * Combines explicit strategy declarations with shared response handling and the existing resource limiter policy.
      *
-     * @param strategy The strategy to check.
-     * @return {@code true} when the strategy belongs to the REST/default chain.
+     * @param family   requested gateway family
+     * @param strategy candidate strategy
+     * @return whether the strategy belongs to this chain
+     */
+    private static boolean includes(Family family, Strategy strategy) {
+        return strategy.supports(family) || strategy instanceof ResponseStrategy || strategy instanceof LimiterStrategy;
+    }
+
+    /**
+     * Reports whether the candidate participates in the {@link Family#REST} chain.
+     *
+     * @param strategy candidate strategy
+     * @return whether the chain includes the strategy
      */
     public boolean isRestStrategy(Strategy strategy) {
-        return strategy.supports(Family.REST) || isSharedStrategy(strategy);
+        return includes(Family.REST, strategy);
     }
 
     /**
-     * Determines if a strategy is applicable to CST URL-based requests.
+     * Reports whether the candidate participates in the {@link Family#CST} chain.
      *
-     * @param strategy The strategy to check.
-     * @return {@code true} when the strategy belongs to the CST chain.
+     * @param strategy candidate strategy
+     * @return whether the chain includes the strategy
      */
     public boolean isCstStrategy(Strategy strategy) {
-        return strategy.supports(Family.CST) || isSharedStrategy(strategy);
+        return includes(Family.CST, strategy);
     }
 
     /**
-     * Determines if a strategy is applicable to MCP requests.
-     * <p>
-     * MCP requests are typically simple, stateless proxies and should bypass most business-logic-heavy strategies to
-     * remain lightweight and fast.
+     * Reports whether the candidate participates in the {@link Family#MCP} chain.
      *
-     * @param strategy The strategy to check.
-     * @return {@code false} if the strategy is one of the business-logic strategies to be skipped for MCP, {@code true}
-     *         otherwise.
+     * @param strategy candidate strategy
+     * @return whether the chain includes the strategy
      */
     public boolean isMcpStrategy(Strategy strategy) {
-        return strategy.supports(Family.MCP) || strategy instanceof ResponseStrategy;
+        return includes(Family.MCP, strategy);
     }
 
     /**
-     * Determines if a strategy is applicable to MQ requests.
+     * Reports whether the candidate participates in the {@link Family#MQ} chain.
      *
-     * @param strategy The strategy to check.
-     * @return {@code true} when the strategy belongs to the MQ chain.
+     * @param strategy candidate strategy
+     * @return whether the chain includes the strategy
      */
     public boolean isMqStrategy(Strategy strategy) {
-        return strategy.supports(Family.MQ) || isSharedStrategy(strategy);
+        return includes(Family.MQ, strategy);
     }
 
     /**
-     * Selects native request, vetting and qualification strategies and the shared limiter and response stages.
+     * Reports whether the candidate participates in the {@link Family#GRPC} chain.
      *
-     * @param strategy The strategy to check.
-     * @return {@code true} when the strategy belongs to the gRPC chain.
+     * @param strategy candidate strategy
+     * @return whether the chain includes the strategy
      */
     public boolean isGrpcStrategy(Strategy strategy) {
-        return strategy.supports(Family.GRPC) || isSharedStrategy(strategy);
+        return includes(Family.GRPC, strategy);
     }
 
     /**
-     * Determines if a strategy is applicable to WebSocket requests.
+     * Reports whether the candidate participates in the {@link Family#WS} chain.
      *
-     * @param strategy The strategy to check.
-     * @return {@code true} when the strategy belongs to the WebSocket chain.
+     * @param strategy candidate strategy
+     * @return whether the chain includes the strategy
      */
     public boolean isWsStrategy(Strategy strategy) {
-        return strategy.supports(Family.WS) || isSharedStrategy(strategy);
+        return includes(Family.WS, strategy);
     }
 
     /**
-     * Determines if a strategy is applicable to LLM requests.
-     * <p>
-     * LLM requests reuse the common qualifier for route-asset resolution and policy-based credential authorization.
-     * Protocol-specific request parsing, signature validation, and rate limiting remain outside the lightweight LLM
-     * chain.
+     * Reports whether the candidate participates in the {@link Family#LLM} chain.
      *
-     * @param strategy The strategy to check.
-     * @return {@code false} if the strategy is one of the business-logic strategies to be skipped for LLM, {@code true}
-     *         otherwise.
+     * @param strategy candidate strategy
+     * @return whether the chain includes the strategy
      */
     public boolean isLlmStrategy(Strategy strategy) {
-        return strategy.supports(Family.LLM) || strategy instanceof ResponseStrategy;
+        return includes(Family.LLM, strategy);
     }
 
     /**
-     * Requires the stages that make a configured chain safe to invoke. Applications may omit an entire protocol.
+     * Checks required stages for an active family. A partial SDC installation must leave its endpoint unavailable.
      *
-     * @param chain  strategies selected for the family
-     * @param family gateway family
-     * @param route  route label for startup diagnostics
+     * @param chain  selected stages
+     * @param family family being assembled
+     * @return whether the chain can process requests
      */
-    private static void validate(List<Strategy> chain, Family family, String route) {
-        if (chain.stream().noneMatch(strategy -> strategy.supports(family))) {
-            return;
+    private static boolean complete(List<Strategy> chain, Family family) {
+        if (family == Family.GRPC) {
+            return chain.stream().anyMatch(GrpcRequestStrategy.class::isInstance)
+                    && chain.stream().anyMatch(GrpcVettingStrategy.class::isInstance)
+                    && chain.stream().anyMatch(GrpcQualifierStrategy.class::isInstance);
         }
-        boolean grpc = family == Family.GRPC;
-        if (chain.stream().noneMatch(grpc ? GrpcRequestStrategy.class::isInstance : RequestStrategy.class::isInstance)
-                || chain.stream()
-                        .noneMatch(grpc ? GrpcQualifierStrategy.class::isInstance : QualifierStrategy.class::isInstance)
-                || (family != Family.LLM && chain.stream()
-                        .noneMatch(grpc ? GrpcVettingStrategy.class::isInstance : VettingStrategy.class::isInstance))) {
-            throw new IllegalStateException("Missing required gateway stages for " + route);
-        }
-    }
-
-    /**
-     * Builds one immutable ordered chain from the sorted strategy list.
-     *
-     * @param strategies sorted strategy list
-     * @param filter     route-specific strategy filter
-     * @return immutable route chain
-     */
-    private List<Strategy> buildChain(List<Strategy> strategies, PredicateX<Strategy> filter) {
-        return strategies.stream().filter(filter).collect(Collectors.toUnmodifiableList());
+        return chain.stream().anyMatch(RequestStrategy.class::isInstance)
+                && chain.stream().anyMatch(QualifierStrategy.class::isInstance)
+                && (family == Family.LLM || chain.stream().anyMatch(VettingStrategy.class::isInstance))
+                && (family != Family.SDC || chain.stream().anyMatch(LimiterStrategy.class::isInstance)
+                        && chain.stream().anyMatch(ResponseStrategy.class::isInstance));
     }
 
     /**
@@ -310,7 +236,10 @@ public class StrategyFactory {
      * @param defaultQualifier qualifier used when no override claims the family
      * @return chain with either its override or the default qualifier
      */
-    private List<Strategy> selectQualifier(List<Strategy> chain, Family family, QualifierStrategy defaultQualifier) {
+    private static List<Strategy> selectQualifier(
+            List<Strategy> chain,
+            Family family,
+            QualifierStrategy defaultQualifier) {
         List<Strategy> overrides = chain.stream().filter(QualifierStrategy.class::isInstance)
                 .filter(strategy -> strategy != defaultQualifier).toList();
         if (overrides.size() > 1) {
@@ -331,102 +260,30 @@ public class StrategyFactory {
     }
 
     /**
-     * Groups dynamic strategies by their declared protocol and adds the shared limiter and response stages.
+     * Reuses validated built-in chains for dynamic requests and preserves the order of custom protocol declarations.
      *
-     * @param strategies sorted strategy list
-     * @return immutable dynamic chains keyed by protocol
+     * @param strategies all stages sorted by execution order
+     * @return immutable dynamic chains in matching order
      */
     private Map<Integer, List<Strategy>> buildDynamicChains(List<Strategy> strategies) {
-        Map<Integer, List<Strategy>> builtChains = new LinkedHashMap<>();
+        Map<Integer, List<Strategy>> dynamic = new LinkedHashMap<>();
         for (Strategy strategy : strategies) {
             Integer protocol = strategy.protocol();
-            if (protocol == null || Family.SDC.matches(protocol)) {
+            if (!(strategy instanceof RequestStrategy) || protocol == null || Family.SDC.matches(protocol)
+                    || dynamic.containsKey(protocol)) {
                 continue;
             }
-            builtChains.computeIfAbsent(protocol, key -> new ArrayList<>()).add(strategy);
+            Family family = Family.of(protocol);
+            dynamic.put(
+                    protocol,
+                    family == null
+                            ? strategies.stream().filter(
+                                    stage -> protocol.equals(stage.protocol()) || stage instanceof LimiterStrategy
+                                            || stage instanceof ResponseStrategy)
+                                    .toList()
+                            : chains.getOrDefault(family, List.of()));
         }
-
-        List<Strategy> shared = strategies.stream().filter(this::isSharedStrategy).toList();
-        Map<Integer, List<Strategy>> immutableChains = new LinkedHashMap<>();
-        for (Map.Entry<Integer, List<Strategy>> entry : builtChains.entrySet()) {
-            List<Strategy> routeChain = new ArrayList<>(entry.getValue());
-            for (Strategy strategy : shared) {
-                if (!routeChain.contains(strategy)) {
-                    routeChain.add(strategy);
-                }
-            }
-            immutableChains.put(entry.getKey(), List.copyOf(routeChain));
-            Logger.info(
-                    false,
-                    "Vortex",
-                    "Strategy chain built: route=protocol-{}, strategyCount={}, strategies={}",
-                    entry.getKey(),
-                    routeChain.size(),
-                    getStrategyNames(routeChain));
-        }
-        return Map.copyOf(immutableChains);
-    }
-
-    /**
-     * Returns whether a strategy is shared by protocol chains.
-     *
-     * @param strategy candidate strategy
-     * @return {@code true} when the strategy is shared
-     */
-    private boolean isSharedStrategy(Strategy strategy) {
-        return strategy instanceof LimiterStrategy || strategy instanceof ResponseStrategy;
-    }
-
-    /**
-     * Resolves one dynamic strategy chain for the current request.
-     *
-     * @param exchange current server exchange
-     * @return matched chain, or an empty list
-     */
-    private List<Strategy> dynamicChain(ServerWebExchange exchange) {
-        final String ipTag = "N/A";
-        for (Map.Entry<Integer, List<Strategy>> entry : this.dynamicChains.entrySet()) {
-            List<Strategy> routeChain = entry.getValue();
-            boolean matched = routeChain.stream()
-                    .anyMatch(strategy -> strategy instanceof RequestStrategy request && request.matches(exchange));
-            if (!matched) {
-                continue;
-            }
-            Logger.debug(
-                    false,
-                    "Vortex",
-                    "Path matched strategy chain: clientIp={}, route=protocol-{}, strategyCount={}",
-                    ipTag,
-                    entry.getKey(),
-                    routeChain.size());
-            return routeChain;
-        }
-        return List.of();
-    }
-
-    /**
-     * Returns a clean list of class names for logging.
-     *
-     * @param strategies The list of strategies.
-     * @return A comma-separated string of simple class names.
-     */
-    private String getStrategyNames(List<Strategy> strategies) {
-        if (strategies == null || strategies.isEmpty()) {
-            return "[]";
-        }
-        return strategies.stream().map(s -> s.getClass().getSimpleName())
-                .collect(Collectors.joining(Symbol.COMMA + Symbol.SPACE));
-    }
-
-    /**
-     * Defines how one route selects requests and filters strategies.
-     *
-     * @param family         gateway family used for path selection and chain validation
-     * @param strategyFilter strategy filter for the route chain
-     * @author Kimi Liu
-     */
-    private record ChainSpec(Family family, PredicateX<Strategy> strategyFilter) {
-
+        return Collections.unmodifiableMap(dynamic);
     }
 
 }

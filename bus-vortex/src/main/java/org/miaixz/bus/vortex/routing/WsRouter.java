@@ -34,6 +34,7 @@ import org.miaixz.bus.errors.transport.reactive.ReactiveErrorHandler;
 import org.miaixz.bus.extra.json.JsonKit;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.Context;
+import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.Router;
 import org.miaixz.bus.vortex.routing.ws.WsExecutor;
 
@@ -58,6 +59,16 @@ public class WsRouter implements Router<ServerRequest, ServerResponse> {
      */
     public WsRouter(WsExecutor executor) {
         this.executor = executor;
+    }
+
+    /**
+     * Identifies the protocol used for automatic router registration.
+     *
+     * @return the {@link Family#WS} dispatch family
+     */
+    @Override
+    public Family family() {
+        return Family.WS;
     }
 
     /**

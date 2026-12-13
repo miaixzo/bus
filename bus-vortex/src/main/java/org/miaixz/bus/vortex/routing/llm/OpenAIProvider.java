@@ -155,6 +155,16 @@ public class OpenAIProvider implements LlmProvider {
     }
 
     /**
+     * Checks whether the cached client still uses the configured credential.
+     *
+     * @param credential current provider key, or {@code null} for caller relay
+     * @return whether this client can be reused
+     */
+    boolean accepts(String credential) {
+        return java.util.Objects.equals(apiKey, credential);
+    }
+
+    /**
      * Sends a non-streaming chat completion request to the LLM service.
      * <p>
      * This method sends a POST request to the {@code /v1/chat/completions} endpoint with the provided request

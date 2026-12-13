@@ -23,9 +23,10 @@ import lombok.Getter;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
-import org.springframework.util.unit.DataSize;
 import org.springframework.validation.annotation.Validated;
 
+import org.miaixz.bus.core.io.unit.DataSize;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.starter.GeniusBuilder;
 
 /**
@@ -37,6 +38,11 @@ import org.miaixz.bus.starter.GeniusBuilder;
 @Validated
 @ConfigurationProperties(prefix = GeniusBuilder.WRAPPER_BODY_CACHE)
 public class BodyCacheProperties {
+
+    /**
+     * Body cache limit used when the configured size is absent or empty.
+     */
+    private static final String DEFAULT_SIZE = "1MB";
 
     /**
      * Whether the body cache integration is enabled.
@@ -72,16 +78,16 @@ public class BodyCacheProperties {
      * @param includeMultipart include multipart
      * @param cacheResponse    cache response
      */
-    public BodyCacheProperties(@DefaultValue("false") boolean enabled, @DefaultValue("1MB") DataSize maxRequestSize,
-            @DefaultValue("1MB") DataSize maxResponseSize, @DefaultValue("false") boolean includeMultipart,
-            @DefaultValue("false") boolean cacheResponse) {
-        if (maxRequestSize == null || maxRequestSize.toBytes() <= 0 || maxResponseSize == null
-                || maxResponseSize.toBytes() <= 0) {
+    public BodyCacheProperties(@DefaultValue("false") boolean enabled,
+            @DefaultValue(DEFAULT_SIZE) String maxRequestSize, @DefaultValue(DEFAULT_SIZE) String maxResponseSize,
+            @DefaultValue("false") boolean includeMultipart, @DefaultValue("false") boolean cacheResponse) {
+        this.maxRequestSize = DataSize.parseExact(Normal.EMPTY.equals(maxRequestSize) ? DEFAULT_SIZE : maxRequestSize);
+        this.maxResponseSize = DataSize
+                .parseExact(Normal.EMPTY.equals(maxResponseSize) ? DEFAULT_SIZE : maxResponseSize);
+        if (this.maxRequestSize.toBytes() <= 0 || this.maxResponseSize.toBytes() <= 0) {
             throw new IllegalArgumentException("Wrapper body-cache sizes must be finite and greater than zero");
         }
         this.enabled = enabled;
-        this.maxRequestSize = maxRequestSize;
-        this.maxResponseSize = maxResponseSize;
         this.includeMultipart = includeMultipart;
         this.cacheResponse = cacheResponse;
     }

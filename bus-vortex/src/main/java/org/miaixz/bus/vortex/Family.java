@@ -113,6 +113,46 @@ public enum Family {
     }
 
     /**
+     * Finds a built-in family by its declared protocol code.
+     *
+     * @param protocol declared strategy protocol
+     * @return matching family, or {@code null} for an absent or application-defined protocol
+     */
+    public static Family of(Integer protocol) {
+        for (Family family : values()) {
+            if (family.matches(protocol)) {
+                return family;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Resolves the fixed entry point shared by chain selection and asset lookup.
+     *
+     * @param requestPath request path within the application
+     * @return the matching family, or {@code null} for paths outside the fixed entries
+     */
+    public static Family resolve(String requestPath) {
+        for (Family family : values()) {
+            if (family.matchesPath(requestPath)) {
+                return family;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Checks the resource protocol accepted by this entry point. CST has its own request chain and uses REST assets.
+     *
+     * @param protocol protocol declared by the resource
+     * @return whether this entry point can dispatch the resource
+     */
+    public boolean accepts(Integer protocol) {
+        return this == CST ? REST.matches(protocol) : matches(protocol);
+    }
+
+    /**
      * Matches the fixed entry point and its child paths on a path-segment boundary.
      *
      * @param requestPath request path within the application

@@ -20,9 +20,9 @@
 package org.miaixz.bus.vortex.strategy;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
-import org.springframework.core.ResolvableType;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferLimitException;
 import org.springframework.http.MediaType;
@@ -32,12 +32,12 @@ import org.springframework.http.codec.multipart.FormFieldPart;
 import org.springframework.http.codec.multipart.Part;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.http.server.reactive.ServerHttpRequestDecorator;
-import org.springframework.util.LinkedMultiValueMap;
-import org.springframework.util.MultiValueMap;
+import org.springframework.web.reactive.function.server.ServerRequest;
 import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.ServerWebExchangeDecorator;
 
 import org.miaixz.bus.core.Order;
+import org.miaixz.bus.core.center.map.multiple.ListValueMap;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
@@ -109,7 +109,7 @@ public class RequestStrategy extends AbstractStrategy {
      */
     protected ServerWebExchange prepare(ServerWebExchange exchange, Context context, boolean defaultContentType) {
         context.setX_request_ipv4(this.getClientIp(exchange.getRequest()));
-        context.setQuery(exchange.getRequest().getQueryParams().toSingleValueMap());
+        context.setQuery(exchange.getRequest().getQueryParams());
 
         ServerWebExchange mutate = defaultContentType ? setContentType(exchange) : exchange;
         ServerHttpRequest request = mutate.getRequest();
@@ -186,7 +186,7 @@ public class RequestStrategy extends AbstractStrategy {
      */
     private Mono<Void> handleGetRequest(ServerWebExchange exchange, Chain chain, Context context) {
         return Mono.fromRunnable(() -> {
-            context.getParameters().putAll(context.getQuery());
+            context.getParameters().putAll(context.getQueryValues());
             Logger.debug(
                     true,
                     "Vortex",
@@ -262,7 +262,7 @@ public class RequestStrategy extends AbstractStrategy {
             try {
                 JsonValue json = JsonKit.readValue(bytes, Normal._64, true);
                 if (json instanceof JsonValue.ArrayValue) {
-                    context.getParameters().putAll(context.getQuery());
+                    context.getParameters().putAll(context.getQueryValues());
                     exchange.getAttributes().put(Context.JSON_ARRAY_BODY_ATTRIBUTE, Boolean.TRUE);
                 } else if (json instanceof JsonValue.ObjectValue object) {
                     context.captureJsonRequestBody(object);
@@ -300,7 +300,7 @@ public class RequestStrategy extends AbstractStrategy {
                  */
                 @Override
                 public Flux<DataBuffer> getBody() {
-                    return Flux.defer(() -> Mono.just(exchange.getResponse().bufferFactory().wrap(body.bytes())))
+                    return Mono.fromSupplier(() -> exchange.getResponse().bufferFactory().wrap(body.bytes())).flux()
                             .doFinally(signal -> body.discardBytes());
                 }
 
@@ -357,11 +357,8 @@ public class RequestStrategy extends AbstractStrategy {
     /**
      * Performs the actual parsing of a form-data request body.
      * <p>
-     * This method decorates the consumed request with its exact buffered bytes, applies a dedicated
-     * {@link FormHttpMessageReader} directly to that request, and exposes both the replayable body and cached form data
-     * to downstream components. Reading the initial form through {@link ServerWebExchange#getFormData()} is
-     * deliberately avoided because a normally mutated exchange can delegate parsing to the original exchange, whose
-     * body has already been consumed.
+     * WebFlux parses and caches the form from the replayable bytes. The downstream exchange keeps the original request
+     * metadata and shares attributes with the outer filters.
      *
      * @param exchange The current server exchange.
      * @param chain    The next strategy in the chain.
@@ -388,18 +385,22 @@ public class RequestStrategy extends AbstractStrategy {
                  */
                 @Override
                 public Flux<DataBuffer> getBody() {
-                    return Flux.defer(() -> Mono.just(exchange.getResponse().bufferFactory().wrap(body.bytes())));
+                    return Mono.fromSupplier(() -> exchange.getResponse().bufferFactory().wrap(body.bytes())).flux();
                 }
 
             };
 
             FormHttpMessageReader reader = new FormHttpMessageReader();
             reader.setMaxInMemorySize(Math.toIntExact(Holder.get().getMaxBufferedRequestSize()));
-            Mono<MultiValueMap<String, String>> formData = reader.readMono(
-                    ResolvableType.forClassWithGenerics(MultiValueMap.class, String.class, String.class),
-                    newRequest,
-                    Map.of()).defaultIfEmpty(new LinkedMultiValueMap<>()).cache();
-            ServerWebExchange newExchange = new ServerWebExchangeDecorator(exchange) {
+            MediaType contentType = newRequest.getHeaders().getContentType();
+            if (contentType != null && contentType.getCharset() != null) {
+                reader.setDefaultCharset(contentType.getCharset());
+            }
+            // Select the form reader for fallback requests without changing the headers seen by the chain.
+            var replay = ServerRequest.from(ServerRequest.create(exchange, List.of(reader)))
+                    .headers(headers -> headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED))
+                    .body(newRequest.getBody()).build().exchange();
+            ServerWebExchange newExchange = new ServerWebExchangeDecorator(replay) {
 
                 /**
                  * Exposes the decorated request that carries the replayable body.
@@ -412,19 +413,19 @@ public class RequestStrategy extends AbstractStrategy {
                 }
 
                 /**
-                 * Exposes the form data parsed during request preparation.
+                 * Shares route, authorization and response state with the original exchange.
                  *
-                 * @return the parsed form fields
+                 * @return the live attributes of the incoming exchange
                  */
                 @Override
-                public Mono<MultiValueMap<String, String>> getFormData() {
-                    return formData;
+                public Map<String, Object> getAttributes() {
+                    return exchange.getAttributes();
                 }
 
             };
 
-            return formData.flatMap(params -> {
-                context.getParameters().putAll(params.toSingleValueMap());
+            return newExchange.getFormData().flatMap(params -> {
+                context.addFormFields(params);
                 Logger.debug(
                         true,
                         "Vortex",
@@ -465,8 +466,8 @@ public class RequestStrategy extends AbstractStrategy {
     /**
      * Handles {@code multipart/form-data} requests, typically used for file uploads.
      * <p>
-     * This method delegates directly to {@link #processMultipartData(ServerWebExchange, Chain, Context, MultiValueMap)}
-     * after using the built-in {@link ServerWebExchange#getMultipartData()} parser.
+     * This method delegates directly to {@link #processMultipartData(ServerWebExchange, Chain, Context, Map)} after
+     * using the built-in {@link ServerWebExchange#getMultipartData()} parser.
      * <p>
      * <b>Performance Optimization:</b> Spring WebFlux's getMultipartData() already uses streaming processing for file
      * uploads. File parts are not loaded entirely into memory but are processed as streams. This prevents OOM errors
@@ -498,34 +499,32 @@ public class RequestStrategy extends AbstractStrategy {
      * Performs the actual processing of multipart form data.
      * <p>
      * This method iterates through the parsed parts, separating them into form fields (which are added to
-     * {@link Context#getParameters()}) and file parts (which are added to {@link Context#getFileParts()}).
+     * {@link Context#getParameters()}) and file parts (which are added to {@link Context#getFilePartValues()}).
      *
      * @param exchange The current server exchange.
      * @param chain    The next strategy in the chain.
      * @param context  The request context to be populated.
-     * @param params   A {@link MultiValueMap} containing all parsed parts of the multipart request.
+     * @param params   All parts grouped by field name in arrival order.
      * @return A {@code Mono<Void>} that signals the completion of processing.
      */
     private Mono<Void> processMultipartData(
             ServerWebExchange exchange,
             Chain chain,
             Context context,
-            MultiValueMap<String, Part> params) {
+            Map<String, List<Part>> params) {
 
         return Mono.fromRunnable(() -> {
-            Map<String, String> formMap = new LinkedHashMap<>();
-            Map<String, Part> fileMap = new LinkedHashMap<>();
-
-            params.toSingleValueMap().forEach((k, v) -> {
-                if (v instanceof FormFieldPart) {
-                    formMap.put(k, ((FormFieldPart) v).value());
-                } else if (v instanceof FilePart) {
-                    fileMap.put(k, v);
+            ListValueMap<String, String> formMap = new ListValueMap<>(LinkedHashMap::new);
+            var fileMap = context.getFilePartValues();
+            params.forEach((name, parts) -> parts.forEach(part -> {
+                if (part instanceof FormFieldPart field) {
+                    formMap.putValue(name, field.value());
+                } else if (part instanceof FilePart) {
+                    fileMap.putValue(name, part);
                 }
-            });
+            }));
+            context.addFormFields(formMap);
 
-            context.getParameters().putAll(formMap);
-            context.setFileParts(fileMap);
             Logger.debug(
                     true,
                     "Vortex",

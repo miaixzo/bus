@@ -21,6 +21,7 @@ package org.miaixz.bus.vortex.routing.grpc;
 
 import java.net.URI;
 import java.time.Duration;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
@@ -28,7 +29,6 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.springframework.core.io.buffer.DataBuffer;
-import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.core.io.buffer.NettyDataBufferFactory;
 import org.springframework.http.server.reactive.ServerHttpResponseDecorator;
 import org.springframework.web.reactive.function.BodyExtractors;
@@ -36,26 +36,41 @@ import org.springframework.web.reactive.function.server.ServerRequest;
 import org.springframework.web.reactive.function.server.ServerResponse;
 import org.springframework.web.server.ServerWebExchange;
 
+import org.miaixz.bus.core.center.function.BiFunctionX;
+import org.miaixz.bus.core.center.function.ConsumerX;
+import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.net.Http;
+import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.vortex.Args;
 import org.miaixz.bus.vortex.Context;
 import org.miaixz.bus.vortex.Egress;
+import org.miaixz.bus.vortex.Holder;
+import org.miaixz.bus.vortex.Octets;
 import org.miaixz.bus.vortex.guard.IdentityGuard;
 import org.miaixz.bus.vortex.handler.ErrorsHandler;
 import org.miaixz.bus.vortex.magic.GrpcCall;
 import org.miaixz.bus.vortex.registry.AssetsRegistry;
 import org.miaixz.bus.vortex.routing.Coordinator;
 
+import io.netty.buffer.ByteBuf;
+import io.netty.channel.ChannelOption;
 import io.netty.handler.codec.http.DefaultHttpHeaders;
 import io.netty.handler.codec.http.HttpHeaderNames;
 import io.netty.handler.codec.http.HttpHeaders;
 import io.netty.handler.codec.http.HttpResponseStatus;
+import reactor.core.CorePublisher;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
+import reactor.netty.ByteBufFlux;
+import reactor.netty.http.Http2SslContextSpec;
+import reactor.netty.http.HttpProtocol;
+import reactor.netty.http.client.HttpClient;
+import reactor.netty.http.client.HttpClientResponse;
 import reactor.netty.http.server.HttpServerResponse;
+import reactor.netty.resources.ConnectionProvider;
 
 /**
  * Relays native gRPC through {@link Egress.Grpc} during the common WebFlux response write. The writer confirms the
@@ -173,10 +188,10 @@ public final class GrpcExecutor extends Coordinator<ServerRequest, ServerRespons
             URI endpoint) {
         var response = exchange.getResponse();
         HttpServerResponse nativeResponse = ServerHttpResponseDecorator.getNativeResponse(response);
-        var outbound = request.body(BodyExtractors.toDataBuffers())
-                .doOnDiscard(DataBuffer.class, DataBufferUtils::release).map(NettyDataBufferFactory::toByteBuf);
+        var outbound = request.body(BodyExtractors.toDataBuffers()).doOnDiscard(DataBuffer.class, Octets::release)
+                .map(NettyDataBufferFactory::toByteBuf);
 
-        return Egress.Grpc.exchange(endpoint, responseIdleTimeout, headers -> {
+        return Transport.exchange(endpoint, responseIdleTimeout, headers -> {
             request.headers().asHttpHeaders().forEach((name, values) -> {
                 if (endToEnd(name) && !untrusted(name)) {
                     headers.add(name, values);
@@ -231,14 +246,16 @@ public final class GrpcExecutor extends Coordinator<ServerRequest, ServerRespons
             var terminal = upstream.trailerHeaders().doOnNext(trailers::set).then(Mono.<DataBuffer>empty());
             // Commit initial headers even when the upstream waits for subsequent client DATA.
             var initialFlush = Mono.just(Mono.fromSupplier(() -> response.bufferFactory().allocateBuffer(Normal._0)));
-            var frames = data.concatWith(terminal).onErrorResume(error -> {
+            FunctionX<Throwable, Mono<DataBuffer>> failure = error -> {
                 if (!response.isCommitted()) {
                     return Mono.error(error);
                 }
                 trailers.set(new DefaultHttpHeaders().set(Http.Header.GRPC_STATUS, ErrorsHandler.grpcStatus(error)));
                 return Mono.empty();
-            }).doOnDiscard(DataBuffer.class, DataBufferUtils::release).map(Mono::just);
-            return response.writeAndFlushWith(Flux.concat(initialFlush, frames));
+            };
+            var frames = data.concatWith(terminal).onErrorResume(failure).doOnDiscard(DataBuffer.class, Octets::release)
+                    .map(Mono::just);
+            return response.writeAndFlushWith(Flux.concat(List.of(initialFlush, frames)));
         }).then();
     }
 
@@ -288,6 +305,108 @@ public final class GrpcExecutor extends Coordinator<ServerRequest, ServerRespons
         return Args.isPrivateCredentialHeader(value) || UNTRUSTED_HEADERS.contains(name)
                 || name.startsWith("x-forwarded-") || name.startsWith("x-auth-")
                 || name.startsWith(Http.Header.GRPC_STATUS) || Http.Header.GRPC_MESSAGE.equals(name);
+    }
+
+    /**
+     * Shares the native HTTP/2 client pool across calls until the last gateway listener stops.
+     */
+    public static final class Transport {
+
+        /**
+         * Keeps the gRPC transport on the shared static entry points.
+         */
+        private Transport() {
+        }
+
+        /**
+         * Opens one upstream HTTP/2 stream using the client for the endpoint scheme. The relay handles the upstream
+         * response while the stream is open, including any trailers after the DATA frames.
+         *
+         * @param <T>      element type returned by the response relay
+         * @param endpoint authorized upstream origin and exact RPC path
+         * @param timeout  maximum interval between network reads from the upstream response
+         * @param headers  callback that supplies approved outbound metadata
+         * @param body     stream of outbound gRPC DATA buffers
+         * @param relay    handler for upstream response headers, body and trailers
+         * @return results produced by the response relay
+         */
+        public static <T> Flux<T> exchange(
+                URI endpoint,
+                Duration timeout,
+                ConsumerX<HttpHeaders> headers,
+                CorePublisher<ByteBuf> body,
+                BiFunctionX<HttpClientResponse, ByteBufFlux, ? extends CorePublisher<T>> relay) {
+            Clients available = clients();
+            HttpClient client = Protocol.HTTPS.name.equals(endpoint.getScheme()) ? available.tls : available.cleartext;
+            return client.responseTimeout(timeout).headers(headers).post().uri(endpoint.toASCIIString()).send(body)
+                    .response(relay);
+        }
+
+        /**
+         * Lazily initialized clients and their pool, guarded by the class monitor.
+         */
+        private static Clients active;
+
+        /**
+         * Initializes the outbound clients on first use and returns the active pair.
+         */
+        private static synchronized Clients clients() {
+            if (active == null) {
+                active = new Clients();
+            }
+            return active;
+        }
+
+        /**
+         * Disposes the active gRPC pool and permits reinitialization on a later listener start.
+         */
+        public static synchronized void close() {
+            if (active != null) {
+                active.pool.dispose();
+                active = null;
+            }
+        }
+
+        /**
+         * Owns the two HTTP/2 clients that share the dedicated gRPC connection provider.
+         */
+        private static final class Clients {
+
+            /**
+             * Dedicated gRPC pool managed independently of the general HTTP pool.
+             */
+            private final ConnectionProvider pool;
+            /**
+             * Client for HTTP/2 prior knowledge on cleartext origins.
+             */
+            private final HttpClient cleartext;
+            /**
+             * Client for HTTP/2 over TLS.
+             */
+            private final HttpClient tls;
+
+            /**
+             * Creates the pool from the runtime performance profile and disables request replay.
+             */
+            private Clients() {
+                var performance = Holder.get();
+                pool = ConnectionProvider.builder("vortex-grpc").maxConnections(performance.getMaxConnections())
+                        .pendingAcquireMaxCount(
+                                performance.getPendingAcquireMaxCount() > Normal._0
+                                        ? performance.getPendingAcquireMaxCount()
+                                        : performance.getMaxConnections())
+                        .pendingAcquireTimeout(Duration.ofSeconds(performance.getPendingAcquireTimeoutSeconds()))
+                        .maxIdleTime(Duration.ofSeconds(performance.getOutboundMaxIdleSeconds()))
+                        .maxLifeTime(Duration.ofMinutes(performance.getOutboundMaxLifeMinutes()))
+                        .evictInBackground(Duration.ofSeconds(performance.getOutboundEvictSeconds())).build();
+                HttpClient base = HttpClient.create(pool).runOn(Holder.loopResources(), false)
+                        .option(ChannelOption.ALLOCATOR, Holder.allocator()).disableRetry(true);
+                cleartext = base.protocol(HttpProtocol.H2C);
+                tls = base.protocol(HttpProtocol.H2).secure(ssl -> ssl.sslContext(Http2SslContextSpec.forClient()));
+            }
+
+        }
+
     }
 
 }

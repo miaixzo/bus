@@ -25,16 +25,15 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.TimeoutException;
 
+import lombok.experimental.Delegate;
+
 import org.springframework.core.io.buffer.*;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpStatusCode;
-import org.springframework.http.ResponseCookie;
-import org.springframework.util.MultiValueMap;
 import org.springframework.web.reactive.function.server.ServerResponse;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
 
+import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.vortex.guard.AsyncByteBudget;
 
 import reactor.core.publisher.Flux;
@@ -168,7 +167,7 @@ public class Octets {
                                         return Mono.just(new BufferedBody(bytes, lease));
                                     })).doOnError(error -> lease.close()).doOnCancel(lease::close)
                                             .doOnDiscard(BufferedBody.class, BufferedBody::close)
-                                            .doOnDiscard(PooledDataBuffer.class, DataBufferUtils::release);
+                                            .doOnDiscard(DataBuffer.class, Octets::release);
                                 }));
     }
 
@@ -249,8 +248,7 @@ public class Octets {
             }
             return Mono.just(accumulator.body(lease));
         })).doOnError(error -> lease.close()).doOnCancel(lease::close)
-                .doOnDiscard(BufferedBody.class, BufferedBody::close)
-                .doOnDiscard(PooledDataBuffer.class, DataBufferUtils::release);
+                .doOnDiscard(BufferedBody.class, BufferedBody::close).doOnDiscard(DataBuffer.class, Octets::release);
     }
 
     /**
@@ -267,7 +265,7 @@ public class Octets {
             AsyncByteBudget budget) {
         SegmentAccumulator accumulator = new SegmentAccumulator(maxBytes);
         SegmentedReservation reservation = new SegmentedReservation();
-        return body.concatMap(buffer -> Mono.defer(() -> {
+        FunctionX<DataBuffer, Mono<Void>> append = buffer -> Mono.<Void>defer(() -> {
             int readable = buffer.readableByteCount();
             long nextLength = (long) accumulator.length() + readable;
             if (nextLength > maxBytes) {
@@ -280,13 +278,13 @@ public class Octets {
             long additional = requiredCapacity - reservedBytes;
             Mono<Void> capacity = additional == 0 ? Mono.empty()
                     : acquire(budget, additional).doOnNext(reservation::add).then();
-            return capacity.then(Mono.fromRunnable(() -> accumulator.append(buffer)));
-        }).doFinally(signal -> release(buffer)), 1).then(Mono.fromCallable(() -> {
+            return capacity.then(Mono.<Void>fromRunnable(() -> accumulator.append(buffer)));
+        }).doFinally(signal -> release(buffer));
+        return body.concatMap(append, 1).then(Mono.fromCallable(() -> {
             reservation.shrinkTo(accumulator.length());
             return accumulator.body(reservation);
         })).doOnError(error -> reservation.close()).doOnCancel(reservation::close)
-                .doOnDiscard(BufferedBody.class, BufferedBody::close)
-                .doOnDiscard(PooledDataBuffer.class, DataBufferUtils::release);
+                .doOnDiscard(BufferedBody.class, BufferedBody::close).doOnDiscard(DataBuffer.class, Octets::release);
     }
 
     /**
@@ -305,18 +303,16 @@ public class Octets {
     }
 
     /**
-     * Releases one buffer only when ownership is still active.
+     * Releases one pooled buffer reference or closes a closeable buffer. Other buffers need no cleanup.
      *
      * @param buffer buffer to release
      */
     public static void release(DataBuffer buffer) {
-        if (buffer instanceof PooledDataBuffer pooled && pooled.isAllocated()) {
-            pooled.release();
-        }
+        DataBuffers.release(buffer);
     }
 
     /**
-     * Drains a body that cannot be forwarded and releases every received pooled buffer.
+     * Drains a body that cannot be forwarded and releases each received buffer.
      *
      * @param body source body
      * @return completion after the source has been consumed
@@ -325,7 +321,7 @@ public class Octets {
         if (body == null) {
             return Mono.empty();
         }
-        return body.doOnNext(Octets::release).doOnDiscard(PooledDataBuffer.class, DataBufferUtils::release).then();
+        return body.doOnNext(Octets::release).doOnDiscard(DataBuffer.class, Octets::release).then();
     }
 
     /**
@@ -361,7 +357,7 @@ public class Octets {
                 cursor[1] = 0;
             }
             return cursor;
-        }).doOnDiscard(PooledDataBuffer.class, DataBufferUtils::release);
+        }).doOnDiscard(DataBuffer.class, Octets::release);
     }
 
     /**
@@ -387,7 +383,18 @@ public class Octets {
         if (response == null || body == null) {
             throw new IllegalArgumentException("response and body are required");
         }
-        return new OwnedServerResponse(response, body);
+        return new OwnedServerResponse(response, body, null);
+    }
+
+    /**
+     * Decorates a deferred response write while retaining ownership of any underlying buffered response.
+     *
+     * @param response  original response
+     * @param lifecycle operator around the response write
+     * @return a response preserving status, headers, cookies and body
+     */
+    public static ServerResponse onWrite(ServerResponse response, FunctionX<Mono<Void>, Mono<Void>> lifecycle) {
+        return new OwnedServerResponse(response, null, lifecycle);
     }
 
     /**
@@ -584,8 +591,9 @@ public class Octets {
     private static final class OwnedServerResponse implements ServerResponse, AutoCloseable {
 
         /**
-         * Response delegated to the server runtime.
+         * Supplies the original status, headers and cookies while this wrapper owns the write lifecycle.
          */
+        @Delegate
         private final ServerResponse delegate;
 
         /**
@@ -594,44 +602,22 @@ public class Octets {
         private final BufferedBody body;
 
         /**
+         * Optional interceptor lifecycle around the delegated write.
+         */
+        private final FunctionX<Mono<Void>, Mono<Void>> lifecycle;
+
+        /**
          * Creates a response that owns the supplied buffered body.
          *
-         * @param delegate response to delegate
-         * @param body     buffered body to release with the response
+         * @param delegate  response to delegate
+         * @param body      optional buffered body to release with the response
+         * @param lifecycle optional response write operator
          */
-        private OwnedServerResponse(ServerResponse delegate, BufferedBody body) {
+        private OwnedServerResponse(ServerResponse delegate, BufferedBody body,
+                FunctionX<Mono<Void>, Mono<Void>> lifecycle) {
+            this.lifecycle = lifecycle;
             this.delegate = delegate;
             this.body = body;
-        }
-
-        /**
-         * Reads the status of the delegated response.
-         *
-         * @return the upstream response status
-         */
-        @Override
-        public HttpStatusCode statusCode() {
-            return this.delegate.statusCode();
-        }
-
-        /**
-         * Reads the headers of the delegated response.
-         *
-         * @return the headers to write to the client
-         */
-        @Override
-        public HttpHeaders headers() {
-            return this.delegate.headers();
-        }
-
-        /**
-         * Reads the cookies of the delegated response.
-         *
-         * @return the cookies to write to the client
-         */
-        @Override
-        public MultiValueMap<String, ResponseCookie> cookies() {
-            return this.delegate.cookies();
         }
 
         /**
@@ -643,7 +629,8 @@ public class Octets {
          */
         @Override
         public Mono<Void> writeTo(ServerWebExchange exchange, ServerResponse.Context context) {
-            return Mono.defer(() -> this.delegate.writeTo(exchange, context)).doFinally(signal -> close());
+            Mono<Void> write = Mono.defer(() -> this.delegate.writeTo(exchange, context));
+            return lifecycle == null ? write.doFinally(signal -> close()) : lifecycle.apply(write);
         }
 
         /**
@@ -651,7 +638,11 @@ public class Octets {
          */
         @Override
         public void close() {
-            this.body.close();
+            if (body != null) {
+                body.close();
+            } else {
+                closeOwnedResponse(delegate);
+            }
         }
 
     }

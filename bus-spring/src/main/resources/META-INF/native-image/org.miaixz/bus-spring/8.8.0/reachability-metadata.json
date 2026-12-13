@@ -52,15 +52,6 @@
             "org.miaixz.bus.spring.web.RequestContext",
             "long"
           ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.util.List",
-            "org.miaixz.bus.spring.web.RequestContext",
-            "long",
-            "org.miaixz.bus.core.center.function.FunctionX"
-          ]
         }
       ]
     },

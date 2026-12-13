@@ -115,6 +115,17 @@ public final class GrpcCall {
     }
 
     /**
+     * Checks the final gRPC status, including requests rejected before a call could be started.
+     *
+     * @param exchange current server exchange
+     * @return true only when the call completed with an OK status
+     */
+    public static boolean succeeded(ServerWebExchange exchange) {
+        GrpcCall call = exchange.getAttribute(ATTRIBUTE);
+        return call != null && call.succeeded();
+    }
+
+    /**
      * Reads the native classification set by the listener's first filter.
      *
      * @param exchange current server exchange

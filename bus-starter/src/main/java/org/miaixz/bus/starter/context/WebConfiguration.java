@@ -37,9 +37,10 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 import org.springframework.core.env.Environment;
-import org.springframework.util.unit.DataSize;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
 
+import org.miaixz.bus.core.io.unit.DataSize;
+import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.spring.context.spi.ContextProvider;
 import org.miaixz.bus.spring.context.web.ContextBindingFilter;
 import org.miaixz.bus.spring.web.RequestContext;
@@ -109,8 +110,9 @@ public class WebConfiguration {
      * @return configured form and JSON cache limit in bytes
      */
     public static long requestBodyLimit(Environment environment) {
-        return Binder.get(environment).bind("server.tomcat.max-http-form-post-size", DataSize.class)
-                .orElse(DataSize.ofBytes(new RequestBindingOptions().getMaxRequestBodySize())).toBytes();
+        String limit = Binder.get(environment).bind("server.tomcat.max-http-form-post-size", String.class).orElse(null);
+        return StringKit.isEmpty(limit) ? new RequestBindingOptions().getMaxRequestBodySize()
+                : DataSize.parseExact(limit).toBytes();
     }
 
     /**

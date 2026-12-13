@@ -27,6 +27,7 @@ import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.xyz.ObjectKit;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.logger.Logger;
+import org.miaixz.bus.vortex.Args;
 import org.miaixz.bus.vortex.magic.Delegate;
 import org.miaixz.bus.vortex.magic.ErrorCode;
 import org.miaixz.bus.vortex.magic.Principal;
@@ -86,14 +87,15 @@ public interface AuthorizeProvider {
 
     /**
      * Asynchronously validates the provided principal and performs the authorization process. This default method acts
-     * as a template, dispatching to the appropriate specific validation method (e.g., {@link #token(Principal)},
-     * {@link #apiKey(Principal)}, or {@link #license(Principal)}) based on the principal's credential type.
+     * as a template, dispatching to the appropriate specific validation method (e.g., {@link #token(Principal)}, or
+     * {@link #apiKey(Principal)}) based on the credential type. Providers owning a signed license must explicitly
+     * verify it before returning a successful resource authorization.
      * <p>
      * Policy dispatch logic:
      * <ul>
      * <li>Type 1: Token-based authentication</li>
      * <li>Type 2: API key-based authentication</li>
-     * <li>Route policies 2 and 3: Retain downstream permission validation without a License prerequisite</li>
+     * <li>Route policies 2 and 3: Require application authorization for the selected resource</li>
      * </ul>
      * <p>
      * This method can be overridden to handle custom credential types or more complex dispatching logic.
@@ -108,7 +110,7 @@ public interface AuthorizeProvider {
             final Integer type = principal.getType();
             final Integer policy = principal.getContext() == null || principal.getContext().getAssets() == null ? null
                     : principal.getContext().getAssets().getPolicy();
-            if (policy != null && (policy < Consts.ONE || policy > Consts.THREE)) {
+            if (policy != null && !Args.Policy.CREDENTIAL.matches(policy) && !Args.Policy.requiresPermission(policy)) {
                 Logger.warn(
                         false,
                         "Vortex",

@@ -45,6 +45,7 @@ import org.miaixz.bus.vortex.Context;
 import org.miaixz.bus.vortex.Holder;
 import org.miaixz.bus.vortex.Octets;
 import org.miaixz.bus.vortex.magic.ErrorCode;
+import org.miaixz.bus.vortex.magic.Parameter;
 
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -121,7 +122,7 @@ public class SignatureVerifier {
                     context.getHttpMethod(),
                     context.getParameters(),
                     name -> value(context, name),
-                    () -> value(context.getParameters(), Args.SIGN),
+                    () -> context.parameter(Args.SIGN),
                     // Public routes still accept a signing credential independently of authentication switches.
                     () -> Args.Policy.ANONYMOUS.matches(assets.getPolicy())
                             ? CallerValidator.credential(context.getHeaders(), true, true)
@@ -237,6 +238,13 @@ public class SignatureVerifier {
                 + StringKit.toStringOrEmpty(request.getHeaders().getFirst(Args.MCP_PROTOCOL_VERSION)) + Symbol.LF
                 + StringKit.toStringOrEmpty(request.getHeaders().getFirst(Args.MCP_SESSION_ID)) + Symbol.LF;
         boolean valid = SignValidator.verifyBody(() -> {
+            // A key can sign an MCP request without becoming an outbound Bearer credential.
+            if (StringKit.isBlank(context.getBearer()) && !Args.Policy.ANONYMOUS.matches(assets.getPolicy())) {
+                var selected = context.clientCredential();
+                if (selected != null) {
+                    return selected.value();
+                }
+            }
             String credential = CallerValidator.signingCredential(context.getBearer(), context.getHeaders());
             if (StringKit.isNotBlank(credential) && context.isBearerEnabled()) {
                 context.setBearer(credential);
@@ -280,7 +288,7 @@ public class SignatureVerifier {
              */
             @Override
             public Flux<DataBuffer> getBody() {
-                return Flux.defer(() -> Mono.just(exchange.getResponse().bufferFactory().wrap(body.bytes())));
+                return Mono.fromSupplier(() -> exchange.getResponse().bufferFactory().wrap(body.bytes())).flux();
             }
 
         };
@@ -295,40 +303,11 @@ public class SignatureVerifier {
      * @return resolved value, or {@code null}
      */
     private static String value(Context context, String key) {
-        String value = value(context == null ? null : context.getParameters(), key);
-        return value != null || context == null ? value : value(context.getQuery(), key);
-    }
-
-    /**
-     * Resolves one value by exact key first and then by an unambiguous case-insensitive match.
-     *
-     * @param values source values
-     * @param key    canonical key
-     * @return resolved value, or {@code null}
-     */
-    private static String value(Map<?, ?> values, String key) {
-        if (values == null || values.isEmpty() || StringKit.isBlank(key)) {
+        if (context == null) {
             return null;
         }
-        if (values.containsKey(key)) {
-            Object exact = values.get(key);
-            return exact == null ? null : exact.toString();
-        }
-        boolean matched = false;
-        String matchedValue = null;
-        for (Map.Entry<?, ?> entry : values.entrySet()) {
-            Object name = entry.getKey();
-            if (name != null && key.equalsIgnoreCase(name.toString())) {
-                Object candidate = entry.getValue();
-                String candidateValue = candidate == null ? null : candidate.toString();
-                if (matched && !Objects.equals(matchedValue, candidateValue)) {
-                    throw new ValidateException(ErrorCode._100101);
-                }
-                matched = true;
-                matchedValue = candidateValue;
-            }
-        }
-        return matchedValue;
+        String value = context.parameter(key);
+        return value != null ? value : Parameter.value(context.getQueryValues(), key, true);
     }
 
 }

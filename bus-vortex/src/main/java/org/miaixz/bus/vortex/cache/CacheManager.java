@@ -20,8 +20,8 @@
 package org.miaixz.bus.vortex.cache;
 
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.LongSupplier;
 
 import org.miaixz.bus.cache.CacheX;
 import org.miaixz.bus.cache.nimble.CaffeineCache;
@@ -31,24 +31,8 @@ import org.miaixz.bus.vortex.Monitor;
 import org.miaixz.bus.vortex.nimble.CacheStats;
 
 /**
- * Generic two-level cache manager.
- * <p>
- * The first-level cache uses {@link ConcurrentHashMap} for hot data, while the second-level cache uses {@link CacheX}
- * for larger-capacity storage. Reads follow the order "L1 -> L2 -> miss", and writes and removals update both cache
- * levels.
- * </p>
- *
- * <p>
- * Default configuration is loaded from {@link Holder}:
- * </p>
- * <ul>
- * <li>Cache size: {@link Holder#getCacheSize()}</li>
- * <li>Cache expiration: {@link Holder#getCacheExpireMs()}</li>
- * </ul>
- *
- * <p>
- * This manager also supports hit-rate statistics and optional performance monitoring.
- * </p>
+ * Records lookup statistics over an authoritative registry or a bounded cache for derived values. Each instance owns
+ * exactly one storage backend.
  *
  * @param <K> cache key type
  * @param <V> cache value type
@@ -57,22 +41,17 @@ import org.miaixz.bus.vortex.nimble.CacheStats;
 public class CacheManager<K, V> {
 
     /**
-     * Level-1 cache for hot data with very fast access.
+     * Single cache used for all lookup, update and invalidation operations.
      */
-    private final Map<K, V> cache;
+    private final CacheX<K, V> cache;
 
     /**
-     * Level-2 cache implementation.
+     * Provides the approximate entry count without scanning keys on the request path.
      */
-    private final CacheX<K, V> cachex;
+    private final LongSupplier size;
 
     /**
-     * Level-2 cache configuration.
-     */
-    private final long cacheSize;
-
-    /**
-     * Level-2 cache expiration in milliseconds.
+     * Expiration of derived values in milliseconds.
      */
     private final long cacheExpireMs;
 
@@ -95,39 +74,20 @@ public class CacheManager<K, V> {
      * Creates a cache manager with global default configuration.
      */
     public CacheManager() {
-        this.cacheSize = Holder.getCacheSize();
-        this.cacheExpireMs = Holder.getCacheExpireMs();
-
-        this.cache = new ConcurrentHashMap<>();
-        this.cachex = new CaffeineCache<>(cacheSize, cacheExpireMs);
-
-        Logger.debug(
-                false,
-                "Vortex",
-                "Cache initialized: L1=ConcurrentHashMap, L2=CaffeineCache(size={}, expireMs={})",
-                cacheSize,
-                cacheExpireMs);
+        this(Holder.getCacheSize(), Holder.getCacheExpireMs());
     }
 
     /**
-     * Creates a cache manager with explicit configuration.
+     * Creates a local CacheX store with the specified capacity and lifetime.
      *
-     * @param cacheSize     maximum level-2 cache size
-     * @param cacheExpireMs level-2 cache expiration in milliseconds
+     * @param cacheSize     maximum number of entries
+     * @param cacheExpireMs lifetime in milliseconds, or zero for explicit invalidation only
      */
     public CacheManager(long cacheSize, long cacheExpireMs) {
-        this.cacheSize = cacheSize;
+        CaffeineCache<K, V> store = new CaffeineCache<>(cacheSize, cacheExpireMs, Runnable::run, null);
+        this.cache = store;
+        this.size = store::estimatedSize;
         this.cacheExpireMs = cacheExpireMs;
-
-        this.cache = new ConcurrentHashMap<>();
-        this.cachex = new CaffeineCache<>(cacheSize, cacheExpireMs);
-
-        Logger.debug(
-                false,
-                "Vortex",
-                "Cache initialized: L1=ConcurrentHashMap, L2=CaffeineCache(size={}, expireMs={})",
-                cacheSize,
-                cacheExpireMs);
     }
 
     /**
@@ -147,113 +107,65 @@ public class CacheManager<K, V> {
      * @return cached value, or {@code null} if not found
      */
     public V get(K key) {
-        long startTime = System.nanoTime();
-
-        try {
-            V value = this.cache.get(key);
-
-            if (value != null) {
-                hitCount.incrementAndGet();
-
-                if (monitor != null) {
-                    monitor.access(String.valueOf(key), true, System.nanoTime() - startTime);
-                }
-
-                return value;
+        Monitor observer = monitor;
+        long start = observer == null ? 0 : System.nanoTime();
+        V value = cache.read(key);
+        (value == null ? missCount : hitCount).incrementAndGet();
+        if (observer != null) {
+            try {
+                observer.access(String.valueOf(key), value != null, System.nanoTime() - start);
+            } catch (RuntimeException failure) {
+                Logger.warn(false, "Vortex", failure, "Cache monitor failed");
             }
-
-            value = this.cachex.read(key);
-
-            if (value != null) {
-                this.cache.put(key, value);
-                hitCount.incrementAndGet();
-
-                if (monitor != null) {
-                    monitor.access(String.valueOf(key), true, System.nanoTime() - startTime);
-                }
-
-                return value;
-            }
-
-            missCount.incrementAndGet();
-
-            if (monitor != null) {
-                monitor.access(String.valueOf(key), false, System.nanoTime() - startTime);
-            }
-
-            return null;
-
-        } catch (Exception e) {
-            Logger.error(
-                    false,
-                    "Vortex",
-                    e,
-                    "Cache read failed: keyChars={}, exception={}",
-                    key == null ? 0 : String.valueOf(key).length(),
-                    e.getClass().getSimpleName());
-            return null;
         }
+        return value;
     }
 
     /**
-     * Writes a value to the cache and updates both cache levels.
+     * Stores a value with the configured lifetime.
      *
      * @param key   cache key
      * @param value cache value
      */
     public void put(K key, V value) {
-        try {
-            this.cache.put(key, value);
-            this.cachex.write(key, value, cacheExpireMs);
-        } catch (Exception e) {
-            Logger.error(
-                    false,
-                    "Vortex",
-                    e,
-                    "Cache write failed: keyChars={}, exception={}",
-                    key == null ? 0 : String.valueOf(key).length(),
-                    e.getClass().getSimpleName());
-            throw e;
-        }
+        cache.write(key, value, cacheExpireMs);
     }
 
     /**
-     * Removes a value from the cache and clears both cache levels.
+     * Invalidates the entry for the supplied key.
      *
      * @param key cache key
      */
     public void remove(K key) {
-        try {
-            this.cache.remove(key);
-            this.cachex.remove(key);
-        } catch (Exception e) {
-            Logger.error(
-                    false,
-                    "Vortex",
-                    e,
-                    "Cache removal failed: keyChars={}, exception={}",
-                    key == null ? 0 : String.valueOf(key).length(),
-                    e.getClass().getSimpleName());
-        }
+        cache.remove(key);
+    }
+
+    /**
+     * Reads the live entries whose keys match the supplied prefix.
+     *
+     * @param prefix key prefix, or an empty string for a complete string-keyed registry
+     * @return snapshot of the matching entries
+     */
+    public Map<K, V> scan(K prefix) {
+        return cache.scan(prefix);
     }
 
     /**
      * Clears all cached data and resets statistics.
      */
     public void clear() {
-        this.cache.clear();
-        this.cachex.clear();
+        cache.clear();
         this.hitCount.set(0);
         this.missCount.set(0);
     }
 
     /**
-     * Returns the current level-1 cache size.
+     * Returns the estimated number of stored entries.
      *
-     * @return current level-1 cache size
+     * @return estimated number of stored entries
      */
     public long getL1Size() {
-        return this.cache.size();
+        return size.getAsLong();
     }
 
     /**
@@ -267,7 +179,7 @@ public class CacheManager<K, V> {
         long total = hits + misses;
 
         return CacheStats.builder().hitCount(hits).missCount(misses).hitRate(total > 0 ? (double) hits / total : 0.0)
-                .cacheSize(cache.size()).build();
+                .cacheSize(getL1Size()).build();
     }
 
     /**

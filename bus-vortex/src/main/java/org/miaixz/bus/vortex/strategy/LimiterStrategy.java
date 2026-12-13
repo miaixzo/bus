@@ -32,6 +32,7 @@ import org.miaixz.bus.cortex.builtin.RegistryGenerator;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.Context;
 import org.miaixz.bus.vortex.magic.Limiter;
+import org.miaixz.bus.vortex.registry.AssetsRegistry;
 import org.miaixz.bus.vortex.registry.LimiterRegistry;
 
 import reactor.core.publisher.Mono;
@@ -59,12 +60,35 @@ public class LimiterStrategy extends AbstractStrategy {
     private final LimiterRegistry registry;
 
     /**
+     * Route registry supplying the configured key strategy and asset quotas.
+     */
+    private final AssetsRegistry assets;
+
+    /**
+     * Controls resource limits independently of global connection and memory admission.
+     */
+    private final boolean enabled;
+
+    /**
      * Constructs a new {@code LimitStrategy}.
      *
      * @param registry The registry containing all available {@link Limiter}s.
      */
     public LimiterStrategy(LimiterRegistry registry) {
+        this(registry, null, true);
+    }
+
+    /**
+     * Configures route-specific and legacy quotas for all protocol families.
+     *
+     * @param registry explicit route and client quotas
+     * @param assets   registry supplying route keys and asset throttles
+     * @param enabled  whether resource quotas are enforced
+     */
+    public LimiterStrategy(LimiterRegistry registry, AssetsRegistry assets, boolean enabled) {
         this.registry = registry;
+        this.assets = assets;
+        this.enabled = enabled;
     }
 
     /**
@@ -88,6 +112,9 @@ public class LimiterStrategy extends AbstractStrategy {
      */
     @Override
     public Mono<Void> apply(ServerWebExchange exchange, Chain chain) {
+        if (!enabled) {
+            return chain.apply(exchange);
+        }
         return Mono.deferContextual(contextView -> {
             final Context context = contextView.get(Context.class);
 
@@ -139,7 +166,7 @@ public class LimiterStrategy extends AbstractStrategy {
                         clientIp,
                         exchange.getRequest().getURI().getPath(),
                         methodVersion);
-            })).then(chain.apply(exchange));
+            })).then(Mono.defer(() -> chain.apply(exchange)));
         });
     }
 
@@ -168,12 +195,17 @@ public class LimiterStrategy extends AbstractStrategy {
                 methodVersion);
 
         Set<Limiter> limiters = new LinkedHashSet<>();
-        String routeKey = RegistryGenerator.INSTANCE.key(Keying.RegistrySpec.route(asset));
+        String routeKey = assets == null ? RegistryGenerator.INSTANCE.key(Keying.RegistrySpec.route(asset))
+                : assets.routeKey(asset);
         if (routeKey != null) {
-            addLimiter(limiters, registry.get(routeKey));
+            Limiter quota = registry.get(routeKey);
+            if (quota == null && assets != null && asset.getThrottle() != null && asset.getThrottle() > 0) {
+                quota = assets.quota(routeKey);
+            }
+            addLimiter(limiters, quota);
         }
         addLimiter(limiters, registry.get(methodVersion));
-        addLimiter(limiters, registry.get(ip + methodVersion));
+        addLimiter(limiters, registry.get(ip, asset.getMethod(), asset.getVersion()));
         return limiters;
     }
 

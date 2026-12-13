@@ -36,7 +36,6 @@ import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.Strategy;
 import org.miaixz.bus.vortex.guard.AdmissionGate;
 import org.miaixz.bus.vortex.magic.GrpcCall;
-import org.miaixz.bus.vortex.nimble.DefaultMonitor;
 import org.miaixz.bus.vortex.registry.GrpcRegistry;
 
 import reactor.core.publisher.Mono;
@@ -121,8 +120,7 @@ public final class GrpcRequestStrategy implements Strategy {
                     context.setX_request_ipv6(peer.getAddress().getHostAddress());
                 }
             }
-            return AdmissionGate.withPermit(calls, () -> chain.apply(exchange)).timeout(call.remaining())
-                    .doFinally(signal -> DefaultMonitor.INSTANCE.request(call.elapsed(), call.succeeded()));
+            return AdmissionGate.withPermit(calls, () -> chain.apply(exchange)).timeout(call.remaining());
         });
     }
 

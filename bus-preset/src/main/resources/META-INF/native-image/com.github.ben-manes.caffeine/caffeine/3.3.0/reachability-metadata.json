@@ -1,8 +1,51 @@
 {
   "reflection": [
     {
+      "type": "com.github.benmanes.caffeine.cache.PSMS",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.github.benmanes.caffeine.cache.PSW",
+      "fields": [
+        {
+          "name": "writeTime"
+        }
+      ]
+    },
+    {
+      "type": "com.github.benmanes.caffeine.cache.PSWMS",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.github.benmanes.caffeine.cache.SSLMS",
+      "fields": [
+        {
+          "name": "FACTORY"
+        },
+        {
+          "name": "maximum"
+        },
+        {
+          "name": "weightedSize"
+        }
+      ]
+    },
+    {
       "type": "com.github.benmanes.caffeine.cache.SSMS",
       "fields": [
+        {
+          "name": "FACTORY"
+        },
         {
           "name": "maximum"
         },
@@ -14,6 +57,9 @@
     {
       "type": "com.github.benmanes.caffeine.cache.SSMSW",
       "fields": [
+        {
+          "name": "FACTORY"
+        },
         {
           "name": "expiresAfterWriteNanos"
         }

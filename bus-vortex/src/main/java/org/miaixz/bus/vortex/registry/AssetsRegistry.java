@@ -47,7 +47,10 @@ import org.miaixz.bus.errors.ClassifiedException;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.Args;
 import org.miaixz.bus.vortex.Family;
+import org.miaixz.bus.vortex.Registry;
+import org.miaixz.bus.vortex.magic.Limiter;
 
+import reactor.core.CoreSubscriber;
 import reactor.core.publisher.Mono;
 
 /**
@@ -69,6 +72,27 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
      * Route-key strategy used for canonical and compatibility key generation.
      */
     protected final Keying<Keying.RegistrySpec> keying;
+
+    /**
+     * Lazily allocated quotas for registered assets without an externally managed limiter.
+     */
+    private final Map<String, Limiter> quotas = new ConcurrentHashMap<>();
+
+    /**
+     * Canonical keys grouped by complete MCP and LLM path segments.
+     */
+    private final Map<String, Set<String>> prefixes = new HashMap<>();
+
+    /**
+     * Canonical keys changed by live writers since the current refresh started. Access is guarded by this registry.
+     */
+    private Set<String> changes;
+
+    /**
+     * Binds legacy synchronous initialization writes only for the duration of the initial subscription. Asynchronous
+     * loaders receive their destination explicitly through {@link #init(Registry)}.
+     */
+    private final ThreadLocal<Registry<Assets>> initializer = new ThreadLocal<>();
 
     /**
      * Compatibility alias index from one route-key mode to the canonical route-key set.
@@ -98,7 +122,7 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
     /**
      * Exact native gRPC index guarded by the instance-pool lock.
      */
-    private final GrpcRegistry grpcRegistry = new GrpcRegistry();
+    private GrpcRegistry grpcRegistry = new GrpcRegistry();
 
     /**
      * Constructs an {@code AssetsRegistry} and configures its key generation strategy.
@@ -114,7 +138,39 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
      */
     public AssetsRegistry(Keying<Keying.RegistrySpec> keying) {
         this.keying = keying == null ? RegistryGenerator.INSTANCE : keying;
-        setKeyGenerator(asset -> this.keying.key(Keying.RegistrySpec.route(asset)));
+        setKeyGenerator(this::routeKey);
+    }
+
+    /**
+     * Derives the canonical key shared by registration and quota lookup.
+     *
+     * @param asset resolved asset definition
+     * @return the registry-specific route key
+     */
+    public final String routeKey(Assets asset) {
+        return keying.key(Keying.RegistrySpec.route(asset));
+    }
+
+    /**
+     * Resolves a positive per-minute throttle against the currently published route.
+     *
+     * @param key canonical route key
+     * @return shared quota or {@code null} when the route has no throttle
+     */
+    public final Limiter quota(String key) {
+        synchronized (instancePoolLock) {
+            Assets asset = super.get(key);
+            if (asset == null || asset.getThrottle() == null || asset.getThrottle() <= 0) {
+                return null;
+            }
+            return quotas.computeIfAbsent(key, ignored -> {
+                Limiter limiter = new Limiter();
+                limiter.setMethod(asset.getMethod());
+                limiter.setVersion(asset.getVersion());
+                limiter.setThrottle(asset.getThrottle());
+                return limiter;
+            });
+        }
     }
 
     /**
@@ -126,7 +182,12 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
      * @param item asset to register
      */
     @Override
-    public void register(Assets item) {
+    public synchronized void register(Assets item) {
+        Registry<Assets> target = changes == null ? null : initializer.get();
+        if (target != null) {
+            target.register(item);
+            return;
+        }
         if (keyGenerator == null) {
             throw new IllegalStateException("Key generator has not been set. Call setKeyGenerator in the constructor.");
         }
@@ -182,7 +243,12 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
      * @param item route definition
      */
     @Override
-    public void register(String key, Assets item) {
+    public synchronized void register(String key, Assets item) {
+        Registry<Assets> target = changes == null ? null : initializer.get();
+        if (target != null) {
+            target.register(key, item);
+            return;
+        }
         storeRoute(key, item);
     }
 
@@ -195,7 +261,18 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
     private void storeRoute(String key, Assets item) {
         GrpcRegistry.Route grpc = grpcRoute(item);
         synchronized (instancePoolLock) {
+            Limiter quota = quotas.get(key);
+            if (quota != null && !Objects.equals(quota.getThrottle(), item.getThrottle())) {
+                quotas.remove(key);
+            }
+            removePrefix(key);
             super.register(key, item);
+            if (changes != null) {
+                changes.add(key);
+            }
+            if (isMcp(item) || isLlm(item)) {
+                prefixes.computeIfAbsent(item.getMethod(), ignored -> new LinkedHashSet<>()).add(key);
+            }
             grpcRegistry.put(key, grpc);
             if (item.getInstances() == null || item.getInstances().size() < 2) {
                 releaseRoutePools(key);
@@ -214,7 +291,12 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
      * @param item updated asset
      */
     @Override
-    public void update(String key, Assets item) {
+    public synchronized void update(String key, Assets item) {
+        Registry<Assets> target = changes == null ? null : initializer.get();
+        if (target != null) {
+            target.update(key, item);
+            return;
+        }
         if (item == null) {
             return;
         }
@@ -251,7 +333,12 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
      * @param key canonical or compatibility key
      */
     @Override
-    public void destroy(String key) {
+    public synchronized void destroy(String key) {
+        Registry<Assets> target = changes == null ? null : initializer.get();
+        if (target != null) {
+            target.destroy(key);
+            return;
+        }
         String resolvedPrimary = resolvePrimary(key);
         if (resolvedPrimary == null) {
             return;
@@ -266,7 +353,12 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
             }
         }
         synchronized (instancePoolLock) {
+            removePrefix(resolvedPrimary);
+            quotas.remove(resolvedPrimary);
             super.destroy(resolvedPrimary);
+            if (changes != null) {
+                changes.add(resolvedPrimary);
+            }
             grpcRegistry.remove(resolvedPrimary);
             releaseRoutePools(resolvedPrimary);
         }
@@ -285,22 +377,131 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
     }
 
     /**
-     * Clears registry storage, route indexes and cached instance selectors before reinitialization.
+     * Removes the old path index entry before replacing or deleting a route.
      *
-     * @return refresh completion signal
+     * @param key canonical route key
+     */
+    private void removePrefix(String key) {
+        Assets previous = super.get(key);
+        if (previous != null && (isMcp(previous) || isLlm(previous))) {
+            prefixes.computeIfPresent(previous.getMethod(), (path, entries) -> {
+                entries.remove(key);
+                return entries.isEmpty() ? null : entries;
+            });
+        }
+    }
+
+    /**
+     * Loads one complete set of routes. Asynchronous implementations must write to the supplied destination, including
+     * after scheduler changes. The destination belongs to this subscription only.
+     * <p>
+     * The default implementation supports existing {@link #init()} hooks that register synchronously when subscribed.
+     * No binding remains on the calling thread while waiting for asynchronous completion.
+     *
+     * @param target isolated destination for this load
+     * @return completion of all writes to the destination
+     */
+    protected Mono<Void> init(Registry<Assets> target) {
+        return new Mono<>() {
+
+            /**
+             * Scopes synchronous registrations to the subscription without retaining the target on a worker thread.
+             *
+             * @param subscriber downstream recipient of the initialization result
+             */
+            @Override
+            public void subscribe(CoreSubscriber<? super Void> subscriber) {
+                initializer.set(target);
+                try {
+                    Mono.defer(AssetsRegistry.this::init).subscribe(subscriber);
+                } finally {
+                    initializer.remove();
+                }
+            }
+
+        };
+    }
+
+    /**
+     * Loads routes independently of live writes. On success the latest value or deletion of every concurrently modified
+     * key takes priority over the incoming snapshot. Failure and cancellation leave live state untouched.
+     *
+     * @return completion of the publication, or an error if another refresh is already running
      */
     @Override
     public Mono<Void> refresh() {
-        return Mono.fromRunnable(() -> {
+        return Mono.defer(() -> {
+            Set<String> modified = new LinkedHashSet<>();
+            AssetsRegistry candidate = new AssetsRegistry(keying);
+            candidate.setKeyGenerator(keyGenerator);
+            synchronized (this) {
+                if (changes != null) {
+                    return Mono.error(new IllegalStateException("Route refresh already in progress"));
+                }
+                changes = modified;
+            }
+            return Mono.defer(() -> init(candidate)).doOnSuccess(ignored -> finish(modified, candidate))
+                    .doOnError(error -> finish(modified, null)).doOnCancel(() -> finish(modified, null));
+        });
+    }
+
+    /**
+     * Publishes a completed load under the same locks used by route lookups. Identity comparison prevents a late
+     * terminal signal from an earlier subscription from affecting the next load.
+     *
+     * @param modified  keys owned by the terminating refresh
+     * @param candidate completed routes, or {@code null} when the load failed or was cancelled
+     */
+    private synchronized void finish(Set<String> modified, AssetsRegistry candidate) {
+        if (changes != modified) {
+            return;
+        }
+        changes = null;
+        if (candidate == null) {
+            return;
+        }
+        synchronized (candidate) {
+            for (String key : modified) {
+                if (candidate.cacheManager.get(key) != null) {
+                    candidate.destroy(key);
+                }
+                Assets current = super.get(key);
+                if (current != null) {
+                    if (keysByPrimary.containsKey(key)) {
+                        candidate.register(current);
+                    } else {
+                        candidate.register(key, current);
+                    }
+                }
+            }
             synchronized (instancePoolLock) {
-                clear();
+                replaceEntries(candidate);
                 aliasIndex.clear();
+                aliasIndex.putAll(candidate.aliasIndex);
                 keysByPrimary.clear();
-                grpcRegistry.clear();
+                keysByPrimary.putAll(candidate.keysByPrimary);
+                prefixes.clear();
+                prefixes.putAll(candidate.prefixes);
+                // Transfer ownership so a retained load target cannot mutate the published indexes.
+                candidate.aliasIndex.clear();
+                candidate.prefixes.clear();
+                grpcRegistry = candidate.grpcRegistry;
+                candidate.grpcRegistry = new GrpcRegistry();
+                quotas.clear();
                 routePools.clear();
                 instances.clear();
             }
-        }).then(init());
+        }
+    }
+
+    /**
+     * Returns an immutable snapshot of the currently published assets.
+     *
+     * @return current asset definitions
+     */
+    @Override
+    public synchronized Collection<Assets> getAll() {
+        return super.getAll();
     }
 
     /**
@@ -310,7 +511,7 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
      * @return matching asset or {@code null}
      */
     @Override
-    public Assets get(String key) {
+    public synchronized Assets get(String key) {
         Assets direct = super.get(key);
         if (direct != null) {
             return direct;
@@ -389,7 +590,7 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
      * @param spec runtime route dimensions
      * @return matching route or {@code null}
      */
-    public RouteMatch get(Keying.RegistrySpec spec) {
+    public synchronized RouteMatch get(Keying.RegistrySpec spec) {
         if (spec == null || !spec.routable()) {
             return null;
         }
@@ -817,7 +1018,7 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
      * @param accepts verifies that the selected asset actually owns this protocol path
      * @return alternate methods for one visible route
      */
-    public Set<HttpMethod> publicMethods(Keying.RegistrySpec request, PredicateX<Assets> accepts) {
+    public synchronized Set<HttpMethod> publicMethods(Keying.RegistrySpec request, PredicateX<Assets> accepts) {
         Set<HttpMethod> methods = new LinkedHashSet<>();
         Keying.RegistrySpec owner = null;
         Integer protocol = null;
@@ -915,41 +1116,42 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
         RouteMatch best = null;
         int bestLevel = Integer.MAX_VALUE;
         int bestPrefixLength = -1;
-        for (Assets candidate : getAll()) {
-            if (mcpRequest ? !isMcp(candidate) : !isLlm(candidate)) {
+        boolean ambiguous = false;
+        for (int end = requestPath.length(); end > 0; end = requestPath.lastIndexOf(Symbol.SLASH, end - 1)) {
+            Set<String> keys = prefixes.get(requestPath.substring(0, end));
+            if (keys == null) {
                 continue;
             }
-            if (!Objects.equals(candidate.getVersion(), spec.versionPart())
-                    || !Objects.equals(candidate.getVerb(), spec.verbPart())) {
-                continue;
+            for (String key : keys) {
+                Assets candidate = super.get(key);
+                if ((mcpRequest ? !isMcp(candidate) : !isLlm(candidate))
+                        || !Objects.equals(candidate.getVersion(), spec.versionPart())
+                        || !Objects.equals(candidate.getVerb(), spec.verbPart())) {
+                    continue;
+                }
+                Integer level = routeMatchLevel(spec, candidate);
+                if (level == null) {
+                    continue;
+                }
+                if (level < bestLevel || level == bestLevel && end > bestPrefixLength) {
+                    best = new RouteMatch(candidate, requestPath.substring(end));
+                    bestLevel = level;
+                    bestPrefixLength = end;
+                    ambiguous = false;
+                } else if (level == bestLevel && end == bestPrefixLength) {
+                    ambiguous = true;
+                }
             }
-            String routePrefix = candidate.getMethod();
-            String remainingPath = remainingPath(requestPath, routePrefix);
-            if (remainingPath == null) {
-                continue;
-            }
-            Integer level = routeMatchLevel(spec, candidate);
-            if (level == null) {
-                continue;
-            }
-            int prefixLength = routePrefix.length();
-            if (level < bestLevel || (level == bestLevel && prefixLength > bestPrefixLength)) {
-                best = new RouteMatch(candidate, remainingPath);
-                bestLevel = level;
-                bestPrefixLength = prefixLength;
-            } else if (level == bestLevel && prefixLength == bestPrefixLength) {
-                Logger.warn(
-                        false,
-                        "Vortex",
-                        "Route prefix '{}' is ambiguous for type={}, appId={}, method={}, version={}, verb={}",
-                        routePrefix,
-                        spec.typeKeyPart(),
-                        spec.appIdPart(),
-                        spec.methodPart(),
-                        spec.versionPart(),
-                        spec.verbPart());
-                return null;
-            }
+        }
+        if (ambiguous) {
+            Logger.warn(
+                    false,
+                    "Vortex",
+                    "Ambiguous route prefix for method={}, version={}, verb={}",
+                    requestPath,
+                    spec.versionPart(),
+                    spec.verbPart());
+            return null;
         }
         return best;
     }

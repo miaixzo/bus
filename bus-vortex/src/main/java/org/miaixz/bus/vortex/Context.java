@@ -21,7 +21,7 @@ package org.miaixz.bus.vortex;
 
 import java.io.Serial;
 import java.net.URI;
-import java.util.HashMap;
+import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -35,8 +35,15 @@ import org.springframework.http.codec.multipart.Part;
 import org.miaixz.bus.auth.guard.CallerValidator;
 import org.miaixz.bus.auth.guard.GuardConfig;
 import org.miaixz.bus.core.basic.entity.Tracer;
+import org.miaixz.bus.core.center.function.BiConsumerX;
 import org.miaixz.bus.core.center.function.FunctionX;
+import org.miaixz.bus.core.center.map.multiple.ListValueMap;
+import org.miaixz.bus.core.lang.Charset;
+import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.net.Http;
+import org.miaixz.bus.core.net.url.UrlQuery;
+import org.miaixz.bus.core.xyz.StringKit;
+import org.miaixz.bus.core.xyz.UrlKit;
 import org.miaixz.bus.cortex.Assets;
 import org.miaixz.bus.extra.json.JsonKit;
 import org.miaixz.bus.extra.json.JsonValue;
@@ -112,15 +119,14 @@ public class Context extends Tracer {
     private transient Map<Map<?, ?>, JsonValue.ObjectValue> initialJsonObjects;
 
     /**
-     * Controlled query-parameter storage. External callers only see read-only sanitized views.
+     * Sanitized query fields in request order. Repeated names retain all their values.
      */
-    private Parameter query = new Parameter(true);
+    private final Parameter query = new Parameter();
 
     /**
-     * A map of uploaded files for multipart/form-data requests. The key is the form field name, and the value is the
-     * {@link Part} object representing the uploaded file.
+     * Uploaded files grouped by field name, preserving repeated parts without reading their contents.
      */
-    private Map<String, Part> fileParts = new HashMap<>();
+    private final ListValueMap<String, Part> fileParts = new ListValueMap<>(LinkedHashMap::new);
 
     /**
      * The requested data format for the response, such as JSON or XML. This is determined from the request parameters.
@@ -134,7 +140,7 @@ public class Context extends Tracer {
     private Channel channel = Channel.WEB;
 
     /**
-     * The access token / api key extracted from the request headers, used for authentication and authorization.
+     * The selected access token, including a token issued after a successful API key exchange.
      */
     private String bearer;
 
@@ -286,7 +292,17 @@ public class Context extends Tracer {
      * @param values The source header map.
      */
     public void setHeaders(Map<?, ?> values) {
-        this.headers.replaceAll(values);
+        if (values == headers.asStringMap()) {
+            return;
+        }
+        this.headers.clear();
+        if (values != null) {
+            values.forEach((name, value) -> {
+                if (name != null && value instanceof String text) {
+                    setHeader(name.toString(), text);
+                }
+            });
+        }
     }
 
     /**
@@ -296,7 +312,7 @@ public class Context extends Tracer {
      * @param value The header value.
      */
     public void setHeader(String key, String value) {
-        this.headers.put(key, value);
+        this.headers.put(Http.Header.AUTHORIZATION.equalsIgnoreCase(key) ? Http.Header.AUTHORIZATION : key, value);
     }
 
     /**
@@ -305,7 +321,7 @@ public class Context extends Tracer {
      * @param key header name
      */
     public void removeHeader(String key) {
-        this.headers.remove(key);
+        this.headers.remove(Http.Header.AUTHORIZATION.equalsIgnoreCase(key) ? Http.Header.AUTHORIZATION : key);
     }
 
     /**
@@ -411,30 +427,125 @@ public class Context extends Tracer {
     }
 
     /**
-     * Returns a read-only sanitized view of the query parameters.
+     * Reads a routing or signature field from the request parameters. Only decoded HTTP fields use first-value
+     * semantics. JSON arrays retain their structured representation.
      *
-     * @return A sanitized query-parameter map.
+     * @param name gateway control name
+     * @return scalar representation of the submitted field, or {@code null} if absent
+     */
+    public String parameter(String name) {
+        return Parameter.value(parameters, name, jsonRequestBody == null);
+    }
+
+    /**
+     * Returns the first value of each query field for callers that expect scalar routing parameters.
+     *
+     * @return read-only first values
      */
     public Map<String, String> getQuery() {
-        return this.query.asStringMap();
+        Map<String, String> first = new LinkedHashMap<>();
+        query.keySet().forEach(name -> first.put(name, Parameter.value(query, name, true)));
+        return Collections.unmodifiableMap(first);
     }
 
     /**
-     * Replaces the current query parameters using the shared sanitization rules.
+     * Supplies the complete query for authorization and forwarding. A single value remains a string.
      *
-     * @param values The source query-parameter map.
+     * @return read-only query with ordered lists for repeated fields
+     */
+    public Map<String, Object> getQueryValues() {
+        return query.asMap();
+    }
+
+    /**
+     * Replaces the query from scalar fields or a decoded HTTP query.
+     *
+     * @param values query fields grouped by name
      */
     public void setQuery(Map<?, ?> values) {
-        this.query.replaceAll(values);
+        if (values != query.asMap()) {
+            query.clear();
+            query.ingestFields(values);
+        }
     }
 
     /**
-     * Replaces uploaded multipart parts for the current request.
+     * Adds decoded form fields to the business parameters without merging them with the query.
+     *
+     * @param fields form values grouped by field name
+     */
+    public void addFormFields(Map<?, ?> fields) {
+        parameters.ingestFields(fields);
+    }
+
+    /**
+     * Appends the encoded business query to a resolved upstream address. Configured query pairs remain encoded. For GET
+     * and array requests the qualified parameters supersede the original client fields.
+     *
+     * @param endpoint  resolved address including any configured query
+     * @param projected whether the qualified parameters supply the outgoing query
+     * @return upstream URI with each business value encoded separately
+     */
+    public URI forwardUri(String endpoint, boolean projected) {
+        UrlQuery fields = UrlQuery.of(UrlQuery.EncodeMode.STRICT);
+        query.forEachValue((name, value) -> {
+            if (!Args.isForwardingControlParameter(name) && !Args.isAuthorizationParameter(name)
+                    && !(projected && parameters.containsKey(name))) {
+                fields.add(name, value);
+            }
+        });
+        if (projected) {
+            parameters.forEachValue((name, value) -> {
+                if (!Args.isForwardingControlParameter(name)) {
+                    fields.add(name, value);
+                }
+            });
+        }
+        String encoded = fields.build(Charset.UTF_8);
+        if (StringKit.isBlank(encoded)) {
+            return UrlKit.toURI(endpoint);
+        }
+        return UrlKit.toURI(
+                endpoint + (endpoint.contains(Symbol.QUESTION_MARK) ? Symbol.AND : Symbol.QUESTION_MARK) + encoded);
+    }
+
+    /**
+     * Supplies one value at a time for form and multipart writers.
+     *
+     * @param consumer destination for each business field
+     */
+    public void forEachParameter(BiConsumerX<String, String> consumer) {
+        parameters.forEachValue(consumer);
+    }
+
+    /**
+     * Exposes all uploaded files to the multipart reader and writer.
+     *
+     * @return file parts in arrival order within each field
+     */
+    public ListValueMap<String, Part> getFilePartValues() {
+        return fileParts;
+    }
+
+    /**
+     * Returns the first uploaded part for each field.
+     *
+     * @return uploaded files keyed by field name
+     */
+    public Map<String, Part> getFileParts() {
+        Map<String, Part> first = new LinkedHashMap<>();
+        fileParts.forEach((name, parts) -> first.put(name, parts.iterator().next()));
+        return first;
+    }
+
+    /**
+     * Replaces uploaded files supplied by callers with one part per name.
      *
      * @param fileParts multipart parts keyed by field name
      */
     public void setFileParts(Map<String, Part> fileParts) {
-        this.fileParts = fileParts;
+        this.fileParts.clear();
+        fileParts.forEach(this.fileParts::putValue);
     }
 
     /**

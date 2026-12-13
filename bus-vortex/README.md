@@ -61,7 +61,7 @@ public class Assets {
     private String app_id;         // Application identifier
     private String method;         // Logical API method name
     private Integer verb;          // HTTP verb code: 1=GET ... 9=CONNECT
-    private Integer policy;        // Access policy: 0 anonymous, 1-6 secured
+    private Integer policy;        // Access policy: 0 anonymous, 1 credential, 2/3 resource permission
     private Integer sign;          // Signature verification flag
     private String version;        // API version (matches request parameter 'v')
     private String host;           // Target hostname
@@ -195,7 +195,7 @@ Implement `WebFilter` to extend gateway functionality, such as rate limiting, lo
 ```java
 
 @Component
-@Order("123")
+@Order(123)
 public class CustomFilter implements WebFilter {
     // TODO: Implement filter logic
 }
@@ -372,11 +372,23 @@ putQueryParameter("lang","en");
 | bus.vortex.port                                        | int     | 8765         | Gateway server port                                                                 |
 | bus.vortex.path | String | Unset | Gateway route prefix. An unset value or `/` listens on all paths. |
 | bus.vortex.condition                                   | boolean | false        | Enable custom Spring MVC condition bridge                                           |
-| bus.vortex.limit.enabled                               | boolean | false        | Enable rate limiting                                                                |
+| bus.vortex.limit.enabled                               | boolean | true         | Enable rate limiting                                                                |
 | bus.vortex.performance.max-connections                 | int     | 5000         | Maximum outbound HTTP connection pool size                                          |
 | bus.vortex.performance.pending-acquire-timeout-seconds | int     | 5            | Maximum time to wait for a pooled outbound connection                               |
 | bus.vortex.performance.pending-acquire-max-count | int | 5000 | Outbound connection queue limit. A value of `0` uses `max-connections`. |
 | bus.vortex.performance.sanitize-null-like-parameters   | boolean | true         | Remove `null` / `"null"` / `"undefined"` parameters before routing                  |
+
+### Routing and extension contracts
+
+- Use `Family.of(protocol)` for protocol codes and `Family.resolve(path)` for fixed paths. The listener identifies gRPC. Slug matches published paths. CST has its own chain and shares REST assets and routing.
+- The starter collects routers by `Router.family()`. Each numbered family requires exactly one router at startup. Adapters returning `null` are ignored. Declare the concrete router type when replacing a built-in implementation so the matching default can back off.
+- Declare strategy membership with `Strategy.supports(Family)`. Implement `AuthorizeProvider` for application authorization. Policy 1 requires credentials. Policies 2 and 3 also require resource permission. Applications that enforce signed licenses must verify them explicitly in the provider. SDC uses service identity.
+- `Context.getQuery()` exposes the first value. Use `getQueryValues()` for ordered repeated values during authorization and forwarding, and `forEachParameter` for form writers. Relay caller credentials only to approved recipients. LLM defaults to provider credentials. MQ uses the broker's configured forwarding mode.
+- `bus.vortex.limit.enabled` defaults to true and controls resource quotas, including MCP and LLM. Admission limits remain active when quotas are disabled. Quotas use the registry's `Keying` implementation.
+- Registries, LLM clients and MQ producers use the Bus `CaffeineCache` implementation of `CacheX`. Registry membership changes explicitly. LLM clients have size and write-time limits. Evicted MQ producers close after their last in-flight send finishes.
+- `AssetsRegistry.refresh()` publishes routes after successful initialization. Live updates and deletions take effect immediately and take precedence over the snapshot. Failure and cancellation preserve live routes. Asynchronous loaders must write to the target supplied by `init(Registry<Assets> target)`. Cache eviction cannot remove a published route.
+- Listeners in one process share a performance profile. The last listener releases shared clients on shutdown. Each request entering `AdmissionFilter` counts once. Write errors, cancellations and non-OK gRPC statuses count as failures.
+- Protocol implementation packages remain exported. Prefer `Router`, `Strategy`, `AuthorizeProvider` and `Keying` for extensions. The old `RestRouter.routeLocal` callback has been removed. Preserve loopback and caller restrictions when migrating callbacks that relied on them.
 
 ### Gateway error responses
 

@@ -123,7 +123,7 @@ public class SlugRequestStrategy extends RequestStrategy {
             }
             final Context context = contextView.get(Context.class);
             ServerWebExchange prepared = prepare(exchange, context, false);
-            context.getParameters().putAll(context.getQuery());
+            context.getParameters().putAll(context.getQueryValues());
             Logger.debug(
                     true,
                     "Vortex",

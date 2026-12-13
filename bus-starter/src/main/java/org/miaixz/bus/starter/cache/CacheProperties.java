@@ -26,11 +26,12 @@ import lombok.Getter;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
-import org.springframework.util.unit.DataSize;
 import org.springframework.validation.annotation.Validated;
 
 import org.miaixz.bus.cache.CacheX;
 import org.miaixz.bus.cache.Options;
+import org.miaixz.bus.core.io.unit.DataSize;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.starter.GeniusBuilder;
 
 /**
@@ -42,6 +43,11 @@ import org.miaixz.bus.starter.GeniusBuilder;
 @Validated
 @ConfigurationProperties(prefix = GeniusBuilder.CACHE)
 public class CacheProperties extends Options {
+
+    /**
+     * Cache capacity used when the configured value is absent or empty.
+     */
+    private static final String DEFAULT_CAPACITY = "10000B";
 
     /**
      * Whether the cache integration is enabled.
@@ -81,21 +87,21 @@ public class CacheProperties extends Options {
      * @param provider cache metrics collector configuration
      */
     public CacheProperties(@DefaultValue("false") boolean enabled, String type,
-            @DefaultValue("10000B") DataSize capacity, @DefaultValue("1h") Duration expiry, String nodes,
+            @DefaultValue(DEFAULT_CAPACITY) String capacity, @DefaultValue("1h") Duration expiry, String nodes,
             @DefaultValue Options.Redis redis, Map<String, CacheX> map, @DefaultValue Collector provider) {
-        if (capacity == null || capacity.toBytes() <= 0) {
+        this.capacity = DataSize.parseExact(Normal.EMPTY.equals(capacity) ? DEFAULT_CAPACITY : capacity);
+        if (this.capacity.toBytes() <= 0) {
             throw new IllegalArgumentException("bus.cache.capacity must be greater than zero");
         }
         if (expiry == null || expiry.isZero() || expiry.isNegative()) {
             throw new IllegalArgumentException("bus.cache.expiry must be greater than zero");
         }
         this.enabled = enabled;
-        this.capacity = capacity;
         this.expiry = expiry;
         this.map = map == null ? Map.of() : Map.copyOf(map);
         this.provider = provider == null ? new Collector(null, null, null, null) : provider;
         setType(type);
-        setMaxSize(capacity.toBytes());
+        setMaxSize(this.capacity.toBytes());
         setExpire(expiry.toMillis());
         setNodes(nodes);
         setRedis(redis == null ? new Options.Redis() : redis);

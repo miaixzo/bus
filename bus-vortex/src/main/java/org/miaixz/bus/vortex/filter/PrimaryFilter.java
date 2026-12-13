@@ -20,6 +20,7 @@
 package org.miaixz.bus.vortex.filter;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 import org.springframework.http.HttpHeaders;
@@ -31,12 +32,14 @@ import org.springframework.web.server.WebFilterChain;
 import org.miaixz.bus.auth.guard.GuardConfig;
 import org.miaixz.bus.auth.guard.GuardEvaluator;
 import org.miaixz.bus.core.Order;
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.xyz.DateKit;
 import org.miaixz.bus.errors.transport.http.RouteFailure;
 import org.miaixz.bus.logger.Logger;
+import org.miaixz.bus.vortex.Args;
 import org.miaixz.bus.vortex.Context;
 import org.miaixz.bus.vortex.Strategy;
 import org.miaixz.bus.vortex.guard.IdentityGuard;
@@ -156,7 +159,12 @@ public class PrimaryFilter extends AbstractFilter {
                     !grpc && guard.isSigningEnabled());
             context.setX_request_id(sanitized.getRequest().getId());
             context.setTimestamp(DateKit.current());
-            context.setHeaders(sanitized.getRequest().getHeaders().toSingleValueMap());
+            var headers = sanitized.getRequest().getHeaders();
+            if (!grpc && headers.getOrEmpty(Http.Header.AUTHORIZATION).size() > 1) {
+                throw new ValidateException(Errors.Entry
+                        .of(Http.Status.UNAUTHORIZED, ErrorCode._100160.getKey(), ErrorCode._100160.getValue()));
+            }
+            context.setHeaders(headers.toSingleValueMap());
             try {
                 context.setHttpMethod(Http.Method.of(sanitized.getRequest().getMethod().name()));
             } catch (IllegalArgumentException e) {
@@ -176,6 +184,31 @@ public class PrimaryFilter extends AbstractFilter {
 
             return new Chain(strategies, chain).apply(sanitized).contextWrite(ctx -> ctx.put(Context.class, context));
         }).doOnTerminate(() -> identities.discard(exchange)).doOnCancel(() -> identities.discard(exchange));
+    }
+
+    /**
+     * Applies the final caller credential once before protocol dispatch. Service identity and unrelated multi-value
+     * headers remain under the control of their respective transports.
+     *
+     * @param exchange qualified request with its original body publisher
+     * @param context  gateway state after credential verification or exchange
+     * @return request with gateway-only credentials removed and the selected Authorization value
+     */
+    private static ServerWebExchange authorized(ServerWebExchange exchange, Context context) {
+        var incoming = exchange.getRequest().getHeaders();
+        String authorization = context.getHeaders().get(Http.Header.AUTHORIZATION);
+        if (Objects.equals(authorization, incoming.getFirst(Http.Header.AUTHORIZATION))
+                && incoming.headerNames().stream().noneMatch(Args::isPrivateCredentialHeader)) {
+            return exchange;
+        }
+        return exchange.mutate().request(request -> request.headers(headers -> {
+            headers.headerNames().stream().filter(Args::isPrivateCredentialHeader).toList().forEach(headers::remove);
+            if (authorization == null) {
+                headers.remove(Http.Header.AUTHORIZATION);
+            } else {
+                headers.set(Http.Header.AUTHORIZATION, authorization);
+            }
+        })).build();
     }
 
     /**
@@ -270,8 +303,9 @@ public class PrimaryFilter extends AbstractFilter {
             }
             return Mono.defer(() -> {
                 Context context = exchange.getRequiredAttribute(Context.$);
-                return this.chain
-                        .filter(GrpcCall.isCandidate(exchange) ? exchange : identities.outbound(exchange, context));
+                ServerWebExchange qualified = GrpcCall.isCandidate(exchange) ? exchange
+                        : identities.outbound(exchange, context);
+                return this.chain.filter(authorized(qualified, context));
             });
         }
 
