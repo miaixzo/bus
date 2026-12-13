@@ -197,8 +197,8 @@ services are genuinely required together.
 ## Annotation utilities
 
 - `AnnotationWrapper` and `WrapperAnnotation` support merged or wrapped annotation access.
-- `PlaceholderBinder`, `DefaultPlaceholderBinder`, and `PlaceholderHandler` resolve annotation attributes containing
-  environment placeholders.
+- `AnnotationWrapper.of(annotation).withBinder(resolver::replacePlaceholders).wrap(annotation)` resolves placeholders
+  through an `EnvironmentResolver`. Without a binder, string attributes retain their original values.
 - `@RequestObject` explicitly opts a controller method parameter into Bus request-object binding.
 
 `@RequestObject` is deliberately explicit. The resolver does not claim every complex MVC parameter automatically.

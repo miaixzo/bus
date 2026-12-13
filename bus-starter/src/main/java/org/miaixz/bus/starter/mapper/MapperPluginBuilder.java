@@ -31,7 +31,7 @@ import org.springframework.beans.PropertyValue;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
-import org.springframework.core.env.Environment;
+import org.springframework.core.env.EnvironmentCapable;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.core.type.filter.AnnotationTypeFilter;
 
@@ -59,11 +59,9 @@ import org.miaixz.bus.mapper.handler.MybatisInterceptor;
 import org.miaixz.bus.mapper.runtime.MapperOptions;
 import org.miaixz.bus.mapper.runtime.MapperPluginFactory;
 import org.miaixz.bus.mapper.runtime.MapperPluginProviders;
-import org.miaixz.bus.spring.annotation.PlaceholderBinder;
 import org.miaixz.bus.spring.bean.BeanProvider;
 import org.miaixz.bus.spring.jdbc.DataSourceHolder;
 import org.miaixz.bus.spring.jdbc.DynamicDataSource;
-import org.miaixz.bus.starter.GeniusBuilder;
 
 /**
  * Starter adapter for creating Mapper plugins, validating physical identifiers, and coordinating schema initialization.
@@ -91,23 +89,6 @@ public class MapperPluginBuilder {
      */
     public MapperPluginBuilder() {
         // No initialization required.
-    }
-
-    /**
-     * Builds the primary mapper interceptor from the Spring environment.
-     * <p>
-     * Spring-specific work stops at property binding and provider lookup. The actual handler chain is delegated to
-     * {@link MapperPluginFactory} so the mapper module owns plugin assembly without depending on Spring.
-     *
-     * @param environment Spring environment
-     * @return configured interceptor
-     */
-    public static MybatisInterceptor build(Environment environment) {
-        if (environment == null) {
-            return MapperPluginFactory.build(null);
-        }
-        MapperProperties properties = PlaceholderBinder.bind(environment, MapperProperties.class, GeniusBuilder.MAPPER);
-        return build(properties);
     }
 
     /**
@@ -140,7 +121,6 @@ public class MapperPluginBuilder {
      *
      * @param factory        MyBatis session factory bean
      * @param properties     mapper properties
-     * @param environment    Spring environment used by package scanning
      * @param resourceLoader Spring resource loader used by package scanning
      * @param dataSource     primary data source
      * @param beanFactory    bean factory used to discover mapper definitions
@@ -150,7 +130,6 @@ public class MapperPluginBuilder {
     public static void configureSqlSessionFactory(
             SqlSessionFactoryBean factory,
             MapperProperties properties,
-            Environment environment,
             ResourceLoader resourceLoader,
             DataSource dataSource,
             ConfigurableListableBeanFactory beanFactory,
@@ -162,13 +141,7 @@ public class MapperPluginBuilder {
             factory.setPlugins(MapperPluginFactory.build(mapperProperties, mapperProviders, identifierValidator));
         }
         validateIdentifiersIfNecessary(identifierValidator, mapperProperties, mapperProviders, dataSource, beanFactory);
-        initializeSchemaIfNecessary(
-                mapperProperties,
-                mapperProviders,
-                environment,
-                resourceLoader,
-                dataSource,
-                beanFactory);
+        initializeSchemaIfNecessary(mapperProperties, mapperProviders, resourceLoader, dataSource, beanFactory);
     }
 
     /**
@@ -361,7 +334,6 @@ public class MapperPluginBuilder {
      *
      * @param properties     mapper properties
      * @param providers      provider holder
-     * @param environment    Spring environment used by package scanning
      * @param resourceLoader Spring resource loader used by package scanning
      * @param dataSource     primary datasource
      * @param beanFactory    bean factory used to discover mapper definitions
@@ -370,7 +342,6 @@ public class MapperPluginBuilder {
     private static void initializeSchemaIfNecessary(
             MapperProperties properties,
             MapperPluginProviders providers,
-            Environment environment,
             ResourceLoader resourceLoader,
             DataSource dataSource,
             ConfigurableListableBeanFactory beanFactory) throws Exception {
@@ -384,7 +355,6 @@ public class MapperPluginBuilder {
                     properties,
                     providers,
                     schemaProvider,
-                    environment,
                     resourceLoader,
                     dataSource,
                     beanFactory,
@@ -402,7 +372,6 @@ public class MapperPluginBuilder {
                 properties,
                 providers,
                 schemaProvider,
-                environment,
                 resourceLoader,
                 schemaDataSource.dataSource(),
                 beanFactory,
@@ -418,7 +387,6 @@ public class MapperPluginBuilder {
      * @param properties         mapper properties
      * @param providers          provider holder
      * @param schemaProvider     schema provider
-     * @param environment        Spring environment used by package scanning
      * @param resourceLoader     Spring resource loader used by package scanning
      * @param primaryDataSource  primary data source supplied to Mapper bean assembly
      * @param beanFactory        bean factory used for named data source lookup
@@ -430,7 +398,6 @@ public class MapperPluginBuilder {
             MapperProperties properties,
             MapperPluginProviders providers,
             SchemaProvider schemaProvider,
-            Environment environment,
             ResourceLoader resourceLoader,
             DataSource primaryDataSource,
             ConfigurableListableBeanFactory beanFactory,
@@ -457,7 +424,6 @@ public class MapperPluginBuilder {
                     properties,
                     providers,
                     schemaProvider,
-                    environment,
                     resourceLoader,
                     schemaDataSource.dataSource(),
                     beanFactory,
@@ -478,7 +444,6 @@ public class MapperPluginBuilder {
      * @param properties         mapper properties
      * @param providers          provider holder
      * @param schemaProvider     schema provider
-     * @param environment        Spring environment used by package scanning
      * @param resourceLoader     Spring resource loader used by package scanning
      * @param dataSource         data source used for metadata reads and DDL execution
      * @param beanFactory        bean factory used to discover mapper definitions
@@ -492,7 +457,6 @@ public class MapperPluginBuilder {
             MapperProperties properties,
             MapperPluginProviders providers,
             SchemaProvider schemaProvider,
-            Environment environment,
             ResourceLoader resourceLoader,
             DataSource dataSource,
             ConfigurableListableBeanFactory beanFactory,
@@ -503,7 +467,7 @@ public class MapperPluginBuilder {
         String namespace = StringKit.trim(namespaceName);
         Set<Class<?>> entityClasses = new LinkedHashSet<>();
         entityClasses.addAll(resolveMapperEntityClassesFromBeanFactory(beanFactory));
-        entityClasses.addAll(scanSchemaEntityClasses(schemaProperties, environment, resourceLoader));
+        entityClasses.addAll(scanSchemaEntityClasses(schemaProperties, resourceLoader));
         entityClasses.addAll(resolveProviderEntityClasses(schemaProvider, namespace));
         AffixRuleConfig affixRuleConfig = resolveAffixRuleConfig(properties, providers, namespace, resolvedProperties);
         Logger.info(
@@ -821,13 +785,11 @@ public class MapperPluginBuilder {
      * receives the final entity class set.
      *
      * @param schemaProperties schema options containing entity package names
-     * @param environment      Spring environment used by the scanner
      * @param resourceLoader   Spring resource loader used by the scanner
      * @return entity classes discovered from configured packages
      */
     private static Set<Class<?>> scanSchemaEntityClasses(
             MapperOptions.SchemaOptions schemaProperties,
-            Environment environment,
             ResourceLoader resourceLoader) {
         Set<Class<?>> entityClasses = new LinkedHashSet<>();
         Set<String> packages = splitPackages(schemaProperties == null ? null : schemaProperties.getEntityPackages());
@@ -835,8 +797,8 @@ public class MapperPluginBuilder {
             return entityClasses;
         }
         ClassPathScanningCandidateComponentProvider scanner = new ClassPathScanningCandidateComponentProvider(false);
-        if (environment != null) {
-            scanner.setEnvironment(environment);
+        if (resourceLoader instanceof EnvironmentCapable context) {
+            scanner.setEnvironment(context.getEnvironment());
         }
         if (resourceLoader != null) {
             scanner.setResourceLoader(resourceLoader);

@@ -24,10 +24,13 @@ import java.time.Duration;
 import lombok.Getter;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.Bindable;
+import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.bind.ConstructorBinding;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
 
+import org.miaixz.bus.cache.Hybrid;
 import org.miaixz.bus.cache.Options;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
@@ -122,6 +125,24 @@ public class CortexProperties {
         this.bridge = bridge == null ? new Bridge("pull-only", Normal.EMPTY, 3, Normal.EMPTY) : bridge;
         this.audit = audit == null ? new Audit(false) : audit;
         this.release = release == null ? new Release(false) : release;
+    }
+
+    /**
+     * Resolves backend settings only when the registry creates its cache. Explicit local settings override the registry
+     * defaults, while a shared backend keeps its own defaults.
+     *
+     * @param binder binder for the local and shared cache prefixes
+     * @return effective options for the cache factory
+     */
+    Options cacheOptions(Binder binder) {
+        Options defaults = new Options();
+        defaults.setType("caffeine");
+        defaults.setMaxSize(Hybrid.DEFAULT_MAXIMUM_SIZE);
+        defaults.setExpire(requireCacheExpireMs());
+        if (cache != null) {
+            return binder.bind(GeniusBuilder.CORTEX + ".cache", Bindable.ofInstance(defaults)).orElse(defaults);
+        }
+        return binder.bind(GeniusBuilder.CACHE, Options.class).orElse(defaults);
     }
 
     /**

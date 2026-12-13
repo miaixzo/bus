@@ -161,6 +161,12 @@
       "defaultValue": true
     },
     {
+      "name": "bus.context.web.max-request-body-size",
+      "type": "java.lang.String",
+      "description": "Maximum request body size cached by the Servlet context filter, in bytes or with a size unit such as KB or MB. Set to 0 to disable body caching.",
+      "defaultValue": "16MB"
+    },
+    {
       "name": "bus.cors.enabled",
       "type": "java.lang.Boolean",
       "description": "Whether CORS integration is enabled.",

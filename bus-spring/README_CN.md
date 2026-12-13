@@ -186,7 +186,7 @@ Mutation API 旨在用于拥有 Bean 生命周期的基础设施。业务代码�
 ## 注解工具
 
 - `AnnotationWrapper` 和 `WrapperAnnotation` 支持合并或包装注释访问。
-- `PlaceholderBinder`、`DefaultPlaceholderBinder` 和 `PlaceholderHandler` 解析包含以下内容的注释属性 环境占位符。
+- 使用 `AnnotationWrapper.of(annotation).withBinder(resolver::replacePlaceholders).wrap(annotation)` 通过 `EnvironmentResolver` 解析注解占位符。未指定绑定器时，字符串属性保留原值。
 - `@RequestObject` 显式选择控制器方法参数到Bus请求对象绑定中。
 
 `@RequestObject` 是故意明确的。解析器不会自动声明每个复杂的 MVC 参数。

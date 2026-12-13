@@ -22,15 +22,11 @@ package org.miaixz.bus.spring.annotation;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Proxy;
 
-import org.springframework.core.env.Environment;
-
 import org.miaixz.bus.core.lang.Assert;
 
 /**
- * A wrapper for annotations that allows their attributes to be resolved against a Spring {@link Environment}.
- * <p>
- * This class creates a dynamic proxy for an annotation, enabling placeholder resolution for its attributes. This is
- * useful for externalizing annotation attribute values into Spring's environment properties.
+ * Wraps annotation attributes for lazy placeholder resolution, including nested annotations and arrays. Strings retain
+ * their original values unless a binder is supplied through {@link #withBinder(PlaceholderBinder)}.
  *
  * @param <A> The type of the annotation being wrapped.
  * @author Kimi Liu
@@ -50,12 +46,7 @@ public class AnnotationWrapper<A extends Annotation> {
     /**
      * The placeholder binder responsible for resolving annotation attribute values.
      */
-    private PlaceholderBinder binder;
-
-    /**
-     * The Spring environment used for resolving placeholders.
-     */
-    private Environment environment;
+    private PlaceholderBinder binder = text -> text;
 
     /**
      * Creates an annotation wrapper initialized by the supplied annotation source.
@@ -95,18 +86,8 @@ public class AnnotationWrapper<A extends Annotation> {
      * @return This {@code AnnotationWrapper} instance for method chaining.
      */
     public AnnotationWrapper<A> withBinder(PlaceholderBinder binder) {
+        Assert.notNull(binder, "binder must not be null.");
         this.binder = binder;
-        return this;
-    }
-
-    /**
-     * Sets the Spring {@link Environment} to be used for resolving placeholders.
-     *
-     * @param environment The Spring {@link Environment} instance.
-     * @return This {@code AnnotationWrapper} instance for method chaining.
-     */
-    public AnnotationWrapper<A> withEnvironment(Environment environment) {
-        this.environment = environment;
         return this;
     }
 
@@ -114,7 +95,7 @@ public class AnnotationWrapper<A extends Annotation> {
      * Wraps the given annotation instance with a dynamic proxy that resolves its attributes.
      *
      * @param annotation The annotation instance to wrap.
-     * @return A proxied annotation instance where attributes can be resolved against the environment.
+     * @return A proxied annotation instance where attributes can be resolved by the configured binder.
      * @throws IllegalArgumentException if the provided annotation is null or not of the expected type.
      */
     public A wrap(A annotation) {
@@ -132,7 +113,7 @@ public class AnnotationWrapper<A extends Annotation> {
     private A build() {
         ClassLoader cl = this.getClass().getClassLoader();
         Class<?>[] exposedInterface = { delegate.annotationType(), WrapperAnnotation.class };
-        return (A) Proxy.newProxyInstance(cl, exposedInterface, new PlaceholderHandler(delegate, binder, environment));
+        return (A) Proxy.newProxyInstance(cl, exposedInterface, new PlaceholderHandler(delegate, binder));
     }
 
 }

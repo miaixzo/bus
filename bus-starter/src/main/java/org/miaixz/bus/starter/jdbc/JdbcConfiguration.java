@@ -28,20 +28,22 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
 import org.springframework.boot.autoconfigure.AutoConfigureBefore;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
 import org.springframework.context.annotation.*;
-import org.springframework.core.env.Environment;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.interceptor.BeanFactoryTransactionAttributeSourceAdvisor;
 
 import com.zaxxer.hikari.HikariDataSource;
 
+import org.miaixz.bus.spring.bean.EnvironmentResolver;
 import org.miaixz.bus.spring.boot.condition.ConditionalOnEnabled;
 import org.miaixz.bus.spring.jdbc.*;
 import org.miaixz.bus.starter.GeniusBuilder;
+import org.miaixz.bus.starter.GeniusStarter;
 import org.miaixz.bus.starter.annotation.EnableJdbc;
 
 /**
@@ -55,30 +57,20 @@ import org.miaixz.bus.starter.annotation.EnableJdbc;
 @ConditionalOnClass(value = { HikariDataSource.class })
 @ConditionalOnEnabled(annotation = EnableJdbc.class, prefix = GeniusBuilder.DATASOURCE, matchIfMissing = true)
 @Configuration(proxyBeanMethods = false)
+@ImportAutoConfiguration(GeniusStarter.Bindings.class)
 @Import(JdbcConfiguration.ProxyRegistrar.class)
 @AutoConfigureBefore(value = { DataSourceAutoConfiguration.class })
 public class JdbcConfiguration {
 
     /**
-     * Resolves the selected datasource configuration mapping.
+     * Defines the ordered datasource prefixes and default pool implementation.
      */
-    private final DataSourceResolver dataSourceResolver;
+    private final JdbcDescriptor descriptor = JdbcDescriptor.defaults();
 
     /**
-     * Creates concrete datasource instances.
+     * Creates concrete datasource instances from the selected mapping.
      */
-    private final DataSourceFactory dataSourceFactory;
-
-    /**
-     * Creates JDBC Bean assembly collaborators for the current environment.
-     *
-     * @param environment Spring environment containing compatible datasource properties
-     */
-    public JdbcConfiguration(Environment environment) {
-        JdbcDescriptor descriptor = JdbcDescriptor.defaults();
-        this.dataSourceResolver = new DataSourceResolver(environment, descriptor.getPrefixes());
-        this.dataSourceFactory = new DataSourceFactory(descriptor.getDefaultType());
-    }
+    private final DataSourceFactory dataSourceFactory = new DataSourceFactory(descriptor.getDefaultType());
 
     /**
      * Releases datasource instances created before JDBC assembly failed.
@@ -139,11 +131,25 @@ public class JdbcConfiguration {
     }
 
     /**
+     * Binds the first configured datasource root when the default routing datasource is requested.
+     *
+     * @param bindings application property and snapshot resolver
+     * @return validated primary and additional datasource definitions
+     */
+    @Bean
+    @Lazy
+    @ConditionalOnMissingBean({ DataSource.class, DataSourceMapping.class })
+    DataSourceMapping dataSourceMapping(EnvironmentResolver bindings) {
+        return new DataSourceResolver(bindings, descriptor.getPrefixes()).resolve();
+    }
+
+    /**
      * Creates the primary routing datasource from one fully resolved configuration mapping.
      * <p>
      * JDBC owns the application primary key and thread-local route. Optional integrations observe successful route
      * changes through {@link DataSourceListener} without becoming dependencies of JDBC assembly.
      *
+     * @param mapping          validated datasource definitions
      * @param dataSourceHolder datasource routing state
      * @param listeners        ordered observers of datasource route changes
      * @return configured dynamic datasource
@@ -152,11 +158,11 @@ public class JdbcConfiguration {
     @Primary
     @ConditionalOnMissingBean(DataSource.class)
     public DynamicDataSource dataSource(
+            DataSourceMapping mapping,
             DataSourceHolder dataSourceHolder,
             ObjectProvider<DataSourceListener> listeners) {
         dataSourceHolder.remove();
         try {
-            DataSourceMapping mapping = this.dataSourceResolver.resolve();
             dataSourceHolder.setDefaultKey(mapping.getPrimary());
 
             Map<Object, Object> sources = new LinkedHashMap<>();

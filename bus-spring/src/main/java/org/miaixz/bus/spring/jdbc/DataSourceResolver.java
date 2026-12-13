@@ -23,13 +23,12 @@ import java.util.*;
 
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
-import org.springframework.core.env.Environment;
 
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.logger.Logger;
-import org.miaixz.bus.spring.boot.environment.EnvironmentSnapshotPropertySource;
+import org.miaixz.bus.spring.bean.EnvironmentResolver;
 
 /**
  * Resolves the first configured datasource namespace from an ordered prefix list without creating connection pools.
@@ -42,9 +41,9 @@ import org.miaixz.bus.spring.boot.environment.EnvironmentSnapshotPropertySource;
 public class DataSourceResolver {
 
     /**
-     * Spring environment containing compatible datasource namespaces.
+     * Application binding rules for regular settings and isolated datasource snapshots.
      */
-    private final Environment environment;
+    private final EnvironmentResolver bindings;
 
     /**
      * Datasource prefixes in descending priority order.
@@ -54,13 +53,13 @@ public class DataSourceResolver {
     /**
      * Creates a resolver for ordered compatible datasource prefixes.
      *
-     * @param environment current Spring environment
-     * @param prefixes    datasource prefixes in descending priority order
-     * @throws IllegalArgumentException if the environment is absent or the prefixes are empty, blank, or repeated
+     * @param bindings application property and snapshot resolver
+     * @param prefixes datasource prefixes in descending priority order
+     * @throws IllegalArgumentException if the resolver is absent or the prefixes are empty, blank, or repeated
      */
-    public DataSourceResolver(Environment environment, List<String> prefixes) {
-        if (environment == null) {
-            throw new IllegalArgumentException("Spring environment is required");
+    public DataSourceResolver(EnvironmentResolver bindings, List<String> prefixes) {
+        if (bindings == null) {
+            throw new IllegalArgumentException("Datasource property resolver is required");
         }
         if (prefixes == null || prefixes.isEmpty()) {
             throw new IllegalArgumentException("At least one datasource prefix is required");
@@ -73,7 +72,7 @@ public class DataSourceResolver {
             }
             normalized.add(value);
         }
-        this.environment = environment;
+        this.bindings = bindings;
         this.prefixes = List.copyOf(normalized);
     }
 
@@ -182,8 +181,8 @@ public class DataSourceResolver {
      * @throws IllegalStateException if no datasource URL is present or a datasource name is repeated
      */
     public DataSourceMapping resolve() {
-        Binder snapshot = EnvironmentSnapshotPropertySource.isolatedBinder(environment, prefixes);
-        return snapshot == null ? resolve(Binder.get(environment), false) : resolve(snapshot, true);
+        Binder snapshot = bindings.isolatedBinder(prefixes);
+        return snapshot == null ? resolve(bindings.binder(), false) : resolve(snapshot, true);
     }
 
     /**

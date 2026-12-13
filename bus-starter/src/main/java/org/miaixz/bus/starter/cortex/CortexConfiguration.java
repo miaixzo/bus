@@ -23,19 +23,16 @@ import java.util.*;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.*;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.boot.context.properties.bind.Bindable;
-import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.env.Environment;
+import org.springframework.context.annotation.Lazy;
 
 import org.miaixz.bus.cache.CacheX;
 import org.miaixz.bus.cache.Factory;
-import org.miaixz.bus.cache.Hybrid;
 import org.miaixz.bus.cache.Options;
-import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.cortex.*;
 import org.miaixz.bus.cortex.Vector;
@@ -82,8 +79,10 @@ import org.miaixz.bus.cortex.setting.secret.NoOpSecretCodec;
 import org.miaixz.bus.cortex.setting.secret.SecretCodec;
 import org.miaixz.bus.cortex.setting.secret.SecretMasker;
 import org.miaixz.bus.cortex.setting.watch.WatchStore;
+import org.miaixz.bus.spring.bean.EnvironmentResolver;
 import org.miaixz.bus.spring.boot.condition.ConditionalOnEnabled;
 import org.miaixz.bus.starter.GeniusBuilder;
+import org.miaixz.bus.starter.GeniusStarter;
 import org.miaixz.bus.starter.annotation.EnableCortex;
 
 /**
@@ -91,14 +90,14 @@ import org.miaixz.bus.starter.annotation.EnableCortex;
  * <p>
  * The starter exposes the shared bus-cortex components, then initializes the static {@link Cortex} facade so
  * application code and Spring-managed beans resolve the same handles. Starter defaults come from
- * {@link CortexProperties}, while cache backend settings may also be bound directly from the Spring
- * {@link Environment}.
+ * {@link CortexProperties}, including backend selection and cache expiry defaults.
  * </p>
  *
  * @author Kimi Liu
  */
 @EnableConfigurationProperties(CortexProperties.class)
 @Configuration(proxyBeanMethods = false)
+@ImportAutoConfiguration(GeniusStarter.Bindings.class)
 @ConditionalOnClass(name = "org.miaixz.bus.cortex.Cortex")
 public class CortexConfiguration {
 
@@ -139,28 +138,35 @@ public class CortexConfiguration {
     }
 
     /**
+     * Resolves the cache backend only when the built-in registry cache is requested. Local settings take priority over
+     * the shared cache settings and registry defaults.
+     *
+     * @param bindings application property resolver
+     * @return effective registry cache options
+     */
+    @Bean(defaultCandidate = false)
+    @Lazy
+    @Qualifier("cortexCache")
+    @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
+    @ConditionalOnMissingBean(name = "cortexCache")
+    Options cortexCacheOptions(EnvironmentResolver bindings) {
+        return properties.cacheOptions(bindings.binder());
+    }
+
+    /**
      * Creates the default Cortex cache through the shared cache factory.
-     * <p>
-     * Cortex first resolves {@code bus.cortex.cache.*}. When no Cortex-specific backend settings are present, it falls
-     * back to {@code bus.cache.*}. When neither prefix is present, Cortex falls back to its starter defaults.
-     * </p>
      *
      * @param factoryProvider optional shared cache factory provider
-     * @param environment     Spring environment used for property binding
+     * @param options         bound registry cache settings
      * @return default Cortex cache
      */
     @Bean("cortexCache")
     @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
     @ConditionalOnMissingBean(name = "cortexCache")
-    public CacheX<String, Object> cortexCache(ObjectProvider<Factory> factoryProvider, Environment environment) {
-        Factory factory = factoryProvider.getIfAvailable(Factory::new);
-        if (hasCortexCacheConfiguration(environment)) {
-            return factory.initializeExtended(bindCortexCacheProperties(environment));
-        }
-        if (hasGlobalCacheConfiguration(environment)) {
-            return factory.initializeExtended(bindGlobalCacheProperties(environment));
-        }
-        return factory.initializeExtended(defaultCortexCacheProperties());
+    public CacheX<String, Object> cortexCache(
+            ObjectProvider<Factory> factoryProvider,
+            @Qualifier("cortexCache") Options options) {
+        return factoryProvider.getIfAvailable(Factory::new).initializeExtended(options);
     }
 
     /**
@@ -668,81 +674,6 @@ public class CortexConfiguration {
     @ConditionalOnMissingBean(Cortex.RuntimeHandle.class)
     public Cortex.RuntimeHandle cortexRuntimeHandle(Cortex.Runtime runtime) {
         return Cortex.bind(runtime);
-    }
-
-    /**
-     * Binds Cortex-specific cache properties onto the starter default cache options.
-     *
-     * @param environment Spring environment used for property binding
-     * @return bound cache options
-     */
-    private Options bindCortexCacheProperties(Environment environment) {
-        Options options = defaultCortexCacheProperties();
-        Binder.get(environment).bind(GeniusBuilder.CORTEX + ".cache", Bindable.ofInstance(options));
-        return options;
-    }
-
-    /**
-     * Binds the shared global cache properties when Cortex-specific settings are absent.
-     *
-     * @param environment Spring environment used for property binding
-     * @return bound global cache options
-     */
-    private Options bindGlobalCacheProperties(Environment environment) {
-        return Binder.get(environment).bind(GeniusBuilder.CACHE, Bindable.of(Options.class)).orElseGet(Options::new);
-    }
-
-    /**
-     * Returns the starter's default Cortex cache options.
-     *
-     * @return default cache options
-     */
-    private Options defaultCortexCacheProperties() {
-        Options options = new Options();
-        options.setType("caffeine");
-        options.setMaxSize(Hybrid.DEFAULT_MAXIMUM_SIZE);
-        options.setExpire(properties.requireCacheExpireMs());
-        return options;
-    }
-
-    /**
-     * Returns whether Cortex-specific cache backend properties are present.
-     *
-     * @param environment Spring environment used for property binding
-     * @return {@code true} when Cortex cache properties are configured
-     */
-    private boolean hasCortexCacheConfiguration(Environment environment) {
-        return properties.getCache() != null
-                || hasCacheBackendConfiguration(environment, GeniusBuilder.CORTEX + ".cache");
-    }
-
-    /**
-     * Returns whether shared global cache backend properties are present.
-     *
-     * @param environment Spring environment used for property binding
-     * @return {@code true} when global cache properties are configured
-     */
-    private boolean hasGlobalCacheConfiguration(Environment environment) {
-        return hasCacheBackendConfiguration(environment, GeniusBuilder.CACHE);
-    }
-
-    /**
-     * Checks whether any cache backend property under the given prefix is configured.
-     *
-     * @param environment Spring environment used for property binding
-     * @param prefix      cache-property prefix to inspect
-     * @return {@code true} when at least one backend property is bound
-     */
-    private boolean hasCacheBackendConfiguration(Environment environment, String prefix) {
-        Binder binder = Binder.get(environment);
-        String[] keys = { "type", "max-size", "expire", "nodes", "redis.host", "redis.port", "redis.password",
-                "redis.timeout", "redis.max-active", "redis.max-idle", "redis.min-idle", "redis.nodes" };
-        for (String key : keys) {
-            if (binder.bind(prefix + Symbol.DOT + key, Bindable.of(String.class)).isBound()) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /**

@@ -20,6 +20,7 @@
 package org.miaixz.bus.starter;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
@@ -27,7 +28,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.FilterType;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
-import org.springframework.core.env.Environment;
+import org.springframework.core.env.ConfigurableEnvironment;
 
 import org.miaixz.bus.spring.SpringBuilder;
 import org.miaixz.bus.spring.bean.*;
@@ -118,18 +119,6 @@ public class GeniusStarter {
     }
 
     /**
-     * Registers the environment property and profile resolution service.
-     *
-     * @param environment Spring environment
-     * @return the environment property resolution service
-     */
-    @Bean
-    @ConditionalOnMissingBean(EnvironmentResolver.class)
-    EnvironmentResolver environmentResolver(Environment environment) {
-        return new EnvironmentResolver(environment);
-    }
-
-    /**
      * Registers the context-owned, ordered Provider registry.
      *
      * @param springContext spring context
@@ -175,6 +164,27 @@ public class GeniusStarter {
     @ConditionalOnMissingBean(ContextTaskDecorator.class)
     ContextTaskDecorator contextTaskDecorator() {
         return new ContextTaskDecorator();
+    }
+
+    /**
+     * Makes the property resolver available to standalone feature imports without starting component scanning.
+     */
+    @Configuration(proxyBeanMethods = false)
+    public static class Bindings {
+
+        /**
+         * Adapts the application environment to the read-only services used for property resolution and binding.
+         *
+         * @param environment application environment supplying the live property sources and active profiles
+         * @return the environment property resolution service
+         */
+        @Bean
+        @ConditionalOnMissingBean(EnvironmentResolver.class)
+        EnvironmentResolver environmentResolver(ConfigurableEnvironment environment) {
+            return new EnvironmentResolver(environment, environment::getActiveProfiles, Binder.get(environment),
+                    environment.getPropertySources());
+        }
+
     }
 
 }

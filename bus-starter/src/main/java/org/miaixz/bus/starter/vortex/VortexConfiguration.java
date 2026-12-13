@@ -35,8 +35,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Import;
-import org.springframework.core.env.Environment;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.codec.ServerCodecConfigurer;
 import org.springframework.http.codec.multipart.DefaultPartHttpMessageReader;
@@ -161,9 +159,8 @@ import reactor.netty.http.server.HttpServer;
  * @see Executor
  * @see Strategy
  */
-@EnableConfigurationProperties(VortexProperties.class)
-@Import(CortexConfiguration.class)
-@ImportAutoConfiguration(ErrorsConfiguration.class)
+@EnableConfigurationProperties({ VortexProperties.class, AuthProperties.Transport.class })
+@ImportAutoConfiguration({ CortexConfiguration.class, ErrorsConfiguration.class })
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnClass(name = { "org.miaixz.bus.vortex.Context", "reactor.netty.http.server.HttpServer" })
 @ConditionalOnEnabled(annotation = EnableVortex.class, prefix = GeniusBuilder.VORTEX)
@@ -846,25 +843,21 @@ public class VortexConfiguration {
      * The normalized origin and actual request path must satisfy the deployment endpoint and the outbound rules before
      * the client may attach a credential for the configured gateway.
      *
-     * @param identity    shared service identity evaluator
-     * @param auth        bound Auth settings for the configured gateway audience
-     * @param environment deployment configuration containing the gateway endpoint and response size limit
+     * @param identity  shared service identity evaluator
+     * @param auth      bound Auth settings for the configured gateway audience
+     * @param transport gateway endpoint and response buffering settings
      * @return gateway client that sends signed requests without following redirects
      */
     @Bean
     @ConditionalOnProperty(prefix = GeniusBuilder.AUTH_GUARD, name = "enabled", havingValue = "true")
     @ConditionalOnProperty(prefix = GeniusBuilder.AUTH_GUARD, name = "outbound.gateway-endpoint")
-    WebClient cortexGatewayWebClient(GuardEvaluator identity, AuthProperties auth, Environment environment) {
-        String prefix = GeniusBuilder.AUTH_GUARD + ".outbound.";
-        URI gateway = URI.create(environment.getRequiredProperty(prefix + "gateway-endpoint"));
+    WebClient cortexGatewayWebClient(GuardEvaluator identity, AuthProperties auth, AuthProperties.Transport transport) {
+        URI gateway = transport.outbound().endpoint();
         if (gateway.getRawQuery() != null) {
             throw new IllegalArgumentException("The Cortex gateway endpoint must not include a query");
         }
         Address origin = gatewayAddress(gateway);
-        int responseBytes = environment.getProperty(
-                prefix + "gateway-response-bytes",
-                Integer.class,
-                Normal._16 * Normal._1024 * Normal._1024);
+        int responseBytes = transport.outbound().responseBytes();
         return Egress.Http.client(gateway, responseBytes, (request, next) -> {
             URI target = request.url();
             Address destination = gatewayAddress(target);

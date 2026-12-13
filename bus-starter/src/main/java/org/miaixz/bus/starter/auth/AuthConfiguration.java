@@ -28,6 +28,7 @@ import java.util.concurrent.Executors;
 import jakarta.servlet.DispatcherType;
 
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -36,7 +37,6 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.*;
 import org.springframework.core.Ordered;
-import org.springframework.core.env.Environment;
 import org.springframework.core.type.AnnotatedTypeMetadata;
 
 import org.miaixz.bus.auth.FabricX;
@@ -68,8 +68,10 @@ import org.miaixz.bus.fabric.protocol.http.HttpRequest;
 import org.miaixz.bus.fabric.protocol.http.HttpResponse;
 import org.miaixz.bus.fabric.protocol.http.retry.HttpRetryPolicy;
 import org.miaixz.bus.logger.Logger;
+import org.miaixz.bus.spring.bean.EnvironmentResolver;
 import org.miaixz.bus.spring.boot.condition.ConditionalOnEnabled;
 import org.miaixz.bus.starter.GeniusBuilder;
+import org.miaixz.bus.starter.GeniusStarter;
 import org.miaixz.bus.starter.annotation.EnableAuth;
 
 /**
@@ -83,8 +85,9 @@ import org.miaixz.bus.starter.annotation.EnableAuth;
  *
  * @author Kimi Liu
  */
-@EnableConfigurationProperties(AuthProperties.class)
+@EnableConfigurationProperties({ AuthProperties.class, AuthProperties.Transport.class })
 @Configuration(proxyBeanMethods = false)
+@ImportAutoConfiguration(GeniusStarter.Bindings.class)
 @ConditionalOnClass(name = "org.miaixz.bus.auth.cache.AuthCache")
 public class AuthConfiguration {
 
@@ -147,23 +150,38 @@ public class AuthConfiguration {
     }
 
     /**
+     * Binds the registered vendor clients when the default authentication service needs them.
+     *
+     * @param bindings application property resolver
+     * @param sources  shared immutable Source aggregate
+     * @return validated clients and their cache deployment identifier
+     */
+    @Bean
+    @Lazy
+    @ConditionalOnMissingBean(AuthProperties.Clients.class)
+    @ConditionalOnEnabled(annotation = EnableAuth.class, prefix = GeniusBuilder.AUTH, matchIfMissing = true)
+    AuthProperties.Clients authClients(EnvironmentResolver bindings, SourceAggregate sources) {
+        return new AuthProperties.Clients(bindings, sources.vendorModule().locator());
+    }
+
+    /**
      * Creates the Spring facade over the shared Source aggregate and authentication infrastructure.
      *
-     * @param environment protected Spring configuration environment
-     * @param cache       atomic authentication cache
-     * @param executor    authentication Runtime executor
-     * @param sources     shared immutable Source aggregate
+     * @param clients  validated settings for the registered vendors
+     * @param cache    atomic authentication cache
+     * @param executor authentication Runtime executor
+     * @param sources  shared immutable Source aggregate
      * @return configured authentication service
      */
     @Bean
     @ConditionalOnMissingBean(AuthService.class)
     @ConditionalOnEnabled(annotation = EnableAuth.class, prefix = GeniusBuilder.AUTH, matchIfMissing = true)
     public AuthService authService(
-            Environment environment,
+            AuthProperties.Clients clients,
             @Qualifier("authCache") CacheX<String, Object> cache,
             @Qualifier("authExecutor") Executor executor,
             SourceAggregate sources) {
-        return new AuthService(environment, cache, executor, sources);
+        return new AuthService(clients, cache, executor, sources);
     }
 
     /**
@@ -258,18 +276,16 @@ public class AuthConfiguration {
      * Each request must match the configured gateway origin before a token is issued. The exchange replaces caller
      * service identity headers, disables redirects and retries, and closes unsuccessful responses.
      *
-     * @param identity    shared service identity evaluator
-     * @param auth        Auth settings for the gateway audience
-     * @param environment deployment configuration containing the gateway endpoint and timeout
+     * @param identity  shared service identity evaluator
+     * @param transport gateway endpoint and timeout settings
      * @return signed HTTP exchange whose successful responses must be closed by the caller
      * @throws IllegalArgumentException if the configured gateway endpoint is invalid
      */
     @Bean
     @ConditionalOnProperty(prefix = GeniusBuilder.AUTH_GUARD, name = "enabled", havingValue = "true")
     @ConditionalOnProperty(prefix = GeniusBuilder.AUTH_GUARD, name = "outbound.gateway-endpoint")
-    FunctionX<HttpRequest, HttpResponse> client(GuardEvaluator identity, AuthProperties auth, Environment environment) {
-        String prefix = GeniusBuilder.AUTH_GUARD + ".outbound.";
-        URI gateway = URI.create(environment.getRequiredProperty(prefix + "gateway-endpoint"));
+    FunctionX<HttpRequest, HttpResponse> client(GuardEvaluator identity, AuthProperties.Transport transport) {
+        URI gateway = transport.outbound().endpoint();
         if (!(Protocol.HTTP.name.equalsIgnoreCase(gateway.getScheme())
                 || Protocol.HTTPS.name.equalsIgnoreCase(gateway.getScheme())) || gateway.getHost() == null
                 || gateway.getRawUserInfo() != null || gateway.getRawQuery() != null
@@ -277,15 +293,14 @@ public class AuthConfiguration {
             throw new IllegalArgumentException("A valid Cortex gateway endpoint is required");
         }
         Address origin = Address.from(gateway);
-        Duration duration = Duration
-                .ofSeconds(environment.getProperty(prefix + "gateway-timeout", Long.class, (long) Normal._30));
+        Duration duration = transport.outbound().timeout();
         if (!duration.isPositive()) {
             throw new IllegalArgumentException("The Cortex gateway timeout must be positive");
         }
         Timeout timeout = Timeout.builder().connect(duration).read(duration).build();
         HttpRetryPolicy retry = HttpRetryPolicy.builder().maxAttempts(0).maxStaleRetries(0).maxRedirects(0)
                 .retryOnConnectionFailure(false).build();
-        String audience = auth.getGuard().getOutbound().gateway();
+        String audience = properties.getGuard().getOutbound().gateway();
         return request -> {
             URI target = request.url().uri();
             if (target.getHost() == null || target.getRawUserInfo() != null || target.getRawFragment() != null) {
@@ -387,19 +402,16 @@ public class AuthConfiguration {
         /**
          * Registers the Servlet identity filter.
          *
-         * @param identity    shared service identity evaluator
-         * @param environment environment containing the deployment policy
+         * @param identity  shared service identity evaluator
+         * @param transport deployment settings for the Servlet identity filter
          * @return Servlet service identity filter registration
          */
         @Bean
         FilterRegistrationBean<ServiceGuardFilter> serviceGuardFilter(
                 GuardEvaluator identity,
-                Environment environment) {
+                AuthProperties.Transport transport) {
             var registration = new FilterRegistrationBean<>(new ServiceGuardFilter(identity));
-            registration.setEnabled(
-                    environment
-                            .getProperty(GeniusBuilder.AUTH_GUARD + Symbol.DOT + Normal.ENABLED, Boolean.class, false)
-                            || identity.hasRequiredInboundRules());
+            registration.setEnabled(transport.enabled() || identity.hasRequiredInboundRules());
             registration.setOrder(Ordered.HIGHEST_PRECEDENCE + Normal._20);
             registration.setDispatcherTypes(DispatcherType.REQUEST);
             registration.setAsyncSupported(true);

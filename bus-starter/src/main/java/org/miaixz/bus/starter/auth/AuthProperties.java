@@ -19,26 +19,39 @@
 */
 package org.miaixz.bus.starter.auth;
 
+import java.net.URI;
+import java.time.Duration;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import lombok.Getter;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.NestedConfigurationProperty;
+import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.bind.ConstructorBinding;
 import org.springframework.boot.context.properties.bind.DefaultValue;
+import org.springframework.boot.convert.ApplicationConversionService;
 
 import org.miaixz.bus.auth.guard.GuardConfig;
+import org.miaixz.bus.auth.source.vendor.Vendor;
+import org.miaixz.bus.auth.source.vendor.VendorLocator;
 import org.miaixz.bus.cache.Options;
+import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.lang.exception.ValidateException;
+import org.miaixz.bus.spring.bean.EnvironmentResolver;
 import org.miaixz.bus.starter.GeniusBuilder;
 
 /**
  * Binds the root settings of the Spring Boot authentication integration.
  * <p>
- * Vendor clients use the direct {@code bus.auth.<vendor>} layout. {@link AuthService} binds those entries dynamically
- * from the Vendor identifiers registered in bus-auth, so this class does not duplicate the platform catalog. Optional
+ * Vendor clients use the direct {@code bus.auth.<vendor>} layout. {@link Clients} binds those entries dynamically from
+ * the Vendor identifiers registered in bus-auth, so this class does not duplicate the platform catalog. Optional
  * {@code bus.auth.jwt} settings bind one reusable shared JWT service. {@code bus.auth.guard} defines the service token
  * policy independently of the JWT service.
  * </p>
@@ -117,6 +130,60 @@ public class AuthProperties {
     @Override
     public String toString() {
         return "AuthProperties[enabled=" + enabled + ", cache=<masked>, jwt=<masked>, guard=<masked>]";
+    }
+
+    /**
+     * Binds the deployment settings used by the Servlet filter and the gateway clients. These settings do not
+     * participate in the identity policy built by {@link Guard}.
+     *
+     * @param enabled  whether the Servlet filter is explicitly enabled
+     * @param outbound gateway connection settings shared by the HTTP clients
+     */
+    @ConfigurationProperties(prefix = GeniusBuilder.AUTH_GUARD)
+    public record Transport(@DefaultValue(Normal.FALSE) Boolean enabled, @DefaultValue Gateway outbound) {
+
+    }
+
+    /**
+     * Binds gateway settings without parsing limits for clients that are not installed or enabled.
+     *
+     * @param gatewayEndpoint      configured gateway URI
+     * @param gatewayTimeout       Fabric request timeout in seconds
+     * @param gatewayResponseBytes maximum response size buffered by the reactive client in bytes
+     */
+    public record Gateway(String gatewayEndpoint, String gatewayTimeout, String gatewayResponseBytes) {
+
+        /**
+         * Parses the configured endpoint when a gateway client is created.
+         *
+         * @return gateway URI for the client's origin checks
+         * @throws IllegalArgumentException if the endpoint is malformed
+         */
+        public URI endpoint() {
+            return URI.create(gatewayEndpoint);
+        }
+
+        /**
+         * Resolves the Fabric connection and read timeout.
+         *
+         * @return configured timeout or 30 seconds when absent
+         */
+        public Duration timeout() {
+            Long seconds = ApplicationConversionService.getSharedInstance().convert(gatewayTimeout, Long.class);
+            return Duration.ofSeconds(seconds == null ? Normal._30 : seconds);
+        }
+
+        /**
+         * Resolves the reactive client's response buffering limit.
+         *
+         * @return configured byte limit or 16 MiB when absent
+         */
+        public int responseBytes() {
+            Integer bytes = ApplicationConversionService.getSharedInstance()
+                    .convert(gatewayResponseBytes, Integer.class);
+            return bytes == null ? Normal._16 * Normal._1024 * Normal._1024 : bytes;
+        }
+
     }
 
     /**
@@ -294,6 +361,65 @@ public class AuthProperties {
     }
 
     /**
+     * Validated authentication settings for the vendors registered in one frozen source aggregate.
+     */
+    public static final class Clients {
+
+        /**
+         * Enabled clients in vendor discovery order.
+         */
+        private final Map<Vendor.Id, Client> clients;
+
+        /**
+         * Deployment identifier used to isolate authentication cache entries.
+         */
+        private final String deployment;
+
+        /**
+         * Binds only registered vendor blocks and validates enabled clients before publishing the settings.
+         *
+         * @param bindings application properties and deployment name
+         * @param locator  registered vendors from the frozen source aggregate
+         */
+        public Clients(EnvironmentResolver bindings, VendorLocator locator) {
+            Binder binder = bindings.binder();
+            Map<Vendor.Id, Client> configured = new LinkedHashMap<>();
+            for (var manifest : locator.manifests()) {
+                Vendor.Id vendor = manifest.vendor();
+                String prefix = GeniusBuilder.AUTH + Symbol.DOT + vendor.value();
+                binder.bind(prefix, Client.class).ifBound(client -> {
+                    if (client.enabled()) {
+                        client.validate(prefix);
+                        configured.put(vendor, client);
+                    }
+                });
+            }
+            this.clients = Collections.unmodifiableMap(configured);
+            String application = bindings.getApplicationName();
+            this.deployment = application == null || application.isBlank() ? Normal.DEFAULT : application.trim();
+        }
+
+        /**
+         * Returns enabled clients in registration order.
+         *
+         * @return immutable client settings
+         */
+        Map<Vendor.Id, Client> clients() {
+            return clients;
+        }
+
+        /**
+         * Returns the deployment key for authentication caches.
+         *
+         * @return normalized application name or the default deployment
+         */
+        String deployment() {
+            return deployment;
+        }
+
+    }
+
+    /**
      * Carries the standard client fields bound from one {@code bus.auth.<vendor>} block.
      *
      * @param enabled      whether this Vendor client is enabled
@@ -324,6 +450,23 @@ public class AuthProperties {
          *
          * @return safe Vendor client setting summary
          */
+        /**
+         * Checks the credentials and scopes of an enabled client without exposing credential values.
+         *
+         * @param prefix vendor configuration prefix used in diagnostics
+         */
+        private void validate(String prefix) {
+            Assert.notBlank(clientId, prefix + ".client-id must not be blank");
+            Assert.notBlank(clientSecret, prefix + ".client-secret must not be blank");
+            var distinct = new HashSet<String>();
+            for (String scope : scopes) {
+                String checked = Assert.notBlank(scope, prefix + ".scopes must not contain blanks");
+                if (!distinct.add(checked)) {
+                    throw new ValidateException(prefix + ".scopes must not contain duplicates");
+                }
+            }
+        }
+
         @Override
         public String toString() {
             return "Client[enabled=" + enabled + ", clientId=" + clientId + ", clientSecret=<masked>, redirectUri="

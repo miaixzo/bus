@@ -20,14 +20,19 @@
 package org.miaixz.bus.spring.bean;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
+import java.util.function.Supplier;
 
-import org.springframework.core.env.Environment;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.core.env.PropertyResolver;
+import org.springframework.core.env.PropertySources;
 
 import org.miaixz.bus.core.xyz.StringKit;
+import org.miaixz.bus.spring.boot.environment.EnvironmentSnapshotPropertySource;
 
 /**
- * Read-only, deterministic access to one Spring Environment.
+ * Provides read-only access to application properties, active profiles and typed configuration binding.
  *
  * @author Kimi Liu
  */
@@ -54,17 +59,39 @@ public class EnvironmentResolver {
     private static final String PRODUCTION_PROFILE = "prod";
 
     /**
-     * Spring environment used for property and profile resolution.
+     * Resolves individual properties and placeholders using the application's conversion rules.
      */
-    private final Environment environment;
+    private final PropertyResolver properties;
 
     /**
-     * Creates a resolver for one Environment without modifying it.
-     *
-     * @param environment Spring environment
+     * Supplies the current active profiles on each lookup.
      */
-    public EnvironmentResolver(Environment environment) {
-        this.environment = Objects.requireNonNull(environment, "environment");
+    private final Supplier<String[]> profiles;
+
+    /**
+     * Binds configuration roots against the application's ordered property sources.
+     */
+    private final Binder binder;
+
+    /**
+     * Live property sources used to select isolated startup snapshots.
+     */
+    private final PropertySources sources;
+
+    /**
+     * Creates a resolver with the configuration services of one application context.
+     *
+     * @param properties resolver for individual values and placeholders
+     * @param profiles   supplier of the active profiles
+     * @param binder     binder for typed configuration
+     * @param sources    ordered property sources for isolated snapshot binding
+     */
+    public EnvironmentResolver(PropertyResolver properties, Supplier<String[]> profiles, Binder binder,
+            PropertySources sources) {
+        this.properties = Objects.requireNonNull(properties, "properties");
+        this.profiles = Objects.requireNonNull(profiles, "profiles");
+        this.binder = Objects.requireNonNull(binder, "binder");
+        this.sources = Objects.requireNonNull(sources, "sources");
     }
 
     /**
@@ -81,13 +108,32 @@ public class EnvironmentResolver {
     }
 
     /**
+     * Returns the typed binder using this application's property sources and placeholder rules.
+     *
+     * @return binder for configuration roots selected at runtime
+     */
+    public Binder binder() {
+        return binder;
+    }
+
+    /**
+     * Selects the first startup snapshot owning any of the requested configuration roots.
+     *
+     * @param roots configuration prefixes in lookup order
+     * @return binder that preserves literal snapshot values, or {@code null} when no snapshot owns the roots
+     */
+    public Binder isolatedBinder(List<String> roots) {
+        return EnvironmentSnapshotPropertySource.isolatedBinder(sources, roots);
+    }
+
+    /**
      * Returns a property value, or null when absent.
      *
      * @param key lookup key
      * @return the property
      */
     public String getProperty(String key) {
-        return this.environment.getProperty(requireKey(key));
+        return this.properties.getProperty(requireKey(key));
     }
 
     /**
@@ -99,7 +145,7 @@ public class EnvironmentResolver {
      * @return the property
      */
     public <T> T getProperty(String key, Class<T> targetType) {
-        return this.environment.getProperty(requireKey(key), Objects.requireNonNull(targetType, "targetType"));
+        return this.properties.getProperty(requireKey(key), Objects.requireNonNull(targetType, "targetType"));
     }
 
     /**
@@ -110,7 +156,7 @@ public class EnvironmentResolver {
      * @return the property
      */
     public String getProperty(String key, String defaultValue) {
-        return this.environment.getProperty(requireKey(key), defaultValue);
+        return this.properties.getProperty(requireKey(key), defaultValue);
     }
 
     /**
@@ -119,7 +165,7 @@ public class EnvironmentResolver {
      * @return the active profiles
      */
     public String[] getActiveProfiles() {
-        return this.environment.getActiveProfiles().clone();
+        return this.profiles.get().clone();
     }
 
     /**
@@ -184,7 +230,7 @@ public class EnvironmentResolver {
      * @return text with placeholders replaced
      */
     public String replacePlaceholders(String text) {
-        return this.environment.resolvePlaceholders(Objects.requireNonNull(text, "text"));
+        return this.properties.resolvePlaceholders(Objects.requireNonNull(text, "text"));
     }
 
     /**

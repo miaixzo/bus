@@ -31,12 +31,12 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
-import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
-import org.springframework.core.env.Environment;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
 
 import org.miaixz.bus.core.io.unit.DataSize;
@@ -61,6 +61,7 @@ import org.miaixz.bus.starter.GeniusBuilder;
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnClass({ Servlet.class, Filter.class, FilterRegistrationBean.class })
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+@EnableConfigurationProperties(WebConfiguration.WebProperties.class)
 public class WebConfiguration {
 
     /**
@@ -90,29 +91,18 @@ public class WebConfiguration {
      *
      * @param contextProviders ordered authenticated-context providers
      * @param requestContext   request accessor used to resolve credentials once per request
-     * @param environment      existing Servlet request-size settings; the common binding limit is the fallback
+     * @param properties       Servlet request size settings
      * @return a filter that manages runtime context state around the Servlet filter chain
      */
     @Bean
     @ConditionalOnMissingBean(ContextBindingFilter.class)
-    @ConditionalOnProperty(prefix = GeniusBuilder.CONTEXT, name = "web.enabled", havingValue = "true", matchIfMissing = true)
+    @ConditionalOnProperty(prefix = GeniusBuilder.CONTEXT
+            + ".web", name = "enabled", havingValue = "true", matchIfMissing = true)
     ContextBindingFilter contextBindingFilter(
             List<ContextProvider> contextProviders,
             RequestContext requestContext,
-            Environment environment) {
-        return new ContextBindingFilter(contextProviders, requestContext, requestBodyLimit(environment));
-    }
-
-    /**
-     * Reads the Servlet context filter's bounded request body size.
-     *
-     * @param environment current Servlet deployment properties
-     * @return configured form and JSON cache limit in bytes
-     */
-    public static long requestBodyLimit(Environment environment) {
-        String limit = Binder.get(environment).bind("server.tomcat.max-http-form-post-size", String.class).orElse(null);
-        return StringKit.isEmpty(limit) ? new RequestBindingOptions().getMaxRequestBodySize()
-                : DataSize.parseExact(limit).toBytes();
+            WebProperties properties) {
+        return new ContextBindingFilter(contextProviders, requestContext, properties.requestBodyLimit());
     }
 
     /**
@@ -128,7 +118,8 @@ public class WebConfiguration {
      */
     @Bean("registrationContextFilter")
     @ConditionalOnMissingBean(name = "registrationContextFilter")
-    @ConditionalOnProperty(prefix = GeniusBuilder.CONTEXT, name = "web.enabled", havingValue = "true", matchIfMissing = true)
+    @ConditionalOnProperty(prefix = GeniusBuilder.CONTEXT
+            + ".web", name = "enabled", havingValue = "true", matchIfMissing = true)
     FilterRegistrationBean<ContextBindingFilter> registrationContextFilter(ContextBindingFilter contextBindingFilter) {
         FilterRegistrationBean<ContextBindingFilter> registration = new FilterRegistrationBean<>();
         registration.setFilter(contextBindingFilter);
@@ -164,6 +155,26 @@ public class WebConfiguration {
             }
 
         };
+    }
+
+    /**
+     * Binds the request body cache limit independently of the Servlet container.
+     *
+     * @param maxRequestBodySize maximum cached request body size in bytes or with a size unit
+     */
+    @ConfigurationProperties(prefix = GeniusBuilder.CONTEXT + ".web")
+    public record WebProperties(String maxRequestBodySize) {
+
+        /**
+         * Resolves the limit when the request binding filter is created.
+         *
+         * @return configured byte count or the default request binding limit for an absent or empty value
+         */
+        public long requestBodyLimit() {
+            return StringKit.isEmpty(maxRequestBodySize) ? new RequestBindingOptions().getMaxRequestBodySize()
+                    : DataSize.parseExact(maxRequestBodySize).toBytes();
+        }
+
     }
 
 }

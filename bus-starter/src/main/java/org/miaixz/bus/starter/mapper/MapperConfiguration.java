@@ -40,6 +40,7 @@ import org.springframework.beans.factory.aot.BeanFactoryInitializationAotProcess
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.boot.autoconfigure.AutoConfigureBefore;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -48,7 +49,6 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Role;
-import org.springframework.core.env.Environment;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
@@ -64,9 +64,11 @@ import org.miaixz.bus.mapper.feature.tenant.TenantProvider;
 import org.miaixz.bus.mapper.provider.BuilderConfigurer;
 import org.miaixz.bus.mapper.provider.MyBatisConfigCustomizer;
 import org.miaixz.bus.spring.bean.BeanProvider;
+import org.miaixz.bus.spring.bean.EnvironmentResolver;
 import org.miaixz.bus.spring.boot.condition.ConditionalOnEnabled;
 import org.miaixz.bus.spring.jdbc.DataSourceHolder;
 import org.miaixz.bus.starter.GeniusBuilder;
+import org.miaixz.bus.starter.GeniusStarter;
 import org.miaixz.bus.starter.annotation.EnableMapper;
 
 /**
@@ -87,15 +89,11 @@ import org.miaixz.bus.starter.annotation.EnableMapper;
 @EnableConfigurationProperties(value = { MapperProperties.class })
 @org.springframework.context.annotation.Configuration(proxyBeanMethods = false)
 @Import(MapperScannerRegistrar.class)
+@ImportAutoConfiguration(GeniusStarter.Bindings.class)
 @ConditionalOnClass({ SqlSessionFactory.class, SqlSessionFactoryBean.class })
 @AutoConfigureBefore(name = "org.mybatis.spring.boot.autoconfigure.MybatisAutoConfiguration")
 @ConditionalOnEnabled(annotation = EnableMapper.class, prefix = GeniusBuilder.MAPPER)
 public class MapperConfiguration implements InitializingBean {
-
-    /**
-     * Spring environment used for property and profile resolution.
-     */
-    private final Environment environment;
 
     /**
      * Resource loader used for MyBatis configuration, mapper XML, and VFS resources.
@@ -120,14 +118,12 @@ public class MapperConfiguration implements InitializingBean {
     /**
      * Creates the Mapper integration configuration from its required collaborators.
      *
-     * @param environment                      Spring environment
      * @param resourceLoader                   resource loader
      * @param properties                       bound feature configuration properties
      * @param configurationCustomizersProvider configuration customizers provider
      */
-    public MapperConfiguration(Environment environment, ResourceLoader resourceLoader, MapperProperties properties,
+    public MapperConfiguration(ResourceLoader resourceLoader, MapperProperties properties,
             ObjectProvider<List<MyBatisConfigCustomizer>> configurationCustomizersProvider) {
-        this.environment = environment;
         this.resourceLoader = resourceLoader;
         this.properties = properties;
         this.configurationCustomizersProvider = configurationCustomizersProvider;
@@ -164,15 +160,16 @@ public class MapperConfiguration implements InitializingBean {
      * <strong>JVM Mode:</strong> Instantiated but not executed (AOT processors are ignored) <strong>Native Image
      * Mode:</strong> Executed during native-image compilation
      *
-     * @param environment Spring environment used for early mapper property binding
+     * @param bindings early binding infrastructure available before configuration property post-processing
      * @return the AOT processor bean
      */
     @Bean
     @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
     @ConditionalOnMissingBean(MapperAotProcessors.MyBatisBeanFactoryInitializationAotProcessor.class)
     static MapperAotProcessors.MyBatisBeanFactoryInitializationAotProcessor myBatisBeanFactoryInitializationAotProcessor(
-            Environment environment) {
-        return new MapperAotProcessors.MyBatisBeanFactoryInitializationAotProcessor(environment);
+            EnvironmentResolver bindings) {
+        MapperProperties properties = bindings.binder().bindOrCreate(GeniusBuilder.MAPPER, MapperProperties.class);
+        return new MapperAotProcessors.MyBatisBeanFactoryInitializationAotProcessor(properties);
     }
 
     /**
@@ -301,7 +298,6 @@ public class MapperConfiguration implements InitializingBean {
         MapperPluginBuilder.configureSqlSessionFactory(
                 factory,
                 this.properties,
-                this.environment,
                 this.resourceLoader,
                 dataSource,
                 beanFactory,

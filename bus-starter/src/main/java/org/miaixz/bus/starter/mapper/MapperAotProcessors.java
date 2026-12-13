@@ -45,7 +45,6 @@ import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.beans.factory.support.RegisteredBean;
 import org.springframework.beans.factory.support.RootBeanDefinition;
 import org.springframework.core.ResolvableType;
-import org.springframework.core.env.Environment;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 
 import org.miaixz.bus.core.center.function.FunctionX;
@@ -55,8 +54,6 @@ import org.miaixz.bus.core.xyz.ClassKit;
 import org.miaixz.bus.core.xyz.MethodKit;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.mapper.builder.MapperMethodTypeResolver;
-import org.miaixz.bus.spring.annotation.PlaceholderBinder;
-import org.miaixz.bus.starter.GeniusBuilder;
 
 /**
  * MyBatis mapper AOT and bean-definition processors.
@@ -90,17 +87,17 @@ public class MapperAotProcessors {
         private final Set<Class<?>> excludeClasses = new HashSet<>();
 
         /**
-         * Spring environment used to bind mapper locations before regular configuration property beans are available.
+         * Mapper settings bound before the runtime session factory is initialized.
          */
-        private final Environment environment;
+        private final MapperProperties properties;
 
         /**
          * Constructs the AOT processor and records infrastructure beans that should be excluded from AOT processing.
          *
-         * @param environment Spring environment used for early mapper property binding
+         * @param properties mapper settings used for resource and package discovery
          */
-        public MyBatisBeanFactoryInitializationAotProcessor(Environment environment) {
-            this.environment = environment;
+        public MyBatisBeanFactoryInitializationAotProcessor(MapperProperties properties) {
+            this.properties = properties;
             excludeClasses.add(MapperScannerConfigurer.class);
         }
 
@@ -156,11 +153,6 @@ public class MapperAotProcessors {
         @Override
         public BeanFactoryInitializationAotContribution processAheadOfTime(
                 ConfigurableListableBeanFactory beanFactory) {
-            MapperProperties properties = PlaceholderBinder
-                    .bind(this.environment, MapperProperties.class, GeniusBuilder.MAPPER);
-            if (properties == null) {
-                properties = new MapperProperties();
-            }
             List<String> basePackages = normalizeBasePackages(properties.getBasePackage());
             if (basePackages.isEmpty()) {
                 return null;

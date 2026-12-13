@@ -23,10 +23,6 @@ import java.util.*;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
 
-import org.springframework.boot.context.properties.bind.Bindable;
-import org.springframework.boot.context.properties.bind.Binder;
-import org.springframework.core.env.Environment;
-
 import org.miaixz.bus.auth.*;
 import org.miaixz.bus.auth.runtime.RuntimeBuilder;
 import org.miaixz.bus.auth.runtime.RuntimeServices;
@@ -37,12 +33,10 @@ import org.miaixz.bus.auth.worker.WorkerSet;
 import org.miaixz.bus.auth.worker.loader.BlueprintLoader;
 import org.miaixz.bus.cache.CacheX;
 import org.miaixz.bus.core.lang.Assert;
-import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Optional;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.extra.json.JsonValue;
-import org.miaixz.bus.starter.GeniusBuilder;
 
 /**
  * Adapts Spring Boot client configuration to the bus-auth Source architecture.
@@ -106,82 +100,20 @@ public class AuthService {
     /**
      * Creates the Spring authentication facade over one frozen Source aggregate.
      *
-     * @param environment protected Spring configuration environment
-     * @param cache       authentication-specific atomic cache backend
-     * @param executor    authentication Runtime executor
-     * @param sources     immutable Source aggregate shared by every operation
+     * @param settings validated vendor clients and cache deployment identifier
+     * @param cache    authentication-specific atomic cache backend
+     * @param executor authentication Runtime executor
+     * @param sources  immutable Source aggregate shared by every operation
      */
-    public AuthService(Environment environment, CacheX<String, Object> cache, Executor executor,
+    public AuthService(AuthProperties.Clients settings, CacheX<String, Object> cache, Executor executor,
             SourceAggregate sources) {
-        Environment configured = Assert.notNull(environment, "Authentication environment must not be null");
+        Assert.notNull(settings, "Authentication settings must not be null");
         this.cache = Assert.notNull(cache, "Authentication cache must not be null");
         this.executor = Assert.notNull(executor, "Authentication executor must not be null");
         this.sources = Assert.notNull(sources, "Authentication Source aggregate must not be null");
         this.locator = this.sources.vendorModule().locator();
-        this.clients = bind(configured, locator);
-        this.deployment = deployment(configured);
-    }
-
-    /**
-     * Binds enabled direct Vendor property blocks known by the frozen module.
-     *
-     * @param environment protected Spring configuration environment
-     * @param locator     exact frozen Vendor locator
-     * @return immutable enabled client map
-     */
-    private static Map<Vendor.Id, AuthProperties.Client> bind(Environment environment, VendorLocator locator) {
-        Binder binder = Binder.get(environment);
-        Map<Vendor.Id, AuthProperties.Client> configured = new LinkedHashMap<>();
-        for (VendorManifest<?> manifest : locator.manifests()) {
-            Vendor.Id vendor = manifest.vendor();
-            binder.bind(prefix(vendor), Bindable.of(AuthProperties.Client.class)).ifBound(client -> {
-                if (client.enabled()) {
-                    validate(vendor, client);
-                    configured.put(vendor, client);
-                }
-            });
-        }
-        return Collections.unmodifiableMap(configured);
-    }
-
-    /**
-     * Resolves the stable cache deployment identifier from the Spring application name.
-     *
-     * @param environment protected Spring configuration environment
-     * @return non-blank cache deployment identifier
-     */
-    private static String deployment(Environment environment) {
-        String application = environment.getProperty("spring.application.name");
-        return application == null || application.isBlank() ? Normal.DEFAULT : application.trim();
-    }
-
-    /**
-     * Returns the direct property prefix of one Vendor client.
-     *
-     * @param vendor exact Vendor identifier
-     * @return direct {@code bus.auth.<vendor>} prefix
-     */
-    private static String prefix(Vendor.Id vendor) {
-        return GeniusBuilder.AUTH + Symbol.DOT + vendor.value();
-    }
-
-    /**
-     * Validates one enabled standard client without logging secret material.
-     *
-     * @param vendor exact Vendor identifier
-     * @param client bound standard client settings
-     */
-    private static void validate(Vendor.Id vendor, AuthProperties.Client client) {
-        String prefix = prefix(vendor);
-        Assert.notBlank(client.clientId(), prefix + ".client-id must not be blank");
-        Assert.notBlank(client.clientSecret(), prefix + ".client-secret must not be blank");
-        Set<String> scopes = new HashSet<>();
-        for (String scope : client.scopes()) {
-            String checked = Assert.notBlank(scope, prefix + ".scopes must not contain blanks");
-            if (!scopes.add(checked)) {
-                throw new ValidateException(prefix + ".scopes must not contain duplicates");
-            }
-        }
+        this.clients = settings.clients();
+        this.deployment = settings.deployment();
     }
 
     /**

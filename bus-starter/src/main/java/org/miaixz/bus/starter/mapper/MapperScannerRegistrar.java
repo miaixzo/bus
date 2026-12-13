@@ -33,6 +33,7 @@ import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
 import org.springframework.beans.factory.support.BeanNameGenerator;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackages;
+import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.context.EnvironmentAware;
 import org.springframework.context.ResourceLoaderAware;
 import org.springframework.context.annotation.ImportBeanDefinitionRegistrar;
@@ -47,7 +48,6 @@ import org.miaixz.bus.core.xyz.ClassKit;
 import org.miaixz.bus.core.xyz.CollKit;
 import org.miaixz.bus.core.xyz.ReflectKit;
 import org.miaixz.bus.logger.Logger;
-import org.miaixz.bus.spring.annotation.PlaceholderBinder;
 import org.miaixz.bus.starter.GeniusBuilder;
 import org.miaixz.bus.starter.annotation.EnableMapper;
 
@@ -67,9 +67,9 @@ public class MapperScannerRegistrar implements ImportBeanDefinitionRegistrar, Re
     private ResourceLoader resourceLoader;
 
     /**
-     * The Spring {@link Environment} for access to properties.
+     * Binds scan defaults only when registration falls back to configuration properties.
      */
-    private Environment environment;
+    private Binder binder;
 
     /**
      * Initializes the registrar before Spring supplies its resource loader and environment callbacks.
@@ -163,8 +163,7 @@ public class MapperScannerRegistrar implements ImportBeanDefinitionRegistrar, Re
         // If no base packages are specified in the annotation, check properties.
         if (CollKit.isEmpty(basePackage)) {
             // Bind properties from the environment to MapperProperties.
-            MapperProperties properties = PlaceholderBinder
-                    .bind(environment, MapperProperties.class, GeniusBuilder.MAPPER);
+            MapperProperties properties = binder.bind(GeniusBuilder.MAPPER, MapperProperties.class).orElse(null);
             if (properties != null && properties.getBasePackage() != null && properties.getBasePackage().length > 0) {
                 basePackage.addAll(Arrays.asList(properties.getBasePackage()));
             }
@@ -208,13 +207,13 @@ public class MapperScannerRegistrar implements ImportBeanDefinitionRegistrar, Re
     }
 
     /**
-     * Sets the Spring {@link Environment}.
+     * Prepares typed scan settings for the property-based registration path.
      *
-     * @param environment The environment to set.
+     * @param environment property sources available during registration
      */
     @Override
     public void setEnvironment(Environment environment) {
-        this.environment = environment;
+        this.binder = Binder.get(environment);
     }
 
     /**

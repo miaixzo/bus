@@ -28,9 +28,8 @@ import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.bind.PlaceholdersResolver;
 import org.springframework.boot.context.properties.source.ConfigurationPropertyName;
 import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
-import org.springframework.core.env.ConfigurableEnvironment;
-import org.springframework.core.env.Environment;
 import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.env.PropertySources;
 
 /**
  * An immutable startup property source with isolated binding for compound values.
@@ -104,19 +103,17 @@ public class EnvironmentSnapshotPropertySource extends MapPropertySource {
      * <p>
      * The returned binder reads only that snapshot and preserves placeholder syntax as literal text.
      *
-     * @param environment Spring environment that contains the startup property sources
-     * @param roots       canonical property roots used to bind the object
+     * @param sources property sources in descending order of precedence
+     * @param roots   canonical property roots used to bind the object
      * @return an isolated binder, or {@code null} when no snapshot matches
      */
-    public static Binder isolatedBinder(Environment environment, List<String> roots) {
-        if (environment instanceof ConfigurableEnvironment configurable) {
-            var names = roots.stream().map(ConfigurationPropertyName::of).toList();
-            for (var source : configurable.getPropertySources()) {
-                if (source instanceof EnvironmentSnapshotPropertySource snapshot
-                        && names.stream().anyMatch(snapshot::owns)) {
-                    return new Binder(List.of(new MapConfigurationPropertySource(snapshot.getSource())),
-                            PlaceholdersResolver.NONE);
-                }
+    public static Binder isolatedBinder(PropertySources sources, List<String> roots) {
+        var names = roots.stream().map(ConfigurationPropertyName::of).toList();
+        for (var source : sources) {
+            if (source instanceof EnvironmentSnapshotPropertySource snapshot
+                    && names.stream().anyMatch(snapshot::owns)) {
+                return new Binder(List.of(new MapConfigurationPropertySource(snapshot.getSource())),
+                        PlaceholdersResolver.NONE);
             }
         }
         return null;

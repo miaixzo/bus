@@ -28,7 +28,6 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Import;
 
 import org.miaixz.bus.cache.CacheX;
 import org.miaixz.bus.cache.Collector;
@@ -66,12 +65,6 @@ import org.miaixz.bus.starter.annotation.EnableMetrics;
 @EnableConfigurationProperties(MetricsProperties.class)
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnEnabled(annotation = EnableMetrics.class, prefix = GeniusBuilder.METRICS)
-@Import({ MetricsConfiguration.NativeBackendConfiguration.class,
-        MetricsConfiguration.MicrometerBackendConfiguration.class,
-        MetricsConfiguration.OpenTelemetryBackendConfiguration.class,
-        MetricsConfiguration.PrometheusBackendConfiguration.class, MetricsConfiguration.JvmBinderConfiguration.class,
-        MetricsConfiguration.HostBinderConfiguration.class, MetricsConfiguration.EndpointConfiguration.class,
-        MetricsConfiguration.CortexConfiguration.class })
 public class MetricsConfiguration {
 
     /**

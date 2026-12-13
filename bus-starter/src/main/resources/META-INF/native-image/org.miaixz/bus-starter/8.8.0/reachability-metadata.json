@@ -11,12 +11,50 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.starter.GeniusStarter$Bindings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "environmentResolver",
+          "parameterTypes": [
+            "org.springframework.core.env.ConfigurableEnvironment"
+          ]
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.starter.auth.AuthConfiguration",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": [
             "org.miaixz.bus.starter.auth.AuthProperties"
+          ]
+        },
+        {
+          "name": "authClients",
+          "parameterTypes": [
+            "org.miaixz.bus.spring.bean.EnvironmentResolver",
+            "org.miaixz.bus.auth.source.SourceAggregate"
+          ]
+        },
+        {
+          "name": "authService",
+          "parameterTypes": [
+            "org.miaixz.bus.starter.auth.AuthProperties$Clients",
+            "org.miaixz.bus.cache.CacheX",
+            "java.util.concurrent.Executor",
+            "org.miaixz.bus.auth.source.SourceAggregate"
+          ]
+        },
+        {
+          "name": "client",
+          "parameterTypes": [
+            "org.miaixz.bus.auth.guard.GuardEvaluator",
+            "org.miaixz.bus.starter.auth.AuthProperties$Transport"
           ]
         }
       ]
@@ -41,7 +79,7 @@
           "name": "serviceGuardFilter",
           "parameterTypes": [
             "org.miaixz.bus.auth.guard.GuardEvaluator",
-            "org.springframework.core.env.Environment"
+            "org.miaixz.bus.starter.auth.AuthProperties$Transport"
           ]
         }
       ]
@@ -86,6 +124,31 @@
             "java.lang.String",
             "java.lang.String",
             "java.util.List"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.starter.auth.AuthProperties$Clients",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.spring.bean.EnvironmentResolver",
+            "org.miaixz.bus.auth.source.vendor.VendorLocator"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.starter.auth.AuthProperties$Gateway",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String"
           ]
         }
       ]
@@ -190,12 +253,24 @@
       "type": "org.miaixz.bus.starter.auth.AuthProperties$SecretPolicyEditor"
     },
     {
+      "type": "org.miaixz.bus.starter.auth.AuthProperties$Transport",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "org.miaixz.bus.starter.auth.AuthProperties$Gateway"
+          ]
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.starter.auth.AuthService",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": [
-            "org.springframework.core.env.Environment",
+            "org.miaixz.bus.starter.auth.AuthProperties$Clients",
             "org.miaixz.bus.cache.CacheX",
             "java.util.concurrent.Executor",
             "org.miaixz.bus.auth.source.SourceAggregate"
@@ -278,7 +353,18 @@
           "parameterTypes": [
             "java.util.List",
             "org.miaixz.bus.spring.web.RequestContext",
-            "org.springframework.core.env.Environment"
+            "org.miaixz.bus.starter.context.WebConfiguration$WebProperties"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.starter.context.WebConfiguration$WebProperties",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
           ]
         }
       ]
@@ -319,6 +405,19 @@
           "name": "<init>",
           "parameterTypes": [
             "org.miaixz.bus.starter.cortex.CortexProperties"
+          ]
+        },
+        {
+          "name": "cortexCache",
+          "parameterTypes": [
+            "org.springframework.beans.factory.ObjectProvider",
+            "org.miaixz.bus.cache.Options"
+          ]
+        },
+        {
+          "name": "cortexCacheOptions",
+          "parameterTypes": [
+            "org.miaixz.bus.spring.bean.EnvironmentResolver"
           ]
         }
       ]
@@ -781,8 +880,20 @@
       "methods": [
         {
           "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "dataSource",
           "parameterTypes": [
-            "org.springframework.core.env.Environment"
+            "org.miaixz.bus.spring.jdbc.DataSourceMapping",
+            "org.miaixz.bus.spring.jdbc.DataSourceHolder",
+            "org.springframework.beans.factory.ObjectProvider"
+          ]
+        },
+        {
+          "name": "dataSourceMapping",
+          "parameterTypes": [
+            "org.miaixz.bus.spring.bean.EnvironmentResolver"
           ]
         }
       ]
@@ -878,7 +989,6 @@
         {
           "name": "<init>",
           "parameterTypes": [
-            "org.springframework.core.env.Environment",
             "org.springframework.core.io.ResourceLoader",
             "org.miaixz.bus.starter.mapper.MapperProperties",
             "org.springframework.beans.factory.ObjectProvider"
@@ -1643,6 +1753,14 @@
             "org.miaixz.bus.starter.vortex.VortexProperties",
             "java.util.Optional",
             "java.util.Optional"
+          ]
+        },
+        {
+          "name": "cortexGatewayWebClient",
+          "parameterTypes": [
+            "org.miaixz.bus.auth.guard.GuardEvaluator",
+            "org.miaixz.bus.starter.auth.AuthProperties",
+            "org.miaixz.bus.starter.auth.AuthProperties$Transport"
           ]
         }
       ]

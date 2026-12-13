@@ -22,7 +22,6 @@ package org.miaixz.bus.starter.wrapper;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Import;
 
 import org.miaixz.bus.spring.boot.condition.ConditionalOnEnabled;
 import org.miaixz.bus.starter.GeniusBuilder;
@@ -41,9 +40,9 @@ import org.miaixz.bus.starter.wrapper.routing.RoutePrefixConfiguration;
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(WrapperProperties.class)
-@Import({ BodyCacheConfiguration.class, RequestBindingConfiguration.class, MessageConverterConfiguration.class,
-        ResponseAdviceConfiguration.class, RoutePrefixConfiguration.class })
-@ImportAutoConfiguration(ErrorsConfiguration.class)
+@ImportAutoConfiguration({ BodyCacheConfiguration.class, RequestBindingConfiguration.class,
+        MessageConverterConfiguration.class, ResponseAdviceConfiguration.class, RoutePrefixConfiguration.class,
+        ErrorsConfiguration.class })
 @ConditionalOnEnabled(annotation = EnableWrapper.class, prefix = GeniusBuilder.WRAPPER)
 public class WrapperConfiguration {
 

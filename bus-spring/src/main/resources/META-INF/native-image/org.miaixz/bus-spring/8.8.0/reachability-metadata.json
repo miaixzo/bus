@@ -1,6 +1,20 @@
 {
   "reflection": [
     {
+      "type": "org.miaixz.bus.spring.bean.EnvironmentResolver",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.springframework.core.env.PropertyResolver",
+            "java.util.function.Supplier",
+            "org.springframework.boot.context.properties.bind.Binder",
+            "org.springframework.core.env.PropertySources"
+          ]
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.spring.boot.SpringApplicationRunListener",
       "methods": [
         {
