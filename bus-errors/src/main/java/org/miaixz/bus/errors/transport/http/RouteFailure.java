@@ -64,6 +64,19 @@ public final class RouteFailure extends ValidateException {
     }
 
     /**
+     * Keeps the original decoding failure for diagnostics without exposing its message in the response.
+     *
+     * @param legacy  public error definition
+     * @param status  HTTP error status
+     * @param headers response headers allowed for the status
+     * @param cause   original failure
+     */
+    public RouteFailure(Errors legacy, HttpStatus status, HttpHeaders headers, Throwable cause) {
+        this(legacy, status, headers);
+        initCause(cause);
+    }
+
+    /**
      * Returns the HTTP status established by the route owner.
      *
      * @return verified route status

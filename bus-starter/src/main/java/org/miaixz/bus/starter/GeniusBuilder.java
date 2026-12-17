@@ -47,6 +47,11 @@ public class GeniusBuilder {
     public static final String CONTEXT = "bus.context";
 
     /**
+     * Configuration prefix for web request context propagation.
+     */
+    public static final String CONTEXT_WEB = CONTEXT + ".web";
+
+    /**
      * Configuration prefix for cors.
      */
     public static final String CORS = "bus.cors";
@@ -180,6 +185,11 @@ public class GeniusBuilder {
      * Configuration prefix for wrapper body cache.
      */
     public static final String WRAPPER_BODY_CACHE = WRAPPER + ".body-cache";
+
+    /**
+     * Configuration prefix for reactive request execution.
+     */
+    public static final String WRAPPER_EXECUTION = WRAPPER + ".execution";
 
     /**
      * Configuration prefix for wrapper message converters.

@@ -25,7 +25,7 @@
  *
  * <p>
  * Includes annotations, AOP, bean lookup, runtime context propagation, startup hooks, conditional configuration, JDBC
- * data source routing, web advice, converters, interceptors, argument resolvers, and request wrappers.
+ * data source routing, web binding, configurers, converters, handlers, interceptors, argument resolvers, and wrappers.
  *
  * @author Kimi Liu
  */
@@ -45,6 +45,7 @@ module bus.spring {
     requires static jakarta.servlet;
     requires static lombok;
     requires static org.aspectj.weaver;
+    requires static reactor.core;
     requires static spring.aop;
     requires static spring.beans;
     requires static spring.boot;
@@ -54,6 +55,7 @@ module bus.spring {
     requires static spring.jdbc;
     requires static spring.tx;
     requires static spring.web;
+    requires static spring.webflux;
     requires static spring.webmvc;
 
     exports org.miaixz.bus.spring;
@@ -67,13 +69,17 @@ module bus.spring {
     exports org.miaixz.bus.spring.boot.listener;
     exports org.miaixz.bus.spring.boot.startup;
     exports org.miaixz.bus.spring.context;
+    exports org.miaixz.bus.spring.context.resolver to bus.starter;
     exports org.miaixz.bus.spring.context.spi;
     exports org.miaixz.bus.spring.context.task;
     exports org.miaixz.bus.spring.context.web;
     exports org.miaixz.bus.spring.jdbc;
-    exports org.miaixz.bus.spring.web;
+    exports org.miaixz.bus.spring.web.accessor;
     exports org.miaixz.bus.spring.web.advice;
+    exports org.miaixz.bus.spring.web.binding;
+    exports org.miaixz.bus.spring.web.configurer;
     exports org.miaixz.bus.spring.web.converter;
+    exports org.miaixz.bus.spring.web.handler;
     exports org.miaixz.bus.spring.web.interceptor;
     exports org.miaixz.bus.spring.web.resolver;
     exports org.miaixz.bus.spring.web.routing;

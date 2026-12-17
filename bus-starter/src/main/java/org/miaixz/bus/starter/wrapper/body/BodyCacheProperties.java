@@ -78,9 +78,9 @@ public class BodyCacheProperties {
      * @param includeMultipart include multipart
      * @param cacheResponse    cache response
      */
-    public BodyCacheProperties(@DefaultValue("false") boolean enabled,
+    public BodyCacheProperties(@DefaultValue(Normal.FALSE) boolean enabled,
             @DefaultValue(DEFAULT_SIZE) String maxRequestSize, @DefaultValue(DEFAULT_SIZE) String maxResponseSize,
-            @DefaultValue("false") boolean includeMultipart, @DefaultValue("false") boolean cacheResponse) {
+            @DefaultValue(Normal.FALSE) boolean includeMultipart, @DefaultValue(Normal.FALSE) boolean cacheResponse) {
         this.maxRequestSize = DataSize.parseExact(Normal.EMPTY.equals(maxRequestSize) ? DEFAULT_SIZE : maxRequestSize);
         this.maxResponseSize = DataSize
                 .parseExact(Normal.EMPTY.equals(maxResponseSize) ? DEFAULT_SIZE : maxResponseSize);

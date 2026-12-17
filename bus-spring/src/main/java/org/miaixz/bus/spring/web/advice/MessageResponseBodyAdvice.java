@@ -31,6 +31,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 import org.miaixz.bus.core.basic.entity.Message;
+import org.miaixz.bus.core.net.Http;
 
 /**
  * Wraps ordinary response bodies in a {@link Message} while leaving transport-specific responses untouched.
@@ -114,7 +115,7 @@ public class MessageResponseBodyAdvice implements ResponseBodyAdvice<Object> {
      * @return {@code true} for attachment responses
      */
     private boolean isDownload(ServerHttpResponse response) {
-        String disposition = response.getHeaders().getFirst("Content-Disposition");
+        String disposition = response.getHeaders().getFirst(Http.Header.CONTENT_DISPOSITION);
         return disposition != null && disposition.regionMatches(true, 0, "attachment", 0, "attachment".length());
     }
 

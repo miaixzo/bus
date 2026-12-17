@@ -1,8 +1,8 @@
 # bus-spring
 
 `bus-spring` is the reusable Spring integration layer for Bus. It provides application-context-owned Bean services,
-runtime context capture and propagation, Spring Boot lifecycle utilities, annotation helpers, and reusable Servlet MVC
-infrastructure. The module supplies reusable condition mechanics, not product-feature decisions; concrete enable
+runtime context capture and propagation, Spring Boot lifecycle utilities, annotation helpers, and reusable Spring MVC
+and WebFlux infrastructure. The module supplies reusable condition mechanics, not product-feature decisions; concrete enable
 annotations, property prefixes, conditional assembly, and configuration properties belong to `bus-starter`.
 
 ## Responsibility boundary
@@ -47,12 +47,15 @@ Spring APIs are required and activation will be provided by the application.
 | `aop`                   | Reusable auto-proxy infrastructure with Bean-name exclusions.                                        |
 | `bean`                  | Focused Bean lookup, registration, metadata, environment, context, and provider services.            |
 | `jdbc`                  | Reusable datasource resolution, pool creation, dynamic routing, route scope, annotation, and advice. |
-| `web`                   | Root Servlet request access and general web infrastructure.                                          |
-| `web.advice`            | Reusable MVC response advice base implementation.                                                    |
-| `web.converter`         | JSON/text converters, type matching, registration, and MVC configurers.                              |
-| `web.interceptor`       | Request interception helpers.                                                                        |
-| `web.resolver`          | Explicit request-object argument binding and binding options.                                        |
-| `web.routing`           | Controller route-prefix mapping.                                                                     |
+| `web`                   | Servlet request access and WebFlux request snapshots.                                                |
+| `web.advice`            | MVC request body enrichment and response wrapping.                                                   |
+| `web.binding`           | Shared MVC and WebFlux binding rules, validation, type matching and limits.                          |
+| `web.configurer`        | Registration of MVC and WebFlux extensions and blocking execution settings.                          |
+| `web.converter`         | HTTP message conversion, JSON type rules and reactive JSON decoding.                                 |
+| `web.handler`           | MVC and WebFlux controller return value handling.                                                    |
+| `web.interceptor`       | MVC request lifecycle interception.                                                                  |
+| `web.resolver`          | Controller argument resolution for request objects and authenticated subjects.                       |
+| `web.routing`           | Controller route prefixes and route-specific HTTP error handling.                                    |
 | `web.wrapper`           | Bounded request/response body caching wrappers and filter.                                           |
 | `boot`                  | Spring Boot run listener and smart lifecycle base class.                                             |
 | `boot.banner`           | Text, image, and version banner selection and rendering.                                             |
@@ -199,24 +202,21 @@ services are genuinely required together.
 - `AnnotationWrapper` and `WrapperAnnotation` support merged or wrapped annotation access.
 - `AnnotationWrapper.of(annotation).withBinder(resolver::replacePlaceholders).wrap(annotation)` resolves placeholders
   through an `EnvironmentResolver`. Without a binder, string attributes retain their original values.
-- `@RequestObject` explicitly opts a controller method parameter into Bus request-object binding.
+- `@RequestObject` marks request objects. Automatic binding also handles eligible parameters without explicit binding annotations.
 
-`@RequestObject` is deliberately explicit. The resolver does not claim every complex MVC parameter automatically.
+## Request contexts
 
-## Servlet context binding
+MVC and WebFlux share `ContextBuilder`. The starter selects a request reader for the active application type.
 
-`ContextBindingFilter` establishes runtime state for a request and restores it for all supported dispatch paths,
-including normal, asynchronous, and error dispatches. `RequestContext` provides structured access to request values:
+```java
+String id = ContextBuilder.getParameter("id");
+List<String> tags = ContextBuilder.getParameterValues("tag");
+String tenant = ContextBuilder.getTenantId();
+```
 
-- headers and authorization data;
-- query and form parameters;
-- cookies;
-- path variables;
-- multipart values;
-- cached JSON body fields.
-
-With `bus-starter`, `WebConfiguration` always supplies one replaceable `RequestContext` Bean for Servlet integrations
-and registers the filter by default. Disable context binding explicitly with:
+During dispatch, the facade exposes headers, query and form values, cookies, path variables, text parts and cached
+JSON. Read identity from the verified execution context. Detached task snapshots exclude the HTTP view.
+`bus.context.web.parameters` controls only the selected scalar fields. To disable request binding, use the following setting.
 
 ```yaml
 bus:
@@ -229,29 +229,23 @@ The filter is reusable infrastructure; feature-specific request advice remains i
 
 ## Request-object binding
 
-The resolver package contains:
+| Package | Responsibility |
+|---|---|
+| `web.binding` | `AutoBindingTypeMatcher` selects eligible types. `RequestBinding` shares binding and validation rules. `RequestBindingOptions` defines limits. |
+| `web.resolver` | `RequestObjectArgumentResolver` and `ReactiveRequestResolver` resolve MVC and WebFlux request objects. `AuthMethodResolver` reads the authenticated subject from the context. |
+| `web.configurer` | `RequestWebMvcConfigurer` and `RequestWebFluxConfigurer` register the corresponding web extensions. |
 
-| Type                            | Responsibility                                                         |
-|---------------------------------|------------------------------------------------------------------------|
-| `RequestObjectArgumentResolver` | Builds an explicitly selected controller argument from request values. |
-| `AutoBindingTypeMatcher`        | Determines which types may participate in binding.                     |
-| `RequestBindingOptions`         | Immutable binding behavior and limits.                                 |
-| `BindingDefaults`               | Shared safe defaults.                                                  |
-| `RequestWebMvcConfigurer`       | Installs the resolver into MVC.                                        |
-
-Framework types and simple scalar arguments are excluded. Tenant identity must come from authenticated runtime context
-and must not be overwritten by request input.
+Spring handles framework types, simple scalar arguments and explicitly annotated bindings.
+Request input cannot override authenticated identity.
 
 ## HTTP message conversion
 
-The converter package provides:
-
-- `JsonMessageValueConverter` for provider-backed JSON conversion;
-- `TextMessageValueConverter` for UTF-8 string conversion;
-- `JsonTypeMatcher` for supported JSON targets;
-- `MessageValueConverter` for HTTP body conversion and deterministic placement;
-- `MessageWebMvcConfigurer` for converter registration and MVC return-value handler installation;
-- `MessageReturnValueHandler` for explicit HTTP status, headers and byte output.
+- In `web.converter`, `MessageValueConverter` defines ordered MVC conversion. `JsonMessageValueConverter` and
+  `TextMessageValueConverter` handle JSON and text. `ReactiveJsonReader` decodes JSON in WebFlux.
+  `JsonTypeMatcher` and `BindingDefaults` define JSON type matching rules and defaults.
+- `web.configurer.MessageWebMvcConfigurer` registers MVC converters and installs the return value handler.
+- In `web.handler`, `MessageReturnValueHandler` and `ReactiveMessageHandler` process MVC and WebFlux messages,
+  preserving explicit HTTP status codes, headers and response bodies.
 
 Bus Starter installs the return-value handler in Servlet MVC by default. Wrapper converter configuration controls JSON,
 text and application-contributed converter registration. Applications can contribute MVC converters through

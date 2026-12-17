@@ -29,18 +29,25 @@ import org.springframework.core.io.buffer.PooledDataBuffer;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.server.ServerRequest;
 import org.springframework.web.reactive.function.server.ServerResponse;
 
+import org.miaixz.bus.core.basic.entity.Message;
+import org.miaixz.bus.core.basic.normal.Consts;
+import org.miaixz.bus.core.basic.normal.ErrorCode;
 import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Charset;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.core.xyz.UrlKit;
 import org.miaixz.bus.cortex.registry.ServiceRoutes;
 import org.miaixz.bus.errors.ComponentFailure;
 import org.miaixz.bus.errors.transport.reactive.ReactiveErrorHandler;
+import org.miaixz.bus.extra.json.JsonKit;
+import org.miaixz.bus.extra.json.JsonValue;
 import org.miaixz.bus.vortex.Args;
 import org.miaixz.bus.vortex.Context;
 import org.miaixz.bus.vortex.Delivery;
@@ -93,8 +100,15 @@ public class SdcExecutor extends Coordinator<ServerRequest, ServerResponse> {
                                     .doOnDiscard(PooledDataBuffer.class, Octets::release)));
         }
 
-        var response = outgoing.retrieve().onStatus(status -> status.isError(), ReactiveErrorHandler::upstreamFailure)
-                .toEntityFlux(DataBuffer.class);
+        var response = outgoing.retrieve().onStatus(status -> status.isError(), upstream -> {
+            if (hasBody && HttpMethod.POST.equals(method)
+                    && HttpStatus.SERVICE_UNAVAILABLE.equals(upstream.statusCode())
+                    && upstream.headers().contentLength().orElse(0) <= errorLimit() && upstream.headers().contentType()
+                            .filter(MediaType.APPLICATION_JSON::isCompatibleWith).isPresent()) {
+                return Mono.empty();
+            }
+            return ReactiveErrorHandler.upstreamFailure(upstream);
+        }).toEntityFlux(DataBuffer.class);
         int retries = hasBody ? 0 : Egress.Http.retryAttempts(assets, method);
         return Egress.Http.guard(response, 0, retries, "sdc-request", method.name(), target)
                 .flatMap(entity -> relay(entity, method, Delivery.of(assets.getStream())))
@@ -125,6 +139,48 @@ public class SdcExecutor extends Coordinator<ServerRequest, ServerResponse> {
     }
 
     /**
+     * Limits inspection of a registration error to a small envelope within the configured response budget.
+     *
+     * @return maximum number of bytes to inspect
+     */
+    private static int errorLimit() {
+        return (int) Math.min(Normal._4096, Holder.get().getMaxBufferedResponseSize());
+    }
+
+    /**
+     * Retains a numeric registration error code without exposing upstream descriptions, payloads or exception details.
+     * Missing or malformed envelopes fall back to the standard service unavailable response.
+     *
+     * @param upstream unavailable registry response with a JSON body
+     * @return bounded public error response for the registration client
+     */
+    private Mono<ServerResponse> unavailable(ResponseEntity<Flux<DataBuffer>> upstream) {
+        return Octets.readForParsing(
+                upstream.getBody(),
+                errorLimit(),
+                Holder.responseBufferBudget(),
+                upstream.getHeaders().getContentLength()).map(buffer -> {
+                    try (buffer) {
+                        if (JsonKit.readValue(buffer.bytes(), Normal._8, true) instanceof JsonValue.ObjectValue envelope
+                                && envelope.values().get(Consts.CODE) instanceof JsonValue.StringValue code
+                                && code.value().matches("[1-9][0-9]{0,17}")) {
+                            return code.value();
+                        }
+                        return ErrorCode._503.getKey();
+                    }
+                }).defaultIfEmpty(ErrorCode._503.getKey()).onErrorReturn(ErrorCode._503.getKey()).flatMap(
+                        code -> ReactiveErrorHandler.render(
+                                HttpStatus.SERVICE_UNAVAILABLE,
+                                Errors.Type.DEPENDENCY_UNAVAILABLE,
+                                null,
+                                Errors.Entry.of(code, ErrorCode._503.getValue()),
+                                error -> ServerResponse.status(HttpStatus.SERVICE_UNAVAILABLE)
+                                        .contentType(MediaType.APPLICATION_JSON).bodyValue(
+                                                JsonKit.toJsonString(
+                                                        Message.failure(error.getKey(), error.getValue())))));
+    }
+
+    /**
      * Relays the upstream response with the shared streaming or buffered response limits.
      *
      * @param upstream downstream response and its data-buffer stream
@@ -137,6 +193,9 @@ public class SdcExecutor extends Coordinator<ServerRequest, ServerResponse> {
             HttpMethod method,
             Delivery delivery) {
         var status = upstream.getStatusCode();
+        if (HttpStatus.SERVICE_UNAVAILABLE.equals(status)) {
+            return unavailable(upstream);
+        }
         var response = ServerResponse.status(status).headers(headers -> {
             headers.addAll(upstream.getHeaders());
             headers.remove(HttpHeaders.HOST);

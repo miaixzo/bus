@@ -166,7 +166,9 @@ import reactor.netty.http.server.HttpServer;
 @ConditionalOnEnabled(annotation = EnableVortex.class, prefix = GeniusBuilder.VORTEX)
 public class VortexConfiguration {
 
-    /** The retired JSON gRPC route and its subpaths are never dispatched as REST. */
+    /**
+     * The retired JSON gRPC route and its subpaths are never dispatched as REST.
+     */
     private static final String RETIRED_GRPC_PATH = Symbol.SLASH + "router" + Symbol.SLASH + "grpc";
 
     /**

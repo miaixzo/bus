@@ -1,7 +1,7 @@
 # bus-spring
 
 `bus-spring` 是 Bus 的可重用 Spring 集成层。它提供应用程序上下文拥有的Bean服务， 运行时上下文捕获和传播、Spring Boot
-生命周期实用程序、注释助手和可重用的 Servlet MVC 基础设施。该模块提供可重复使用的条件机制，而不是产品功能决策；具体启用
+生命周期实用程序、注释助手和可重用的 Spring MVC 和 WebFlux 基础设施。该模块提供可重复使用的条件机制，而不是产品功能决策；具体启用
 注释、属性前缀、条件汇编和配置属性属于 `bus-starter`。
 
 ## 责任边界
@@ -45,12 +45,15 @@ request/converter/wrapper primitives     feature-specific integration
 | `aop`                   | 具有 Bean 名称排除的可重用自动代理基础结构。                 |
 | `bean`                  | 聚焦 Bean 查找、注册、元数据、环境、上下文和提供者服务。     |
 | `jdbc`                  | 可重用的数据源解析、池创建、动态路由、路由范围、注释和建议。 |
-| `web`                   | 根 Servlet 请求访问和通用 Web 基础设施。                     |
-| `web.advice`            | 可重用的 MVC 响应建议库实现。                                |
-| `web.converter`         | JSON/文本转换器、类型匹配、注册和 MVC 配置器。               |
-| `web.interceptor`       | 请求拦截助手。                                               |
-| `web.resolver`          | 显式请求对象参数绑定和绑定选项。                             |
-| `web.routing`           | 控制器路由前缀映射。                                         |
+| `web`                   | Servlet 请求访问和 WebFlux 请求上下文快照。                  |
+| `web.advice`            | MVC 请求体增强和响应体封装。                                 |
+| `web.binding`           | MVC 和 WebFlux 共享的对象绑定、校验、类型匹配和容量限制。    |
+| `web.configurer`        | MVC 和 WebFlux 扩展注册及阻塞调用调度配置。                  |
+| `web.converter`         | HTTP 消息转换、JSON 类型规则和响应式 JSON 解码。             |
+| `web.handler`           | MVC 和 WebFlux 控制器返回值处理。                            |
+| `web.interceptor`       | MVC 请求生命周期拦截。                                       |
+| `web.resolver`          | 控制器请求对象和已验证身份的参数解析。                       |
+| `web.routing`           | 控制器路由前缀和指定路由的 HTTP 错误处理。                   |
 | `web.wrapper`           | 有界请求/响应正文缓存包装器和过滤器。                        |
 | `boot`                  | Spring Boot 运行监听器和智能生命周期基类。                   |
 | `boot.banner`           | 文本、图像和版本横幅选择和渲染。                             |
@@ -187,23 +190,21 @@ Mutation API 旨在用于拥有 Bean 生命周期的基础设施。业务代码�
 
 - `AnnotationWrapper` 和 `WrapperAnnotation` 支持合并或包装注释访问。
 - 使用 `AnnotationWrapper.of(annotation).withBinder(resolver::replacePlaceholders).wrap(annotation)` 通过 `EnvironmentResolver` 解析注解占位符。未指定绑定器时，字符串属性保留原值。
-- `@RequestObject` 显式选择控制器方法参数到Bus请求对象绑定中。
+- `@RequestObject` 用于标记请求对象。启用自动绑定后，解析器也能处理符合条件且未显式指定绑定方式的参数。
 
-`@RequestObject` 是故意明确的。解析器不会自动声明每个复杂的 MVC 参数。
+## 请求上下文
 
-## Servlet 上下文绑定
+MVC 和 WebFlux 共用 `ContextBuilder`。Starter 根据实际应用类型选择请求读取组件，业务代码无需注入传输层对象。
 
-`ContextBindingFilter` 为请求建立运行时状态并为所有支持的调度路径恢复它， 包括正常、异步和错误调度。 `RequestContext`
-提供对请求值的结构化访问：
+```java
+String id = ContextBuilder.getParameter("id");
+List<String> tags = ContextBuilder.getParameterValues("tag");
+String tenant = ContextBuilder.getTenantId();
+```
 
-- 标头和授权数据；
-- 查询和表单参数；
-- 饼干；
-- 路径变量；
-- 多部分值；
-- 缓存的 JSON 正文字段。
-
-通过 `bus-starter`，`WebConfiguration` 始终为 Servlet 集成提供一个可替换的 `RequestContext` Bean 并默认注册过滤器。显式禁用上下文绑定：
+请求作用域提供请求头、查询和表单参数、Cookie、路径变量、普通上传字段及已缓存的 JSON。
+身份只从已验证的执行上下文读取。后台任务的上下文快照不包含完整 HTTP 数据。
+`bus.context.web.parameters` 仅控制额外保留的标量字段。可按以下方式关闭请求绑定。
 
 ```yaml
 bus:
@@ -216,28 +217,19 @@ bus:
 
 ## 请求对象绑定
 
-解析器包包含：
+| 包 | 职责 |
+|---|---|
+| `web.binding` | `AutoBindingTypeMatcher` 判断类型是否适用，`RequestBinding` 复用绑定和校验规则，`RequestBindingOptions` 定义绑定限制。 |
+| `web.resolver` | `RequestObjectArgumentResolver` 和 `ReactiveRequestResolver` 分别解析 MVC 和 WebFlux 请求对象，`AuthMethodResolver` 从已验证的上下文读取身份。 |
+| `web.configurer` | `RequestWebMvcConfigurer` 和 `RequestWebFluxConfigurer` 注册对应的 Web 扩展。 |
 
-| 类型                            | 责任                                 |
-|---------------------------------|--------------------------------------|
-| `RequestObjectArgumentResolver` | 根据请求值构建显式选择的控制器参数。 |
-| `AutoBindingTypeMatcher`        | 确定哪些类型可以参与绑定。           |
-| `RequestBindingOptions`         | 不可变的绑定行为和限制。             |
-| `BindingDefaults`               | 共享安全默认值。                     |
-| `RequestWebMvcConfigurer`       | 将解析器安装到 MVC 中。              |
-
-框架类型和简单标量参数被排除。租户身份必须来自经过身份验证的运行时上下文 并且不能被请求输入覆盖。
+框架类型、简单标量和已经显式指定绑定方式的参数由 Spring 处理。请求参数不能覆盖已经验证的身份。
 
 ## HTTP 消息转换
 
-转换器包提供：
-
-- `JsonMessageValueConverter` 通过 Bus JSON Provider 读写 JSON。
-- `TextMessageValueConverter` 以 UTF-8 读写字符串。
-- `JsonTypeMatcher` 筛选可反序列化的 JSON 目标类型。
-- `MessageValueConverter` 统一 HTTP 消息体读写和排序接口。
-- `MessageWebMvcConfigurer` 注册转换器并安装 MVC 返回值处理器。
-- `MessageReturnValueHandler` 写出显式指定的 HTTP 状态码、响应头和响应体字节。
+- `web.converter` 中的 `MessageValueConverter` 定义 MVC 转换器的读写和排序契约。`JsonMessageValueConverter` 和 `TextMessageValueConverter` 处理 JSON 和文本，`ReactiveJsonReader` 负责 WebFlux JSON 解码。`JsonTypeMatcher` 和 `BindingDefaults` 提供 JSON 类型匹配规则及默认值。
+- `web.configurer.MessageWebMvcConfigurer` 注册 MVC 转换器并安装返回值处理器。
+- `web.handler` 中的 `MessageReturnValueHandler` 和 `ReactiveMessageHandler` 分别处理 MVC 和 WebFlux 的消息返回值，保留显式设置的 HTTP 状态码、响应头和响应体。
 
 Bus Starter 默认在 Servlet MVC 中安装返回值处理器。Wrapper 的转换器配置控制 JSON、文本及应用自定义转换器的注册。
 应用可以通过 `Supplier<? extends MessageValueConverter<?>>` Bean 提供 MVC 转换器。

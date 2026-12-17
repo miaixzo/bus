@@ -31,10 +31,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import org.miaixz.bus.core.center.function.PredicateX;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.InternalException;
+import org.miaixz.bus.core.xyz.MapKit;
 import org.miaixz.bus.extra.json.JsonProvider;
 import org.miaixz.bus.extra.json.JsonValue;
 
@@ -170,6 +172,26 @@ public abstract class AbstractJsonProvider implements JsonProvider {
     }
 
     /**
+     * Validates a complete UTF-8 document with unique member names and retains only selected root members. Nested
+     * values outside the selection are checked without constructing their object or array trees.
+     *
+     * @param json         original JSON bytes
+     * @param maximumDepth maximum container nesting
+     * @param select       predicate on decoded top-level member names
+     * @return selected members in document order, empty for a non-object root
+     */
+    public static Map<String, JsonValue> readMembers(byte[] json, int maximumDepth, PredicateX<String> select) {
+        Assert.notNull(select, "JSON member selection is required");
+        Assert.isTrue(maximumDepth > 0, "JSON maximum depth must be positive");
+        var guard = new DocumentGuard(document(json), maximumDepth, true);
+        Map<String, JsonValue> members = MapKit.newHashMap(true);
+        guard.selection = select;
+        guard.selectedMembers = members;
+        guard.scan(false);
+        return members;
+    }
+
+    /**
      * Decodes a document with the caller's structural policy. Engine adapters may use the shared exact decoder when
      * their native numeric representation cannot retain an original decimal.
      *
@@ -287,6 +309,16 @@ public abstract class AbstractJsonProvider implements JsonProvider {
          * Whether duplicate member names are rejected.
          */
         private final boolean rejectDuplicateNames;
+
+        /**
+         * Root members to retain while validating a partial read.
+         */
+        private PredicateX<String> selection;
+
+        /**
+         * Destination for selected root values, absent during ordinary validation and extraction.
+         */
+        private Map<String, JsonValue> selectedMembers;
 
         /**
          * Optional exact top-level member selected for raw-value extraction.
@@ -411,7 +443,11 @@ public abstract class AbstractJsonProvider implements JsonProvider {
                 require(Symbol.C_COLON);
                 whitespace();
                 final int valueStart = index;
-                JsonValue member = value(depth, materialize);
+                boolean selected = depth == 1 && selection != null && selection.test(name);
+                JsonValue member = value(depth, materialize || selected);
+                if (selected) {
+                    selectedMembers.put(name, member);
+                }
                 if (materialize) {
                     members.put(name, member);
                 }

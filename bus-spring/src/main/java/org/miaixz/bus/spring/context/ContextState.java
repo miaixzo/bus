@@ -19,6 +19,8 @@
 */
 package org.miaixz.bus.spring.context;
 
+import java.util.Map;
+
 import org.miaixz.bus.core.basic.entity.Authorize;
 import org.miaixz.bus.core.lang.EnumValue;
 import org.miaixz.bus.core.net.Http;
@@ -61,6 +63,11 @@ public final class ContextState {
     private final Http.Auth.Credential apiKeyCredential;
 
     /**
+     * Application-selected scalar parameters, or {@code null} outside request binding.
+     */
+    private final Map<String, String> parameters;
+
+    /**
      * Creates an immutable detached state.
      *
      * @param requestId        request correlation identifier
@@ -70,6 +77,21 @@ public final class ContextState {
      */
     public ContextState(String requestId, Authorize authorize, Http.Auth.Credential tokenCredential,
             Http.Auth.Credential apiKeyCredential) {
+        this(requestId, authorize, tokenCredential, apiKeyCredential, null);
+    }
+
+    /**
+     * Detaches the subject and the selected parameters from the request.
+     *
+     * @param requestId        request correlation identifier
+     * @param authorize        authenticated subject
+     * @param tokenCredential  Bearer-token credential
+     * @param apiKeyCredential API-key credential
+     * @param parameters       selected request values without credentials
+     */
+    private ContextState(String requestId, Authorize authorize, Http.Auth.Credential tokenCredential,
+            Http.Auth.Credential apiKeyCredential, Map<String, String> parameters) {
+        this.parameters = parameters == null ? null : Map.copyOf(parameters);
         this.requestId = normalize(requestId);
         this.authorize = copy(authorize);
         validate(tokenCredential, EnumValue.Credential.TOKEN, "token");
@@ -162,7 +184,26 @@ public final class ContextState {
      * @return updated immutable state
      */
     public ContextState withAuthorize(Authorize value) {
-        return of(this.requestId, value, this.tokenCredential, this.apiKeyCredential);
+        return new ContextState(requestId, value, tokenCredential, apiKeyCredential, parameters);
+    }
+
+    /**
+     * Attaches selected scalar values for the current request only. Reduced snapshots drop these values.
+     *
+     * @param values application-selected request parameters without credentials
+     * @return a detached state with the same identity and credentials
+     */
+    public ContextState withParameters(Map<String, String> values) {
+        return new ContextState(requestId, authorize, tokenCredential, apiKeyCredential, values);
+    }
+
+    /**
+     * Returns the immutable selection of request parameters.
+     *
+     * @return selected values, or {@code null} when no request binding is active
+     */
+    public Map<String, String> getParameters() {
+        return parameters;
     }
 
     /**
@@ -225,7 +266,8 @@ public final class ContextState {
      * @return {@code true} when every context value is absent
      */
     public boolean isEmpty() {
-        return requestId == null && authorize == null && tokenCredential == null && apiKeyCredential == null;
+        return requestId == null && authorize == null && tokenCredential == null && apiKeyCredential == null
+                && parameters == null;
     }
 
 }

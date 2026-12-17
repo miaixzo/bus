@@ -26,7 +26,6 @@ import java.util.Set;
 
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.StringKit;
-import org.miaixz.bus.spring.web.resolver.BindingDefaults;
 
 /**
  * Matches class names against comma-separated auto-type package rules.
@@ -36,7 +35,7 @@ import org.miaixz.bus.spring.web.resolver.BindingDefaults;
  *
  * @author Kimi Liu
  */
-class JsonTypeMatcher {
+public class JsonTypeMatcher {
 
     /**
      * Built-in safe default so all org.miaixz.bus types work even with no user config.
@@ -106,7 +105,7 @@ class JsonTypeMatcher {
      * @param autoType auto type
      * @return a matcher containing the merged rule set
      */
-    static JsonTypeMatcher of(String autoType) {
+    public static JsonTypeMatcher of(String autoType) {
         Set<String> rules = new LinkedHashSet<>();
         rules.add(DEFAULT_RULE);
         if (StringKit.isNotEmpty(autoType)) {
@@ -123,7 +122,7 @@ class JsonTypeMatcher {
      * @param type the class to validate
      * @return {@code true} if the class matches at least one rule; otherwise {@code false}
      */
-    boolean matches(Class<?> type) {
+    public boolean matches(Class<?> type) {
         if (type == null) {
             return false;
         }
@@ -149,8 +148,8 @@ class JsonTypeMatcher {
         if (className.startsWith(Symbol.BRACKET_LEFT)) {
             return matchesArrayDescriptor(className);
         }
-        if (className.endsWith("[]")) {
-            return matches(className.substring(0, className.length() - 2));
+        if (className.endsWith(Symbol.BRACKET)) {
+            return matches(className.substring(0, className.length() - Symbol.BRACKET.length()));
         }
         if (isImplicitlyAllowed(className)) {
             return true;
@@ -165,8 +164,9 @@ class JsonTypeMatcher {
      * @return the current rules joined with commas
      */
     String description() {
-        return String.join(", ", this.rules) + ", " + String.join(", ", DEFAULT_PREFIXES) + ", "
-                + String.join(", ", DEFAULT_TYPES);
+        String separator = Symbol.COMMA + Symbol.SPACE;
+        return String.join(separator, this.rules) + separator + String.join(separator, DEFAULT_PREFIXES) + separator
+                + String.join(separator, DEFAULT_TYPES);
     }
 
     /**
@@ -255,7 +255,7 @@ class JsonTypeMatcher {
         }
 
         String pattern = patterns[patternIndex];
-        if ((Symbol.STAR + Symbol.STAR).equals(pattern)) {
+        if (BindingDefaults.RECURSIVE_WILDCARD.equals(pattern)) {
             // `**` spans zero or more package segments.
             for (int i = segmentIndex; i <= segments.length; i++) {
                 if (match(patterns, patternIndex + 1, segments, i)) {
@@ -287,7 +287,7 @@ class JsonTypeMatcher {
             return pattern.equals(segment);
         }
         // `*` stays within a single package segment and never crosses dots.
-        String regex = pattern.replace(Symbol.DOT, "\\.").replace(Symbol.STAR, "[^.]*");
+        String regex = pattern.replace(Symbol.DOT, Symbol.BACKSLASH + Symbol.DOT).replace(Symbol.STAR, "[^.]*");
         return segment.matches(regex);
     }
 
@@ -298,7 +298,7 @@ class JsonTypeMatcher {
      * @return the split segment array
      */
     private String[] split(String value) {
-        return value.split("\\.");
+        return value.split(Symbol.BACKSLASH + Symbol.DOT);
     }
 
     /**

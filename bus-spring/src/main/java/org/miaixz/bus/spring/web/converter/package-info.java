@@ -18,8 +18,7 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Reusable Spring MVC HTTP message converters and return-value handlers. Starter configuration selects optional
- * features.
+ * HTTP message conversion, JSON type matching and reactive request decoding.
  *
  * @author Kimi Liu
  */

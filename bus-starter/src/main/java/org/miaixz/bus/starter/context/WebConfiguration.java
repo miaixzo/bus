@@ -31,7 +31,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
-import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
@@ -39,13 +38,11 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
 
-import org.miaixz.bus.core.io.unit.DataSize;
-import org.miaixz.bus.core.xyz.StringKit;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.spring.context.spi.ContextProvider;
 import org.miaixz.bus.spring.context.web.ContextBindingFilter;
-import org.miaixz.bus.spring.web.RequestContext;
-import org.miaixz.bus.spring.web.converter.MessageWebMvcConfigurer;
-import org.miaixz.bus.spring.web.resolver.RequestBindingOptions;
+import org.miaixz.bus.spring.web.accessor.ServletRequestAccessor;
+import org.miaixz.bus.spring.web.configurer.MessageWebMvcConfigurer;
 import org.miaixz.bus.starter.GeniusBuilder;
 
 /**
@@ -61,14 +58,21 @@ import org.miaixz.bus.starter.GeniusBuilder;
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnClass({ Servlet.class, Filter.class, FilterRegistrationBean.class })
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
-@EnableConfigurationProperties(WebConfiguration.WebProperties.class)
+@EnableConfigurationProperties(WebProperties.class)
 public class WebConfiguration {
 
     /**
-     * Initializes the configuration activated for Servlet runtime context propagation.
+     * Request size and field selection settings.
      */
-    public WebConfiguration() {
-        // No initialization required.
+    private final WebProperties properties;
+
+    /**
+     * Configures Servlet request context binding.
+     *
+     * @param properties shared web context settings
+     */
+    public WebConfiguration(WebProperties properties) {
+        this.properties = properties;
     }
 
     /**
@@ -77,9 +81,9 @@ public class WebConfiguration {
      * @return stateless accessor whose derived values are stored in Servlet request attributes
      */
     @Bean
-    @ConditionalOnMissingBean(RequestContext.class)
-    RequestContext requestContext() {
-        return new RequestContext();
+    @ConditionalOnMissingBean(ServletRequestAccessor.class)
+    ServletRequestAccessor servletRequestAccessor() {
+        return new ServletRequestAccessor();
     }
 
     /**
@@ -90,19 +94,15 @@ public class WebConfiguration {
      * final state for a later dispatch, and restores the worker thread state when processing finishes.
      *
      * @param contextProviders ordered authenticated-context providers
-     * @param requestContext   request accessor used to resolve credentials once per request
-     * @param properties       Servlet request size settings
+     * @param accessor         request accessor used to resolve credentials once per request
      * @return a filter that manages runtime context state around the Servlet filter chain
      */
     @Bean
     @ConditionalOnMissingBean(ContextBindingFilter.class)
-    @ConditionalOnProperty(prefix = GeniusBuilder.CONTEXT
-            + ".web", name = "enabled", havingValue = "true", matchIfMissing = true)
-    ContextBindingFilter contextBindingFilter(
-            List<ContextProvider> contextProviders,
-            RequestContext requestContext,
-            WebProperties properties) {
-        return new ContextBindingFilter(contextProviders, requestContext, properties.requestBodyLimit());
+    @ConditionalOnProperty(prefix = GeniusBuilder.CONTEXT_WEB, name = Normal.ENABLED, havingValue = Normal.TRUE, matchIfMissing = true)
+    ContextBindingFilter contextBindingFilter(List<ContextProvider> contextProviders, ServletRequestAccessor accessor) {
+        return new ContextBindingFilter(contextProviders, accessor, properties.requestBodyLimit(),
+                properties.getParameters(), properties.getMaxJsonDepth());
     }
 
     /**
@@ -118,8 +118,7 @@ public class WebConfiguration {
      */
     @Bean("registrationContextFilter")
     @ConditionalOnMissingBean(name = "registrationContextFilter")
-    @ConditionalOnProperty(prefix = GeniusBuilder.CONTEXT
-            + ".web", name = "enabled", havingValue = "true", matchIfMissing = true)
+    @ConditionalOnProperty(prefix = GeniusBuilder.CONTEXT_WEB, name = Normal.ENABLED, havingValue = Normal.TRUE, matchIfMissing = true)
     FilterRegistrationBean<ContextBindingFilter> registrationContextFilter(ContextBindingFilter contextBindingFilter) {
         FilterRegistrationBean<ContextBindingFilter> registration = new FilterRegistrationBean<>();
         registration.setFilter(contextBindingFilter);
@@ -155,26 +154,6 @@ public class WebConfiguration {
             }
 
         };
-    }
-
-    /**
-     * Binds the request body cache limit independently of the Servlet container.
-     *
-     * @param maxRequestBodySize maximum cached request body size in bytes or with a size unit
-     */
-    @ConfigurationProperties(prefix = GeniusBuilder.CONTEXT + ".web")
-    public record WebProperties(String maxRequestBodySize) {
-
-        /**
-         * Resolves the limit when the request binding filter is created.
-         *
-         * @return configured byte count or the default request binding limit for an absent or empty value
-         */
-        public long requestBodyLimit() {
-            return StringKit.isEmpty(maxRequestBodySize) ? new RequestBindingOptions().getMaxRequestBodySize()
-                    : DataSize.parseExact(maxRequestBodySize).toBytes();
-        }
-
     }
 
 }

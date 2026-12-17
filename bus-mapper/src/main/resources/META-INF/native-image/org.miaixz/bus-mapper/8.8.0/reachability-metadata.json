@@ -9575,7 +9575,10 @@
           "name": "hashCode",
           "parameterTypes": []
         }
-      ]
+      ],
+      "condition": {
+        "typeReached": "org.miaixz.bus.mapper.parsing.SqlSource"
+      }
     },
     {
       "type": "org.miaixz.bus.mapper.parsing.TableNameParser",

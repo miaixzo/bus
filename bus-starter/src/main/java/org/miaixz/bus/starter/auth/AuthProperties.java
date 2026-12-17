@@ -133,14 +133,35 @@ public class AuthProperties {
     }
 
     /**
-     * Binds the deployment settings used by the Servlet filter and the gateway clients. These settings do not
-     * participate in the identity policy built by {@link Guard}.
+     * Binds transport settings independently of the token verification rules.
      *
-     * @param enabled  whether the Servlet filter is explicitly enabled
-     * @param outbound gateway connection settings shared by the HTTP clients
+     * @param enabled        whether service identity filtering is explicitly enabled
+     * @param outbound       outbound connection settings
+     * @param identitySource optional direct service authorized to supply delegated identity
      */
     @ConfigurationProperties(prefix = GeniusBuilder.AUTH_GUARD)
-    public record Transport(@DefaultValue(Normal.FALSE) Boolean enabled, @DefaultValue Gateway outbound) {
+    public record Transport(@DefaultValue(Normal.FALSE) Boolean enabled, @DefaultValue Gateway outbound,
+            String identitySource) {
+
+        /**
+         * Validates an explicitly configured identity source.
+         */
+        @ConstructorBinding
+        public Transport {
+            if (identitySource != null) {
+                Assert.notBlank(identitySource, "Identity source must not be blank");
+            }
+        }
+
+        /**
+         * Creates transport settings without delegated identity.
+         *
+         * @param enabled  explicit filter switch
+         * @param outbound outbound connection settings
+         */
+        public Transport(Boolean enabled, Gateway outbound) {
+            this(enabled, outbound, null);
+        }
 
     }
 

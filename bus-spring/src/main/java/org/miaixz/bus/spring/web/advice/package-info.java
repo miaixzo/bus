@@ -18,7 +18,7 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Reusable Spring MVC response advice contracts. This package must not contain starter activation policy.
+ * Spring MVC request body enrichment and response wrapping.
  *
  * @author Kimi Liu
  */

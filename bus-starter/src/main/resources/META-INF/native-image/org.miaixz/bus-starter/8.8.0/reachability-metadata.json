@@ -42,6 +42,10 @@
           ]
         },
         {
+          "name": "authMethodResolver",
+          "parameterTypes": []
+        },
+        {
           "name": "authService",
           "parameterTypes": [
             "org.miaixz.bus.starter.auth.AuthProperties$Clients",
@@ -69,6 +73,41 @@
       ]
     },
     {
+      "condition": {
+        "typeReached": "org.springframework.web.reactive.DispatcherHandler"
+      },
+      "type": "org.miaixz.bus.starter.auth.AuthConfiguration$ReactiveArguments",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.spring.web.resolver.AuthMethodResolver"
+          ]
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.springframework.web.reactive.DispatcherHandler"
+      },
+      "type": "org.miaixz.bus.starter.auth.AuthConfiguration$ReactiveGuard",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.starter.auth.AuthProperties$Transport"
+          ]
+        },
+        {
+          "name": "serviceGuardWebFilter",
+          "parameterTypes": [
+            "org.miaixz.bus.auth.guard.GuardEvaluator",
+            "org.miaixz.bus.starter.auth.AuthProperties$Transport"
+          ]
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.starter.auth.AuthConfiguration$ServiceGuardConfig",
       "methods": [
         {
@@ -80,6 +119,20 @@
           "parameterTypes": [
             "org.miaixz.bus.auth.guard.GuardEvaluator",
             "org.miaixz.bus.starter.auth.AuthProperties$Transport"
+          ]
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.springframework.web.servlet.DispatcherServlet"
+      },
+      "type": "org.miaixz.bus.starter.auth.AuthConfiguration$ServletArguments",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.spring.web.resolver.AuthMethodResolver"
           ]
         }
       ]
@@ -261,6 +314,14 @@
             "java.lang.Boolean",
             "org.miaixz.bus.starter.auth.AuthProperties$Gateway"
           ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "org.miaixz.bus.starter.auth.AuthProperties$Gateway",
+            "java.lang.String"
+          ]
         }
       ]
     },
@@ -346,25 +407,58 @@
       "methods": [
         {
           "name": "<init>",
-          "parameterTypes": []
+          "parameterTypes": [
+            "org.miaixz.bus.starter.context.WebProperties"
+          ]
         },
         {
           "name": "contextBindingFilter",
           "parameterTypes": [
             "java.util.List",
-            "org.miaixz.bus.spring.web.RequestContext",
-            "org.miaixz.bus.starter.context.WebConfiguration$WebProperties"
+            "org.miaixz.bus.spring.web.accessor.ServletRequestAccessor"
           ]
+        },
+        {
+          "name": "servletRequestAccessor",
+          "parameterTypes": []
         }
       ]
     },
     {
-      "type": "org.miaixz.bus.starter.context.WebConfiguration$WebProperties",
+      "type": "org.miaixz.bus.starter.context.WebProperties",
       "methods": [
         {
           "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "getMaxJsonDepth",
+          "parameterTypes": []
+        },
+        {
+          "name": "getMaxRequestBodySize",
+          "parameterTypes": []
+        },
+        {
+          "name": "getParameters",
+          "parameterTypes": []
+        },
+        {
+          "name": "setMaxJsonDepth",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "setMaxRequestBodySize",
           "parameterTypes": [
             "java.lang.String"
+          ]
+        },
+        {
+          "name": "setParameters",
+          "parameterTypes": [
+            "java.util.Set"
           ]
         }
       ]
@@ -799,6 +893,48 @@
             "boolean",
             "java.util.List"
           ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.starter.health.HealthService$Health",
+      "fields": [
+        {
+          "name": "liveness"
+        },
+        {
+          "name": "readiness"
+        },
+        {
+          "name": "source"
+        },
+        {
+          "name": "details"
+        },
+        {
+          "name": "status"
+        }
+      ],
+      "methods": [
+        {
+          "name": "liveness",
+          "parameterTypes": []
+        },
+        {
+          "name": "readiness",
+          "parameterTypes": []
+        },
+        {
+          "name": "source",
+          "parameterTypes": []
+        },
+        {
+          "name": "details",
+          "parameterTypes": []
+        },
+        {
+          "name": "status",
+          "parameterTypes": []
         }
       ]
     },
@@ -1936,6 +2072,104 @@
           "parameterTypes": [
             "java.time.Duration"
           ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.starter.wrapper.ReactiveWebConfiguration",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.springframework.beans.factory.ObjectProvider",
+            "org.springframework.beans.factory.ObjectProvider",
+            "org.miaixz.bus.starter.wrapper.binding.RequestBindingProperties",
+            "org.miaixz.bus.starter.wrapper.converter.MessageConverterProperties",
+            "org.miaixz.bus.starter.context.WebProperties",
+            "org.springframework.beans.factory.BeanFactory"
+          ]
+        },
+        {
+          "name": "reactiveErrorHandler",
+          "parameterTypes": [
+            "org.miaixz.bus.errors.ErrorBoundary"
+          ]
+        },
+        {
+          "name": "reactiveMessageHandler",
+          "parameterTypes": [
+            "org.miaixz.bus.errors.transport.reactive.ReactiveErrorHandler"
+          ]
+        },
+        {
+          "name": "requestWebFluxConfigurer",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.springframework.web.reactive.DispatcherHandler"
+      },
+      "type": "org.miaixz.bus.starter.wrapper.ReactiveWebConfiguration$ContextConfiguration",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "reactiveRequestAccessor",
+          "parameterTypes": [
+            "org.miaixz.bus.starter.context.WebProperties",
+            "org.springframework.beans.factory.ObjectProvider"
+          ]
+        },
+        {
+          "name": "requestContextWebFilter",
+          "parameterTypes": [
+            "java.util.List",
+            "org.miaixz.bus.starter.context.WebProperties",
+            "org.miaixz.bus.spring.web.accessor.ReactiveRequestAccessor",
+            "org.springframework.beans.factory.ObjectProvider"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.starter.wrapper.ReactiveWebConfiguration$ExecutionConfiguration",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "reactiveExecutor",
+          "parameterTypes": [
+            "org.miaixz.bus.starter.wrapper.ReactiveWebConfiguration$ExecutionProperties"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.starter.wrapper.ReactiveWebConfiguration$ExecutionProperties",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Integer"
+          ]
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.springframework.web.reactive.DispatcherHandler"
+      },
+      "type": "org.miaixz.bus.starter.wrapper.ReactiveWebConfiguration$ReactiveModelAdvice",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
         }
       ]
     },

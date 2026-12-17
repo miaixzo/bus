@@ -18,7 +18,7 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Reusable controller argument resolution and request-object binding. This package must not contain feature activation.
+ * Controller argument resolution for request objects and authenticated subjects in MVC and WebFlux.
  *
  * @author Kimi Liu
  */

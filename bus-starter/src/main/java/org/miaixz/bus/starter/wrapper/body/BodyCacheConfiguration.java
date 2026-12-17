@@ -21,10 +21,12 @@ package org.miaixz.bus.starter.wrapper.body;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.spring.web.wrapper.BodyCacheOptions;
 import org.miaixz.bus.spring.web.wrapper.CachedBodyFilter;
 import org.miaixz.bus.starter.GeniusBuilder;
@@ -35,8 +37,9 @@ import org.miaixz.bus.starter.GeniusBuilder;
  * @author Kimi Liu
  */
 @Configuration(proxyBeanMethods = false)
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @EnableConfigurationProperties(BodyCacheProperties.class)
-@ConditionalOnProperty(prefix = GeniusBuilder.WRAPPER_BODY_CACHE, name = "enabled", havingValue = "true", matchIfMissing = false)
+@ConditionalOnProperty(prefix = GeniusBuilder.WRAPPER_BODY_CACHE, name = Normal.ENABLED, havingValue = Normal.TRUE, matchIfMissing = false)
 public class BodyCacheConfiguration {
 
     /**

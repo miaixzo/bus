@@ -42,7 +42,7 @@ import org.miaixz.bus.starter.wrapper.routing.RoutePrefixConfiguration;
 @EnableConfigurationProperties(WrapperProperties.class)
 @ImportAutoConfiguration({ BodyCacheConfiguration.class, RequestBindingConfiguration.class,
         MessageConverterConfiguration.class, ResponseAdviceConfiguration.class, RoutePrefixConfiguration.class,
-        ErrorsConfiguration.class })
+        ReactiveWebConfiguration.class, ErrorsConfiguration.class })
 @ConditionalOnEnabled(annotation = EnableWrapper.class, prefix = GeniusBuilder.WRAPPER)
 public class WrapperConfiguration {
 

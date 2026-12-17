@@ -91,7 +91,7 @@ bus:
 |---------------------|-------------------------|--------------------------------------------|----------------------------------------------------------------------------|
 | `GeniusStarter`     | 已启用                  | 无                                         | 注册 Bean 服务、环境/提供者服务、`SpringBuilder` 和上下文任务装饰器。      |
 | `TaskConfiguration` | 当引导任务类存在时启用  | `bus.context.task.enabled=false`           | 组成有序任务装饰器并传播运行时上下文。                                     |
-| `WebConfiguration`  | 为 Servlet 应用程序启用 | `bus.context.web.enabled=false` 仅禁用绑定 | 注册共享 `RequestContext` 并有条件地注册请求、异步和错误调度的上下文绑定。 |
+| `WebConfiguration`  | 为 Servlet 应用程序启用 | `bus.context.web.enabled=false` 仅禁用绑定 | 通过 `ContextBuilder` 访问请求数据，支持普通、异步及错误调度。 |
 
 `GeniusStarter` 提供可替换的默认值：
 
@@ -110,9 +110,8 @@ bus:
 ### 上下文传播默认值
 
 `TaskConfiguration` 对所有 `TaskDecorator` Bean 进行排序，删除重复实例，确保有一个 `ContextTaskDecorator`，并且 在 Spring
-Boot 任务执行器上安装复合装饰器。 `WebConfiguration`始终提供可更换的
-`RequestContext` Servlet 应用程序中的 Bean 并在以下位置注册 `ContextBindingFilter`
-除非禁用绑定，否则将调度 `REQUEST`、`ASYNC` 和 `ERROR` 的 `Ordered.HIGHEST_PRECEDENCE + 10`。
+Boot 任务执行器上安装复合装饰器。 MVC 和 WebFlux 统一通过 `ContextBuilder` 访问请求。
+Servlet 应用默认在 `Ordered.HIGHEST_PRECEDENCE + 10` 注册 `ContextBindingFilter`，处理普通、异步及错误调度。
 
 ```yaml
 bus:

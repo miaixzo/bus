@@ -129,6 +129,7 @@ public class DefaultRegistryBatchExecutor implements RegistryBatchExecutor {
                                 failed.getVersion(),
                                 e.getMessage()));
                 if (!operations.continueOnError(operation)) {
+                    result.cause(e);
                     break;
                 }
             }

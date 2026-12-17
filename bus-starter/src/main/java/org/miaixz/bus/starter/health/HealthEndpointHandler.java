@@ -21,8 +21,10 @@ package org.miaixz.bus.starter.health;
 
 import java.util.Map;
 
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.bind.annotation.RestController;
 
 import org.miaixz.bus.core.basic.entity.Message;
 import org.miaixz.bus.core.basic.normal.ErrorCode;
@@ -37,6 +39,7 @@ import org.miaixz.bus.logger.Logger;
  *
  * @author Kimi Liu
  */
+@RestController
 public class HealthEndpointHandler extends Controller {
 
     /**
@@ -61,7 +64,7 @@ public class HealthEndpointHandler extends Controller {
      * @return success message when the application is available, error code {@code 400} for invalid details, or error
      *         code {@code 503} when the application or requested system details are unavailable
      */
-    @ResponseBody
+    @RequestMapping(path = "/healthz", method = { RequestMethod.GET, RequestMethod.POST })
     public Message<?> healthz(@RequestParam(value = "tid", required = false) String tid) {
         if (StringKit.isBlank(tid)) {
             Logger.debug(true, "Starter", "Health status requested");
@@ -97,7 +100,7 @@ public class HealthEndpointHandler extends Controller {
      *
      * @return success message containing the new liveness state and change timestamp
      */
-    @ResponseBody
+    @RequestMapping(path = "/broken", method = { RequestMethod.GET, RequestMethod.POST })
     public Message<?> broken() {
         Logger.debug(true, "Starter", "Liveness state change requested: state=BROKEN");
         return write(this.service.broken());
@@ -108,7 +111,7 @@ public class HealthEndpointHandler extends Controller {
      *
      * @return success message containing the new liveness state and change timestamp
      */
-    @ResponseBody
+    @RequestMapping(path = "/correct", method = { RequestMethod.GET, RequestMethod.POST })
     public Message<?> correct() {
         Logger.debug(true, "Starter", "Liveness state change requested: state=CORRECT");
         return write(this.service.correct());
@@ -119,7 +122,7 @@ public class HealthEndpointHandler extends Controller {
      *
      * @return success message containing the new readiness state and change timestamp
      */
-    @ResponseBody
+    @RequestMapping(path = "/accept", method = { RequestMethod.GET, RequestMethod.POST })
     public Message<?> accept() {
         Logger.debug(true, "Starter", "Readiness state change requested: state=ACCEPTING_TRAFFIC");
         return write(this.service.accept());
@@ -130,7 +133,7 @@ public class HealthEndpointHandler extends Controller {
      *
      * @return success message containing the new readiness state and change timestamp
      */
-    @ResponseBody
+    @RequestMapping(path = "/refuse", method = { RequestMethod.GET, RequestMethod.POST })
     public Message<?> refuse() {
         Logger.debug(true, "Starter", "Readiness state change requested: state=REFUSING_TRAFFIC");
         return write(this.service.refuse());

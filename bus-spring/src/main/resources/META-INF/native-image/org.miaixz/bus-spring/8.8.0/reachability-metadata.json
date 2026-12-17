@@ -44,6 +44,25 @@
       ]
     },
     {
+      "condition": {
+        "typeReached": "reactor.core.publisher.Mono"
+      },
+      "type": "org.miaixz.bus.spring.context.task.ReactiveExecutor",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int",
+            "java.util.function.Function"
+          ]
+        },
+        {
+          "name": "close",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.spring.context.web.ContextBindingFilter",
       "methods": [
         {
@@ -56,15 +75,25 @@
           "name": "<init>",
           "parameterTypes": [
             "java.util.List",
-            "org.miaixz.bus.spring.web.RequestContext"
+            "org.miaixz.bus.spring.web.accessor.ServletRequestAccessor"
           ]
         },
         {
           "name": "<init>",
           "parameterTypes": [
             "java.util.List",
-            "org.miaixz.bus.spring.web.RequestContext",
+            "org.miaixz.bus.spring.web.accessor.ServletRequestAccessor",
             "long"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.List",
+            "org.miaixz.bus.spring.web.accessor.ServletRequestAccessor",
+            "long",
+            "java.util.Set",
+            "int"
           ]
         }
       ]
@@ -132,7 +161,7 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.spring.web.resolver.AutoBindingTypeMatcher",
+      "type": "org.miaixz.bus.spring.web.binding.AutoBindingTypeMatcher",
       "methods": [
         {
           "name": "<init>",
@@ -141,7 +170,7 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.spring.web.resolver.RequestBindingOptions",
+      "type": "org.miaixz.bus.spring.web.binding.RequestBindingOptions",
       "methods": [
         {
           "name": "<init>",
@@ -150,31 +179,25 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.spring.web.resolver.RequestObjectArgumentResolver",
+      "condition": {
+        "typeReached": "org.springframework.web.servlet.DispatcherServlet"
+      },
+      "type": "org.miaixz.bus.spring.web.configurer.RequestWebMvcConfigurer",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": [
-            "org.miaixz.bus.spring.web.resolver.AutoBindingTypeMatcher",
-            "org.miaixz.bus.spring.web.resolver.RequestBindingOptions"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.spring.web.resolver.RequestWebMvcConfigurer",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.spring.web.resolver.RequestBindingOptions",
+            "org.miaixz.bus.spring.web.binding.RequestBindingOptions",
             "org.miaixz.bus.spring.web.resolver.RequestObjectArgumentResolver"
           ]
         }
       ]
     },
     {
-      "type": "org.miaixz.bus.spring.web.resolver.RequestWebMvcConfigurer$ModelAttributeProcessor",
+      "condition": {
+        "typeReached": "org.springframework.web.servlet.DispatcherServlet"
+      },
+      "type": "org.miaixz.bus.spring.web.configurer.RequestWebMvcConfigurer$ModelAttributeProcessor",
       "methods": [
         {
           "name": "<init>",
@@ -185,7 +208,10 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.spring.web.resolver.RequestWebMvcConfigurer$ModelAttributeResolver",
+      "condition": {
+        "typeReached": "org.springframework.web.servlet.DispatcherServlet"
+      },
+      "type": "org.miaixz.bus.spring.web.configurer.RequestWebMvcConfigurer$ModelAttributeResolver",
       "methods": [
         {
           "name": "<init>",
@@ -198,6 +224,40 @@
           "parameterTypes": [
             "java.lang.Object",
             "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.springframework.web.reactive.DispatcherHandler"
+      },
+      "type": "org.miaixz.bus.spring.web.resolver.ReactiveRequestResolver$ModelAdvice",
+      "methods": [
+        {
+          "name": "prepare",
+          "parameterTypes": [
+            "org.springframework.ui.Model",
+            "org.springframework.web.server.ServerWebExchange"
+          ]
+        },
+        {
+          "name": "protect",
+          "parameterTypes": [
+            "org.springframework.web.bind.support.WebExchangeDataBinder",
+            "org.springframework.web.server.ServerWebExchange"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.spring.web.resolver.RequestObjectArgumentResolver",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.spring.web.binding.AutoBindingTypeMatcher",
+            "org.miaixz.bus.spring.web.binding.RequestBindingOptions"
           ]
         }
       ]

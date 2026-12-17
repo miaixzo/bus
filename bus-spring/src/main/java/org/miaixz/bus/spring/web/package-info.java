@@ -18,8 +18,7 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Root Web integration APIs for request access and runtime context binding. Specialized MVC capabilities remain in
- * dedicated child packages.
+ * Web request access and binding for the shared execution context.
  *
  * @author Kimi Liu
  */

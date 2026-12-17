@@ -28,6 +28,7 @@ import jakarta.servlet.http.HttpServletResponseWrapper;
 
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Normal;
+import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.xyz.StringKit;
 
@@ -229,7 +230,7 @@ public class CachedBodyResponseWrapper extends HttpServletResponseWrapper {
      */
     private void refreshPassthroughState() {
         String contentType = getContentType();
-        String disposition = getHeader("Content-Disposition");
+        String disposition = getHeader(Http.Header.CONTENT_DISPOSITION);
         String normalized = contentType == null ? Normal.EMPTY : StringKit.toLowerCase(contentType);
         if (normalized.contains(MediaType.SERVER_SENT_EVENTS)
                 || normalized.startsWith(MediaType.APPLICATION_OCTET_STREAM)

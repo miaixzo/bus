@@ -24,6 +24,7 @@ import java.util.List;
 
 import lombok.Getter;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 
 import org.miaixz.bus.cortex.Type;
 
@@ -85,6 +86,13 @@ public class BatchResult {
      * Error items for failed entries.
      */
     private List<Failure> errors = new ArrayList<>();
+
+    /**
+     * Exception that stopped a fail-fast batch. Only the calling transaction needs this cause, so it is excluded from
+     * the serialized result and exposed through fluent accessors instead of bean properties.
+     */
+    @Accessors(fluent = true)
+    private transient Exception cause;
 
     /**
      * Creates an empty batch result aggregate.

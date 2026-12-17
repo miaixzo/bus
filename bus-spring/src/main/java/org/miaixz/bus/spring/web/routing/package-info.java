@@ -18,7 +18,7 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Reusable request routing and prefix support. This package must not depend on bus-starter.
+ * Controller path prefixes and route-specific HTTP error handling.
  *
  * @author Kimi Liu
  */

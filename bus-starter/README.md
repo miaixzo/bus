@@ -64,7 +64,7 @@ Infrastructure required by multiple features is enabled independently from produ
 |---------------------|--------------------------------------|-------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------|
 | `GeniusStarter`     | enabled                              | none                                                  | Registers Bean services, environment/provider services, `SpringBuilder`, and the context task decorator.                    |
 | `TaskConfiguration` | enabled when Boot task classes exist | `bus.context.task.enabled=false`                      | Composes ordered task decorators and propagates runtime context.                                                            |
-| `WebConfiguration`  | enabled for Servlet applications     | `bus.context.web.enabled=false` disables binding only | Registers the shared `RequestContext` and conditionally registers context binding for request, async, and error dispatches. |
+| `WebConfiguration`  | enabled for Servlet applications     | `bus.context.web.enabled=false` disables binding only | Provides request access through `ContextBuilder` and conditionally registers context binding for request, async, and error dispatches. |
 
 `GeniusStarter` contributes replaceable defaults for:
 
@@ -84,8 +84,8 @@ without replacing the entire infrastructure graph.
 ### Context propagation defaults
 
 `TaskConfiguration` sorts all `TaskDecorator` Beans, removes duplicate instances, ensures one `ContextTaskDecorator`,
-and installs a composite decorator on Spring Boot task executors. `WebConfiguration` always supplies the replaceable
-`RequestContext` Bean in Servlet applications and registers `ContextBindingFilter` at
+and installs a composite decorator on Spring Boot task executors. `ContextBuilder` provides HTTP access in both MVC and WebFlux.
+For Servlet applications, `WebConfiguration` registers `ContextBindingFilter` at
 `Ordered.HIGHEST_PRECEDENCE + 10` for `REQUEST`, `ASYNC`, and `ERROR` dispatches unless binding is disabled.
 
 ```yaml

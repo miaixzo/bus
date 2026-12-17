@@ -27,11 +27,12 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.spring.web.advice.AuthorizeRequestBodyAdvice;
-import org.miaixz.bus.spring.web.resolver.AutoBindingTypeMatcher;
-import org.miaixz.bus.spring.web.resolver.RequestBindingOptions;
+import org.miaixz.bus.spring.web.binding.AutoBindingTypeMatcher;
+import org.miaixz.bus.spring.web.binding.RequestBindingOptions;
+import org.miaixz.bus.spring.web.configurer.RequestWebMvcConfigurer;
 import org.miaixz.bus.spring.web.resolver.RequestObjectArgumentResolver;
-import org.miaixz.bus.spring.web.resolver.RequestWebMvcConfigurer;
 import org.miaixz.bus.starter.GeniusBuilder;
 
 /**
@@ -42,7 +43,7 @@ import org.miaixz.bus.starter.GeniusBuilder;
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(RequestBindingProperties.class)
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
-@ConditionalOnProperty(prefix = GeniusBuilder.WRAPPER_REQUEST_BINDING, name = "enabled", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(prefix = GeniusBuilder.WRAPPER_REQUEST_BINDING, name = Normal.ENABLED, havingValue = Normal.TRUE, matchIfMissing = true)
 public class RequestBindingConfiguration {
 
     /**

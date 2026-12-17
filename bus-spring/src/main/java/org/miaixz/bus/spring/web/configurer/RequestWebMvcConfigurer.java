@@ -17,7 +17,7 @@
  ~                                                                           ~
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
-package org.miaixz.bus.spring.web.resolver;
+package org.miaixz.bus.spring.web.configurer;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -39,6 +39,9 @@ import org.springframework.web.servlet.mvc.method.annotation.ServletModelAttribu
 
 import org.miaixz.bus.core.basic.entity.Authorize;
 import org.miaixz.bus.core.lang.reflect.creator.BuilderCreator;
+import org.miaixz.bus.spring.web.binding.RequestBinding;
+import org.miaixz.bus.spring.web.binding.RequestBindingOptions;
+import org.miaixz.bus.spring.web.resolver.RequestObjectArgumentResolver;
 
 /**
  * Registers request-object binding and preserves native MVC model-attribute binding with context identity.
@@ -224,7 +227,7 @@ public class RequestWebMvcConfigurer implements WebMvcConfigurer {
         @Override
         protected void bindRequestParameters(WebDataBinder binder, NativeWebRequest request) {
             try {
-                RequestObjectArgumentResolver.initializeNestedBuilders(binder, request.getParameterMap().keySet());
+                RequestBinding.initializeNestedBuilders(binder, request.getParameterMap().keySet());
                 super.bindRequestParameters(binder, request);
             } finally {
                 bindAuthorize(binder);

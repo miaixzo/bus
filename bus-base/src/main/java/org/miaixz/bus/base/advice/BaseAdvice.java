@@ -50,7 +50,7 @@ import org.miaixz.bus.errors.transport.mvc.MvcErrorAdvice;
  */
 @ControllerAdvice
 @RestControllerAdvice
-@ConditionalOnWebApplication
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 public class BaseAdvice extends Controller {
 
     /**

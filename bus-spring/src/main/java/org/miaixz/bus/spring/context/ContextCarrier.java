@@ -19,7 +19,10 @@
 */
 package org.miaixz.bus.spring.context;
 
+import org.miaixz.bus.core.center.function.SupplierX;
+import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.xyz.ThreadKit;
+import org.miaixz.bus.spring.context.resolver.ContextResolver.Request;
 
 /**
  * Package-private carrier for nested execution-context frames.
@@ -66,9 +69,31 @@ final class ContextCarrier {
      * @return lexical scope used to restore the previous state
      */
     static ContextScope install(ContextState state) {
-        Frame frame = new Frame(state == null ? ContextState.empty() : state, CURRENT.get(), Thread.currentThread());
+        return install(state, null);
+    }
+
+    /**
+     * Binds a request for the lifetime of a dispatch without adding it to captured task state.
+     *
+     * @param state   execution context
+     * @param request optional current dispatch
+     * @return scope to restore the previous frame
+     */
+    static ContextScope install(ContextState state, SupplierX<Request> request) {
+        Frame frame = new Frame(state == null ? ContextState.empty() : state, CURRENT.get(), Thread.currentThread(),
+                request);
         CURRENT.set(frame);
         return new ContextScope(frame);
+    }
+
+    /**
+     * Returns the current request binding, if any.
+     *
+     * @return scoped lookup or null
+     */
+    static SupplierX<Request> request() {
+        Frame frame = CURRENT.get();
+        return frame == null ? null : frame.request;
     }
 
     /**
@@ -78,12 +103,8 @@ final class ContextCarrier {
      * @throws IllegalStateException when another thread closes the frame or scopes are closed out of order
      */
     static void close(Frame frame) {
-        if (frame.owner != Thread.currentThread()) {
-            throw new IllegalStateException("Context scope must be closed by its owning thread");
-        }
-        if (CURRENT.get() != frame) {
-            throw new IllegalStateException("Context scopes must be closed in reverse installation order");
-        }
+        Assert.state(frame.owner == Thread.currentThread(), "Context scope must be closed by its owning thread");
+        Assert.state(CURRENT.get() == frame, "Context scopes must be closed in reverse installation order");
         if (frame.previous == null) {
             CURRENT.remove();
         } else {
@@ -102,6 +123,11 @@ final class ContextCarrier {
         private final ContextState state;
 
         /**
+         * Dispatch-local values excluded from detached snapshots.
+         */
+        private final SupplierX<Request> request;
+
+        /**
          * Previous frame restored when this frame closes.
          */
         private final Frame previous;
@@ -117,8 +143,10 @@ final class ContextCarrier {
          * @param state    state installed by this frame
          * @param previous previous frame in the stack, or {@code null}
          * @param owner    thread that owns the frame
+         * @param request  optional HTTP dispatch
          */
-        private Frame(ContextState state, Frame previous, Thread owner) {
+        private Frame(ContextState state, Frame previous, Thread owner, SupplierX<Request> request) {
+            this.request = request;
             this.state = state;
             this.previous = previous;
             this.owner = owner;

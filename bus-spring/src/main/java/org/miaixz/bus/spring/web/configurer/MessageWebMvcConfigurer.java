@@ -17,7 +17,7 @@
  ~                                                                           ~
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
-package org.miaixz.bus.spring.web.converter;
+package org.miaixz.bus.spring.web.configurer;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,6 +29,9 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 import org.springframework.web.servlet.mvc.method.annotation.RequestResponseBodyMethodProcessor;
 
 import org.miaixz.bus.logger.Logger;
+import org.miaixz.bus.spring.web.converter.JsonMessageValueConverter;
+import org.miaixz.bus.spring.web.converter.MessageValueConverter;
+import org.miaixz.bus.spring.web.handler.MessageReturnValueHandler;
 
 /**
  * Configures Spring MVC message conversion and explicit HTTP message output.

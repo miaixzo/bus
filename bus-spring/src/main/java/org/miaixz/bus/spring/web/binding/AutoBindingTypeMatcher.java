@@ -17,16 +17,13 @@
  ~                                                                           ~
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
-package org.miaixz.bus.spring.web.resolver;
+package org.miaixz.bus.spring.web.binding;
 
 import java.security.Principal;
 import java.time.temporal.Temporal;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Objects;
-
-import jakarta.servlet.ServletRequest;
-import jakarta.servlet.ServletResponse;
 
 import org.springframework.core.MethodParameter;
 import org.springframework.ui.Model;
@@ -70,8 +67,8 @@ public class AutoBindingTypeMatcher {
      * @return {@code true} for framework-managed types
      */
     private static boolean isFrameworkType(Class<?> type) {
-        return Principal.class.isAssignableFrom(type) || ServletRequest.class.isAssignableFrom(type)
-                || ServletResponse.class.isAssignableFrom(type) || Model.class.isAssignableFrom(type)
+        return Principal.class.isAssignableFrom(type) || hasTypeName(type, "jakarta.servlet.ServletRequest")
+                || hasTypeName(type, "jakarta.servlet.ServletResponse") || Model.class.isAssignableFrom(type)
                 || BindingResult.class.isAssignableFrom(type)
                 || hasTypeName(type, "org.springframework.data.domain.Pageable")
                 || type.getName().startsWith("org.springframework.");

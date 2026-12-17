@@ -17,7 +17,7 @@
  ~                                                                           ~
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
-package org.miaixz.bus.spring.web.converter;
+package org.miaixz.bus.spring.web.handler;
 
 import java.io.IOException;
 import java.util.Objects;
@@ -32,6 +32,7 @@ import org.springframework.web.method.support.HandlerMethodReturnValueHandler;
 import org.springframework.web.method.support.ModelAndViewContainer;
 
 import org.miaixz.bus.core.basic.entity.Message;
+import org.miaixz.bus.core.net.Http;
 
 /**
  * Writes explicit HTTP messages before converter selection and delegates ordinary responses to Spring MVC.
@@ -111,15 +112,15 @@ public final class MessageReturnValueHandler implements HandlerMethodReturnValue
                 values.stream().skip(1).forEach(value -> response.addHeader(name, value));
             }
         });
-        if (status == 204 || status == 304) {
+        if (status == Http.Status.NO_CONTENT || status == Http.Status.NOT_MODIFIED) {
             return;
         }
-        if (status == 205) {
+        if (status == Http.Status.RESET_CONTENT) {
             response.setContentLength(0);
             return;
         }
         response.setContentLength(bytes == null ? 0 : bytes.length);
-        if (bytes != null && bytes.length > 0 && !"HEAD".equals(servletRequest.getMethod())) {
+        if (bytes != null && bytes.length > 0 && !Http.Method.HEAD.value().equals(servletRequest.getMethod())) {
             response.getOutputStream().write(bytes);
         }
     }

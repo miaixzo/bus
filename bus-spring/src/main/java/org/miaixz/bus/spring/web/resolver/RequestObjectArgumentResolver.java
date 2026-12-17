@@ -20,9 +20,6 @@
 package org.miaixz.bus.spring.web.resolver;
 
 import java.io.IOException;
-import java.lang.annotation.Annotation;
-import java.util.Arrays;
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -34,7 +31,6 @@ import org.springframework.core.MethodParameter;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.http.server.ServletServerHttpRequest;
 import org.springframework.validation.AbstractPropertyBindingResult;
-import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.support.WebDataBinderFactory;
@@ -45,17 +41,17 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.multipart.MultipartHttpServletRequest;
 
 import org.miaixz.bus.core.basic.entity.Authorize;
-import org.miaixz.bus.core.bean.copier.CopyOptions;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
-import org.miaixz.bus.core.lang.reflect.creator.BuilderCreator;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.xyz.BeanKit;
-import org.miaixz.bus.core.xyz.PatternKit;
 import org.miaixz.bus.extra.json.JsonKit;
 import org.miaixz.bus.spring.context.ContextBuilder;
+import org.miaixz.bus.spring.web.binding.AutoBindingTypeMatcher;
+import org.miaixz.bus.spring.web.binding.RequestBinding;
+import org.miaixz.bus.spring.web.binding.RequestBindingOptions;
 import org.miaixz.bus.spring.web.wrapper.CachedBodyRequestWrapper;
 
 /**
@@ -71,7 +67,7 @@ public class RequestObjectArgumentResolver implements HandlerMethodArgumentResol
     /**
      * Request attribute used to share one bounded body across multiple controller parameters.
      */
-    private static final String BODY_ATTRIBUTE = RequestObjectArgumentResolver.class.getName() + ".BODY";
+    private static final String BODY_ATTRIBUTE = RequestObjectArgumentResolver.class.getName() + Symbol.DOT + "BODY";
 
     /**
      * Matcher that determines which parameters support automatic binding.
@@ -123,7 +119,7 @@ public class RequestObjectArgumentResolver implements HandlerMethodArgumentResol
             Object target,
             NativeWebRequest webRequest,
             WebDataBinderFactory binderFactory) throws Exception {
-        if (!requiresValidation(parameter)) {
+        if (!RequestBinding.requiresValidation(parameter)) {
             return;
         }
         String name = parameter.getParameterName() == null ? parameter.getParameterType().getSimpleName()
@@ -153,22 +149,6 @@ public class RequestObjectArgumentResolver implements HandlerMethodArgumentResol
                 values.add(entry.getKey(), List.copyOf(files));
             }
         }
-    }
-
-    /**
-     * Determines whether the resolved argument requires Bean Validation.
-     *
-     * @param parameter controller method parameter to inspect
-     * @return {@code true} when validation annotations are present
-     */
-    private static boolean requiresValidation(MethodParameter parameter) {
-        for (Annotation annotation : parameter.getParameterAnnotations()) {
-            Class<? extends Annotation> type = annotation.annotationType();
-            if (type == Validated.class || "Valid".equals(type.getSimpleName())) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /**
@@ -226,7 +206,7 @@ public class RequestObjectArgumentResolver implements HandlerMethodArgumentResol
         MutablePropertyValues values = new MutablePropertyValues(request.getParameterMap());
         addMultipartValues(values, webRequest.getNativeRequest(MultipartHttpServletRequest.class));
         try {
-            initializeNestedBuilders(
+            RequestBinding.initializeNestedBuilders(
                     binder,
                     values.getPropertyValueList().stream().map(PropertyValue::getName).toList());
             binder.bind(values);
@@ -235,66 +215,13 @@ public class RequestObjectArgumentResolver implements HandlerMethodArgumentResol
             throw new MethodArgumentNotValidException(parameter, binder.getBindingResult());
         }
         bindAuthorize(target);
-        if (requiresValidation(parameter)) {
+        if (RequestBinding.requiresValidation(parameter)) {
             binder.validate();
         }
         if (binder.getBindingResult().hasErrors()) {
             throw new MethodArgumentNotValidException(parameter, binder.getBindingResult());
         }
         return target;
-    }
-
-    /**
-     * Supplies nested beans with discovered Builders before Spring applies ordinary form field binding.
-     *
-     * @param binder configured binder for the current request
-     * @param paths  submitted field paths
-     */
-    static void initializeNestedBuilders(WebDataBinder binder, Iterable<String> paths) {
-        if (binder.getTarget() == null || !(binder.getBindingResult() instanceof AbstractPropertyBindingResult result)
-                || !result.getPropertyAccessor().isAutoGrowNestedPaths()) {
-            return;
-        }
-        var accessor = result.getPropertyAccessor();
-        var allowed = binder.getAllowedFields();
-        boolean hasAllowedFields = allowed != null && allowed.length != 0;
-        if (binder.isDeclarativeBinding() && !hasAllowedFields) {
-            return;
-        }
-        for (String submitted : paths) {
-            PropertyPath path;
-            try {
-                path = PropertyPath.parse(submitted);
-            } catch (InvalidPropertyPathException invalid) {
-                continue;
-            }
-            String field = path.canonicalName();
-            if (hasAllowedFields
-                    && Arrays.stream(allowed).noneMatch(pattern -> PatternKit.matchWildcard(pattern, field))) {
-                continue;
-            }
-            var segments = path.segments();
-            String prefix = Normal.EMPTY;
-            for (int i = 0; i < segments.size() - 1; i++) {
-                if (!segments.get(i).keys().isEmpty()) {
-                    break;
-                }
-                prefix += (i == 0 ? Normal.EMPTY : Symbol.DOT) + segments.get(i).name();
-                try {
-                    if (accessor.getPropertyValue(prefix) == null) {
-                        var type = accessor.getPropertyType(prefix);
-                        var creator = type == null ? null : BuilderCreator.find(type);
-                        if (creator == null || !accessor.isWritableProperty(prefix)) {
-                            break;
-                        }
-                        accessor.setPropertyValue(prefix, creator.get());
-                    }
-                } catch (InvalidPropertyException invalid) {
-                    // Let the binder report invalid paths using its configured error policy.
-                    break;
-                }
-            }
-        }
     }
 
     /**
@@ -308,28 +235,7 @@ public class RequestObjectArgumentResolver implements HandlerMethodArgumentResol
      * @param target request object, array, or collection to bind; unrelated values are ignored
      */
     public void bindAuthorize(Object target) {
-        Authorize authorize = ContextBuilder.getAuthorize();
-        if (authorize == null) {
-            authorize = new Authorize();
-        }
-        CopyOptions copyOptions = CopyOptions.of().setEditable(Authorize.class).setTransientSupport(false)
-                .setIgnoreNullValue(false)
-                .setPropertiesFilter((field, value) -> field.getDeclaringClass() == Authorize.class);
-        if (target instanceof Authorize) {
-            BeanKit.copyProperties(authorize, target, copyOptions);
-        } else if (target instanceof Object[] elements) {
-            for (Object element : elements) {
-                if (element instanceof Authorize) {
-                    BeanKit.copyProperties(authorize, element, copyOptions);
-                }
-            }
-        } else if (target instanceof Collection<?> elements) {
-            for (Object element : elements) {
-                if (element instanceof Authorize) {
-                    BeanKit.copyProperties(authorize, element, copyOptions);
-                }
-            }
-        }
+        RequestBinding.bindAuthorize(target, ContextBuilder.getAuthorize());
     }
 
     /**

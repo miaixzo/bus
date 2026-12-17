@@ -25,9 +25,6 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.web.bind.annotation.RequestMethod;
-import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
-import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 import org.miaixz.bus.health.Collector;
 import org.miaixz.bus.logger.Logger;
@@ -108,49 +105,15 @@ public class HealthConfiguration {
     }
 
     /**
-     * Creates and registers the lightweight health endpoint handler dynamically.
+     * Supplies the shared health operations for the active HTTP stack.
      *
-     * @param service        health query service
-     * @param handlerMapping Spring MVC request mapping registry
-     * @return dynamically registered health endpoint handler
+     * @param service health and availability service
+     * @return handler for the health endpoints
      */
     @Bean
     @ConditionalOnMissingBean(HealthEndpointHandler.class)
-    public HealthEndpointHandler healthEndpointHandler(
-            HealthService service,
-            RequestMappingHandlerMapping handlerMapping) {
-        HealthEndpointHandler handler = new HealthEndpointHandler(service);
-        try {
-            registerMapping(handlerMapping, "/healthz", handler, "healthz", String.class);
-            registerMapping(handlerMapping, "/broken", handler, "broken");
-            registerMapping(handlerMapping, "/correct", handler, "correct");
-            registerMapping(handlerMapping, "/accept", handler, "accept");
-            registerMapping(handlerMapping, "/refuse", handler, "refuse");
-        } catch (NoSuchMethodException e) {
-            throw new IllegalStateException("Failed to register health mapping", e);
-        }
-        return handler;
-    }
-
-    /**
-     * Registers a GET endpoint against a dynamically created handler.
-     *
-     * @param handlerMapping Spring MVC request mapping registry
-     * @param path           endpoint path
-     * @param handler        handler instance
-     * @param methodName     handler method name
-     * @param parameterTypes handler method parameter types
-     * @throws NoSuchMethodException when the handler method cannot be resolved
-     */
-    private void registerMapping(
-            RequestMappingHandlerMapping handlerMapping,
-            String path,
-            Object handler,
-            String methodName,
-            Class<?>... parameterTypes) throws NoSuchMethodException {
-        RequestMappingInfo mapping = RequestMappingInfo.paths(path).methods(RequestMethod.GET, RequestMethod.POST)
-                .build();
-        handlerMapping.registerMapping(mapping, handler, handler.getClass().getMethod(methodName, parameterTypes));
+    public HealthEndpointHandler healthEndpointHandler(HealthService service) {
+        return new HealthEndpointHandler(service);
     }
 
 }

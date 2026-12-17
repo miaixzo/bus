@@ -17,17 +17,22 @@
  ~                                                                           ~
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
-package org.miaixz.bus.starter.auth;
+package org.miaixz.bus.spring.web.resolver;
 
 import org.springframework.core.MethodParameter;
 import org.springframework.web.bind.support.WebDataBinderFactory;
 import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
+import org.springframework.web.reactive.BindingContext;
+import org.springframework.web.server.ServerWebExchange;
 
 import org.miaixz.bus.core.basic.entity.Authorize;
 import org.miaixz.bus.core.lang.annotation.Authenticate;
 import org.miaixz.bus.spring.context.ContextBuilder;
+import org.miaixz.bus.spring.context.ContextState;
+
+import reactor.core.publisher.Mono;
 
 /**
  * Argument resolver for authorization, used to automatically inject the current logged-in user's information into
@@ -78,7 +83,7 @@ public class AuthMethodResolver implements HandlerMethodArgumentResolver {
      * This method returns {@code true} if and only if the following conditions are met:
      * </p>
      * <ul>
-     * <li>The parameter type is assignable from {@link Authorize}.</li>
+     * <li>The parameter type is {@link Authorize}.</li>
      * <li>The parameter is annotated with {@link Authenticate}.</li>
      * </ul>
      *
@@ -87,8 +92,7 @@ public class AuthMethodResolver implements HandlerMethodArgumentResolver {
      */
     @Override
     public boolean supportsParameter(MethodParameter parameter) {
-        return parameter.getParameterType().isAssignableFrom(Authorize.class)
-                && parameter.hasParameterAnnotation(Authenticate.class);
+        return parameter.getParameterType() == Authorize.class && parameter.hasParameterAnnotation(Authenticate.class);
     }
 
     /**
@@ -102,7 +106,7 @@ public class AuthMethodResolver implements HandlerMethodArgumentResolver {
      * @param modelAndViewContainer The ModelAndView container, which can be used to set the model and view.
      * @param nativeWebRequest      The native web request object.
      * @param webDataBinderFactory  A factory for creating WebDataBinder instances.
-     * @return The current logged-in user's information object.
+     * @return The authenticated subject, or {@code null} for an anonymous request.
      */
     @Override
     public Object resolveArgument(
@@ -110,7 +114,42 @@ public class AuthMethodResolver implements HandlerMethodArgumentResolver {
             ModelAndViewContainer modelAndViewContainer,
             NativeWebRequest nativeWebRequest,
             WebDataBinderFactory webDataBinderFactory) {
-        return ContextBuilder.getAuthorize();
+        return resolve(ContextBuilder.current());
+    }
+
+    /**
+     * Reads a detached subject from the server context for either web stack.
+     *
+     * @param state resolved request context
+     * @return authenticated subject or {@code null} for an anonymous request
+     */
+    protected Authorize resolve(ContextState state) {
+        return state.getAuthorize();
+    }
+
+    /**
+     * Adapts the same parameter selection to WebFlux without requiring a Servlet request or thread-local state.
+     *
+     * @param resolver application authentication resolver
+     */
+    public record Reactive(AuthMethodResolver resolver)
+            implements org.springframework.web.reactive.result.method.HandlerMethodArgumentResolver {
+
+        @Override
+        public boolean supportsParameter(MethodParameter parameter) {
+            return resolver.supportsParameter(parameter);
+        }
+
+        @Override
+        public Mono<Object> resolveArgument(
+                MethodParameter parameter,
+                BindingContext binding,
+                ServerWebExchange exchange) {
+            return Mono.deferContextual(
+                    context -> Mono.justOrEmpty(
+                            resolver.resolve(context.getOrDefault(ContextState.class, ContextState.empty()))));
+        }
+
     }
 
 }

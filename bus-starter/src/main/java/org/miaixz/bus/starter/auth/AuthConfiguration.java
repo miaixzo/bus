@@ -21,9 +21,11 @@ package org.miaixz.bus.starter.auth;
 
 import java.net.URI;
 import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.stream.Collectors;
 
 import jakarta.servlet.DispatcherType;
 
@@ -37,11 +39,22 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.*;
 import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.core.type.AnnotatedTypeMetadata;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
+import org.springframework.http.server.PathContainer.PathSegment;
+import org.springframework.web.method.support.HandlerMethodArgumentResolver;
+import org.springframework.web.reactive.config.WebFluxConfigurer;
+import org.springframework.web.reactive.result.method.annotation.ArgumentResolverConfigurer;
+import org.springframework.web.server.ServerWebExchange;
+import org.springframework.web.server.WebFilter;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import org.miaixz.bus.auth.FabricX;
 import org.miaixz.bus.auth.guard.GuardEvaluator;
 import org.miaixz.bus.auth.guard.GuardEvaluator.Mode;
+import org.miaixz.bus.auth.guard.inbound.InboundDecision;
 import org.miaixz.bus.auth.guard.token.Hs256TokenProvider;
 import org.miaixz.bus.auth.guard.token.ServiceKeyProvider;
 import org.miaixz.bus.auth.guard.token.ServiceTokenProvider;
@@ -70,9 +83,14 @@ import org.miaixz.bus.fabric.protocol.http.retry.HttpRetryPolicy;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.spring.bean.EnvironmentResolver;
 import org.miaixz.bus.spring.boot.condition.ConditionalOnEnabled;
+import org.miaixz.bus.spring.web.resolver.AuthMethodResolver;
 import org.miaixz.bus.starter.GeniusBuilder;
 import org.miaixz.bus.starter.GeniusStarter;
 import org.miaixz.bus.starter.annotation.EnableAuth;
+import org.miaixz.bus.starter.annotation.EnableVortex;
+import org.miaixz.bus.starter.wrapper.ReactiveWebConfiguration;
+
+import reactor.core.publisher.Mono;
 
 /**
  * Assembles the Spring-owned infrastructure required by the bus-auth Source runtime.
@@ -111,7 +129,7 @@ public class AuthConfiguration {
     }
 
     /**
-     * Creates the MVC method-argument resolver for the current authenticated subject.
+     * Creates the argument resolver shared by Servlet and reactive controllers.
      *
      * @return authentication method-argument resolver
      */
@@ -384,6 +402,46 @@ public class AuthConfiguration {
     }
 
     /**
+     * Registers the authenticated subject before ordinary MVC request objects, independently of request binding.
+     *
+     * @param resolver configured subject resolver
+     */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(WebMvcConfigurer.class)
+    @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+    @ConditionalOnEnabled(annotation = EnableAuth.class, prefix = GeniusBuilder.AUTH, matchIfMissing = true)
+    record ServletArguments(AuthMethodResolver resolver) implements WebMvcConfigurer {
+
+        @Override
+        public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
+            if (!resolvers.contains(resolver)) {
+                resolvers.addFirst(resolver);
+            }
+        }
+
+    }
+
+    /**
+     * Resolves authenticated subjects before WebFlux considers implicit request objects.
+     *
+     * @param resolver configured subject resolver
+     */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(WebFluxConfigurer.class)
+    @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.REACTIVE)
+    @ConditionalOnEnabled(annotation = EnableAuth.class, prefix = GeniusBuilder.AUTH, matchIfMissing = true)
+    @Order(Ordered.HIGHEST_PRECEDENCE)
+    @ImportAutoConfiguration(ReactiveWebConfiguration.ContextConfiguration.class)
+    record ReactiveArguments(AuthMethodResolver resolver) implements WebFluxConfigurer {
+
+        @Override
+        public void configureArgumentResolvers(ArgumentResolverConfigurer configurer) {
+            configurer.addCustomResolver(new AuthMethodResolver.Reactive(resolver));
+        }
+
+    }
+
+    /**
      * Isolates Servlet filter registration from the shared Auth configuration. Spring loads this configuration in
      * Servlet web applications with the Servlet API on the classpath.
      */
@@ -417,6 +475,95 @@ public class AuthConfiguration {
             registration.setAsyncSupported(true);
             registration.addUrlPatterns(Symbol.SLASH + Symbol.STAR);
             return registration;
+        }
+
+    }
+
+    /**
+     * Protects reactive application endpoints. Gateways evaluate service identities in their protocol chains.
+     */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = "org.springframework.web.reactive.DispatcherHandler")
+    @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.REACTIVE)
+    @ConditionalOnMissingBean(annotation = EnableVortex.class)
+    public static class ReactiveGuard {
+
+        /**
+         * Explicitly trusted direct caller, absent when no identity delegation is configured.
+         */
+        private final String source;
+
+        /**
+         * Uses the same transport settings as the service guard.
+         *
+         * @param transport identity transport settings
+         */
+        public ReactiveGuard(AuthProperties.Transport transport) {
+            this.source = transport.identitySource();
+        }
+
+        /**
+         * Indicates whether request field capture is restricted to a verified direct caller.
+         *
+         * @return whether a delegation source is configured
+         */
+        public boolean restricted() {
+            return source != null;
+        }
+
+        /**
+         * Accepts only a verified direct call from the configured identity source.
+         *
+         * @param exchange guarded request
+         * @return whether delegated fields are trusted
+         */
+        public boolean accepts(ServerWebExchange exchange) {
+            InboundDecision decision = exchange.getAttribute(InboundDecision.ATTRIBUTE);
+            return source != null && decision != null && decision.status() == InboundDecision.Status.ACCEPTED
+                    && decision.verified() != null && decision.verified().origin() == null
+                    && source.equals(decision.verified().subject());
+        }
+
+        /**
+         * Verifies service credentials before application filters can read the body or resolve user identity.
+         *
+         * @param identity  service guard with the configured inbound rules
+         * @param transport switches for the service identity transport
+         * @return an ordered filter that exposes the verified decision and removes reserved headers
+         */
+        @Bean
+        @Order(Ordered.HIGHEST_PRECEDENCE + Normal._20)
+        WebFilter serviceGuardWebFilter(GuardEvaluator identity, AuthProperties.Transport transport) {
+            if (!transport.enabled() && !identity.hasRequiredInboundRules()) {
+                return (exchange, chain) -> chain.filter(exchange);
+            }
+            return (exchange, chain) -> {
+                var request = exchange.getRequest();
+                String path = request.getPath().pathWithinApplication().elements().stream()
+                        .map(part -> part instanceof PathSegment segment ? segment.valueToMatch() : part.value())
+                        .collect(Collectors.joining());
+                var decision = identity.acceptHeaders(path, null, request.getHeaders()::getOrEmpty);
+                int status = switch (decision.status()) {
+                    case ACCEPTED -> Http.Status.OK;
+                    case REJECTED -> Http.Status.UNAUTHORIZED;
+                    case FORBIDDEN -> Http.Status.FORBIDDEN;
+                    case UNAVAILABLE -> Http.Status.SERVICE_UNAVAILABLE;
+                };
+                if (status != Http.Status.OK) {
+                    var response = exchange.getResponse();
+                    response.setStatusCode(HttpStatusCode.valueOf(status));
+                    response.getHeaders().setCacheControl(Http.Cache.NO_STORE);
+                    response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
+                    byte[] body = ("{\"code\":\"" + status + "\"}").getBytes(Charset.UTF_8);
+                    return response.writeWith(Mono.just(response.bufferFactory().wrap(body)));
+                }
+                exchange.getAttributes().put(InboundDecision.ATTRIBUTE, decision);
+                var sanitized = request.mutate().headers(
+                        headers -> headers.headerNames().stream().filter(name -> identity.reservesHeader(null, name))
+                                .toList().forEach(headers::remove))
+                        .build();
+                return chain.filter(exchange.mutate().request(sanitized).build());
+            };
         }
 
     }

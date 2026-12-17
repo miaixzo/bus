@@ -1,6 +1,30 @@
 {
   "reflection": [
     {
+      "type": "org.springframework.web.bind.annotation.CrossOrigin"
+    },
+    {
+      "type": "org.springframework.web.bind.annotation.DeleteMapping"
+    },
+    {
+      "type": "org.springframework.web.bind.annotation.GetMapping"
+    },
+    {
+      "type": "org.springframework.web.bind.annotation.ModelAttribute"
+    },
+    {
+      "type": "org.springframework.web.bind.annotation.PatchMapping"
+    },
+    {
+      "type": "org.springframework.web.bind.annotation.PostMapping"
+    },
+    {
+      "type": "org.springframework.web.bind.annotation.PutMapping"
+    },
+    {
+      "type": "org.springframework.web.bind.annotation.RequestMapping"
+    },
+    {
       "type": "org.springframework.web.server.WebFilter",
       "methods": [
         {

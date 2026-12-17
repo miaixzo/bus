@@ -17,25 +17,9 @@
  ~                                                                           ~
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
-package org.miaixz.bus.spring.web.resolver;
-
 /**
- * Default package rules used by web binding and type resolution.
+ * Internal transport adapters for the shared Bus request context.
  *
  * @author Kimi Liu
  */
-public class BindingDefaults {
-
-    /**
-     * Built-in rule allowing Bus framework types.
-     */
-    public static final String BUS_TYPE_RULE = "org.miaixz.bus.**";
-
-    /**
-     * Creates a binding-default namespace instance with no retained state.
-     */
-    public BindingDefaults() {
-        // No initialization required.
-    }
-
-}
+package org.miaixz.bus.spring.web.accessor;

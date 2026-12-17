@@ -50,7 +50,8 @@ public class JsonMessageValueConverter extends AbstractGenericHttpMessageConvert
      * JSON media types supported by the converter.
      */
     private static final MediaType[] MEDIA_TYPES = { MediaType.APPLICATION_JSON,
-            new MediaType("application", "*+json") };
+            new MediaType(MediaType.APPLICATION_JSON.getType(),
+                    Symbol.STAR + Symbol.PLUS + MediaType.APPLICATION_JSON.getSubtype()) };
 
     /**
      * JSON provider shared with other application integrations.
@@ -106,7 +107,7 @@ public class JsonMessageValueConverter extends AbstractGenericHttpMessageConvert
      */
     @Override
     public String name() {
-        return "BusJson[" + provider.type() + Symbol.BRACKET_RIGHT;
+        return "BusJson" + Symbol.BRACKET_LEFT + provider.type() + Symbol.BRACKET_RIGHT;
     }
 
     /**

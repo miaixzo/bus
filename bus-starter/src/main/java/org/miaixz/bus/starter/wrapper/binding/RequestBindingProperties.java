@@ -25,6 +25,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
 
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.starter.GeniusBuilder;
 
 /**
@@ -49,7 +50,7 @@ public class RequestBindingProperties {
      *
      * @param enabled whether explicit RequestObject binding is enabled
      */
-    public RequestBindingProperties(@DefaultValue("true") boolean enabled) {
+    public RequestBindingProperties(@DefaultValue(Normal.TRUE) boolean enabled) {
         this.enabled = enabled;
     }
 

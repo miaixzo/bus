@@ -87,6 +87,11 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
     private final ErrorBoundary boundary;
 
     /**
+     * Listener identifier included in the application error context.
+     */
+    private final String listener;
+
+    /**
      * Creates a reactive listener adapter.
      *
      * @param policy listener route policy, or {@code null} for legacy behavior
@@ -104,6 +109,19 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
      * @param boundary shared classifier and observer
      */
     public ReactiveErrorHandler(HttpErrorPolicy policy, Writer writer, ErrorBoundary boundary) {
+        this(Consts.VORTEX, policy, writer, boundary);
+    }
+
+    /**
+     * Creates an adapter for a named reactive HTTP listener.
+     *
+     * @param listener component producing error observations
+     * @param policy   listener route policy, or null to keep the application format
+     * @param writer   application response writer, or null for route-only delegation
+     * @param boundary shared classifier and observer
+     */
+    public ReactiveErrorHandler(String listener, HttpErrorPolicy policy, Writer writer, ErrorBoundary boundary) {
+        this.listener = Objects.requireNonNull(listener, "listener");
         this.policy = policy;
         this.writer = writer;
         this.boundary = Objects.requireNonNull(boundary, "boundary");
@@ -183,7 +201,7 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
             // A malformed Content-Type is also incompatible with this JSON consumer.
         }
         HttpHeaders headers = new HttpHeaders();
-        headers.setAccept(java.util.List.of(org.springframework.http.MediaType.APPLICATION_JSON));
+        headers.set(Http.Header.ACCEPT, MediaType.APPLICATION_JSON);
         throw new RouteFailure(ErrorCode._100803, HttpStatus.UNSUPPORTED_MEDIA_TYPE, headers);
     }
 
@@ -196,7 +214,7 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
      */
     public static Mono<Void> rejectOverload(ServerWebExchange exchange, ErrorBoundary boundary) {
         return Mono.defer(() -> {
-            var context = context(exchange, exchange.getAttribute(POLICY));
+            var context = context(exchange, exchange.getAttribute(POLICY), Consts.VORTEX);
             var operation = operation(exchange, boundary);
             var decision = operation.decide(
                     context,
@@ -309,7 +327,7 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
             Errors.Entry error,
             FunctionX<Errors.Entry, Mono<ServerResponse>> renderer) {
         return ServerResponse.status(status).build((exchange, writerContext) -> {
-            var context = ReactiveErrorHandler.context(exchange, exchange.getAttribute(POLICY));
+            var context = ReactiveErrorHandler.context(exchange, exchange.getAttribute(POLICY), Consts.VORTEX);
             var operation = ReactiveErrorHandler.operation(exchange, ErrorBoundary.standard());
             var decision = operation.decide(
                     context,
@@ -382,10 +400,11 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
      *
      * @param exchange active exchange
      * @param policy   compiled listener policy, or null
+     * @param listener component receiving the request
      * @return phase-aware error context
      */
-    private static ErrorContext context(ServerWebExchange exchange, HttpErrorPolicy policy) {
-        return new ErrorContext(Consts.VORTEX, Protocol.HTTP.name,
+    private static ErrorContext context(ServerWebExchange exchange, HttpErrorPolicy policy, String listener) {
+        return new ErrorContext(listener, Protocol.HTTP.name,
                 exchange.getResponse().isCommitted() ? ErrorContext.Phase.COMMITTED : ErrorContext.Phase.OPEN,
                 policy == null ? 0 : policy.version());
     }
@@ -447,7 +466,32 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
     }
 
     /**
-     * Handles one gateway failure while retaining legacy negotiation and wire types.
+     * Applies the public error policy to an untrusted business message returned by a controller.
+     *
+     * @param exchange current request
+     * @param error    application error to classify
+     * @return completion of the sanitized response
+     */
+    public Mono<Void> handleBusiness(ServerWebExchange exchange, Errors.Entry error) {
+        var status = exchange.getResponse().getStatusCode();
+        int code = status != null && status.isError() ? status.value() : Http.Status.OK;
+        var context = context(exchange, policy, listener);
+        var operation = operation(exchange, boundary);
+        var decision = operation.decide(context, new FailureFacts(FailureFacts.Source.LOCAL, error, code, false), null);
+        if (writer == null || decision.action() != ErrorDecision.Action.RENDER || !operation.claimTermination()) {
+            return exchange.getResponse().setComplete();
+        }
+        return writeResponse(
+                exchange,
+                operation,
+                context,
+                decision,
+                null,
+                () -> writer.write(exchange, decision.publicError().getKey(), decision.publicError().getValue()));
+    }
+
+    /**
+     * Handles one reactive HTTP failure while retaining legacy negotiation and wire types.
      *
      * @param exchange active server exchange
      * @param failure  original failure
@@ -470,7 +514,7 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
         if (response.isCommitted() && this.writer == null) {
             return Mono.error(failure);
         }
-        var context = context(exchange, this.policy);
+        var context = context(exchange, this.policy, this.listener);
         var operation = operation(exchange, this.boundary);
         Throwable primary = ThrowableNormalizer.primary(failure);
         RouteFailure route = primary instanceof RouteFailure verified ? verified : null;
