@@ -90,8 +90,6 @@ public class Win32Process {
 
     /**
      * Process command lines.
-     *
-     * @author Kimi Liu
      */
     public enum CommandLineProperty {
         /**
@@ -107,8 +105,6 @@ public class Win32Process {
 
     /**
      * Process properties accessible from WTSEnumerateProcesses in Vista+
-     *
-     * @author Kimi Liu
      */
     public enum ProcessXPProperty {
         /**

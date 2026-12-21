@@ -64,8 +64,6 @@ public interface IOKit extends com.sun.jna.platform.mac.IOKit {
      * <p>
      * This class maps to the native macOS SMC version data structure which holds the return value of SMC version query.
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "major", "minor", "build", "reserved", "release" })
     class SMCKeyDataVers extends Structure {
@@ -110,8 +108,6 @@ public interface IOKit extends com.sun.jna.platform.mac.IOKit {
      * This class maps to the native macOS SMC power limit data structure which holds the return value of SMC pLimit
      * query.
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "version", "length", "cpuPLimit", "gpuPLimit", "memPLimit" })
     class SMCKeyDataPLimitData extends Structure {
@@ -156,8 +152,6 @@ public interface IOKit extends com.sun.jna.platform.mac.IOKit {
      * This class maps to the native macOS SMC key information structure which holds the return value of SMC KeyInfo
      * query.
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "dataSize", "dataType", "dataAttributes" })
     class SMCKeyDataKeyInfo extends Structure {
@@ -191,8 +185,6 @@ public interface IOKit extends com.sun.jna.platform.mac.IOKit {
      * <p>
      * This class maps to the native macOS SMC data structure which holds the return value of SMC query.
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "key", "vers", "pLimitData", "keyInfo", "result", "status", "data8", "data32", "bytes" })
     class SMCKeyData extends Structure implements AutoCloseable {
@@ -264,8 +256,6 @@ public interface IOKit extends com.sun.jna.platform.mac.IOKit {
      * <p>
      * This class maps to the native macOS SMC value structure which holds SMC key-value data.
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "key", "dataSize", "dataType", "bytes" })
     class SMCVal extends Structure implements AutoCloseable {

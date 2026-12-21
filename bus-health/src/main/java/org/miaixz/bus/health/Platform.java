@@ -873,8 +873,6 @@ public class Platform {
 
     /**
      * Enum of supported operating systems, consistent with JNA platform type constants.
-     *
-     * @author Kimi Liu
      */
     public enum OS {
 

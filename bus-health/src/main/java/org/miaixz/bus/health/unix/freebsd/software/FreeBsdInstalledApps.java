@@ -32,6 +32,8 @@ import org.miaixz.bus.health.builtin.software.ApplicationInfo;
 
 /**
  * Queries the packages installed on FreeBSD and DragonFly BSD from {@code pkg}, the package manager both use.
+ *
+ * @author Kimi Liu
  */
 @ThreadSafe
 public final class FreeBsdInstalledApps {

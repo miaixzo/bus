@@ -74,8 +74,6 @@ public class GpuInformation {
     /**
      * GPU Engine running time counter properties. Instance names have the form:
      * {@code pid_<PID>_luid_0x<HIGH>_0x<LOW>_phys_0_eng_<N>_engtype_<TYPE>}
-     *
-     * @author Kimi Liu
      */
     public enum GpuEngineProperty implements PerfCounterWildcardQuery.PdhCounterWildcardProperty {
 
@@ -122,8 +120,6 @@ public class GpuInformation {
 
     /**
      * GPU Adapter Memory counter properties. Instance names have the form: {@code luid_0x<HIGH>_0x<LOW>_phys_0}
-     *
-     * @author Kimi Liu
      */
     public enum GpuAdapterMemoryProperty implements PerfCounterWildcardQuery.PdhCounterWildcardProperty {
 

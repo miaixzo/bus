@@ -249,8 +249,6 @@ public class PerfCounterQuery {
 
     /**
      * Contract for Counter Property Enums
-     *
-     * @author Kimi Liu
      */
     public interface PdhCounterProperty {
 

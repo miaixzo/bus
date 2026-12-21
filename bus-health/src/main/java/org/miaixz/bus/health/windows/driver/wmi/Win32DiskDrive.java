@@ -58,8 +58,6 @@ public class Win32DiskDrive {
 
     /**
      * Disk drive properties
-     *
-     * @author Kimi Liu
      */
     public enum DiskDriveProperty {
         /**

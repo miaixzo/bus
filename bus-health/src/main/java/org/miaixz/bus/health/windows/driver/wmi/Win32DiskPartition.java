@@ -59,8 +59,6 @@ public class Win32DiskPartition {
 
     /**
      * Disk partition properties
-     *
-     * @author Kimi Liu
      */
     public enum DiskPartitionProperty {
         /**

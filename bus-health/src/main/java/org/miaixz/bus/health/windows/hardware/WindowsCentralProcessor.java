@@ -22,6 +22,7 @@ package org.miaixz.bus.health.windows.hardware;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.LongFunction;
 import java.util.stream.Collectors;
 
 import com.sun.jna.Native;
@@ -41,11 +42,19 @@ import org.miaixz.bus.health.Builder;
 import org.miaixz.bus.health.Memoizer;
 import org.miaixz.bus.health.Parsing;
 import org.miaixz.bus.health.builtin.hardware.CentralProcessor;
+import org.miaixz.bus.health.builtin.hardware.CpuStats;
 import org.miaixz.bus.health.builtin.hardware.common.AbstractCentralProcessor;
 import org.miaixz.bus.health.builtin.jna.Struct;
+import org.miaixz.bus.health.windows.PerfCounterQuery.PdhCounterProperty;
+import org.miaixz.bus.health.windows.PerfCounterQueryHandler;
+import org.miaixz.bus.health.windows.PerfCounterWildcardQuery;
+import org.miaixz.bus.health.windows.PerfCounterWildcardQuery.PreparedQuery;
+import org.miaixz.bus.health.windows.PerfDataKit;
 import org.miaixz.bus.health.windows.WmiKit;
 import org.miaixz.bus.health.windows.driver.LogicalProcessorInformation;
 import org.miaixz.bus.health.windows.driver.perfmon.LoadAverage;
+import org.miaixz.bus.health.windows.driver.perfmon.PerfmonConsts;
+import org.miaixz.bus.health.windows.driver.perfmon.PerfmonDisabled;
 import org.miaixz.bus.health.windows.driver.perfmon.ProcessorInformation;
 import org.miaixz.bus.health.windows.driver.perfmon.ProcessorInformation.*;
 import org.miaixz.bus.health.windows.driver.perfmon.SystemInformation;
@@ -411,14 +420,20 @@ final class WindowsCentralProcessor extends AbstractCentralProcessor {
      */
     @Override
     public long[] queryCurrentFreq() {
+        return currentFreqs(this::queryPerformanceFreqs);
+    }
+
+    /**
+     * Reads frequencies, falling back to the rated frequency percentage or native power information.
+     *
+     * @param performance the interval-based frequency query
+     * @return the current frequencies
+     */
+    private long[] currentFreqs(LongFunction<long[]> performance) {
         if (VersionHelpers.IsWindows7OrGreater()) {
             long maxFreq = this.getMaxFreq();
             if (maxFreq > 0) {
-                Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> performancePair = ProcessorInformation
-                        .queryProcessorPerformanceCounters();
-                List<Long> performanceList = performancePair.getRight()
-                        .get(ProcessorPerformanceProperty.PERCENTPROCESSORPERFORMANCE);
-                long[] freqs = mapPercentToFreqs(performancePair.getLeft(), performanceList, maxFreq);
+                long[] freqs = VersionHelpers.IsWindows8OrGreater() ? performance.apply(maxFreq) : null;
                 if (freqs != null) {
                     return freqs;
                 }
@@ -434,6 +449,71 @@ final class WindowsCentralProcessor extends AbstractCentralProcessor {
         }
         // If <Win7 or anything failed in PDH/WMI, use the native call
         return queryNTPower(2); // Current is field index 2
+    }
+
+    /**
+     * Previous raw frequency-counter sample, guarded by this instance.
+     */
+    private Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> previousPerformance;
+
+    /**
+     * Timestamp of the previous raw sample, guarded by this instance.
+     */
+    private long previousPerformanceTime;
+
+    /**
+     * Estimates boosted frequencies over the previous sampling interval.
+     *
+     * @param maxFreq the rated processor frequency
+     * @return the estimated frequencies or {@code null} if no recent valid baseline exists
+     */
+    private synchronized long[] queryPerformanceFreqs(long maxFreq) {
+        var current = ProcessorInformation.queryProcessorPerformanceCounters();
+        var previous = previousPerformance;
+        long now = System.nanoTime();
+        long elapsed = now - previousPerformanceTime;
+        previousPerformance = current.getLeft().isEmpty() ? null : current;
+        previousPerformanceTime = now;
+        if (previous == null || previousPerformance == null || elapsed > TimeUnit.SECONDS.toNanos(Normal._10)) {
+            return null;
+        }
+        return mapPercentToFreqs(current.getLeft(), performancePercents(previous, current), maxFreq);
+    }
+
+    /**
+     * Computes a percentage from the change in each raw counter divided by the change in its base.
+     *
+     * @param previous the earlier sample
+     * @param current  the later sample
+     * @return the percentages or {@code null} when a complete interval cannot be calculated
+     */
+    static List<Long> performancePercents(
+            Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> previous,
+            Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> current) {
+        int size = current.getLeft().size();
+        if (!previous.getLeft().equals(current.getLeft())) {
+            return null;
+        }
+        var p = ProcessorPerformanceProperty.PERCENTPROCESSORPERFORMANCE;
+        var b = ProcessorPerformanceProperty.PERCENTPROCESSORPERFORMANCE_BASE;
+        List<Long> oldPerf = previous.getRight().get(p);
+        List<Long> oldBase = previous.getRight().get(b);
+        List<Long> perf = current.getRight().get(p);
+        List<Long> base = current.getRight().get(b);
+        if (oldPerf == null || oldBase == null || perf == null || base == null || oldPerf.size() != size
+                || oldBase.size() != size || perf.size() != size || base.size() != size) {
+            return null;
+        }
+        List<Long> result = new ArrayList<>(size);
+        for (int i = Normal._0; i < size; i++) {
+            long deltaBase = base.get(i) - oldBase.get(i);
+            long deltaPerf = perf.get(i) - oldPerf.get(i);
+            if (oldBase.get(i) == Normal._0 || deltaBase <= Normal._0 || deltaPerf < Normal._0) {
+                return null;
+            }
+            result.add(Math.round((double) deltaPerf / deltaBase));
+        }
+        return result;
     }
 
     /**
@@ -564,6 +644,16 @@ final class WindowsCentralProcessor extends AbstractCentralProcessor {
      */
     @Override
     public long[][] queryProcessorCpuLoadTicks() {
+        return processorTicks(null);
+    }
+
+    /**
+     * Reads and converts processor tick counters, optionally from an existing session.
+     *
+     * @param snapshot a prepared counter sample, or {@code null} to read the platform counters
+     * @return the CPU load ticks
+     */
+    private long[][] processorTicks(Pair<List<String>, Map<ProcessorTickCountProperty, List<Long>>> snapshot) {
         // These are used in all cases
         List<String> instances;
         List<Long> systemList;
@@ -609,8 +699,9 @@ final class WindowsCentralProcessor extends AbstractCentralProcessor {
             initialProcessorUsageBaseTicks = initialCounters
                     .get(ProcessorUsageTickCountProperty.PERCENTPROCESSORUSAGE_BASE);
         } else {
-            Pair<List<String>, Map<ProcessorTickCountProperty, List<Long>>> instanceValuePair = ProcessorInformation
-                    .queryProcessorCounters();
+            Pair<List<String>, Map<ProcessorTickCountProperty, List<Long>>> instanceValuePair = snapshot == null
+                    ? ProcessorInformation.queryProcessorCounters()
+                    : snapshot;
             instances = instanceValuePair.getLeft();
             Map<ProcessorTickCountProperty, List<Long>> valueMap = instanceValuePair.getRight();
             systemList = valueMap.get(ProcessorTickCountProperty.PERCENTPRIVILEGEDTIME);
@@ -627,7 +718,7 @@ final class WindowsCentralProcessor extends AbstractCentralProcessor {
         if (instances.isEmpty() || !hasAll(size, systemList, userList, irqList, softIrqList, idleList)) {
             return ticks;
         }
-        if (USE_CPU_USAGE_COUNTERS && !hasAll(
+        boolean usageAvailable = USE_CPU_USAGE_COUNTERS && hasAll(
                 size,
                 baseList,
                 privilegedUsageTicks,
@@ -638,9 +729,7 @@ final class WindowsCentralProcessor extends AbstractCentralProcessor {
                 initBase,
                 initialPrivilegedUsageTicks,
                 initialProcessorUsageTicks,
-                initialProcessorUsageBaseTicks)) {
-            return ticks;
-        }
+                initialProcessorUsageBaseTicks);
         for (int i = 0; i < size; i++) {
             String instance = instances.get(i);
             int cpu;
@@ -662,7 +751,7 @@ final class WindowsCentralProcessor extends AbstractCentralProcessor {
             ticks[cpu][CentralProcessor.TickType.IDLE.getIndex()] = idleList.get(i);
 
             // If users want Task Manager output we have to do some math to get there
-            if (USE_CPU_USAGE_COUNTERS) {
+            if (usageAvailable) {
                 // We have two new capacity numbers, processor (all but idle) and system
                 // (included in processor). To further complicate matters, these are in percent
                 // units so must be divided by 100.
@@ -742,6 +831,223 @@ final class WindowsCentralProcessor extends AbstractCentralProcessor {
     @Override
     public long queryInterrupts() {
         return ProcessorInformation.queryInterruptCounters().getOrDefault(InterruptsProperty.INTERRUPTSPERSEC, 0L);
+    }
+
+    /**
+     * Opens a CPU statistics session that reuses Windows PDH queries when available.
+     *
+     * @return a new, open CPU statistics session
+     */
+    @Override
+    public CpuStats createStatsSession() {
+        return new WindowsCpuStats();
+    }
+
+    /**
+     * Holds Windows performance counter queries open across samples.
+     */
+    @ThreadSafe
+    private final class WindowsCpuStats extends QueryingCpuStats {
+
+        /**
+         * The prepared query for per-processor ticks, when available.
+         */
+        private final PreparedQuery<ProcessorTickCountProperty> ticks;
+        /**
+         * The prepared query for frequency ratios, when available.
+         */
+        private final PreparedQuery<ProcessorPerformanceProperty> performance;
+        /**
+         * The prepared query for context switches, when available.
+         */
+        private final SingleCounter contextSwitches;
+        /**
+         * The prepared query for interrupts, when available.
+         */
+        private final SingleCounter interrupts;
+        /**
+         * The previous frequency sample, guarded by this session.
+         */
+        private Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> lastPerformance;
+
+        /**
+         * Opens the available counter groups and captures the initial frequency sample.
+         */
+        private WindowsCpuStats() {
+            boolean enabled = !PerfmonDisabled.PERF_OS_DISABLED;
+            ticks = enabled && !USE_CPU_USAGE_COUNTERS ? PerfCounterWildcardQuery.prepare(
+                    ProcessorTickCountProperty.class,
+                    VersionHelpers.IsWindows7OrGreater() ? PerfmonConsts.PROCESSOR_INFORMATION
+                            : PerfmonConsts.PROCESSOR)
+                    : null;
+            performance = enabled && VersionHelpers.IsWindows8OrGreater() ? PerfCounterWildcardQuery
+                    .prepare(ProcessorPerformanceProperty.class, PerfmonConsts.PROCESSOR_INFORMATION) : null;
+            contextSwitches = enabled
+                    ? SingleCounter.open(PerfmonConsts.SYSTEM, ContextSwitchProperty.CONTEXTSWITCHESPERSEC)
+                    : null;
+            interrupts = enabled ? SingleCounter.open(PerfmonConsts.PROCESSOR, InterruptsProperty.INTERRUPTSPERSEC)
+                    : null;
+            if (enabled && VersionHelpers.IsWindows8OrGreater()) {
+                lastPerformance = readPerformance();
+            }
+        }
+
+        /**
+         * Reads system-wide CPU ticks, summing per-processor samples when legacy counters are not in use.
+         *
+         * @return cumulative CPU ticks by tick type, in milliseconds
+         */
+        @Override
+        protected long[] querySystemCpuLoadTicks() {
+            if (useLegacySystemCounters()) {
+                return super.querySystemCpuLoadTicks();
+            }
+            long[] total = new long[TickType.values().length];
+            for (long[] cpu : queryProcessorCpuLoadTicks()) {
+                for (int i = Normal._0; i < total.length; i++) {
+                    total[i] += cpu[i];
+                }
+            }
+            return total;
+        }
+
+        /**
+         * Reads per-processor ticks from the session's PDH query, falling back to the standard query if needed.
+         *
+         * @return cumulative ticks in milliseconds, indexed by logical processor and tick type
+         */
+        @Override
+        protected long[][] queryProcessorCpuLoadTicks() {
+            var sample = ticks == null ? null : ticks.read();
+            return sample == null || sample.getLeft().isEmpty() ? super.queryProcessorCpuLoadTicks()
+                    : processorTicks(sample);
+        }
+
+        /**
+         * Estimates logical-processor frequencies from the interval since the session's previous sample when supported.
+         *
+         * @return the current frequencies, in hertz
+         */
+        @Override
+        protected long[] queryCurrentFreq() {
+            return perProcessorFreqs(currentFreqs(this::performanceFreqs));
+        }
+
+        /**
+         * Computes frequencies using this session's previous sample, independent of other queries.
+         *
+         * @param maxFreq the rated processor frequency
+         * @return the frequencies, or {@code null} if the interval could not be calculated
+         */
+        private long[] performanceFreqs(long maxFreq) {
+            var previous = lastPerformance;
+            lastPerformance = readPerformance();
+            return previous == null || lastPerformance == null ? null
+                    : mapPercentToFreqs(
+                            lastPerformance.getLeft(),
+                            performancePercents(previous, lastPerformance),
+                            maxFreq);
+        }
+
+        /**
+         * Reads the current raw processor performance counters.
+         *
+         * @return the counter sample or {@code null} when unavailable
+         */
+        private Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> readPerformance() {
+            var sample = performance == null ? null : performance.read();
+            if (sample == null || sample.getLeft().isEmpty()) {
+                sample = ProcessorInformation.queryProcessorPerformanceCounters();
+            }
+            return sample.getLeft().isEmpty() ? null : sample;
+        }
+
+        /**
+         * Reads the system-wide context switch counter, using the standard query if the session counter is unavailable.
+         *
+         * @return the cumulative context switch count, or {@code 0} if unavailable
+         */
+        @Override
+        protected long queryContextSwitches() {
+            Long value = contextSwitches == null ? null : contextSwitches.read();
+            return value == null ? super.queryContextSwitches() : value;
+        }
+
+        /**
+         * Reads the system-wide interrupt counter, using the standard query if the session counter is unavailable.
+         *
+         * @return the cumulative interrupt count, or {@code 0} if unavailable
+         */
+        @Override
+        protected long queryInterrupts() {
+            Long value = interrupts == null ? null : interrupts.read();
+            return value == null ? super.queryInterrupts() : value;
+        }
+
+        /**
+         * Closes the PDH queries held by the session and releases their native counter handles.
+         */
+        @Override
+        protected void release() {
+            if (ticks != null) {
+                ticks.close();
+            }
+            if (performance != null) {
+                performance.close();
+            }
+            if (contextSwitches != null) {
+                contextSwitches.close();
+            }
+            if (interrupts != null) {
+                interrupts.close();
+            }
+        }
+
+    }
+
+    /**
+     * A held-open native query for one performance counter.
+     *
+     * @param query   the counter query owner
+     * @param counter the counter to read
+     */
+    private record SingleCounter(PerfCounterQueryHandler query, PerfDataKit.PerfCounter counter)
+            implements AutoCloseable {
+
+        /**
+         * Opens a query for one fixed instance.
+         *
+         * @param object   the performance object
+         * @param property the counter to add
+         * @return the prepared query or {@code null} if it could not be opened
+         */
+        private static SingleCounter open(String object, PdhCounterProperty property) {
+            var query = new PerfCounterQueryHandler();
+            var counter = PerfDataKit.createCounter(object, property.getInstance(), property.getCounter());
+            if (query.addCounterToQuery(counter)) {
+                return new SingleCounter(query, counter);
+            }
+            query.close();
+            return null;
+        }
+
+        /**
+         * Collects a current sample.
+         *
+         * @return the counter value, or {@code null} if collection failed
+         */
+        private Long read() {
+            return query.updateQuery() > Normal._0 ? query.queryValidCounter(counter) : null;
+        }
+
+        /**
+         * Releases the query and its counter.
+         */
+        @Override
+        public void close() {
+            query.close();
+        }
+
     }
 
 }

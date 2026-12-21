@@ -22,10 +22,13 @@ package org.miaixz.bus.health.unix.freebsd.hardware;
 import java.util.*;
 import java.util.stream.Collectors;
 
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.center.regex.Pattern;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
+import org.miaixz.bus.core.lang.tuple.Pair;
 import org.miaixz.bus.health.Executor;
+import org.miaixz.bus.health.Memoizer;
 import org.miaixz.bus.health.Parsing;
 import org.miaixz.bus.health.builtin.hardware.HWDiskStore;
 import org.miaixz.bus.health.builtin.hardware.HWPartition;
@@ -41,6 +44,11 @@ import org.miaixz.bus.health.unix.freebsd.driver.disk.GeomPartList;
  */
 @ThreadSafe
 public class FreeBsdHWDiskStore extends AbstractHWDiskStore {
+
+    /**
+     * Supplies the iostat output and its capture time.
+     */
+    private final SupplierX<Pair<Long, List<String>>> iostat;
 
     /**
      * The reads value.
@@ -91,7 +99,7 @@ public class FreeBsdHWDiskStore extends AbstractHWDiskStore {
      * @param size   the size
      */
     public FreeBsdHWDiskStore(String name, String model, String serial, long size) {
-        super(name, model, serial, size);
+        this(name, model, serial, size, Normal.UNKNOWN, () -> queryIostat("iostat -Ix " + name));
     }
 
     /**
@@ -102,9 +110,12 @@ public class FreeBsdHWDiskStore extends AbstractHWDiskStore {
      * @param serial the serial number
      * @param size   the capacity in bytes
      * @param type   the media type
+     * @param iostat the source of disk counters
      */
-    private FreeBsdHWDiskStore(String name, String model, String serial, long size, String type) {
+    private FreeBsdHWDiskStore(String name, String model, String serial, long size, String type,
+            SupplierX<Pair<Long, List<String>>> iostat) {
         super(name, model, serial, size, type);
+        this.iostat = iostat;
     }
 
     /**
@@ -127,29 +138,21 @@ public class FreeBsdHWDiskStore extends AbstractHWDiskStore {
                 .asList(Pattern.SPACES_PATTERN.split(BsdSysctlKit.sysctl("kern.disks", Normal.EMPTY)));
 
         // Run iostat -Ix to enumerate disks by name and get kb r/w
-        List<String> iostat = Executor.runNative("iostat -Ix");
-        long now = System.currentTimeMillis();
-        for (String line : iostat) {
+        SupplierX<Pair<Long, List<String>>> iostat = Memoizer
+                .memoize(() -> queryIostat("iostat -Ix"), Memoizer.defaultExpiration());
+        Pair<Long, List<String>> snapshot = iostat.get();
+        for (String line : snapshot.getRight()) {
             String[] split = Pattern.SPACES_PATTERN.split(line);
             if (split.length > 6 && devices.contains(split[0])) {
                 GeomDiskList.DiskDetails storeInfo = diskInfoMap.get(split[0]);
                 FreeBsdHWDiskStore store = (storeInfo == null)
-                        ? new FreeBsdHWDiskStore(split[0], Normal.UNKNOWN, Normal.UNKNOWN, 0L)
+                        ? new FreeBsdHWDiskStore(split[0], Normal.UNKNOWN, Normal.UNKNOWN, 0L, Normal.UNKNOWN, iostat)
                         : new FreeBsdHWDiskStore(split[0], storeInfo.model(), storeInfo.serial(), storeInfo.size(),
-                                storeInfo.type());
-                store.reads = (long) Parsing.parseDoubleOrDefault(split[1], 0d);
-                store.writes = (long) Parsing.parseDoubleOrDefault(split[2], 0d);
-                // In KB
-                store.readBytes = (long) (Parsing.parseDoubleOrDefault(split[3], 0d) * 1024);
-                store.writeBytes = (long) (Parsing.parseDoubleOrDefault(split[4], 0d) * 1024);
-                // # transactions
-                store.currentQueueLength = Parsing.parseLongOrDefault(split[5], 0L);
-                // In seconds, multiply for ms
-                store.transferTime = (long) (Parsing.parseDoubleOrDefault(split[6], 0d) * 1000);
+                                storeInfo.type(), iostat);
+                store.applyIostat(split, snapshot.getLeft());
                 store.partitionList = Collections.unmodifiableList(
                         partitionMap.getOrDefault(split[0], Collections.emptyList()).stream()
                                 .sorted(Comparator.comparing(HWPartition::getName)).collect(Collectors.toList()));
-                store.timeStamp = now;
                 diskList.add(store);
             }
         }
@@ -243,27 +246,46 @@ public class FreeBsdHWDiskStore extends AbstractHWDiskStore {
      */
     @Override
     public synchronized boolean updateAttributes() {
-        List<String> output = Executor.runNative("iostat -Ix " + getName());
-        long now = System.currentTimeMillis();
-        boolean diskFound = false;
-        for (String line : output) {
+        Pair<Long, List<String>> snapshot = iostat.get();
+        for (String line : snapshot.getRight()) {
             String[] split = Pattern.SPACES_PATTERN.split(line);
             if (split.length < 7 || !split[0].equals(getName())) {
                 continue;
             }
-            diskFound = true;
-            this.reads = (long) Parsing.parseDoubleOrDefault(split[1], 0d);
-            this.writes = (long) Parsing.parseDoubleOrDefault(split[2], 0d);
-            // In KB
-            this.readBytes = (long) (Parsing.parseDoubleOrDefault(split[3], 0d) * 1024);
-            this.writeBytes = (long) (Parsing.parseDoubleOrDefault(split[4], 0d) * 1024);
-            // # transactions
-            this.currentQueueLength = Parsing.parseLongOrDefault(split[5], 0L);
-            // In seconds, multiply for ms
-            this.transferTime = (long) (Parsing.parseDoubleOrDefault(split[6], 0d) * 1000);
-            this.timeStamp = now;
+            applyIostat(split, snapshot.getLeft());
+            return true;
         }
-        return diskFound;
+        return false;
+    }
+
+    /**
+     * Runs iostat and records when the returned counters were captured.
+     *
+     * @param command the iostat command
+     * @return the capture time and command output
+     */
+    private static Pair<Long, List<String>> queryIostat(String command) {
+        List<String> lines = Executor.runNative(command);
+        return Pair.of(System.currentTimeMillis(), lines);
+    }
+
+    /**
+     * Updates the counters using a single iostat row.
+     *
+     * @param split     the columns of the iostat row
+     * @param sampledAt the time of the iostat read
+     */
+    private void applyIostat(String[] split, long sampledAt) {
+        this.reads = (long) Parsing.parseDoubleOrDefault(split[Normal._1], 0d);
+        this.writes = (long) Parsing.parseDoubleOrDefault(split[Normal._2], 0d);
+        // In KB
+        this.readBytes = (long) (Parsing.parseDoubleOrDefault(split[Normal._3], 0d) * Normal.BYTES_PER_KB);
+        this.writeBytes = (long) (Parsing.parseDoubleOrDefault(split[Normal._4], 0d) * Normal.BYTES_PER_KB);
+        // # transactions
+        this.currentQueueLength = Parsing.parseLongOrDefault(split[Normal._5], 0L);
+        // In seconds, multiply for ms
+        this.transferTime = (long) (Parsing.parseDoubleOrDefault(split[Normal._6], 0d) * Normal._1000);
+        this.timeStamp = sampledAt;
     }
 
 }

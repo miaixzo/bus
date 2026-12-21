@@ -307,8 +307,6 @@ public class LinuxOSThread extends AbstractOSThread {
     /**
      * Enum used to update attributes. The order field represents the 1-indexed numeric order of the stat in
      * /proc/pid/task/tid/stat per the man file.
-     *
-     * @author Kimi Liu
      */
     private enum ThreadPidStat {
 

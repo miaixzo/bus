@@ -65,8 +65,6 @@ public class MSAcpiThermalZoneTemperature {
 
     /**
      * Current temperature property.
-     *
-     * @author Kimi Liu
      */
     public enum TemperatureProperty {
         /**

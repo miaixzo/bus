@@ -158,8 +158,6 @@ public interface HWDiskStore {
 
     /**
      * Identifies the kind of store named by an entry from {@link #getBackingStores()}.
-     *
-     * @author Kimi Liu
      */
     enum StoreKind {
 

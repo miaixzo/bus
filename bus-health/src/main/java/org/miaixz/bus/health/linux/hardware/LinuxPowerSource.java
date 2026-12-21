@@ -352,9 +352,7 @@ public class LinuxPowerSource extends AbstractPowerSource {
     }
 
     /**
-     * The Prop enum.
-     *
-     * @author Kimi Liu
+     * Identifies the Linux power-supply properties read from a device's sysfs uevent file.
      */
     enum Prop {
         /**
@@ -467,8 +465,6 @@ public class LinuxPowerSource extends AbstractPowerSource {
     /**
      * Initialization-on-demand holder: the map is only constructed if the non-udev path is reached, avoiding
      * unnecessary work on systems where udev is available.
-     *
-     * @author Kimi Liu
      */
     private static final class PropByName {
 

@@ -159,8 +159,6 @@ public class ProcessWtsData {
 
     /**
      * Class to encapsulate data from WTS Process Info
-     *
-     * @author Kimi Liu
      */
     @Immutable
     public static class WtsInfo {

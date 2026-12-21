@@ -62,6 +62,16 @@ public class FreeBsdOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
+     * Queries updates from the existing FreeBSD {@code pkg} repository catalog.
+     *
+     * @return the available package updates, or {@code AvailableUpdates.NONE} if {@code pkg} cannot be queried
+     */
+    @Override
+    protected org.miaixz.bus.health.builtin.software.AvailableUpdates queryAvailableUpdates() {
+        return FreeBsdAvailableUpdates.queryAvailableUpdates(this::getInstalledApplications);
+    }
+
+    /**
      * The PS_COMMAND_ARGS constant.
      */
     static final String PS_COMMAND_ARGS = Arrays.stream(PsKeywords.values()).map(Enum::name)
@@ -377,9 +387,7 @@ public class FreeBsdOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * The PsKeywords enum.
-     *
-     * @author Kimi Liu
+     * Defines the column order used to parse FreeBSD process information from {@code ps}.
      */
     enum PsKeywords {
         /**

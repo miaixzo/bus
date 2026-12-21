@@ -36,6 +36,8 @@ import org.miaixz.bus.health.builtin.software.ApplicationInfo;
 
 /**
  * Queries the packages installed on OpenBSD from {@code pkg_info}.
+ *
+ * @author Kimi Liu
  */
 @ThreadSafe
 public final class OpenBsdInstalledApps {

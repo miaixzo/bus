@@ -21,11 +21,13 @@ package org.miaixz.bus.health.unix.solaris.driver.kstat;
 
 import com.sun.jna.platform.unix.solaris.LibKstat.Kstat;
 
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.core.lang.tuple.Pair;
 import org.miaixz.bus.health.unix.solaris.KstatKit;
 import org.miaixz.bus.health.unix.solaris.KstatKit.KstatChain;
 import org.miaixz.bus.health.unix.solaris.software.SolarisOperatingSystem;
+import org.miaixz.bus.logger.Logger;
 
 /**
  * Queries geom part list
@@ -76,6 +78,34 @@ public class SystemPages {
         long avail = results[0] == null ? 0L : (long) results[0];
         long total = results[1] == null ? 0L : (long) results[1];
         return Pair.of(avail, total);
+    }
+
+    /**
+     * Sums the swap page counters across processor VM kstats.
+     *
+     * @return the swapped-in and swapped-out pages
+     */
+    public static Pair<Long, Long> querySwapPagesInOut() {
+        long in = Normal._0;
+        long out = Normal._0;
+        if (SolarisOperatingSystem.HAS_KSTAT2) {
+            for (Object[] result : KstatKit.queryKstat2List("kstat:/system/cpu/", "/vm", "pgswapin", "pgswapout")) {
+                in += result[Normal._0] instanceof Number value ? value.longValue() : Normal._0;
+                out += result[Normal._1] instanceof Number value ? value.longValue() : Normal._0;
+            }
+        } else {
+            try (KstatChain chain = KstatKit.openChain()) {
+                for (Kstat item : chain.lookupAll("cpu", -1, "vm")) {
+                    if (chain.read(item)) {
+                        in += KstatKit.dataLookupLong(item, "pgswapin");
+                        out += KstatKit.dataLookupLong(item, "pgswapout");
+                    }
+                }
+            } catch (IllegalStateException e) {
+                Logger.debug(false, "Health", "Failed to open the kstat chain for the swap page counters", e);
+            }
+        }
+        return Pair.of(in, out);
     }
 
 }

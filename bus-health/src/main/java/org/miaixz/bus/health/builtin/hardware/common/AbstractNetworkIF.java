@@ -408,8 +408,6 @@ public abstract class AbstractNetworkIF implements NetworkIF {
 
     /**
      * Creates a platform-specific {@link NetworkIF} from a {@link NetworkInterface}.
-     *
-     * @author Kimi Liu
      */
     @FunctionalInterface
     protected interface NetworkIFFactory {

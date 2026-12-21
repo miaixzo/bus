@@ -625,8 +625,6 @@ public class IOReportClient implements IOReportCpuSampler {
 
     /**
      * Holds the merged state-residency map and the number of IOReport channels that contributed to it.
-     *
-     * @author Kimi Liu
      */
     private static final class ChannelStates {
 

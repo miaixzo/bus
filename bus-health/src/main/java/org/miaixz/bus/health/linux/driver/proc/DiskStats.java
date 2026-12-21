@@ -75,8 +75,6 @@ public class DiskStats {
 
     /**
      * Enum corresponding to the fields in the output of {@code /proc/diskstats}
-     *
-     * @author Kimi Liu
      */
     public enum IoStat {
         /**

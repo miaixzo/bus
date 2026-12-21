@@ -29,7 +29,6 @@ import java.util.Set;
 import com.sun.jna.Memory;
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
-import com.sun.jna.Structure;
 import com.sun.jna.platform.win32.*;
 import com.sun.jna.platform.win32.IPHlpAPI.FIXED_INFO;
 import com.sun.jna.platform.win32.IPHlpAPI.IP_ADDR_STRING;
@@ -115,12 +114,11 @@ final class WindowsNetworkParams extends AbstractNetworkParams {
         if (numEntries <= 0) {
             return new ArrayList<>();
         }
-        int rowSize = new MIB_IPFORWARD_ROW2().size();
+        // NET_LUID requires eight-byte alignment for the rows.
+        MIB_IPFORWARD_ROW2 first = new MIB_IPFORWARD_ROW2(table.share(Normal._8));
+        first.read();
         List<RouteRow> rows = new ArrayList<>(numEntries);
-        for (int i = 0; i < numEntries; i++) {
-            MIB_IPFORWARD_ROW2 row = Structure
-                    .newInstance(MIB_IPFORWARD_ROW2.class, table.share(8L + (long) i * rowSize));
-            row.read();
+        for (MIB_IPFORWARD_ROW2 row : (MIB_IPFORWARD_ROW2[]) first.toArray(numEntries)) {
             RouteRow out = new RouteRow();
             out.destination = addressBytes(row.DestinationPrefix.Prefix);
             out.prefixLength = row.DestinationPrefix.PrefixLength & 0xff;

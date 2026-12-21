@@ -82,6 +82,11 @@ final class LinuxGpuStats implements GpuStats {
     private String nvmlDeviceId;
 
     /**
+     * Whether this session owns an NVML reference.
+     */
+    private boolean nvmlRetained;
+
+    /**
      * The closed value.
      */
     private boolean closed;
@@ -148,7 +153,10 @@ final class LinuxGpuStats implements GpuStats {
      */
     @Override
     public synchronized void close() {
-        closed = true;
+        if (!closed) {
+            closed = true;
+            releaseNvml();
+        }
     }
 
     /**
@@ -413,15 +421,32 @@ final class LinuxGpuStats implements GpuStats {
             nvmlDeviceId = Normal.EMPTY;
             return null;
         }
+        nvmlRetained = NvmlKit.retain();
         String id = null;
-        if (!pciBusId.isEmpty()) {
-            id = NvmlKit.findDevice(pciBusId);
-        }
-        if (id == null) {
-            id = NvmlKit.findDeviceByName(cardName);
+        try {
+            if (!pciBusId.isEmpty()) {
+                id = NvmlKit.findDevice(pciBusId);
+            }
+            if (id == null) {
+                id = NvmlKit.findDeviceByName(cardName);
+            }
+        } finally {
+            if (id == null) {
+                releaseNvml();
+            }
         }
         nvmlDeviceId = id != null ? id : Normal.EMPTY;
         return id;
+    }
+
+    /**
+     * Releases the session's native reference if it owns one.
+     */
+    private void releaseNvml() {
+        if (nvmlRetained) {
+            nvmlRetained = false;
+            NvmlKit.release();
+        }
     }
 
 }

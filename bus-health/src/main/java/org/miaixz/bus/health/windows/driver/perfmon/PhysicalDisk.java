@@ -60,8 +60,6 @@ public class PhysicalDisk {
 
     /**
      * Physical Disk performance counters.
-     *
-     * @author Kimi Liu
      */
     public enum PhysicalDiskProperty implements PerfCounterWildcardQuery.PdhCounterWildcardProperty {
 

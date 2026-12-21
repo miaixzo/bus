@@ -59,8 +59,6 @@ public class Win32OperatingSystem {
 
     /**
      * Operating System properties
-     *
-     * @author Kimi Liu
      */
     public enum OSVersionProperty {
         /**

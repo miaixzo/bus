@@ -25,6 +25,8 @@ import com.sun.jna.platform.unix.aix.Perfstat;
 import com.sun.jna.platform.unix.aix.Perfstat.perfstat_id_t;
 import com.sun.jna.platform.unix.aix.Perfstat.perfstat_process_t;
 
+import org.miaixz.bus.core.lang.Charset;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 
 /**
@@ -99,6 +101,32 @@ public class PerfstatProcess {
             return Arrays.copyOf(proct, ret);
         }
         return new perfstat_process_t[0];
+    }
+
+    /**
+     * Counts processes without reading individual usage records.
+     *
+     * @return the process count or zero if unavailable
+     */
+    public static int queryProcessCount() {
+        return Math.max(0, PERF.perfstat_process(null, null, new perfstat_process_t().size(), 0));
+    }
+
+    /**
+     * Reads one process without collecting the entire table.
+     *
+     * @param pid the process identifier
+     * @return the process data, or {@code null} if the ID is not present
+     */
+    public static perfstat_process_t queryProcess(int pid) {
+        perfstat_process_t process = new perfstat_process_t();
+        perfstat_process_t[] row = (perfstat_process_t[]) process.toArray(Normal._1);
+        perfstat_id_t id = new perfstat_id_t();
+        byte[] name = Integer.toString(pid).getBytes(Charset.US_ASCII);
+        System.arraycopy(name, Normal._0, id.name, Normal._0, name.length);
+        return PERF.perfstat_process(id, row, process.size(), Normal._1) == Normal._1 && row[Normal._0].pid == pid
+                ? row[Normal._0]
+                : null;
     }
 
 }

@@ -90,8 +90,6 @@ public class ThreadInformation {
 
     /**
      * Thread performance counters
-     *
-     * @author Kimi Liu
      */
     public enum ThreadPerformanceProperty implements PerfCounterWildcardQuery.PdhCounterWildcardProperty {
 

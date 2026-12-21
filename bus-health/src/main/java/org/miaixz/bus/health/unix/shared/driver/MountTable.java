@@ -79,8 +79,6 @@ public final class MountTable {
 
     /**
      * One mounted file system entry.
-     *
-     * @author Kimi Liu
      */
     @Immutable
     public static final class Entry {

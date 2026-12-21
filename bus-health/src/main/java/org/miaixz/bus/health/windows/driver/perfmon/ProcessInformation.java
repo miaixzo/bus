@@ -90,8 +90,6 @@ public class ProcessInformation {
 
     /**
      * Process performance counters
-     *
-     * @author Kimi Liu
      */
     public enum ProcessPerformanceProperty implements PerfCounterWildcardQuery.PdhCounterWildcardProperty {
 
@@ -164,8 +162,6 @@ public class ProcessInformation {
 
     /**
      * Handle performance counters
-     *
-     * @author Kimi Liu
      */
     public enum HandleCountProperty implements PerfCounterQuery.PdhCounterProperty {
 
@@ -219,8 +215,6 @@ public class ProcessInformation {
 
     /**
      * Processor performance counters
-     *
-     * @author Kimi Liu
      */
     public enum IdleProcessorTimeProperty implements PerfCounterWildcardQuery.PdhCounterWildcardProperty {
 

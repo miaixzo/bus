@@ -887,12 +887,7 @@ public class LinuxOSProcess extends AbstractOSProcess {
         try {
             Path link = Paths.get(procPidExe);
             String exePath = Files.readSymbolicLink(link).toString();
-            // For some services the symbolic link process has terminated
-            int index = exePath.indexOf(" (deleted)");
-            if (index != -1) {
-                exePath = exePath.substring(0, index);
-            }
-            this.path = exePath;
+            this.path = stripDeletedSuffix(exePath);
         } catch (InvalidPathException | IOException | UnsupportedOperationException | SecurityException e) {
             Logger.debug(false, "Health", "Unable to open symbolic link {}", procPidExe);
         }
@@ -986,8 +981,6 @@ public class LinuxOSProcess extends AbstractOSProcess {
     /**
      * Enum used to update attributes. The order field represents the 1-indexed numeric order of the stat in
      * /proc/pid/stat per the man file.
-     *
-     * @author Kimi Liu
      */
     private enum ProcPidStat {
 
@@ -1057,6 +1050,17 @@ public class LinuxOSProcess extends AbstractOSProcess {
             return this.order;
         }
 
+    }
+
+    /**
+     * Removes the kernel's deletion suffix without truncating directory or file names that contain it.
+     *
+     * @param path the executable link target
+     * @return the executable's original path
+     */
+    static String stripDeletedSuffix(String path) {
+        String suffix = " (deleted)";
+        return path.endsWith(suffix) ? path.substring(Normal._0, path.length() - suffix.length()) : path;
     }
 
 }

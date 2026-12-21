@@ -230,8 +230,6 @@ public interface OpenBsdLibc extends CLibrary {
      * <p>
      * This class maps to the native OpenBSD buffer cache statistics structure.
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "numbufs", "numbufpages", "numdirtypages", "numcleanpages", "pendingwrites", "pendingreads",
             "numwrites", "numreads", "cachehits", "busymapped", "dmapages", "highpages", "delwribufs", "kvaslots",
@@ -346,8 +344,6 @@ public interface OpenBsdLibc extends CLibrary {
      * This class maps to the native OpenBSD timeval structure: {@code struct timeval { time_t tv_sec; suseconds_t
      * tv_usec; }; }
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "tv_sec", "tv_usec" })
     class Timeval extends Structure {

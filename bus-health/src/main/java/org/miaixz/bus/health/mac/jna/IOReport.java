@@ -167,8 +167,6 @@ public interface IOReport extends Library {
 
     /**
      * Opaque handle returned by {@link #IOReportCreateSubscription}.
-     *
-     * @author Kimi Liu
      */
     class IOReportSubscriptionRef extends CFTypeRef {
 

@@ -206,8 +206,6 @@ public interface PowerSource {
 
     /**
      * Units of Battery Capacity
-     *
-     * @author Kimi Liu
      */
     enum CapacityUnits {
         /**

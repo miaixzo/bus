@@ -189,6 +189,11 @@ public class OpenBsdOSProcess extends AbstractOSProcess {
     private volatile long kernelTime;
 
     /**
+     * Whether native counters have already provided separate user and system times.
+     */
+    private boolean hasSplitCpuTimes;
+
+    /**
      * The userTime value.
      */
     private volatile long userTime;
@@ -586,8 +591,8 @@ public class OpenBsdOSProcess extends AbstractOSProcess {
     /**
      * Returns the total amount of physical memory (RAM) currently mapped to the process's address space. This value
      * represents the Resident Set Size (RSS) and includes both private memory and memory shared with other processes
-     * (such as shared libraries). This follows the reporting behavior of standard command-line programs like
-     * {@code ps} and {@code top}.
+     * (such as shared libraries). This follows the reporting behavior of standard command-line programs like {@code ps}
+     * and {@code top}.
      * <p>
      * On Linux, returns the RSS value from {@code /proc/[pid]/stat}, which may be inaccurate because of a
      * kernel-internal scalability optimization. If accurate values are required, read {@code /proc/[pid]/smaps} using
@@ -962,8 +967,15 @@ public class OpenBsdOSProcess extends AbstractOSProcess {
         this.startTime = now - this.upTime;
         long[] cpuTime = queryKernelUserTime();
         if (cpuTime.length == Normal._2) {
-            this.kernelTime = monotonic(this.kernelTime, cpuTime[Normal._0]);
-            this.userTime = monotonic(this.userTime, cpuTime[Normal._1]);
+            if (hasSplitCpuTimes) {
+                this.kernelTime = monotonic(this.kernelTime, cpuTime[Normal._0]);
+                this.userTime = monotonic(this.userTime, cpuTime[Normal._1]);
+            } else {
+                long previousTotal = this.kernelTime + this.userTime;
+                this.kernelTime = cpuTime[Normal._0];
+                this.userTime = Math.max(cpuTime[Normal._1], previousTotal - this.kernelTime);
+                hasSplitCpuTimes = true;
+            }
         } else {
             long total = Parsing.parseDHMSOrDefault(psMap.get(PsKeywords.CPUTIME), Normal._0);
             this.userTime = monotonic(this.userTime, Math.max(Normal._0, total - this.kernelTime));
@@ -994,8 +1006,6 @@ public class OpenBsdOSProcess extends AbstractOSProcess {
 
     /**
      * Package-private for use by OpenBsdOSThread
-     *
-     * @author Kimi Liu
      */
     enum PsThreadColumns {
         /**

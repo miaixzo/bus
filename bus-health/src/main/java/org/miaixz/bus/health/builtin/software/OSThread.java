@@ -169,8 +169,6 @@ public interface OSThread {
 
     /**
      * Constants which may be used to filter Thread lists
-     *
-     * @author Kimi Liu
      */
     class ThreadFiltering {
 

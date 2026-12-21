@@ -71,7 +71,7 @@ public interface GraphicsCard {
      *
      * <p>
      * Never returns null and never throws. Platforms that do not support a native session return a no-op instance whose
-     * metric methods return sentinel values.
+     * metric methods return sentinel values. Metric reads on a closed session throw {@link IllegalStateException}.
      *
      * @return a new, open {@link GpuStats} session
      */

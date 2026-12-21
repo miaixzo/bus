@@ -59,8 +59,6 @@ public class Win32DiskDriveToDiskPartition {
 
     /**
      * Links disk drives to partitions
-     *
-     * @author Kimi Liu
      */
     public enum DriveToPartitionProperty {
         /**

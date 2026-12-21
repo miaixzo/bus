@@ -30,6 +30,7 @@ import org.miaixz.bus.health.Builder;
 import org.miaixz.bus.health.Memoizer;
 import org.miaixz.bus.health.Platform;
 import org.miaixz.bus.health.builtin.software.ApplicationInfo;
+import org.miaixz.bus.health.builtin.software.AvailableUpdates;
 import org.miaixz.bus.health.builtin.software.OSProcess;
 import org.miaixz.bus.health.builtin.software.OperatingSystem;
 
@@ -66,6 +67,32 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
      */
     private final SupplierX<List<ApplicationInfo>> installedApps = Memoizer
             .memoize(() -> List.copyOf(queryInstalledApps()), Memoizer.installedAppsExpiration());
+
+    /**
+     * Available package updates, cached for the same interval as installed applications.
+     */
+    private final SupplierX<AvailableUpdates> availableUpdates = Memoizer
+            .memoize(this::queryAvailableUpdates, Memoizer.installedAppsExpiration());
+
+    /**
+     * Returns the available package updates from the local package manager. The snapshot is cached for the same
+     * interval as the installed-application list.
+     *
+     * @return the cached snapshot, or {@code AvailableUpdates.NONE} if no update data is available
+     */
+    @Override
+    public final AvailableUpdates getAvailableUpdates() {
+        return availableUpdates.get();
+    }
+
+    /**
+     * Queries updates from the package manager's existing data.
+     *
+     * @return the available updates, or {@link AvailableUpdates#NONE} on unsupported platforms
+     */
+    protected AvailableUpdates queryAvailableUpdates() {
+        return AvailableUpdates.NONE;
+    }
 
     /**
      * Returns the cached, unmodifiable list of installed applications.

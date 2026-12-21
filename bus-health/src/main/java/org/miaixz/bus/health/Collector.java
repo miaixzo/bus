@@ -57,7 +57,6 @@ public class Collector {
      * @param cpu    cumulative CPU usage
      * @param memory resident memory, absent from the compact process list
      * @param state  process state, absent from the compact process list
-     * @author Kimi Liu
      */
     public record ProcessSummary(String name, int pid, double cpu, Long memory, String state) {
 
@@ -69,7 +68,6 @@ public class Collector {
      * @param mtu      interface maximum transmission unit
      * @param ipv4addr interface IPv4 addresses
      * @param ipv6addr interface IPv6 addresses
-     * @author Kimi Liu
      */
     public record NetworkAddresses(long mtu, String[] ipv4addr, String[] ipv6addr) {
 
@@ -79,7 +77,6 @@ public class Collector {
      * Video memory projection retaining the established capitalized response member.
      *
      * @param VRam video memory capacity in bytes
-     * @author Kimi Liu
      */
     public record VideoMemory(long VRam) {
 

@@ -292,8 +292,6 @@ public class WindowsDxgi {
 
     /**
      * Minimal binding to {@code dxgi.dll} just to call {@code CreateDXGIFactory}.
-     *
-     * @author Kimi Liu
      */
     private interface DxgiLib extends StdCallLibrary {
 
@@ -329,8 +327,6 @@ public class WindowsDxgi {
      * <li>SharedSystemMemory: SIZE_T = 8 bytes</li>
      * <li>AdapterLuid: LUID = 8 bytes</li>
      * </ul>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "Description", "VendorId", "DeviceId", "SubSysId", "Revision", "DedicatedVideoMemory",
             "DedicatedSystemMemory", "SharedSystemMemory", "AdapterLuidLowPart", "AdapterLuidHighPart" })
@@ -413,8 +409,6 @@ public class WindowsDxgi {
      * slot 8  GetDesc         (IDXGIAdapter)
      * slot 9  CheckInterfaceSupport (IDXGIAdapter)
      * </pre>
-     *
-     * @author Kimi Liu
      */
     private static final class DxgiAdapter extends COMInvoker {
 
@@ -464,8 +458,6 @@ public class WindowsDxgi {
      * slot 6  GetParent       (IDXGIObject)
      * slot 7  EnumAdapters    (IDXGIFactory)
      * </pre>
-     *
-     * @author Kimi Liu
      */
     private static final class DxgiFactory extends COMInvoker {
 

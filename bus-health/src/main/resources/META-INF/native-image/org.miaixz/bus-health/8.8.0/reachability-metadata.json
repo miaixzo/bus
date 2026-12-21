@@ -1,6 +1,1510 @@
 {
   "reflection": [
     {
+      "type": "com.sun.jna.platform.mac.CoreFoundation$CFBooleanRef",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.platform.mac.CoreFoundation$CFDictionaryRef",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.platform.mac.CoreFoundation$CFNumberRef",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.platform.mac.DiskArbitration$DADiskRef",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.platform.mac.DiskArbitration$DASessionRef",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.platform.mac.SystemB$Statfs",
+      "fields": [
+        {
+          "name": "f_bavail"
+        },
+        {
+          "name": "f_bfree"
+        },
+        {
+          "name": "f_blocks"
+        },
+        {
+          "name": "f_bsize"
+        },
+        {
+          "name": "f_ffree"
+        },
+        {
+          "name": "f_files"
+        },
+        {
+          "name": "f_flags"
+        },
+        {
+          "name": "f_fsid"
+        },
+        {
+          "name": "f_fssubtype"
+        },
+        {
+          "name": "f_fstypename"
+        },
+        {
+          "name": "f_iosize"
+        },
+        {
+          "name": "f_mntfromname"
+        },
+        {
+          "name": "f_mntonname"
+        },
+        {
+          "name": "f_owner"
+        },
+        {
+          "name": "f_reserved"
+        },
+        {
+          "name": "f_type"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.platform.mac.SystemB$Statfs[]"
+    },
+    {
+      "type": "com.sun.jna.ptr.LongByReference",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": {
+        "proxy": [
+          "com.sun.jna.platform.mac.DiskArbitration"
+        ]
+      }
+    },
+    {
+      "type": "com.sun.jna.platform.mac.DiskArbitration",
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": {
+        "proxy": [
+          "com.sun.jna.platform.linux.LibC"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "com.sun.jna.platform.linux.Udev"
+        ]
+      }
+    },
+    {
+      "type": "com.sun.jna.platform.linux.LibC",
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.linux.Udev",
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.linux.LibC$Sysinfo",
+      "allPublicFields": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "com.sun.jna.platform.linux.LibC$Statvfs",
+      "allPublicFields": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "com.sun.jna.platform.linux.Udev$UdevContext",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "com.sun.jna.platform.linux.Udev$UdevDevice",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "com.sun.jna.platform.linux.Udev$UdevEnumerate",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "com.sun.jna.platform.linux.Udev$UdevListEntry",
+      "allPublicConstructors": true
+    },
+    {
+      "type": {
+        "proxy": [
+          "com.sun.jna.platform.unix.aix.Perfstat"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "com.sun.jna.platform.unix.solaris.Kstat2"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "com.sun.jna.platform.unix.solaris.LibKstat"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "com.sun.jna.platform.win32.Advapi32"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "com.sun.jna.platform.win32.Kernel32"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "com.sun.jna.platform.win32.Pdh"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.health.builtin.jna.Adl$AdlLibrary"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.health.builtin.jna.Nvml$NvmlLibrary"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.health.linux.jna.Systemd"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.health.mac.jna.CoreFoundation"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.health.mac.jna.CoreGraphics"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.health.mac.jna.IOKit"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.health.mac.jna.IOReport"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.health.mac.jna.ObjCRuntime"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.health.mac.jna.SystemConfiguration"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.health.unix.shared.jna.AixLibc"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.health.unix.shared.jna.Cups"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.health.unix.shared.jna.FreeBsdLibc"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.health.unix.shared.jna.OpenBsdLibc"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.health.unix.shared.jna.SolarisLibKstat"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.health.unix.shared.jna.SolarisLibc"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.health.windows.jna.Kernel32"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.health.windows.jna.NtDll"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.health.windows.jna.PowrProf"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.health.windows.jna.User32"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.health.windows.jna.WindowsDxgi$DxgiLib"
+        ]
+      }
+    },
+    {
+      "type": "com.sun.jna.platform.unix.LibCAPI",
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.LibCAPI$size_t$ByReference",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.LibCAPI$ssize_t",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat",
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.solaris.Kstat2",
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.solaris.LibKstat",
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.win32.Advapi32",
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.win32.BaseTSD$DWORD_PTR",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.win32.Kernel32",
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.win32.Pdh",
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.win32.WinDef$DWORD",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.win32.WinDef$DWORDByReference",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.win32.WinNT$HANDLE",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.win32.WinNT$HANDLEByReference",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.win32.WinReg$HKEY",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.Resource$Rlimit",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_cpu_t",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_cpu_total_t",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_disk_t",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_id_t",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_memory_total_t",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_netinterface_t",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_partition_config_t",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_process_t",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructICMP",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructICMPv6",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructIP",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructIPv6",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructNFS",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructNFSclient",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructNFSserver",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructNFSv2",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructNFSv2client",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructNFSv2server",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructNFSv3",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructNFSv3client",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructNFSv3server",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructNFSv4",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructNFSv4client",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructNFSv4server",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructRPC",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructRPCclient",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructRPCclientdgram",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructRPCclientstream",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructRPCserver",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructRPCserverdgram",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructRPCserverstream",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructTCP",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructUDP",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousUnionPayload",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_value_t",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.solaris.Kstat2$Kstat2NV",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.solaris.Kstat2$Kstat2NV$UNION",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.solaris.Kstat2$Kstat2NV$UNION$IntegersArr",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.solaris.Kstat2$Kstat2NV$UNION$StringsArr",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.solaris.LibKstat$Kstat",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.solaris.LibKstat$KstatIO",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.solaris.LibKstat$KstatNamed",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.solaris.LibKstat$KstatNamed$UNION",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.solaris.LibKstat$KstatNamed$UNION$STR",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.win32.Pdh$PDH_RAW_COUNTER",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.win32.WinBase$FILETIME",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.win32.WinPerf$PERF_COUNTER_BLOCK",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.win32.WinPerf$PERF_COUNTER_DEFINITION",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.win32.WinPerf$PERF_DATA_BLOCK",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.win32.WinPerf$PERF_INSTANCE_DEFINITION",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.win32.WinPerf$PERF_OBJECT_TYPE",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.Callback",
+      "jniAccessible": true
+    },
+    {
+      "type": "com.sun.jna.CallbackProxy"
+    },
+    {
+      "type": "com.sun.jna.CallbackReference",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "getCallback",
+          "parameterTypes": [
+            "java.lang.Class",
+            "com.sun.jna.Pointer",
+            "boolean"
+          ]
+        },
+        {
+          "name": "getFunctionPointer",
+          "parameterTypes": [
+            "com.sun.jna.Callback",
+            "boolean"
+          ]
+        },
+        {
+          "name": "getNativeString",
+          "parameterTypes": [
+            "java.lang.Object",
+            "boolean"
+          ]
+        },
+        {
+          "name": "initializeThread",
+          "parameterTypes": [
+            "com.sun.jna.Callback",
+            "com.sun.jna.CallbackReference$AttachOptions"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.CallbackReference$AttachOptions",
+      "jniAccessible": true
+    },
+    {
+      "type": "com.sun.jna.FromNativeConverter",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "nativeType",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.IntegerType",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "value"
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.JNIEnv",
+      "jniAccessible": true
+    },
+    {
+      "type": "com.sun.jna.Native",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "dispose",
+          "parameterTypes": []
+        },
+        {
+          "name": "fromNative",
+          "parameterTypes": [
+            "com.sun.jna.FromNativeConverter",
+            "java.lang.Object",
+            "java.lang.reflect.Method"
+          ]
+        },
+        {
+          "name": "fromNative",
+          "parameterTypes": [
+            "java.lang.Class",
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "fromNative",
+          "parameterTypes": [
+            "java.lang.reflect.Method",
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "nativeType",
+          "parameterTypes": [
+            "java.lang.Class"
+          ]
+        },
+        {
+          "name": "toNative",
+          "parameterTypes": [
+            "com.sun.jna.ToNativeConverter",
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.Native$ffi_callback",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "invoke",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.NativeLong",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.NativeMapped",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "toNative",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.Pointer",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "peer"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.PointerType",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "pointer"
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.SecurityManagerExposer"
+    },
+    {
+      "type": "com.sun.jna.Structure",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "memory"
+        },
+        {
+          "name": "typeInfo"
+        }
+      ],
+      "methods": [
+        {
+          "name": "autoRead",
+          "parameterTypes": []
+        },
+        {
+          "name": "autoWrite",
+          "parameterTypes": []
+        },
+        {
+          "name": "getTypeInfo",
+          "parameterTypes": []
+        },
+        {
+          "name": "newInstance",
+          "parameterTypes": [
+            "java.lang.Class",
+            "long"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.Structure$ByValue",
+      "jniAccessible": true
+    },
+    {
+      "type": "com.sun.jna.Structure$FFIType$FFITypes",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "ffi_type_double"
+        },
+        {
+          "name": "ffi_type_float"
+        },
+        {
+          "name": "ffi_type_longdouble"
+        },
+        {
+          "name": "ffi_type_pointer"
+        },
+        {
+          "name": "ffi_type_sint16"
+        },
+        {
+          "name": "ffi_type_sint32"
+        },
+        {
+          "name": "ffi_type_sint64"
+        },
+        {
+          "name": "ffi_type_sint8"
+        },
+        {
+          "name": "ffi_type_uint16"
+        },
+        {
+          "name": "ffi_type_uint32"
+        },
+        {
+          "name": "ffi_type_uint64"
+        },
+        {
+          "name": "ffi_type_uint8"
+        },
+        {
+          "name": "ffi_type_void"
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.WString",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.platform.mac.CoreFoundation$CFAllocatorRef",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.platform.mac.CoreFoundation$CFDataRef",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.platform.mac.CoreFoundation$CFIndex",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.platform.mac.CoreFoundation$CFMutableDictionaryRef",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.platform.mac.CoreFoundation$CFStringRef",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.platform.mac.CoreFoundation$CFTypeID",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.platform.mac.CoreFoundation$CFTypeRef",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.platform.mac.IOKit$IOIterator",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.platform.mac.IOKit$IORegistryEntry",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.platform.mac.SystemB",
+      "fields": [
+        {
+          "name": "INSTANCE"
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.platform.mac.SystemB$HostCpuLoadInfo",
+      "fields": [
+        {
+          "name": "cpu_ticks"
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.platform.mac.SystemB$Timeval",
+      "fields": [
+        {
+          "name": "tv_sec"
+        },
+        {
+          "name": "tv_usec"
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.platform.unix.LibCAPI$size_t",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.ptr.IntByReference",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.ptr.PointerByReference",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Boolean",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "TYPE"
+        },
+        {
+          "name": "value"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "boolean"
+          ]
+        },
+        {
+          "name": "getBoolean",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Byte",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "TYPE"
+        },
+        {
+          "name": "value"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "byte"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Character",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "TYPE"
+        },
+        {
+          "name": "value"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "char"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Class",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "getComponentType",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Double",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "TYPE"
+        },
+        {
+          "name": "value"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "double"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Float",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "TYPE"
+        },
+        {
+          "name": "value"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "float"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Integer",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "TYPE"
+        },
+        {
+          "name": "value"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Long",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "TYPE"
+        },
+        {
+          "name": "value"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Object",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "toString",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Short",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "TYPE"
+        },
+        {
+          "name": "value"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "short"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.String",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "byte[]"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "byte[]",
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "getBytes",
+          "parameterTypes": []
+        },
+        {
+          "name": "getBytes",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "toCharArray",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.lang.System",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "getProperty",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.UnsatisfiedLinkError",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Void",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "TYPE"
+        }
+      ]
+    },
+    {
+      "type": "java.lang.reflect.Method",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "getParameterTypes",
+          "parameterTypes": []
+        },
+        {
+          "name": "getReturnType",
+          "parameterTypes": []
+        },
+        {
+          "name": "isDefault",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.nio.Buffer",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "position",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.nio.ByteBuffer",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "array",
+          "parameterTypes": []
+        },
+        {
+          "name": "arrayOffset",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.nio.CharBuffer",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "array",
+          "parameterTypes": []
+        },
+        {
+          "name": "arrayOffset",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.nio.DoubleBuffer",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "array",
+          "parameterTypes": []
+        },
+        {
+          "name": "arrayOffset",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.nio.FloatBuffer",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "array",
+          "parameterTypes": []
+        },
+        {
+          "name": "arrayOffset",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.nio.IntBuffer",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "array",
+          "parameterTypes": []
+        },
+        {
+          "name": "arrayOffset",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.nio.LongBuffer",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "array",
+          "parameterTypes": []
+        },
+        {
+          "name": "arrayOffset",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.nio.ShortBuffer",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "array",
+          "parameterTypes": []
+        },
+        {
+          "name": "arrayOffset",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": {
+        "proxy": [
+          "com.sun.jna.platform.mac.CoreFoundation"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "com.sun.jna.platform.mac.IOKit"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "com.sun.jna.platform.mac.SystemB"
+        ]
+      }
+    },
+    {
       "type": "org.miaixz.bus.health.Builder",
       "methods": [
         {
@@ -708,6 +2212,13 @@
           "name": "runPrivilegedNative",
           "parameterTypes": [
             "java.lang.String"
+          ]
+        },
+        {
+          "name": "runNativeIfSucceeded",
+          "parameterTypes": [
+            "java.lang.String[]",
+            "int[]"
           ]
         }
       ]
@@ -4379,6 +5890,10 @@
         {
           "name": "toString",
           "parameterTypes": []
+        },
+        {
+          "name": "createStatsSession",
+          "parameterTypes": []
         }
       ]
     },
@@ -5934,6 +7449,7 @@
     },
     {
       "type": "org.miaixz.bus.health.builtin.jna.Struct$CloseablePdhRawCounter",
+      "allPublicFields": true,
       "methods": [
         {
           "name": "<init>",
@@ -6025,6 +7541,7 @@
     },
     {
       "type": "org.miaixz.bus.health.builtin.jna.Struct$CloseableSysinfo",
+      "allPublicFields": true,
       "methods": [
         {
           "name": "<init>",
@@ -6164,6 +7681,76 @@
         {
           "name": "toString",
           "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.builtin.software.AvailableUpdates",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long",
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "getLastChecked",
+          "parameterTypes": []
+        },
+        {
+          "name": "getUpdates",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.builtin.software.SoftwareUpdate",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "org.miaixz.bus.health.builtin.software.SoftwareUpdate$Classification",
+            "java.util.Map"
+          ]
+        },
+        {
+          "name": "getName",
+          "parameterTypes": []
+        },
+        {
+          "name": "getInstalledVersion",
+          "parameterTypes": []
+        },
+        {
+          "name": "getAvailableVersion",
+          "parameterTypes": []
+        },
+        {
+          "name": "getClassification",
+          "parameterTypes": []
+        },
+        {
+          "name": "getAdditionalInfo",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.builtin.software.SoftwareUpdate$Classification",
+      "methods": [
+        {
+          "name": "values",
+          "parameterTypes": []
+        },
+        {
+          "name": "valueOf",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
         }
       ]
     },
@@ -7169,6 +8756,14 @@
         },
         {
           "name": "queryInstalledApps",
+          "parameterTypes": []
+        },
+        {
+          "name": "getAvailableUpdates",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryAvailableUpdates",
           "parameterTypes": []
         }
       ]
@@ -10113,6 +11708,12 @@
             "java.lang.String",
             "int",
             "java.util.Map"
+          ]
+        },
+        {
+          "name": "getConnections",
+          "parameterTypes": [
+            "boolean"
           ]
         }
       ]
@@ -17181,6 +18782,143 @@
       ]
     },
     {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.health.unix.shared.jna.AixPerfstat"
+        ]
+      }
+    },
+    {
+      "type": "org.miaixz.bus.health.unix.shared.jna.AixPerfstat",
+      "methods": [
+        {
+          "name": "perfstat_cpu",
+          "parameterTypes": [
+            "com.sun.jna.Pointer",
+            "com.sun.jna.Pointer",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "perfstat_process",
+          "parameterTypes": [
+            "com.sun.jna.Pointer",
+            "com.sun.jna.Pointer",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "perfstat_disk",
+          "parameterTypes": [
+            "com.sun.jna.Pointer",
+            "com.sun.jna.Pointer",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "perfstat_netinterface",
+          "parameterTypes": [
+            "com.sun.jna.Pointer",
+            "com.sun.jna.Pointer",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "perfstat_protocol",
+          "parameterTypes": [
+            "com.sun.jna.Pointer",
+            "com.sun.jna.Pointer",
+            "int",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatBuffer$CpuLayout",
+      "allPublicFields": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatBuffer$DiskLayout",
+      "allPublicFields": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatBuffer$NetworkLayout",
+      "allPublicFields": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatBuffer$ProcessLayout",
+      "allPublicFields": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatBuffer$IpLayout",
+      "allPublicFields": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatBuffer$TcpLayout",
+      "allPublicFields": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatBuffer$UdpLayout",
+      "allPublicFields": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.unix.solaris.KstatKit$KstatFields",
+      "allPublicFields": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.health.unix.shared.jna.AixLibc",
       "fields": [
         {
@@ -18670,6 +20408,10 @@
         {
           "name": "queryAvailableTotal2",
           "parameterTypes": []
+        },
+        {
+          "name": "querySwapPagesInOut",
+          "parameterTypes": []
         }
       ]
     },
@@ -19345,14 +21087,6 @@
           "parameterTypes": []
         },
         {
-          "name": "queryPagesIn",
-          "parameterTypes": []
-        },
-        {
-          "name": "queryPagesOut",
-          "parameterTypes": []
-        },
-        {
           "name": "querySwapInfo",
           "parameterTypes": []
         }
@@ -19712,7 +21446,6 @@
         {
           "name": "getProcessOpenFileLimit",
           "parameterTypes": [
-            "long",
             "int"
           ]
         },
@@ -20899,6 +22632,9 @@
         },
         {
           "name": "PERCENTPROCESSORPERFORMANCE"
+        },
+        {
+          "name": "PERCENTPROCESSORPERFORMANCE_BASE"
         }
       ],
       "methods": [
@@ -24654,6 +26390,50 @@
       ]
     },
     {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.health.windows.jna.Pdh"
+        ]
+      }
+    },
+    {
+      "type": "org.miaixz.bus.health.windows.jna.Pdh",
+      "methods": [
+        {
+          "name": "PdhGetRawCounterArray",
+          "parameterTypes": [
+            "com.sun.jna.platform.win32.WinNT$HANDLE",
+            "com.sun.jna.platform.win32.WinDef$DWORDByReference",
+            "com.sun.jna.platform.win32.WinDef$DWORDByReference",
+            "com.sun.jna.Pointer"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.windows.jna.Pdh$PDH_RAW_COUNTER_ITEM",
+      "fields": [
+        {
+          "name": "szName"
+        },
+        {
+          "name": "RawValue"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "com.sun.jna.Pointer"
+          ]
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.health.windows.jna.PowrProf$SystemBatteryState",
       "fields": [
         {
@@ -25141,6 +26921,9 @@
   "resources": [
     {
       "glob": "META-INF/health/**"
+    },
+    {
+      "glob": "com/sun/jna/*/*jnidispatch*"
     }
   ]
 }

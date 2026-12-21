@@ -217,8 +217,6 @@ public interface CoreGraphics extends Library {
      * <p>
      * This class maps to the native macOS structure: {@code struct CGPoint { CGFloat x; CGFloat y; }; }
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "x", "y" })
     class CGPoint extends Structure {
@@ -247,8 +245,6 @@ public interface CoreGraphics extends Library {
      * <p>
      * This class maps to the native macOS structure: {@code struct CGSize { CGFloat width; CGFloat height; }; }
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "width", "height" })
     class CGSize extends Structure {
@@ -274,8 +270,6 @@ public interface CoreGraphics extends Library {
 
     /**
      * JNA wrapper for a CGSize structure returned by value from native functions.
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "width", "height" })
     class CGSizeByValue extends Structure implements Structure.ByValue {
@@ -304,8 +298,6 @@ public interface CoreGraphics extends Library {
      * <p>
      * This class maps to the native macOS structure: {@code struct CGRect { CGPoint origin; CGSize size; }; }
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "origin", "size" })
     class CGRect extends Structure implements AutoCloseable {
@@ -339,8 +331,6 @@ public interface CoreGraphics extends Library {
 
     /**
      * JNA wrapper for a CGRect structure returned by value.
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "origin", "size" })
     class CGRectByValue extends Structure implements Structure.ByValue {

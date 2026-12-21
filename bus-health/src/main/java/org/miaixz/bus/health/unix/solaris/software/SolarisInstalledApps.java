@@ -37,6 +37,8 @@ import org.miaixz.bus.health.builtin.software.ApplicationInfo;
 
 /**
  * Queries the packages installed on Solaris and illumos from the Image Packaging System, {@code pkg}.
+ *
+ * @author Kimi Liu
  */
 @ThreadSafe
 public final class SolarisInstalledApps {

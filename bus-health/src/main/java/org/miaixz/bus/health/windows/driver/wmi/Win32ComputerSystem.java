@@ -60,8 +60,6 @@ public class Win32ComputerSystem {
 
     /**
      * Computer System properties
-     *
-     * @author Kimi Liu
      */
     public enum ComputerSystemProperty {
         /**

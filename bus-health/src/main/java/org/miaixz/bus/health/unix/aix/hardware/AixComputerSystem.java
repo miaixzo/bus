@@ -188,9 +188,7 @@ final class AixComputerSystem extends AbstractComputerSystem {
     }
 
     /**
-     * The LsattrStrings class.
-     *
-     * @author Kimi Liu
+     * Collects AIX firmware and system identifiers parsed from {@code lsattr} output.
      */
     private static final class LsattrStrings {
 

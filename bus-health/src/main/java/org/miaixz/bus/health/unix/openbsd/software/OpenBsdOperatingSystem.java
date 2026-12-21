@@ -233,7 +233,10 @@ public class OpenBsdOperatingSystem extends AbstractOperatingSystem {
             if (psMap.containsKey(PsKeywords.ARGS)) {
                 procs.add(
                         new OpenBsdOSProcess(pid < 0 ? Parsing.parseIntOrDefault(psMap.get(PsKeywords.PID), 0) : pid,
-                                psMap, this, counts.getOrDefault(psMap.get(PsKeywords.PID), Normal._0)));
+                                psMap, this,
+                                counts.getOrDefault(
+                                        psMap.get(PsKeywords.PID),
+                                        counts.isEmpty() ? Normal._0 : Normal._1)));
             }
         }
         return procs;
@@ -386,8 +389,6 @@ public class OpenBsdOperatingSystem extends AbstractOperatingSystem {
 
     /**
      * Package-private for use by OpenBsdOSProcess
-     *
-     * @author Kimi Liu
      */
     enum PsKeywords {
         /**

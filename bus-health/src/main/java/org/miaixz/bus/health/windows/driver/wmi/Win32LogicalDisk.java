@@ -84,8 +84,6 @@ public class Win32LogicalDisk {
 
     /**
      * Logical disk properties.
-     *
-     * @author Kimi Liu
      */
     public enum LogicalDiskProperty {
         /**

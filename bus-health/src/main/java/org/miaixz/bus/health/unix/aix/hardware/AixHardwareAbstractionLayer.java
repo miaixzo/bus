@@ -21,15 +21,14 @@ package org.miaixz.bus.health.unix.aix.hardware;
 
 import java.util.List;
 
-import com.sun.jna.platform.unix.aix.Perfstat.perfstat_disk_t;
-
 import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.health.Memoizer;
 import org.miaixz.bus.health.builtin.hardware.*;
 import org.miaixz.bus.health.builtin.hardware.common.AbstractHardwareAbstractionLayer;
 import org.miaixz.bus.health.unix.aix.driver.Lscfg;
-import org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatDisk;
+import org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatBuffer;
+import org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatBuffer.DiskRow;
 import org.miaixz.bus.health.unix.shared.hardware.CupsPrinter;
 import org.miaixz.bus.health.unix.shared.hardware.UnixDisplay;
 
@@ -60,8 +59,8 @@ public class AixHardwareAbstractionLayer extends AbstractHardwareAbstractionLaye
     /**
      * Memoized disk stats to pass to disk object(s).
      */
-    private final SupplierX<perfstat_disk_t[]> diskStats = Memoizer
-            .memoize(PerfstatDisk::queryDiskStats, Memoizer.defaultExpiration());
+    private final SupplierX<List<DiskRow>> diskStats = Memoizer
+            .memoize(PerfstatBuffer::queryDiskRows, Memoizer.defaultExpiration());
 
     /**
      * Constructs a new AixHardwareAbstractionLayer instance.
@@ -127,7 +126,7 @@ public class AixHardwareAbstractionLayer extends AbstractHardwareAbstractionLaye
      */
     @Override
     public List<HWDiskStore> getDiskStores() {
-        return AixHWDiskStore.getDisks(diskStats);
+        return AixHWDiskStore.getDisksFromRows(diskStats);
     }
 
     /**

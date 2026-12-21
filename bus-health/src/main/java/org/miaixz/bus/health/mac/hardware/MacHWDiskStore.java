@@ -22,6 +22,7 @@ package org.miaixz.bus.health.mac.hardware;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.*;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import com.sun.jna.Native;
@@ -257,24 +258,14 @@ public class MacHWDiskStore extends AbstractHWDiskStore {
                             serial = queryDeviceSerial(bsdName);
                             if (serial.isEmpty() && !"Disk Image".equals(model)) {
                                 CFStringRef modelNameRef = CFStringRef.createCFString(model);
-                                CFMutableDictionaryRef propertyDict = CF.CFDictionaryCreateMutable(
-                                        CF.CFAllocatorGetDefault(),
-                                        new CFIndex(0),
-                                        null,
-                                        null);
-                                propertyDict.setValue(cfKeyMap.get(CFKey.MODEL), modelNameRef);
-                                CFMutableDictionaryRef matchingDict = CF.CFDictionaryCreateMutable(
-                                        CF.CFAllocatorGetDefault(),
-                                        new CFIndex(0),
-                                        null,
-                                        null);
-                                matchingDict.setValue(cfKeyMap.get(CFKey.IO_PROPERTY_MATCH), propertyDict);
-
-                                // search for all IOservices that match the model
-                                IOIterator serviceIterator = IOKitUtil.getMatchingServices(matchingDict);
-                                // getMatchingServices releases matchingDict
-                                modelNameRef.release();
-                                propertyDict.release();
+                                IOIterator serviceIterator;
+                                try {
+                                    serviceIterator = matchByProperties(
+                                            cfKeyMap.get(CFKey.IO_PROPERTY_MATCH),
+                                            dict -> dict.setValue(cfKeyMap.get(CFKey.MODEL), modelNameRef));
+                                } finally {
+                                    modelNameRef.release();
+                                }
 
                                 if (serviceIterator != null) {
                                     IORegistryEntry sdService = serviceIterator.next();
@@ -780,29 +771,24 @@ public class MacHWDiskStore extends AbstractHWDiskStore {
                             List<HWPartition> partitions = new ArrayList<>();
 
                             CFMutableDictionaryRef properties = drive.createCFProperties();
-                            // Partitions will match BSD Unit property
-                            Pointer result = properties.getValue(cfKeyMap.get(CFKey.BSD_UNIT));
-                            CFNumberRef bsdUnit = new CFNumberRef(result);
-                            // We need a CFBoolean that's false.
-                            // Whole disk has 'true' for Whole and 'false'
-                            // for leaf; store the boolean false
-                            result = properties.getValue(cfKeyMap.get(CFKey.LEAF));
-                            CFBooleanRef cfFalse = new CFBooleanRef(result);
-                            // create a matching dict for BSD Unit
-                            CFMutableDictionaryRef propertyDict = CF
-                                    .CFDictionaryCreateMutable(CF.CFAllocatorGetDefault(), new CFIndex(0), null, null);
-                            propertyDict.setValue(cfKeyMap.get(CFKey.BSD_UNIT), bsdUnit);
-                            propertyDict.setValue(cfKeyMap.get(CFKey.WHOLE), cfFalse);
-                            matchingDict = CF
-                                    .CFDictionaryCreateMutable(CF.CFAllocatorGetDefault(), new CFIndex(0), null, null);
-                            matchingDict.setValue(cfKeyMap.get(CFKey.IO_PROPERTY_MATCH), propertyDict);
-
-                            // search for IOservices that match the BSD Unit
-                            // with whole=false; these are partitions
-                            IOIterator serviceIterator = IOKitUtil.getMatchingServices(matchingDict);
-                            // getMatchingServices releases matchingDict
-                            properties.release();
-                            propertyDict.release();
+                            IOIterator serviceIterator = null;
+                            if (properties != null) {
+                                try {
+                                    // Match entries on this BSD unit with Whole=false; these are partitions.
+                                    Pointer unit = properties.getValue(cfKeyMap.get(CFKey.BSD_UNIT));
+                                    Pointer leaf = properties.getValue(cfKeyMap.get(CFKey.LEAF));
+                                    if (unit != null && leaf != null) {
+                                        serviceIterator = matchByProperties(
+                                                cfKeyMap.get(CFKey.IO_PROPERTY_MATCH),
+                                                dict -> {
+                                                    dict.setValue(cfKeyMap.get(CFKey.BSD_UNIT), new CFNumberRef(unit));
+                                                    dict.setValue(cfKeyMap.get(CFKey.WHOLE), new CFBooleanRef(leaf));
+                                                });
+                                    }
+                                } finally {
+                                    properties.release();
+                                }
+                            }
 
                             if (serviceIterator != null) {
                                 // Iterate disks
@@ -821,7 +807,7 @@ public class MacHWDiskStore extends AbstractHWDiskStore {
                                         CFDictionaryRef diskInfo = DA.DADiskCopyDescription(disk);
                                         if (diskInfo != null) {
                                             // get volume name from its key
-                                            result = diskInfo.getValue(cfKeyMap.get(CFKey.DA_MEDIA_NAME));
+                                            Pointer result = diskInfo.getValue(cfKeyMap.get(CFKey.DA_MEDIA_NAME));
                                             type = CFKit.cfPointerToString(result);
                                             result = diskInfo.getValue(cfKeyMap.get(CFKey.DA_VOLUME_NAME));
                                             if (result == null) {
@@ -867,9 +853,40 @@ public class MacHWDiskStore extends AbstractHWDiskStore {
     }
 
     /**
-     * Enum to hold CFStringRef keys for DiskArbitration and IOKit lookups.
+     * Matches registry entries without leaking the property dictionary if setup fails.
      *
-     * @author Kimi Liu
+     * @param propertyMatch the IOKit property-matching key
+     * @param populate      writes the properties used for matching
+     * @return the matching iterator, or {@code null}
+     */
+    private static IOIterator matchByProperties(CFStringRef propertyMatch, Consumer<CFMutableDictionaryRef> populate) {
+        CFMutableDictionaryRef properties = CF
+                .CFDictionaryCreateMutable(CF.CFAllocatorGetDefault(), new CFIndex(Normal._0), null, null);
+        if (properties == null) {
+            return null;
+        }
+        try {
+            populate.accept(properties);
+            CFMutableDictionaryRef matching = CF
+                    .CFDictionaryCreateMutable(CF.CFAllocatorGetDefault(), new CFIndex(Normal._0), null, null);
+            if (matching == null) {
+                return null;
+            }
+            try {
+                matching.setValue(propertyMatch, properties);
+            } catch (RuntimeException | Error e) {
+                matching.release();
+                throw e;
+            }
+            // IOKit consumes the matching dictionary, whose null callbacks do not retain the property dictionary.
+            return IOKitUtil.getMatchingServices(matching);
+        } finally {
+            properties.release();
+        }
+    }
+
+    /**
+     * Enum to hold CFStringRef keys for DiskArbitration and IOKit lookups.
      */
     private enum CFKey {
 

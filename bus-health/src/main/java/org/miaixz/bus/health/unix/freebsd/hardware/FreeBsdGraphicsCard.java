@@ -150,8 +150,6 @@ final class FreeBsdGraphicsCard extends AbstractGraphicsCard {
 
     /**
      * Fields collected for one PCI device.
-     *
-     * @author Kimi Liu
      */
     private static final class PciDevice {
 

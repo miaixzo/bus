@@ -21,6 +21,7 @@ package org.miaixz.bus.health.unix.aix.hardware;
 
 import java.net.NetworkInterface;
 import java.net.SocketException;
+import java.util.Arrays;
 import java.util.List;
 
 import com.sun.jna.Native;
@@ -31,7 +32,8 @@ import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.health.Memoizer;
 import org.miaixz.bus.health.builtin.hardware.NetworkIF;
 import org.miaixz.bus.health.builtin.hardware.common.AbstractNetworkIF;
-import org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatNetInterface;
+import org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatBuffer;
+import org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatBuffer.NetworkRow;
 
 /**
  * AIXNetworks class.
@@ -74,7 +76,7 @@ public class AixNetworkIF extends AbstractNetworkIF {
     /**
      * The netstats value.
      */
-    private final SupplierX<perfstat_netinterface_t[]> netstats;
+    private final SupplierX<List<NetworkRow>> netstats;
 
     /**
      * The bytesRecv value.
@@ -135,6 +137,20 @@ public class AixNetworkIF extends AbstractNetworkIF {
      */
     public AixNetworkIF(NetworkInterface netint, SupplierX<perfstat_netinterface_t[]> netstats)
             throws InstantiationException {
+        this(() -> Arrays.stream(netstats.get()).map(
+                stat -> new NetworkRow(Native.toString(stat.name), stat.type, stat.ipackets, stat.ibytes, stat.ierrors,
+                        stat.opackets, stat.obytes, stat.oerrors, stat.collisions, stat.bitrate, stat.if_iqdrops))
+                .toList(), netint);
+    }
+
+    /**
+     * Creates an interface using selectively decoded counters.
+     *
+     * @param netstats the network counters
+     * @param netint   the network interface
+     * @throws InstantiationException if the interface cannot be initialized
+     */
+    private AixNetworkIF(SupplierX<List<NetworkRow>> netstats, NetworkInterface netint) throws InstantiationException {
         super(netint);
         this.netstats = netstats;
         updateAttributes();
@@ -147,9 +163,9 @@ public class AixNetworkIF extends AbstractNetworkIF {
      * @return A list of {@link NetworkIF} objects representing the interfaces
      */
     public static List<NetworkIF> getNetworks(boolean includeLocalInterfaces) {
-        SupplierX<perfstat_netinterface_t[]> netstats = Memoizer
-                .memoize(PerfstatNetInterface::queryNetInterfaces, Memoizer.defaultExpiration());
-        return getNetworks(includeLocalInterfaces, ni -> new AixNetworkIF(ni, netstats));
+        SupplierX<List<NetworkRow>> netstats = Memoizer
+                .memoize(PerfstatBuffer::queryNetworkRows, Memoizer.defaultExpiration());
+        return getNetworks(includeLocalInterfaces, ni -> new AixNetworkIF(netstats, ni));
     }
 
     /**
@@ -259,21 +275,21 @@ public class AixNetworkIF extends AbstractNetworkIF {
      */
     @Override
     public synchronized boolean updateAttributes() {
-        perfstat_netinterface_t[] stats = netstats.get();
+        List<NetworkRow> stats = netstats.get();
         long now = System.currentTimeMillis();
-        for (perfstat_netinterface_t stat : stats) {
-            String name = Native.toString(stat.name);
+        for (NetworkRow stat : stats) {
+            String name = stat.name();
             if (name.equals(this.getName())) {
-                this.bytesSent = stat.obytes;
-                this.bytesRecv = stat.ibytes;
-                this.packetsSent = stat.opackets;
-                this.packetsRecv = stat.ipackets;
-                this.outErrors = stat.oerrors;
-                this.inErrors = stat.ierrors;
-                this.collisions = stat.collisions;
-                this.inDrops = stat.if_iqdrops;
-                this.speed = stat.bitrate;
-                this.ifType = Byte.toUnsignedInt(stat.type);
+                this.bytesSent = stat.obytes();
+                this.bytesRecv = stat.ibytes();
+                this.packetsSent = stat.opackets();
+                this.packetsRecv = stat.ipackets();
+                this.outErrors = stat.oerrors();
+                this.inErrors = stat.ierrors();
+                this.collisions = stat.collisions();
+                this.inDrops = stat.if_iqdrops();
+                this.speed = stat.bitrate();
+                this.ifType = Byte.toUnsignedInt(stat.type());
                 try {
                     this.ifOperStatus = queryNetworkInterface().isUp() ? IfOperStatus.UP : IfOperStatus.DOWN;
                 } catch (SocketException e) {

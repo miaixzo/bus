@@ -283,8 +283,6 @@ public class CupsPrinter extends AbstractPrinter {
 
     /**
      * Factory interface for creating concrete printer instances.
-     *
-     * @author Kimi Liu
      */
     @FunctionalInterface
     protected interface PrinterFactory {

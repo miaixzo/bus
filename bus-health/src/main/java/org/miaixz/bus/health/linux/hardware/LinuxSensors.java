@@ -25,6 +25,7 @@ import java.io.IOException;
 import java.nio.file.Paths;
 import java.util.*;
 import java.util.function.ToIntFunction;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -324,9 +325,29 @@ final class LinuxSensors extends AbstractSensors {
                 thermalZonePath,
                 TEMP,
                 f -> f.getName().equals(TYPE) || f.getName().equals(TEMP),
-                files -> Stream.of(files).filter(f -> TYPE.equals(f.getName())).findFirst().map(File::getPath)
-                        .map(Builder::getStringFromFile).map(THERMAL_ZONE_TYPE_PRIORITY::indexOf)
-                        .filter(index -> index >= 0).orElse(THERMAL_ZONE_TYPE_PRIORITY.size()));
+                LinuxSensors::thermalZonePriority);
+    }
+
+    /**
+     * Ranks readable thermal zones ahead of zones with no current temperature.
+     *
+     * @param files the zone's type and temperature files
+     * @return the selection priority, lowest first
+     */
+    private static int thermalZonePriority(File[] files) {
+        String type = Normal.EMPTY;
+        long temperature = Normal._0;
+        for (File file : files) {
+            if (TYPE.equals(file.getName())) {
+                type = Builder.getStringFromFile(file.getPath());
+            } else if (TEMP.equals(file.getName())) {
+                temperature = Builder.getLongFromFile(file.getPath());
+            }
+        }
+        int last = THERMAL_ZONE_TYPE_PRIORITY.size();
+        int index = THERMAL_ZONE_TYPE_PRIORITY.indexOf(type);
+        int priority = index < Normal._0 ? last : index;
+        return temperature > Normal._0 ? priority : priority + last + Normal._1;
     }
 
     /**
@@ -395,26 +416,31 @@ final class LinuxSensors extends AbstractSensors {
     public int[] queryFanSpeeds() {
         String fanStr = this.sensorsMap.get(FAN);
         if (fanStr != null) {
-            List<Integer> speeds = new ArrayList<>();
-            int fan = 1;
-            for (;;) {
-                String fanPath = String.format(Locale.ROOT, "%s%d%s", fanStr, fan, INPUT_SUFFIX);
-                if (!new File(fanPath).exists()) {
-                    // No file found, we've reached max fans
-                    break;
-                }
-                // Should return a single line of RPM
-                speeds.add(Builder.getIntFromFile(fanPath));
-                // Done reading data for current fan, read next fan
-                fan++;
+            File parent = new File(fanStr).getParentFile();
+            File[] fans = parent == null ? null : parent.listFiles((dir, name) -> FAN_INPUT.matcher(name).matches());
+            if (fans != null) {
+                // Fan numbers can have gaps; each available input provides one RPM reading.
+                return Stream.of(fans).sorted(Comparator.comparingInt(LinuxSensors::fanNumber))
+                        .mapToInt(f -> Builder.getIntFromFile(f.getPath())).toArray();
             }
-            int[] fanSpeeds = new int[speeds.size()];
-            for (int i = 0; i < speeds.size(); i++) {
-                fanSpeeds[i] = speeds.get(i);
-            }
-            return fanSpeeds;
         }
         return Normal.EMPTY_INT_ARRAY;
+    }
+
+    /**
+     * Matches a numbered fan input in hwmon.
+     */
+    private static final Pattern FAN_INPUT = Pattern.compile(FAN + "(\\d+)" + INPUT_SUFFIX);
+
+    /**
+     * Extracts a fan input index for numeric ordering.
+     *
+     * @param file the fan input
+     * @return the fan index
+     */
+    private static int fanNumber(File file) {
+        Matcher match = FAN_INPUT.matcher(file.getName());
+        return match.matches() ? Parsing.parseIntOrDefault(match.group(Normal._1), Normal._0) : Normal._0;
     }
 
     /**
@@ -427,9 +453,11 @@ final class LinuxSensors extends AbstractSensors {
         String voltageStr = this.sensorsMap.get(VOLTAGE);
         if (voltageStr != null) {
             // Should return a single line of millivolt
-            double volts = Builder.getIntFromFile(voltageStr + Normal._1 + INPUT_SUFFIX) / 1000d;
-            if (volts > 0) {
-                return volts;
+            for (int index = Normal._1; index >= Normal._0; index--) {
+                double volts = Builder.getIntFromFile(voltageStr + index + INPUT_SUFFIX) / (double) Normal._1000;
+                if (volts > Normal._0) {
+                    return volts;
+                }
             }
         }
         return Boolean.TRUE.equals(hasVcgencmd.get()) ? queryCpuVoltageFromVcGenCmd() : 0d;

@@ -19,13 +19,15 @@
 */
 package org.miaixz.bus.health.unix.solaris.software;
 
-import java.util.ArrayList;
 import java.util.List;
 
+import org.miaixz.bus.core.center.function.SupplierX;
+import org.miaixz.bus.core.center.regex.Pattern;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.health.Executor;
+import org.miaixz.bus.health.Memoizer;
 import org.miaixz.bus.health.Parsing;
 import org.miaixz.bus.health.builtin.software.InternetProtocolStats;
 import org.miaixz.bus.health.builtin.software.common.AbstractInternetProtocolStats;
@@ -38,6 +40,12 @@ import org.miaixz.bus.health.unix.shared.driver.NetStat;
  */
 @ThreadSafe
 public class SolarisInternetProtocolStats extends AbstractInternetProtocolStats {
+
+    /**
+     * Shared protocol snapshot; the IP section also contains some TCP and UDP counters.
+     */
+    private static final SupplierX<List<String>> NETSTAT = Memoizer
+            .memoize(() -> Executor.runNative("netstat -s"), Memoizer.defaultExpiration());
 
     /**
      * Creates a new SolarisInternetProtocolStats instance.
@@ -72,10 +80,7 @@ public class SolarisInternetProtocolStats extends AbstractInternetProtocolStats 
         long segmentsRetransmitted = 0;
         long inErrors = 0;
         long outResets = 0;
-        List<String> netstat = new ArrayList<>(Executor.runNative("netstat -s -P tcp"));
-        // append IP
-        netstat.addAll(Executor.runNative("netstat -s -P ip"));
-        for (String s : netstat) {
+        for (String s : NETSTAT.get()) {
             // Two stats per line. Split the strings by index of "tcp"
             String[] stats = splitOnPrefix(s, Protocol.TCP.name);
             // Now of form tcpXX = 123
@@ -85,44 +90,43 @@ public class SolarisInternetProtocolStats extends AbstractInternetProtocolStats 
                     if (split.length == 2) {
                         switch (split[0].trim()) {
                             case "tcpCurrEstab":
-                                connectionsEstablished = Parsing.parseLongOrDefault(split[1].trim(), 0L);
+                                connectionsEstablished = firstLong(split[1]);
                                 break;
 
                             case "tcpActiveOpens":
-                                connectionsActive = Parsing.parseLongOrDefault(split[1].trim(), 0L);
+                                connectionsActive = firstLong(split[1]);
                                 break;
 
                             case "tcpPassiveOpens":
-                                connectionsPassive = Parsing.parseLongOrDefault(split[1].trim(), 0L);
+                                connectionsPassive = firstLong(split[1]);
                                 break;
 
                             case "tcpAttemptFails":
-                                connectionFailures = Parsing.parseLongOrDefault(split[1].trim(), 0L);
+                                connectionFailures = firstLong(split[1]);
                                 break;
 
                             case "tcpEstabResets":
-                                connectionsReset = Parsing.parseLongOrDefault(split[1].trim(), 0L);
+                                connectionsReset = firstLong(split[1]);
                                 break;
 
                             case "tcpOutSegs":
-                                segmentsSent = Parsing.parseLongOrDefault(split[1].trim(), 0L);
+                                segmentsSent = firstLong(split[1]);
                                 break;
 
                             case "tcpInSegs":
-                                segmentsReceived = Parsing.parseLongOrDefault(split[1].trim(), 0L);
+                                segmentsReceived = firstLong(split[1]);
                                 break;
 
                             case "tcpRetransSegs":
-                                segmentsRetransmitted = Parsing.parseLongOrDefault(split[1].trim(), 0L);
+                                segmentsRetransmitted = firstLong(split[1]);
                                 break;
 
-                            case "tcpInErr":
-                                // doesn't have tcp in second column
-                                inErrors = Parsing.getFirstIntValue(split[1].trim());
+                            case "tcpInErr", "tcpInErrs":
+                                inErrors = firstLong(split[1]);
                                 break;
 
                             case "tcpOutRsts":
-                                outResets = Parsing.parseLongOrDefault(split[1].trim(), 0L);
+                                outResets = firstLong(split[1]);
                                 break;
 
                             default:
@@ -147,10 +151,7 @@ public class SolarisInternetProtocolStats extends AbstractInternetProtocolStats 
         long datagramsReceived = 0;
         long datagramsNoPort = 0;
         long datagramsReceivedErrors = 0;
-        List<String> netstat = new ArrayList<>(Executor.runNative("netstat -s -P udp"));
-        // append IP
-        netstat.addAll(Executor.runNative("netstat -s -P ip"));
-        for (String s : netstat) {
+        for (String s : NETSTAT.get()) {
             // Two stats per line. Split the strings by index of "udp"
             String[] stats = splitOnPrefix(s, Protocol.UDP.name);
             // Now of form udpXX = 123
@@ -160,19 +161,19 @@ public class SolarisInternetProtocolStats extends AbstractInternetProtocolStats 
                     if (split.length == 2) {
                         switch (split[0].trim()) {
                             case "udpOutDatagrams":
-                                datagramsSent = Parsing.parseLongOrDefault(split[1].trim(), 0L);
+                                datagramsSent = firstLong(split[1]);
                                 break;
 
                             case "udpInDatagrams":
-                                datagramsReceived = Parsing.parseLongOrDefault(split[1].trim(), 0L);
+                                datagramsReceived = firstLong(split[1]);
                                 break;
 
                             case "udpNoPorts":
-                                datagramsNoPort = Parsing.parseLongOrDefault(split[1].trim(), 0L);
+                                datagramsNoPort = firstLong(split[1]);
                                 break;
 
                             case "udpInErrors":
-                                datagramsReceivedErrors = Parsing.parseLongOrDefault(split[1].trim(), 0L);
+                                datagramsReceivedErrors = firstLong(split[1]);
                                 break;
 
                             default:
@@ -184,6 +185,16 @@ public class SolarisInternetProtocolStats extends AbstractInternetProtocolStats 
         }
         return new InternetProtocolStats.UdpStats(datagramsSent, datagramsReceived, datagramsNoPort,
                 datagramsReceivedErrors);
+    }
+
+    /**
+     * Reads the numeric value before any adjacent statistic on the same line.
+     *
+     * @param value the text following the equals sign
+     * @return the value, or zero if malformed
+     */
+    private static long firstLong(String value) {
+        return Parsing.parseLongOrDefault(Pattern.SPACES_PATTERN.split(value.trim(), 2)[0], 0L);
     }
 
     /**

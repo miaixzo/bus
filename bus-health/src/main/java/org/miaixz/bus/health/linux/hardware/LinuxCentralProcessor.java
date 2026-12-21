@@ -49,6 +49,7 @@ import org.miaixz.bus.health.Memoizer;
 import org.miaixz.bus.health.Parsing;
 import org.miaixz.bus.health.Platform;
 import org.miaixz.bus.health.builtin.hardware.CentralProcessor;
+import org.miaixz.bus.health.builtin.hardware.CpuStats;
 import org.miaixz.bus.health.builtin.hardware.common.AbstractCentralProcessor;
 import org.miaixz.bus.health.linux.ProcPath;
 import org.miaixz.bus.health.linux.SysPath;
@@ -185,7 +186,7 @@ final class LinuxCentralProcessor extends AbstractCentralProcessor {
             String modAlias,
             Map<Integer, Integer> coreEfficiencyMap,
             Map<Integer, String> modAliasMap) {
-        int processor = Parsing.getFirstIntValue(syspath);
+        int processor = processorNumber(syspath);
         int coreId = Builder.getIntFromFile(syspath + "/topology/core_id");
         int pkgId = Builder.getIntFromFile(syspath + "/topology/physical_package_id");
         int pkgCoreKey = (pkgId << 16) + coreId;
@@ -585,7 +586,7 @@ final class LinuxCentralProcessor extends AbstractCentralProcessor {
                 (path, basicFileAttributes) -> path.toFile().getName().matches("cpu\\d+"))) {
             for (Path cpu : (Iterable<Path>) cpuFiles::iterator) {
                 String syspath = cpu.toString();
-                int cpuIdx = Parsing.getFirstIntValue(syspath);
+                int cpuIdx = processorNumber(syspath);
                 if (cpuIdx >= 0 && cpuIdx < freqs.length) {
                     freqs[cpuIdx] = Builder.getLongFromFile(syspath + "/cpufreq/scaling_cur_freq");
                     if (freqs[cpuIdx] == 0) {
@@ -619,7 +620,8 @@ final class LinuxCentralProcessor extends AbstractCentralProcessor {
         List<String> cpuInfo = Builder.readFile(ProcPath.CPUINFO);
         int proc = 0;
         for (String s : cpuInfo) {
-            if (StringKit.toLowerCase(s).contains("cpu mhz")) {
+            String line = StringKit.toLowerCase(s);
+            if (proc < freqs.length && line.contains("cpu mhz") && !line.contains("cpu mhz static")) {
                 freqs[proc] = Math.round(Parsing.parseLastDouble(s, 0d) * 1_000_000d);
                 if (++proc >= freqs.length) {
                     break;
@@ -670,8 +672,18 @@ final class LinuxCentralProcessor extends AbstractCentralProcessor {
      */
     @Override
     public long[] querySystemCpuLoadTicks() {
+        return systemCpuLoadTicks(procStat.get());
+    }
+
+    /**
+     * Converts a procfs system tick sample to milliseconds.
+     *
+     * @param lines the procfs sample
+     * @return the system CPU ticks
+     */
+    private static long[] systemCpuLoadTicks(List<String> lines) {
         // convert the Linux Jiffies to Milliseconds.
-        long[] ticks = CpuStat.parseSystemCpuLoadTicks(procStat.get());
+        long[] ticks = CpuStat.parseSystemCpuLoadTicks(lines);
         // In rare cases, /proc/stat reading fails. If so, try again.
         if (LongStream.of(ticks).sum() == 0) {
             ticks = CpuStat.parseSystemCpuLoadTicks(Builder.readFile(ProcPath.STAT));
@@ -995,7 +1007,17 @@ final class LinuxCentralProcessor extends AbstractCentralProcessor {
      */
     @Override
     public long[][] queryProcessorCpuLoadTicks() {
-        long[][] ticks = CpuStat.parseProcessorCpuLoadTicks(procStat.get(), getLogicalProcessorCount());
+        return processorCpuLoadTicks(procStat.get());
+    }
+
+    /**
+     * Converts a per-CPU procfs sample to milliseconds.
+     *
+     * @param lines the procfs sample
+     * @return the ticks for each logical CPU
+     */
+    private long[][] processorCpuLoadTicks(List<String> lines) {
+        long[][] ticks = CpuStat.parseProcessorCpuLoadTicks(lines, getLogicalProcessorCount());
         // In rare cases, /proc/stat reading fails. If so, try again.
         // In theory we should check all of them, but on failure we can expect all 0's
         // so we only need to check for processor 0
@@ -1026,7 +1048,7 @@ final class LinuxCentralProcessor extends AbstractCentralProcessor {
         }
         long max = Normal._0;
         for (String path : paths) {
-            int cpu = Parsing.getFirstIntValue(path.substring(path.lastIndexOf(Symbol.C_SLASH) + Normal._1));
+            int cpu = processorNumber(path);
             if (cpu >= Normal._0 && cpu < freqs.length) {
                 freqs[cpu] = Builder.getLongFromFile(path + "/cpufreq/scaling_cur_freq");
                 if (freqs[cpu] == Normal._0) {
@@ -1122,6 +1144,68 @@ final class LinuxCentralProcessor extends AbstractCentralProcessor {
     @Override
     public long queryInterrupts() {
         return CpuStat.parseInterrupts(procStat.get());
+    }
+
+    /**
+     * Opens a CPU statistics session that reads Linux procfs counters directly on each sample.
+     *
+     * @return a new, open CPU statistics session
+     */
+    @Override
+    public CpuStats createStatsSession() {
+        return new QueryingCpuStats() {
+
+            /**
+             * Reads system-wide CPU ticks from a fresh {@code /proc/stat} sample.
+             *
+             * @return cumulative CPU ticks by tick type, in milliseconds
+             */
+            @Override
+            protected long[] querySystemCpuLoadTicks() {
+                return systemCpuLoadTicks(Builder.readFile(ProcPath.STAT));
+            }
+
+            /**
+             * Reads ticks for each logical processor from a fresh {@code /proc/stat} sample.
+             *
+             * @return cumulative ticks in milliseconds, indexed by logical processor and tick type
+             */
+            @Override
+            protected long[][] queryProcessorCpuLoadTicks() {
+                return processorCpuLoadTicks(Builder.readFile(ProcPath.STAT));
+            }
+
+            /**
+             * Reads the context switch counter from a fresh {@code /proc/stat} sample.
+             *
+             * @return the cumulative context switch count, or {@code 0} if unavailable
+             */
+            @Override
+            protected long queryContextSwitches() {
+                return CpuStat.parseContextSwitches(Builder.readFile(ProcPath.STAT));
+            }
+
+            /**
+             * Reads the interrupt counter from a fresh {@code /proc/stat} sample.
+             *
+             * @return the cumulative interrupt count, or {@code 0} if unavailable
+             */
+            @Override
+            protected long queryInterrupts() {
+                return CpuStat.parseInterrupts(Builder.readFile(ProcPath.STAT));
+            }
+
+        };
+    }
+
+    /**
+     * Reads the CPU index from the last component of a sysfs path.
+     *
+     * @param path the CPU sysfs path
+     * @return the CPU index
+     */
+    private static int processorNumber(String path) {
+        return Parsing.getFirstIntValue(path.substring(path.lastIndexOf(Symbol.C_SLASH) + Normal._1));
     }
 
 }

@@ -26,6 +26,7 @@ import com.sun.jna.Memory;
 import com.sun.jna.Pointer;
 
 import org.miaixz.bus.core.center.function.SupplierX;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.core.lang.tuple.Pair;
@@ -35,6 +36,7 @@ import org.miaixz.bus.health.Parsing;
 import org.miaixz.bus.health.builtin.software.InternetProtocolStats;
 import org.miaixz.bus.health.builtin.software.common.AbstractInternetProtocolStats;
 import org.miaixz.bus.health.mac.SysctlKit;
+import org.miaixz.bus.health.mac.driver.PcbList;
 import org.miaixz.bus.health.mac.jna.SystemB;
 import org.miaixz.bus.health.unix.shared.driver.NetStat;
 import org.miaixz.bus.health.unix.shared.jna.CLibrary;
@@ -140,8 +142,8 @@ public class MacInternetProtocolStats extends AbstractInternetProtocolStats {
                 }
                 int lport = Parsing.bigEndian16ToLittleEndian(ini.insi_lport);
                 int fport = Parsing.bigEndian16ToLittleEndian(ini.insi_fport);
-                return new InternetProtocolStats.IPConnection(type, laddr, lport, faddr, fport, state, si.psi.soi_qlen,
-                        si.psi.soi_incqlen, pid);
+                return new InternetProtocolStats.IPConnection(type, laddr, lport, faddr, fport, state,
+                        si.psi.soi_snd[Normal._0], si.psi.soi_rcv[Normal._0], pid);
             }
         }
         return null;
@@ -373,6 +375,34 @@ public class MacInternetProtocolStats extends AbstractInternetProtocolStats {
      * Returns the connections.
      *
      * @return the get connections result
+     */
+    @Override
+    public List<InternetProtocolStats.IPConnection> getConnections(boolean includeOwningProcess) {
+        if (includeOwningProcess) {
+            return getConnections();
+        }
+        List<InternetProtocolStats.IPConnection> connections = new ArrayList<>(
+                PcbList.parse(queryPcbList(PcbList.TCP_PCBLIST), true));
+        connections.addAll(PcbList.parse(queryPcbList(PcbList.UDP_PCBLIST), false));
+        return connections;
+    }
+
+    /**
+     * Reads a connection table from the kernel.
+     *
+     * @param name the sysctl name
+     * @return the table data, or an empty array if unavailable
+     */
+    private static byte[] queryPcbList(String name) {
+        try (Memory table = SysctlKit.sysctl(name)) {
+            return table == null ? new byte[0] : table.getByteArray(0, (int) table.size());
+        }
+    }
+
+    /**
+     * Lists TCP and UDP connections by inspecting the socket descriptors of accessible macOS processes.
+     *
+     * @return the connections and their owning process IDs
      */
     @Override
     public List<InternetProtocolStats.IPConnection> getConnections() {

@@ -356,10 +356,69 @@ public interface CentralProcessor {
     long getInterrupts();
 
     /**
+     * Opens a closeable session for repeated sampling of CPU counters and frequencies.
+     *
+     * @return a new sampling session
+     */
+    default CpuStats createStatsSession() {
+        return new org.miaixz.bus.health.builtin.hardware.common.AbstractCpuStats() {
+
+            /**
+             * Reads system-wide CPU ticks through the enclosing processor's public accessor.
+             *
+             * @return cumulative CPU ticks by tick type, in milliseconds
+             */
+            @Override
+            protected long[] querySystemCpuLoadTicks() {
+                return CentralProcessor.this.getSystemCpuLoadTicks();
+            }
+
+            /**
+             * Reads the CPU ticks of each logical processor through the enclosing processor's public accessor.
+             *
+             * @return cumulative ticks in milliseconds, indexed by logical processor and tick type
+             */
+            @Override
+            protected long[][] queryProcessorCpuLoadTicks() {
+                return CentralProcessor.this.getProcessorCpuLoadTicks();
+            }
+
+            /**
+             * Reads the current logical-processor frequencies through the enclosing processor's public accessor.
+             *
+             * @return the current frequencies, in hertz
+             */
+            @Override
+            protected long[] queryCurrentFreq() {
+                return CentralProcessor.this.getCurrentFreq();
+            }
+
+            /**
+             * Reads the system-wide context switch count through the enclosing processor's public accessor.
+             *
+             * @return the cumulative context switch count, or {@code 0} if unavailable
+             */
+            @Override
+            protected long queryContextSwitches() {
+                return CentralProcessor.this.getContextSwitches();
+            }
+
+            /**
+             * Reads the system-wide interrupt count through the enclosing processor's public accessor.
+             *
+             * @return the cumulative interrupt count, or {@code 0} if unavailable
+             */
+            @Override
+            protected long queryInterrupts() {
+                return CentralProcessor.this.getInterrupts();
+            }
+
+        };
+    }
+
+    /**
      * Index of CPU tick counters in the {@link #getSystemCpuLoadTicks()} and {@link #getProcessorCpuLoadTicks()}
      * arrays.
-     *
-     * @author Kimi Liu
      */
     enum TickType {
 
@@ -425,8 +484,6 @@ public interface CentralProcessor {
     /**
      * A class representing a Logical Processor and its replationship to physical processors, physical packages, and
      * logical groupings such as NUMA Nodes and Processor groups, useful for identifying processor topology.
-     *
-     * @author Kimi Liu
      */
     @Immutable
     class LogicalProcessor {
@@ -565,8 +622,6 @@ public interface CentralProcessor {
     /**
      * A class representing a Physical Processor (a core) providing per-core statistics that may vary, particularly in
      * hybrid/modular processors.
-     *
-     * @author Kimi Liu
      */
     @Immutable
     class PhysicalProcessor {
@@ -698,8 +753,6 @@ public interface CentralProcessor {
 
     /**
      * A class representing CPU Cache Memory.
-     *
-     * @author Kimi Liu
      */
     @Immutable
     class ProcessorCache {
@@ -860,8 +913,6 @@ public interface CentralProcessor {
 
         /**
          * The type of cache.
-         *
-         * @author Kimi Liu
          */
         public enum Type {
 
@@ -902,8 +953,6 @@ public interface CentralProcessor {
     /**
      * A class encapsulating ghe CPU's identifier strings ,including name, vendor, stepping, model, and family
      * information (also called the signature of a CPU)
-     *
-     * @author Kimi Liu
      */
     @Immutable
     class ProcessorIdentifier {

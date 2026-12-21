@@ -255,8 +255,10 @@ final class LinuxGraphicsCard extends AbstractGraphicsCard {
                 vendor = Normal.UNKNOWN;
                 versionInfoList.clear();
             } else if (prefix.equals("Slot") && split.length > 1) {
-                // Capture PCI slot address (e.g. "01:00.0") for use with lspci -s
-                slot = split[1].trim();
+                // Match the full slot, including the default domain when lspci omits it.
+                String pciSlot = split[1].trim();
+                slot = pciSlot.indexOf(Symbol.C_COLON) == pciSlot.lastIndexOf(Symbol.C_COLON) ? "0000:" + pciSlot
+                        : pciSlot;
             }
             if (found) {
                 if (split.length < 2) {
@@ -443,7 +445,7 @@ final class LinuxGraphicsCard extends AbstractGraphicsCard {
                 firstWithDriver = new Triplet<>(devicePath, driver, slotName);
             }
             // Attempt PCI slot match via uevent
-            if (pciSlot != null && slotName.endsWith(pciSlot)) {
+            if (pciSlot != null && slotName.equalsIgnoreCase(pciSlot)) {
                 return new Triplet<>(devicePath, driver, slotName);
             }
         }
@@ -501,8 +503,6 @@ final class LinuxGraphicsCard extends AbstractGraphicsCard {
 
     /**
      * Parsed graphics card attributes used to construct graphics card instances.
-     *
-     * @author Kimi Liu
      */
     static final class Attrs {
 

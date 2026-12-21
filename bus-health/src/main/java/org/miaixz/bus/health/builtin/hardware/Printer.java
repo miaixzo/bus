@@ -87,8 +87,6 @@ public interface Printer {
 
     /**
      * Printer status enumeration.
-     *
-     * @author Kimi Liu
      */
     enum PrinterStatus {
         /**

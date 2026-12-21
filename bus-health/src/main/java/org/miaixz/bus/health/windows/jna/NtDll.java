@@ -71,8 +71,6 @@ public interface NtDll extends com.sun.jna.platform.win32.NtDll {
      * This class maps to the native Windows structure: {@code typedef struct _PROCESS_BASIC_INFORMATION { PVOID
      * Reserved1; PVOID PebBaseAddress; PVOID Reserved2[4]; } PROCESS_BASIC_INFORMATION; }
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "Reserved1", "PebBaseAddress", "Reserved2" })
     class PROCESS_BASIC_INFORMATION extends Structure {
@@ -107,8 +105,6 @@ public interface NtDll extends com.sun.jna.platform.win32.NtDll {
      * This class maps to the native Windows structure: {@code typedef struct _PEB { BYTE pad[4]; PVOID pad2[3]; PVOID
      * ProcessParameters; } PEB; }
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "pad", "pad2", "ProcessParameters" })
     class PEB extends Structure {
@@ -143,8 +139,6 @@ public interface NtDll extends com.sun.jna.platform.win32.NtDll {
      * This class maps to the native Windows RTL_USER_PROCESS_PARAMETERS structure which contains process parameters
      * including command line, environment, and other startup information.
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "MaximumLength", "Length", "Flags", "DebugFlags", "ConsoleHandle", "ConsoleFlags", "StandardInput",
             "StandardOutput", "StandardError", "CurrentDirectory", "DllPath", "ImagePathName", "CommandLine",
@@ -355,8 +349,6 @@ public interface NtDll extends com.sun.jna.platform.win32.NtDll {
      * This class maps to the native Windows structure: {@code typedef struct _UNICODE_STRING { USHORT Length; USHORT
      * MaximumLength; PWSTR Buffer; } UNICODE_STRING; }
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "Length", "MaximumLength", "Buffer" })
     class UNICODE_STRING extends Structure {
@@ -391,8 +383,6 @@ public interface NtDll extends com.sun.jna.platform.win32.NtDll {
      * This class maps to the native Windows structure: {@code typedef struct _STRING { USHORT Length; USHORT
      * MaximumLength; PCHAR Buffer; } STRING; }
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "Length", "MaximumLength", "Buffer" })
     class STRING extends Structure {
@@ -426,8 +416,6 @@ public interface NtDll extends com.sun.jna.platform.win32.NtDll {
      * <p>
      * This class maps to the native Windows structure for current directory information.
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "DosPath", "Handle" })
     class CURDIR extends Structure {
@@ -456,8 +444,6 @@ public interface NtDll extends com.sun.jna.platform.win32.NtDll {
      * <p>
      * This class maps to the native Windows structure for drive letter current directory information.
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "Flags", "Length", "TimeStamp", "DosPath" })
     class RTL_DRIVE_LETTER_CURDIR extends Structure {

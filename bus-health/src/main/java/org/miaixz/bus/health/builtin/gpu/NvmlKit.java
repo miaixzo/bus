@@ -602,9 +602,7 @@ public class NvmlKit {
     }
 
     /**
-     * The Holder class.
-     *
-     * @author Kimi Liu
+     * Loads the NVIDIA Management Library on first use and records whether the native binding is available.
      */
     private static final class Holder {
 
@@ -632,6 +630,22 @@ public class NvmlKit {
             LIBRARY_LOADED = loaded;
         }
 
+    }
+
+    /**
+     * Retains a native library reference for a sampling session.
+     *
+     * @return whether the reference was acquired
+     */
+    public static boolean retain() {
+        return nvmlInit();
+    }
+
+    /**
+     * Releases a reference acquired by a successful call to {@link #retain()}.
+     */
+    public static void release() {
+        nvmlUninit();
     }
 
 }

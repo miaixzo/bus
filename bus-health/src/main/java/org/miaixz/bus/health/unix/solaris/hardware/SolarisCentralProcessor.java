@@ -33,11 +33,13 @@ import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.health.Executor;
 import org.miaixz.bus.health.Parsing;
 import org.miaixz.bus.health.builtin.hardware.CentralProcessor;
+import org.miaixz.bus.health.builtin.hardware.CpuStats;
 import org.miaixz.bus.health.builtin.hardware.common.AbstractCentralProcessor;
 import org.miaixz.bus.health.unix.shared.jna.SolarisLibc;
 import org.miaixz.bus.health.unix.solaris.KstatKit;
 import org.miaixz.bus.health.unix.solaris.KstatKit.KstatChain;
 import org.miaixz.bus.health.unix.solaris.software.SolarisOperatingSystem;
+import org.miaixz.bus.logger.Logger;
 
 /**
  * A CPU
@@ -461,9 +463,21 @@ final class SolarisCentralProcessor extends AbstractCentralProcessor {
      */
     @Override
     public long[] querySystemCpuLoadTicks() {
+        return averageTicks(getProcessorCpuLoadTicks());
+    }
+
+    /**
+     * Averages per-processor ticks into system-wide ticks.
+     *
+     * @param procTicks the per-processor samples
+     * @return the system-wide ticks
+     */
+    private static long[] averageTicks(long[][] procTicks) {
         long[] ticks = new long[CentralProcessor.TickType.values().length];
         // Average processor ticks
-        long[][] procTicks = getProcessorCpuLoadTicks();
+        if (procTicks.length == Normal._0) {
+            return ticks;
+        }
         for (int i = 0; i < ticks.length; i++) {
             for (long[] procTick : procTicks) {
                 ticks[i] += procTick[i];
@@ -486,12 +500,14 @@ final class SolarisCentralProcessor extends AbstractCentralProcessor {
         }
         long[] freqs = new long[getLogicalProcessorCount()];
         Arrays.fill(freqs, -1);
+        int cpu = Normal.__1;
         try (KstatChain kc = KstatKit.openChain()) {
-            for (int i = 0; i < freqs.length; i++) {
-                for (Kstat ksp : kc.lookupAll(CPU_INFO, i, null)) {
-                    if (ksp != null && kc.read(ksp)) {
-                        freqs[i] = KstatKit.dataLookupLong(ksp, "current_clock_Hz");
-                    }
+            for (Kstat ksp : kc.lookupAll(CPU_INFO, Normal.__1, null)) {
+                if (++cpu >= freqs.length) {
+                    break;
+                }
+                if (kc.read(ksp)) {
+                    freqs[cpu] = KstatKit.dataLookupLong(ksp, "current_clock_Hz");
                 }
             }
         }
@@ -511,7 +527,7 @@ final class SolarisCentralProcessor extends AbstractCentralProcessor {
         }
         long max = -1L;
         try (KstatChain kc = KstatKit.openChain()) {
-            for (Kstat ksp : kc.lookupAll(CPU_INFO, 0, null)) {
+            for (Kstat ksp : kc.lookupAll(CPU_INFO, Normal.__1, null)) {
                 if (kc.read(ksp)) {
                     String suppFreq = KstatKit.dataLookupString(ksp, "supported_frequencies_Hz");
                     if (!suppFreq.isEmpty()) {
@@ -526,6 +542,28 @@ final class SolarisCentralProcessor extends AbstractCentralProcessor {
             }
         }
         return max;
+    }
+
+    /**
+     * Opens a CPU statistics session that samples Solaris kernel counters directly.
+     *
+     * @return a new, open CPU statistics session
+     */
+    @Override
+    public CpuStats createStatsSession() {
+        return new QueryingCpuStats() {
+
+            /**
+             * Reads per-processor ticks and averages them across the logical processors.
+             *
+             * @return the average cumulative Solaris kernel ticks by tick type
+             */
+            @Override
+            protected long[] querySystemCpuLoadTicks() {
+                return averageTicks(queryProcessorCpuLoadTicks());
+            }
+
+        };
     }
 
     /**
@@ -572,12 +610,8 @@ final class SolarisCentralProcessor extends AbstractCentralProcessor {
             // Use Kstat2 implementation
             return queryContextSwitches2();
         }
-        long swtch = 0;
-        List<String> kstat = Executor.runNative("kstat -p cpu_stat:::/pswitch\\\\|inv_swtch/");
-        for (String s : kstat) {
-            swtch += Parsing.parseLastLong(s, 0L);
-        }
-        return swtch;
+        long[] switches = sumCpuSys("pswitch", "inv_swtch");
+        return switches[Normal._0] + switches[Normal._1];
     }
 
     /**
@@ -591,12 +625,34 @@ final class SolarisCentralProcessor extends AbstractCentralProcessor {
             // Use Kstat2 implementation
             return queryInterrupts2();
         }
-        long intr = 0;
-        List<String> kstat = Executor.runNative("kstat -p cpu_stat:::intr");
-        for (String s : kstat) {
-            intr += Parsing.parseLastLong(s, 0L);
+        return sumCpuSys("intr")[Normal._0];
+    }
+
+    /**
+     * Sums the named statistics from each processor's native system counters.
+     *
+     * @param names the kstat counter names
+     * @return totals in the requested order
+     */
+    private static long[] sumCpuSys(String... names) {
+        long[] totals = new long[names.length];
+        try (KstatChain chain = KstatKit.openChain()) {
+            for (Kstat entry : chain.lookupAll("cpu", Normal.__1, "sys")) {
+                if (chain.read(entry)) {
+                    for (int i = Normal._0; i < names.length; i++) {
+                        totals[i] += KstatKit.dataLookupLong(entry, names[i]);
+                    }
+                }
+            }
+        } catch (IllegalStateException e) {
+            Logger.debug(
+                    false,
+                    "Health",
+                    "Failed to open the kstat chain for {}: {}",
+                    Arrays.toString(names),
+                    e.getMessage());
         }
-        return intr;
+        return totals;
     }
 
 }

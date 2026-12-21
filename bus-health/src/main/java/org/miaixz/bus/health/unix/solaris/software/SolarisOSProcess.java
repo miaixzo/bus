@@ -25,6 +25,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -54,6 +55,12 @@ import org.miaixz.bus.health.unix.solaris.driver.PsInfo;
  */
 @ThreadSafe
 public class SolarisOSProcess extends AbstractOSProcess {
+
+    /**
+     * Briefly caches the processor list shared by every unbound process.
+     */
+    private static final SupplierX<Long> ALL_PROCESSORS_MASK = Memoizer
+            .memoize(() -> parsePsrinfo(Executor.runNative("psrinfo")), TimeUnit.MINUTES.toNanos(Normal._1));
 
     /**
      * The os value.
@@ -370,7 +377,16 @@ public class SolarisOSProcess extends AbstractOSProcess {
      * @return the query commandline environment result
      */
     private Pair<List<String>, Map<String, String>> queryCommandlineEnvironment() {
-        return PsInfo.queryArgsEnv(getProcessID(), psinfo.get());
+        int pid = getProcessID();
+        SolarisLibc.SolarisPsInfo before = PsInfo.queryPsInfo(pid);
+        Pair<List<String>, Map<String, String>> result = PsInfo.queryArgsEnv(pid, before);
+        SolarisLibc.SolarisPsInfo after = PsInfo.queryPsInfo(pid);
+        if (after != null && (before == null || before.pr_argc != after.pr_argc
+                || !Objects.equals(before.pr_argv, after.pr_argv) || !Objects.equals(before.pr_envp, after.pr_envp)
+                || before.pr_dmodel != after.pr_dmodel || !Arrays.equals(before.pr_psargs, after.pr_psargs))) {
+            return PsInfo.queryArgsEnv(pid, after);
+        }
+        return result;
     }
 
     /**
@@ -488,8 +504,8 @@ public class SolarisOSProcess extends AbstractOSProcess {
     /**
      * Returns the total amount of physical memory (RAM) currently mapped to the process's address space. This value
      * represents the Resident Set Size (RSS) and includes both private memory and memory shared with other processes
-     * (such as shared libraries). This follows the reporting behavior of standard command-line programs like
-     * {@code ps} and {@code top}.
+     * (such as shared libraries). This follows the reporting behavior of standard command-line programs like {@code ps}
+     * and {@code top}.
      * <p>
      * On Linux, returns the RSS value from {@code /proc/[pid]/stat}, which may be inaccurate because of a
      * kernel-internal scalability optimization. If accurate values are required, read {@code /proc/[pid]/smaps} using
@@ -680,7 +696,7 @@ public class SolarisOSProcess extends AbstractOSProcess {
             }
             return -1L;
         } else {
-            return getProcessOpenFileLimit(getProcessID(), 1);
+            return getProcessOpenFileLimit(Normal._1);
         }
     }
 
@@ -701,7 +717,7 @@ public class SolarisOSProcess extends AbstractOSProcess {
             }
             return -1L;
         } else {
-            return getProcessOpenFileLimit(getProcessID(), 2);
+            return getProcessOpenFileLimit(Normal._2);
         }
     }
 
@@ -712,6 +728,15 @@ public class SolarisOSProcess extends AbstractOSProcess {
      */
     @Override
     public int getBitness() {
+        SolarisLibc.SolarisPsInfo info = psinfo.get();
+        if (info != null) {
+            if (info.pr_dmodel == Normal._1) {
+                return Normal._32;
+            }
+            if (info.pr_dmodel == Normal._2) {
+                return Normal._64;
+            }
+        }
         return this.bitness.get();
     }
 
@@ -766,15 +791,7 @@ public class SolarisOSProcess extends AbstractOSProcess {
         // <empty string if no binding>
         // pid 101048 strongly bound to processor(s) 0 1 2 3.
         if (cpuset.isEmpty()) {
-            List<String> allProcs = Executor.runNative("psrinfo");
-            for (String proc : allProcs) {
-                String[] split = Pattern.SPACES_PATTERN.split(proc);
-                int bitToSet = Parsing.parseIntOrDefault(split[0], -1);
-                if (bitToSet >= 0) {
-                    bitMask |= 1L << bitToSet;
-                }
-            }
-            return bitMask;
+            return ALL_PROCESSORS_MASK.get();
         } else if (cpuset.endsWith(Symbol.DOT) && cpuset.contains("strongly bound to processor(s)")) {
             String parse = cpuset.substring(0, cpuset.length() - 1);
             String[] split = Pattern.SPACES_PATTERN.split(parse);
@@ -788,7 +805,25 @@ public class SolarisOSProcess extends AbstractOSProcess {
                 }
             }
         }
-        return bitMask;
+        return bitMask == Normal._0 ? ALL_PROCESSORS_MASK.get() : bitMask;
+    }
+
+    /**
+     * Converts Solaris processor IDs to a mask of all online processors.
+     *
+     * @param processors the psrinfo lines
+     * @return the mask of CPU IDs representable by a long
+     */
+    private static long parsePsrinfo(List<String> processors) {
+        long mask = Normal._0;
+        for (String proc : processors) {
+            String[] split = Pattern.SPACES_PATTERN.split(proc.trim());
+            int cpu = Parsing.parseIntOrDefault(split[Normal._0], Normal.__1);
+            if (cpu >= Normal._0 && cpu < Long.SIZE) {
+                mask |= 1L << cpu;
+            }
+        }
+        return mask;
     }
 
     /**
@@ -866,12 +901,11 @@ public class SolarisOSProcess extends AbstractOSProcess {
     /**
      * Returns the process open file limit.
      *
-     * @param processId the process id
-     * @param index     the index
+     * @param index the index
      * @return the get process open file limit result
      */
-    private long getProcessOpenFileLimit(final long processId, final int index) {
-        final List<String> output = Executor.runNative("plimit " + processId);
+    private long getProcessOpenFileLimit(final int index) {
+        final List<String> output = plimit.get();
         if (output.isEmpty()) {
             return -1; // not supported
         }
@@ -889,5 +923,11 @@ public class SolarisOSProcess extends AbstractOSProcess {
         }
         return Parsing.parseLongOrDefault(split[index], -1);
     }
+
+    /**
+     * Shared recent plimit output for both process descriptor ceilings.
+     */
+    private final SupplierX<List<String>> plimit = Memoizer
+            .memoize(() -> Executor.runNative("plimit " + getProcessID()), Memoizer.defaultExpiration());
 
 }

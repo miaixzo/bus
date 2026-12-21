@@ -56,6 +56,8 @@ import org.miaixz.bus.logger.Logger;
  * The {@code /metrics} endpoint is read rather than {@code /data.json}. It is one line per sensor, it gives every value
  * in base units with an invariant decimal point, and its format is the same in every release that has it. The raw value
  * in {@code data.json} changed from a localized string with units in 0.9.6 to a number afterward.
+ *
+ * @author Kimi Liu
  */
 @ThreadSafe
 final class LhmMetrics {

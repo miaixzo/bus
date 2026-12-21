@@ -26,8 +26,10 @@ import org.miaixz.bus.core.lang.annotation.ThreadSafe;
  *
  * <h2>Session lifecycle</h2>
  * <p>
- * Each session may hold native resources (IOReport subscriptions, device handles, etc.) that are released when
- * {@link #close()} is called. Always close the session when done, preferably via try-with-resources:
+ * A session may hold native resources such as IOReport subscriptions, NVML library references, ADL contexts, or device
+ * handles until {@link #close()} is called. A metric read after closing throws {@link IllegalStateException}; use
+ * {@link #isClosed()} to check the session or open a new one. Always close the session when done, preferably via
+ * try-with-resources:
  *
  * <pre>{@code
  * try (GpuStats stats = card.createStatsSession()) {
@@ -84,8 +86,8 @@ import org.miaixz.bus.core.lang.annotation.ThreadSafe;
  * <p>
  * All metric methods return {@code -1} (or {@code -1L} for {@code long} results) when the metric is unavailable on the
  * current platform, when the session has not yet accumulated enough samples to compute a delta, or when the underlying
- * native query fails. Callers should treat any negative return value as "not available" and display it accordingly
- * (e.g. "n/a") rather than as a meaningful measurement.
+ * native query fails. A closed session throws instead. Callers should treat any negative return value as "not
+ * available" and display it accordingly (e.g. "n/a") rather than as a meaningful measurement.
  *
  * <h2>Thread safety</h2>
  * <p>

@@ -62,8 +62,6 @@ public interface Adl {
 
     /**
      * ADL malloc callback: allocates memory and returns a pointer. Uses __stdcall per ADL SDK.
-     *
-     * @author Kimi Liu
      */
     interface AdlMallocCallback extends StdCallLibrary.StdCallCallback {
 
@@ -78,9 +76,7 @@ public interface Adl {
     }
 
     /**
-     * The AdlLibrary interface.
-     *
-     * @author Kimi Liu
+     * Maps the AMD Display Library functions used to enumerate adapters and query GPU metrics.
      */
     interface AdlLibrary extends Library {
 
@@ -197,9 +193,7 @@ public interface Adl {
     }
 
     /**
-     * The AdapterInfo class.
-     *
-     * @author Kimi Liu
+     * Maps an ADL adapter-information structure containing adapter identity, PCI location, and display properties.
      */
     @FieldOrder({ "iSize", "iAdapterIndex", "strUDID", "iBusNumber", "iDeviceNumber", "iFunctionNumber", "iVendorID",
             "strAdapterName", "strDisplayName", "iPresent", "iExist", "strDriverPath", "strDriverPathExt",
@@ -291,9 +285,7 @@ public interface Adl {
     }
 
     /**
-     * The ADLODNPerformanceStatus class.
-     *
-     * @author Kimi Liu
+     * Maps the ADL Overdrive performance snapshot with clock speeds, utilization, and current performance levels.
      */
     @FieldOrder({ "iCoreClock", "iMemoryClock", "iDCEFClock", "iGFXClock", "iUVDClock", "iVCEClock",
             "iGPUActivityPercent", "iCurrentCorePerformanceLevel", "iCurrentMemoryPerformanceLevel",
@@ -401,9 +393,7 @@ public interface Adl {
     }
 
     /**
-     * The ADLODNFanControl class.
-     *
-     * @author Kimi Liu
+     * Maps ADL Overdrive fan-control settings and the current fan speed.
      */
     @FieldOrder({ "iMode", "iFanControlMode", "iCurrentFanSpeedMode", "iCurrentFanSpeed", "iTargetFanSpeed",
             "iTargetTemperature", "iMinPerformanceClock", "iMinFanLimit" })

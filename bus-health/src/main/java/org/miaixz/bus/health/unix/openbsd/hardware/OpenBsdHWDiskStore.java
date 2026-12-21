@@ -28,6 +28,7 @@ import org.miaixz.bus.core.center.regex.Pattern;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
+import org.miaixz.bus.core.lang.tuple.Pair;
 import org.miaixz.bus.core.lang.tuple.Tuple;
 import org.miaixz.bus.health.Executor;
 import org.miaixz.bus.health.Memoizer;
@@ -47,9 +48,9 @@ import org.miaixz.bus.health.unix.openbsd.driver.disk.Disklabel;
 public class OpenBsdHWDiskStore extends AbstractHWDiskStore {
 
     /**
-     * The iostat value.
+     * Supplies the iostat output and its capture time.
      */
-    private final SupplierX<List<String>> iostat;
+    private final SupplierX<Pair<Long, List<String>>> iostat;
 
     /**
      * The currentQueueLength value.
@@ -101,6 +102,20 @@ public class OpenBsdHWDiskStore extends AbstractHWDiskStore {
      * @param iostat the iostat supplier
      */
     public OpenBsdHWDiskStore(String name, String model, String serial, long size, SupplierX<List<String>> iostat) {
+        this(name, model, serial, () -> timeIostat(iostat), size);
+    }
+
+    /**
+     * Creates a disk store using a shared timestamped sample.
+     *
+     * @param name   the name
+     * @param model  the model
+     * @param serial the serial number
+     * @param iostat the timestamped iostat supplier
+     * @param size   the capacity in bytes
+     */
+    private OpenBsdHWDiskStore(String name, String model, String serial, SupplierX<Pair<Long, List<String>>> iostat,
+            long size) {
         super(name, model, serial, size);
         this.iostat = iostat;
     }
@@ -113,8 +128,8 @@ public class OpenBsdHWDiskStore extends AbstractHWDiskStore {
     public static List<HWDiskStore> getDisks() {
         List<HWDiskStore> diskList = new ArrayList<>();
         List<String> dmesg = null; // Lazily fetch in loop if needed
-        SupplierX<List<String>> iostat = Memoizer
-                .memoize(OpenBsdHWDiskStore::querySystatIostat, Memoizer.defaultExpiration());
+        SupplierX<Pair<Long, List<String>>> iostat = Memoizer
+                .memoize(() -> timeIostat(OpenBsdHWDiskStore::querySystatIostat), Memoizer.defaultExpiration());
 
         // Get list of disks from sysctl
         // hw.disknames=sd0:2cf69345d371cd82,cd0:,sd1:
@@ -163,7 +178,7 @@ public class OpenBsdHWDiskStore extends AbstractHWDiskStore {
                     }
                 }
             }
-            store = new OpenBsdHWDiskStore(diskName, model, diskdata.get(1), size, iostat);
+            store = new OpenBsdHWDiskStore(diskName, model, diskdata.get(1), iostat, size);
             store.partitionList = diskdata.get(3);
             store.updateAttributes();
 
@@ -179,6 +194,17 @@ public class OpenBsdHWDiskStore extends AbstractHWDiskStore {
      */
     private static List<String> querySystatIostat() {
         return Executor.runNative("systat -ab iostat");
+    }
+
+    /**
+     * Pairs the iostat output with its capture time before it is cached.
+     *
+     * @param command the source of iostat output
+     * @return the capture time and iostat output
+     */
+    private static Pair<Long, List<String>> timeIostat(SupplierX<List<String>> command) {
+        List<String> lines = command.get();
+        return Pair.of(System.currentTimeMillis(), lines);
     }
 
     /**
@@ -289,9 +315,9 @@ public class OpenBsdHWDiskStore extends AbstractHWDiskStore {
         // 0 high flips
         // 0 high flops
         // 0 dma flips
-        long now = System.currentTimeMillis();
+        Pair<Long, List<String>> snapshot = iostat.get();
         boolean diskFound = false;
-        for (String line : iostat.get()) {
+        for (String line : snapshot.getRight()) {
             String[] split = Pattern.SPACES_PATTERN.split(line);
             if (split.length >= 6 && split[0].equals(getName())) {
                 diskFound = true;
@@ -301,7 +327,7 @@ public class OpenBsdHWDiskStore extends AbstractHWDiskStore {
                 this.writes = (long) Parsing.parseDoubleOrDefault(split[4], 0d);
                 // In seconds, multiply for ms
                 this.transferTime = (long) (Parsing.parseDoubleOrDefault(split[5], 0d) * 1000);
-                this.timeStamp = now;
+                this.timeStamp = snapshot.getLeft();
             }
         }
         return diskFound;

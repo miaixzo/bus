@@ -59,8 +59,6 @@ public class Win32BaseBoard {
 
     /**
      * Baseboard description properties.
-     *
-     * @author Kimi Liu
      */
     public enum BaseBoardProperty {
         /**

@@ -123,16 +123,48 @@ public class Executor {
      * @return A list of strings representing the command's result, or an empty list if the command fails.
      */
     public static List<String> runNative(String[] cmdToRunWithArgs, String[] envp) {
+        List<String> output = runNative(cmdToRunWithArgs, envp, null);
+        return output == null ? Collections.emptyList() : output;
+    }
+
+    /**
+     * Runs a command and returns output only when it exits with an accepted status.
+     *
+     * @param command         the executable and its arguments
+     * @param successStatuses the accepted exit statuses
+     * @return output from a successful command, or {@code null} on failure
+     */
+    public static List<String> runNativeIfSucceeded(String[] command, int... successStatuses) {
+        return runNative(command, DEFAULT_ENV, successStatuses);
+    }
+
+    /**
+     * Runs a command with an optional exit status check.
+     *
+     * @param cmdToRunWithArgs the executable and its arguments
+     * @param envp             the replacement environment, or {@code null} to inherit it
+     * @param successStatuses  the accepted exit statuses, or {@code null} to accept all
+     * @return the command output, or {@code null} on failure
+     */
+    private static List<String> runNative(String[] cmdToRunWithArgs, String[] envp, int[] successStatuses) {
         Process p = null;
+        boolean abort = false;
         try {
             p = startInPath(cmdToRunWithArgs, envp);
             Process running = p;
-            return awaitOutput(() -> getProcessOutput(running, cmdToRunWithArgs));
+            return awaitOutput(() -> {
+                List<String> output = getProcessOutput(running, cmdToRunWithArgs);
+                if (successStatuses == null) {
+                    return output;
+                }
+                int status = running.waitFor();
+                return Arrays.stream(successStatuses).anyMatch(accepted -> accepted == status) ? output : null;
+            });
         } catch (TimeoutException e) {
-            stopTimedOutProcess(p);
+            abort = true;
             Logger.debug(false, "Health", "Stopped command {} after its timeout", Arrays.toString(cmdToRunWithArgs));
         } catch (InterruptedException e) {
-            stopTimedOutProcess(p);
+            abort = true;
             FAILURES.failed(Errors.Type.CANCELLED, e);
             Logger.trace(
                     true,
@@ -151,11 +183,13 @@ public class Executor {
                     e.getClass().getSimpleName());
         } finally {
             // Ensure all resources are freed
-            if (p != null) {
+            if (abort) {
+                abortProcess(p);
+            } else if (p != null) {
                 destroyProcess(p);
             }
         }
-        return Collections.emptyList();
+        return null;
     }
 
     /**
@@ -265,8 +299,24 @@ public class Executor {
      */
     private static void stopTimedOutProcess(Process process) {
         if (process != null) {
-            process.descendants().forEach(ProcessHandle::destroyForcibly);
-            process.destroyForcibly();
+            try {
+                process.descendants().forEach(ProcessHandle::destroyForcibly);
+            } finally {
+                process.destroyForcibly();
+            }
+        }
+    }
+
+    /**
+     * Stops a process off the caller's thread because closing a pipe held by a child can block.
+     *
+     * @param process the process whose command was abandoned
+     */
+    private static void abortProcess(Process process) {
+        if (process != null) {
+            Thread cleanup = new Thread(() -> stopTimedOutProcess(process), "bus-health-command-cleanup");
+            cleanup.setDaemon(true);
+            cleanup.start();
         }
     }
 
@@ -402,23 +452,26 @@ public class Executor {
      */
     static byte[] readBytesWithPrivilege(String filename, boolean reportError) {
         Process process = null;
+        boolean abort = false;
         try {
             process = start(buildPrivilegedFileCommand(filename), null, ProcessBuilder.Redirect.PIPE);
             Process running = process;
             return awaitOutput(() -> readPrivilegedOutput(running, reportError));
         } catch (TimeoutException e) {
-            stopTimedOutProcess(process);
+            abort = true;
             Logger.debug(false, "Health", "Privileged file read timed out");
         } catch (SecurityException | IOException e) {
             FAILURES.failed(Errors.Type.IO_FAILURE, e);
             Logger.debug(false, "Health", "Privileged file read failed: {}", e.getClass().getSimpleName());
         } catch (InterruptedException e) {
-            stopTimedOutProcess(process);
+            abort = true;
             FAILURES.failed(Errors.Type.CANCELLED, e);
             Thread.currentThread().interrupt();
             Logger.debug(false, "Health", "Privileged file read interrupted");
         } finally {
-            if (process != null) {
+            if (abort) {
+                abortProcess(process);
+            } else if (process != null) {
                 destroyProcess(process);
             }
         }

@@ -88,6 +88,11 @@ public class ProcPath {
     public static final String NET = PROC + "/net";
 
     /**
+     * Network interface counters for the current namespace.
+     */
+    public static final String NET_DEV = NET + "/dev";
+
+    /**
      * The IPv6 route table path.
      */
     public static final String IPV6_ROUTE = NET + "/ipv6_route";

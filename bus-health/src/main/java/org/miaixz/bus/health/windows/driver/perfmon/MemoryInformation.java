@@ -57,8 +57,6 @@ public class MemoryInformation {
 
     /**
      * For pages in/out
-     *
-     * @author Kimi Liu
      */
     public enum PageSwapProperty implements PerfCounterQuery.PdhCounterProperty {
 

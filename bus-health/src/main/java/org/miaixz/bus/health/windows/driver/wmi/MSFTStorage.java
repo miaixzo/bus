@@ -198,8 +198,6 @@ public class MSFTStorage {
 
     /**
      * Properties to identify the storage pool. The Object ID uniquely defines the pool.
-     *
-     * @author Kimi Liu
      */
     public enum StoragePoolProperty {
         /**
@@ -215,8 +213,6 @@ public class MSFTStorage {
     /**
      * Properties to link a storage pool with a physical disk. OSHI parses these references to strings that can match
      * the object IDs.
-     *
-     * @author Kimi Liu
      */
     public enum StoragePoolToPhysicalDiskProperty {
         /**
@@ -231,8 +227,6 @@ public class MSFTStorage {
 
     /**
      * Properties for a physical disk. The Object ID uniquely defines the disk.
-     *
-     * @author Kimi Liu
      */
     public enum PhysicalDiskProperty {
         /**
@@ -251,8 +245,6 @@ public class MSFTStorage {
 
     /**
      * Properties describing a physical disk's media technology.
-     *
-     * @author Kimi Liu
      */
     public enum PhysicalDiskMediaTypeProperty {
         /**
@@ -271,8 +263,6 @@ public class MSFTStorage {
 
     /**
      * Properties identifying a physical disk.
-     *
-     * @author Kimi Liu
      */
     public enum PhysicalDiskIdProperty {
         /**
@@ -287,8 +277,6 @@ public class MSFTStorage {
 
     /**
      * Properties linking a virtual disk to a physical disk.
-     *
-     * @author Kimi Liu
      */
     public enum VirtualDiskToPhysicalDiskProperty {
         /**
@@ -303,8 +291,6 @@ public class MSFTStorage {
 
     /**
      * Properties describing a disk and its backing storage.
-     *
-     * @author Kimi Liu
      */
     public enum DiskProperty {
         /**
@@ -327,8 +313,6 @@ public class MSFTStorage {
 
     /**
      * Properties identifying a virtual disk.
-     *
-     * @author Kimi Liu
      */
     public enum VirtualDiskIdProperty {
         /**
@@ -343,8 +327,6 @@ public class MSFTStorage {
 
     /**
      * Properties for a virtual disk. The Object ID uniquely defines the disk.
-     *
-     * @author Kimi Liu
      */
     public enum VirtualDiskProperty {
         /**

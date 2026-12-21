@@ -70,8 +70,6 @@ public class Win32Bios {
 
     /**
      * Serial number property.
-     *
-     * @author Kimi Liu
      */
     public enum BiosSerialProperty {
         /**
@@ -83,8 +81,6 @@ public class Win32Bios {
 
     /**
      * BIOS description properties.
-     *
-     * @author Kimi Liu
      */
     public enum BiosProperty {
         /**

@@ -97,8 +97,6 @@ public interface Cups extends Library {
 
     /**
      * CUPS destination (printer) structure.
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "name", "instance", "is_default", "num_options", "options" })
     class CupsDest extends Structure {

@@ -158,7 +158,7 @@ public class Systat {
         int designCapacity = 1;
         for (String line : systatLines) {
             String[] split = Pattern.SPACES_PATTERN.split(line);
-            if (split.length > 1 && split[0].startsWith(name)) {
+            if (split.length > 1 && split[0].startsWith(name + ".")) {
                 if (split[0].contains("volt0") || (split[0].contains("volt") && line.contains("current"))) {
                     voltage = Parsing.parseDoubleOrDefault(split[1], -1d);
                 } else if (split[0].contains("current0")) {
@@ -202,8 +202,6 @@ public class Systat {
 
     /**
      * Holds battery sensor fields parsed from {@code systat -ab sensors}.
-     *
-     * @author Kimi Liu
      */
     @ThreadSafe
     public static class BatteryFields {

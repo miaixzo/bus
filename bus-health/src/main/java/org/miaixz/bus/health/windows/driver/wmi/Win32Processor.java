@@ -86,8 +86,6 @@ public class Win32Processor {
 
     /**
      * Processor voltage properties.
-     *
-     * @author Kimi Liu
      */
     public enum VoltProperty {
         /**
@@ -103,8 +101,6 @@ public class Win32Processor {
 
     /**
      * Processor ID property
-     *
-     * @author Kimi Liu
      */
     public enum ProcessorIdProperty {
         /**
@@ -116,8 +112,6 @@ public class Win32Processor {
 
     /**
      * Processor bitness property
-     *
-     * @author Kimi Liu
      */
     public enum BitnessProperty {
         /**

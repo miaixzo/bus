@@ -20,10 +20,13 @@
 package org.miaixz.bus.health.unix.shared.hardware;
 
 import java.net.NetworkInterface;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 
 import org.miaixz.bus.core.center.regex.Pattern;
@@ -145,8 +148,23 @@ public class BsdNetworkIF extends AbstractNetworkIF {
      * @throws InstantiationException If the network interface cannot be properly initialized.
      */
     public BsdNetworkIF(NetworkInterface netint) throws InstantiationException {
+        this(netint, null);
+    }
+
+    /**
+     * Initializes an interface from a listing snapshot, falling back to a per-interface read.
+     *
+     * @param netint   the network interface
+     * @param snapshot the shared listing output, or {@code null}
+     * @throws InstantiationException if the interface cannot be initialized
+     */
+    private BsdNetworkIF(NetworkInterface netint, Snapshot snapshot) throws InstantiationException {
         super(netint);
-        updateAttributes();
+        String name = getName();
+        if (snapshot == null || !snapshot.ifconfig().containsKey(name)
+                || !applyStats(snapshot.stats(name), snapshot.ifconfig().get(name), snapshot.timeStamp())) {
+            updateAttributes();
+        }
     }
 
     /**
@@ -156,7 +174,13 @@ public class BsdNetworkIF extends AbstractNetworkIF {
      * @return A list of {@link NetworkIF} objects representing the interfaces
      */
     public static List<NetworkIF> getNetworks(boolean includeLocalInterfaces) {
-        return getNetworks(includeLocalInterfaces, BsdNetworkIF::new);
+        List<String> bytes = Executor.runNative("netstat -bni");
+        List<String> packets = !bytes.isEmpty() && bytes.getFirst().contains("Ipkts") ? List.of()
+                : Executor.runNative("netstat -ni");
+        Map<String, List<String>> ifconfig = parseIfconfigAll(Executor.runNative("/sbin/ifconfig -a"));
+        Snapshot snapshot = new Snapshot(parseNetstatAll(bytes), nameWidth(bytes), parseNetstatAll(packets),
+                nameWidth(packets), ifconfig, System.currentTimeMillis());
+        return getNetworks(includeLocalInterfaces, netint -> new BsdNetworkIF(netint, snapshot));
     }
 
     /**
@@ -274,6 +298,22 @@ public class BsdNetworkIF extends AbstractNetworkIF {
         if (!stats.containsKey("Ipkts")) {
             stats.putAll(parseNetstat(Executor.runNative("netstat -nI " + getName())));
         }
+        return applyStats(stats, Executor.runNative("/sbin/ifconfig " + getName()), this.timeStamp);
+    }
+
+    /**
+     * Applies counters and link information from the same listing.
+     *
+     * @param stats     the counters keyed by heading
+     * @param ifconfig  the interface's configuration lines
+     * @param sampledAt the time of the netstat read
+     * @return whether byte counters were available
+     */
+    private boolean applyStats(Map<String, Long> stats, List<String> ifconfig, long sampledAt) {
+        if (!stats.containsKey("Ibytes")) {
+            return false;
+        }
+        this.timeStamp = sampledAt;
         this.bytesRecv = stats.getOrDefault("Ibytes", 0L);
         this.bytesSent = stats.getOrDefault("Obytes", 0L);
         this.packetsRecv = stats.getOrDefault("Ipkts", 0L);
@@ -282,7 +322,6 @@ public class BsdNetworkIF extends AbstractNetworkIF {
         this.outErrors = stats.getOrDefault("Oerrs", stats.getOrDefault("Ofail", 0L));
         this.collisions = stats.getOrDefault("Coll", stats.getOrDefault("Colls", 0L));
         this.inDrops = stats.getOrDefault("Idrop", 0L);
-        List<String> ifconfig = Executor.runNative("/sbin/ifconfig " + getName());
         this.speed = parseMediaSpeed(ifconfig);
         this.ifOperStatus = parseOperStatus(ifconfig);
         this.ifAlias = ifconfig.stream().map(String::trim).filter(line -> line.startsWith("description:"))
@@ -382,17 +421,146 @@ public class BsdNetworkIF extends AbstractNetworkIF {
         }
         String[] header = Pattern.SPACES_PATTERN.split(lines.get(0).trim());
         String[] row = Pattern.SPACES_PATTERN.split(lines.get(1).trim());
+        parseRow(header, row, stats);
+        return stats;
+    }
+
+    /**
+     * Reads counters from the end of a netstat row, where an empty Address column cannot shift them.
+     *
+     * @param header the headings
+     * @param row    the row values
+     * @param stats  the destination counters
+     */
+    private static void parseRow(String[] header, String[] row, Map<String, Long> stats) {
         int firstCounter = Arrays.asList(header).indexOf("Address") + 1;
         int counters = header.length - firstCounter;
         if (firstCounter == 0 || row.length <= counters) {
-            return stats;
+            return;
         }
         for (int index = 0; index < counters; index++) {
             stats.put(
                     header[firstCounter + index],
                     Parsing.parseUnsignedLongOrDefault(row[row.length - counters + index], 0L));
         }
-        return stats;
+    }
+
+    /**
+     * Parses link-level counters, omitting ambiguous repeated names.
+     *
+     * @param lines the netstat listing
+     * @return counters indexed by the printed interface name
+     */
+    static Map<String, Map<String, Long>> parseNetstatAll(List<String> lines) {
+        Map<String, Map<String, Long>> rows = new HashMap<>();
+        Set<String> repeated = new HashSet<>();
+        if (lines.isEmpty()) {
+            return rows;
+        }
+        String[] header = Pattern.SPACES_PATTERN.split(lines.getFirst().trim());
+        int network = Arrays.asList(header).indexOf("Network");
+        for (String line : lines.subList(Normal._1, lines.size())) {
+            String[] row = Pattern.SPACES_PATTERN.split(line.trim());
+            if (network < Normal._0 || row.length <= network || !row[network].startsWith("<Link")) {
+                continue;
+            }
+            String name = row[Normal._0];
+            if (name.endsWith(Symbol.STAR)) {
+                name = name.substring(Normal._0, name.length() - Normal._1);
+            }
+            Map<String, Long> stats = new HashMap<>();
+            parseRow(header, row, stats);
+            if (rows.put(name, stats) != null) {
+                repeated.add(name);
+            }
+        }
+        rows.keySet().removeAll(repeated);
+        return rows;
+    }
+
+    /**
+     * Finds the width of netstat's Name column.
+     *
+     * @param lines the netstat listing
+     * @return the column width or {@code -1} if unknown
+     */
+    private static int nameWidth(List<String> lines) {
+        return lines.isEmpty() || !lines.getFirst().startsWith("Name") ? Normal.__1 : lines.getFirst().indexOf(" Mtu");
+    }
+
+    /**
+     * Splits the ifconfig listing into individual interface blocks.
+     *
+     * @param lines the ifconfig listing
+     * @return configuration lines indexed by the full interface name
+     */
+    static Map<String, List<String>> parseIfconfigAll(List<String> lines) {
+        Map<String, List<String>> blocks = new HashMap<>();
+        List<String> current = null;
+        for (String line : lines) {
+            if (!line.isEmpty() && !Character.isWhitespace(line.charAt(Normal._0))) {
+                int colon = line.indexOf(Symbol.C_COLON);
+                current = colon > Normal._0 ? new ArrayList<>() : null;
+                if (current != null) {
+                    blocks.put(line.substring(Normal._0, colon), current);
+                }
+            }
+            if (current != null) {
+                current.add(line);
+            }
+        }
+        return blocks;
+    }
+
+    /**
+     * The shared network samples for one interface listing.
+     *
+     * @param bytes        the byte counters
+     * @param bytesWidth   the Name column width of the byte listing
+     * @param packets      the packet counters
+     * @param packetsWidth the Name column width of the packet listing
+     * @param ifconfig     the configuration blocks
+     * @param timeStamp    the capture time
+     */
+    private record Snapshot(Map<String, Map<String, Long>> bytes, int bytesWidth,
+            Map<String, Map<String, Long>> packets, int packetsWidth, Map<String, List<String>> ifconfig,
+            long timeStamp) {
+
+        /**
+         * Merges both counter groups when they safely identify the same interface.
+         *
+         * @param name the full interface name
+         * @return the available counters, or an empty map to request the per-interface fallback
+         */
+        Map<String, Long> stats(String name) {
+            Map<String, Long> stats = new HashMap<>(row(bytes, bytesWidth, name));
+            if (!stats.isEmpty() && !stats.containsKey("Ipkts")) {
+                Map<String, Long> packetStats = row(packets, packetsWidth, name);
+                if (packetStats.isEmpty()) {
+                    return Map.of();
+                }
+                stats.putAll(packetStats);
+            }
+            return stats;
+        }
+
+        /**
+         * Looks up a row, accepting a truncated name only when it is unambiguous.
+         *
+         * @param rows  the counters by printed name
+         * @param width the width of the Name column
+         * @param name  the full interface name
+         * @return the matching counters
+         */
+        private Map<String, Long> row(Map<String, Map<String, Long>> rows, int width, String name) {
+            if (width <= Normal._0 || name.length() < width) {
+                return rows.getOrDefault(name, Map.of());
+            }
+            String prefix = name.substring(Normal._0, width);
+            return ifconfig.keySet().stream().filter(candidate -> candidate.startsWith(prefix)).limit(Normal._2)
+                    .count() == Normal._1 ? rows.getOrDefault(prefix, Map.of()) : Map.of();
+        }
+
     }
 
 }

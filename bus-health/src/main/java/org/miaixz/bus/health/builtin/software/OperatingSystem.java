@@ -328,6 +328,16 @@ public interface OperatingSystem {
     }
 
     /**
+     * Reports updates known to the system package manager without refreshing package indexes. A result with no updates
+     * and a zero timestamp can mean that the query failed or is unsupported.
+     *
+     * @return the cached package updates on Linux, FreeBSD and Solaris, or {@link AvailableUpdates#NONE}
+     */
+    default AvailableUpdates getAvailableUpdates() {
+        return AvailableUpdates.NONE;
+    }
+
+    /**
      * Retrieves cgroup information for the current process.
      * <p>
      * Linux returns cgroup resource limits and usage metrics when available. Other platforms return a default instance
@@ -344,8 +354,6 @@ public interface OperatingSystem {
      * Constants which may be used to filter Process lists in {@link #getProcesses(PredicateX, Comparator, int)},
      * {@link #getChildProcesses(int, PredicateX, Comparator, int)}, and
      * {@link #getDescendantProcesses(int, PredicateX, Comparator, int)}.
-     *
-     * @author Kimi Liu
      */
     class ProcessFiltering {
 
@@ -387,8 +395,6 @@ public interface OperatingSystem {
      * Constants which may be used to sort Process lists in {@link #getProcesses(PredicateX, Comparator, int)},
      * {@link #getChildProcesses(int, PredicateX, Comparator, int)}, and
      * {@link #getDescendantProcesses(int, PredicateX, Comparator, int)}.
-     *
-     * @author Kimi Liu
      */
     class ProcessSorting {
 
@@ -453,8 +459,6 @@ public interface OperatingSystem {
 
     /**
      * A class representing the Operating System version details.
-     *
-     * @author Kimi Liu
      */
     @Immutable
     class OSVersionInfo {

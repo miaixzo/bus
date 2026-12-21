@@ -125,8 +125,6 @@ public class LhmSensor {
 
     /**
      * Sensor properties returned by LHM WMI queries.
-     *
-     * @author Kimi Liu
      */
     public enum LhmSensorProperty {
         /**
@@ -146,8 +144,6 @@ public class LhmSensor {
 
     /**
      * LHM Hardware properties.
-     *
-     * @author Kimi Liu
      */
     public enum LhmHardwareProperty {
         /**

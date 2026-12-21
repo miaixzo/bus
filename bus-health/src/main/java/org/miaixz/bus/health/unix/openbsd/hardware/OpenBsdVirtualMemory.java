@@ -30,6 +30,7 @@ import org.miaixz.bus.health.Executor;
 import org.miaixz.bus.health.Memoizer;
 import org.miaixz.bus.health.Parsing;
 import org.miaixz.bus.health.builtin.hardware.common.AbstractVirtualMemory;
+import org.miaixz.bus.health.unix.bsd.Vmstat;
 
 /**
  * Memory info on OpenBSD
@@ -71,7 +72,7 @@ final class OpenBsdVirtualMemory extends AbstractVirtualMemory {
      * @return the query vmstat result
      */
     private static Triplet<Long, Long, Long> queryVmstat() {
-        return parseVmstat(Executor.runNative("vmstat -s"));
+        return parseVmstat(Vmstat.querySummary());
     }
 
     /**

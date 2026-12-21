@@ -21,12 +21,15 @@ package org.miaixz.bus.health.unix.solaris;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
+import com.sun.jna.Structure;
 import com.sun.jna.platform.unix.solaris.Kstat2;
 import com.sun.jna.platform.unix.solaris.Kstat2.Kstat2Handle;
 import com.sun.jna.platform.unix.solaris.Kstat2.Kstat2Map;
@@ -41,6 +44,7 @@ import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.annotation.GuardedBy;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
+import org.miaixz.bus.core.lang.tuple.Pair;
 import org.miaixz.bus.core.xyz.ThreadKit;
 import org.miaixz.bus.health.Formats;
 import org.miaixz.bus.health.unix.shared.jna.SolarisLibKstat;
@@ -66,6 +70,12 @@ public class KstatKit {
      */
     @GuardedBy("CHAIN")
     private static Pointer kstatCtl = null;
+
+    /**
+     * Maps a kstat2 glob to the chain ID and the numbered instances found in that chain.
+     */
+    @GuardedBy("CHAIN")
+    private static final Map<String, Pair<Integer, int[]>> INSTANCES = new HashMap<>();
 
     /**
      * Creates a new KstatKit instance.
@@ -187,7 +197,7 @@ public class KstatKit {
     }
 
     /**
-     * Query Kstat2 iterating over maps using a wildcard indicating a 0-indexed list, such as a cpu.
+     * Queries numbered kstat2 maps, reusing known instance IDs until the native chain changes.
      *
      * @param beforeStr The part of the string before the wildcard
      * @param afterStr  The part of the string after the wildcard
@@ -200,28 +210,39 @@ public class KstatKit {
                     "Kstat2 requires Solaris 11.4+. Use SolarisOperatingSystem#HAS_KSTAT2 to test this.");
         }
         List<Object[]> results = new ArrayList<>();
-        int s = 0;
-        int consecutiveMisses = 0;
+        String glob = beforeStr + Symbol.STAR + afterStr;
+        // Open the legacy chain before taking CHAIN to keep the lock order used by openChain().
+        int chainId = currentChainId();
         Kstat2MatcherList matchers = new Kstat2MatcherList();
         KstatKit.CHAIN.lock();
         try {
-            matchers.addMatcher(Kstat2.KSTAT2_M_GLOB, beforeStr + Symbol.STAR + afterStr);
-            Kstat2Handle handle = new Kstat2Handle();
+            matchers.addMatcher(Kstat2.KSTAT2_M_GLOB, glob);
+            Kstat2Handle handle = new Kstat2Handle(matchers);
             try {
-                for (s = 0; consecutiveMisses < 256; s++) {
-                    boolean hit = false;
-                    try {
-                        Object[] result = new Object[names.length];
-                        Kstat2Map map = handle.lookupMap(beforeStr + s + afterStr);
-                        for (int i = 0; i < names.length; i++) {
-                            result[i] = map.getValue(names[i]);
+                Pair<Integer, int[]> cached = INSTANCES.get(glob);
+                if (chainId >= Normal._0 && cached != null && cached.getLeft() == chainId) {
+                    for (int instance : cached.getRight()) {
+                        Object[] result = lookupKstat2(handle, beforeStr + instance + afterStr, names);
+                        if (result != null) {
+                            results.add(result);
                         }
-                        results.add(result);
-                        hit = true;
-                    } catch (Kstat2StatusException e) {
-                        // Instance s is not present.
                     }
-                    consecutiveMisses = hit ? 0 : consecutiveMisses + 1;
+                } else {
+                    List<Integer> found = new ArrayList<>();
+                    int consecutiveMisses = Normal._0;
+                    for (int instance = Normal._0; consecutiveMisses < Normal._256; instance++) {
+                        Object[] result = lookupKstat2(handle, beforeStr + instance + afterStr, names);
+                        if (result == null) {
+                            consecutiveMisses++;
+                        } else {
+                            results.add(result);
+                            found.add(instance);
+                            consecutiveMisses = Normal._0;
+                        }
+                    }
+                    if (chainId >= Normal._0 && !found.isEmpty()) {
+                        INSTANCES.put(glob, Pair.of(chainId, found.stream().mapToInt(Integer::intValue).toArray()));
+                    }
                 }
             } finally {
                 handle.close();
@@ -231,13 +252,48 @@ public class KstatKit {
                     false,
                     "Health",
                     "Failed to initialize kstat2 handle for {}: {}",
-                    beforeStr + Symbol.STAR + afterStr,
+                    glob,
                     e.getClass().getSimpleName());
         } finally {
             KstatKit.CHAIN.unlock();
             matchers.free();
         }
         return results;
+    }
+
+    /**
+     * Returns the current native chain generation or {@code -1} when unavailable.
+     *
+     * @return the chain generation
+     */
+    private static int currentChainId() {
+        try (KstatChain chain = openChain()) {
+            return chain.chainId();
+        } catch (IllegalStateException e) {
+            Logger.debug(false, "Health", "Failed to open the kstat chain: {}", e.getMessage());
+            return Normal.__1;
+        }
+    }
+
+    /**
+     * Reads a single kstat2 map without aborting a numbered scan on a missing instance.
+     *
+     * @param handle  the open kstat2 snapshot
+     * @param mapName the map to look up
+     * @param names   the values to read
+     * @return the values, or {@code null} if the map could not be read
+     */
+    private static Object[] lookupKstat2(Kstat2Handle handle, String mapName, String... names) {
+        try {
+            Kstat2Map map = handle.lookupMap(mapName);
+            Object[] result = new Object[names.length];
+            for (int i = Normal._0; i < names.length; i++) {
+                result[i] = map.getValue(names[i]);
+            }
+            return result;
+        } catch (Kstat2StatusException e) {
+            return null;
+        }
     }
 
     /**
@@ -257,7 +313,7 @@ public class KstatKit {
         KstatKit.CHAIN.lock();
         try {
             matchers.addMatcher(Kstat2.KSTAT2_M_STRING, mapStr);
-            Kstat2Handle handle = new Kstat2Handle();
+            Kstat2Handle handle = new Kstat2Handle(matchers);
             try {
                 Kstat2Map map = handle.lookupMap(mapStr);
                 for (int i = 0; i < names.length; i++) {
@@ -287,8 +343,6 @@ public class KstatKit {
      * instantiated using the {@link KstatKit#openChain} method. Instantiating this object updates the chain using
      * {@link LibKstat#kstat_chain_update}. The control object should be closed with {@link #close}, which releases the
      * lock and allows another instance to be instantiated.
-     *
-     * @author Kimi Liu
      */
     public static class KstatChain implements AutoCloseable {
 
@@ -298,13 +352,28 @@ public class KstatKit {
         private final Pointer localCtlRef;
 
         /**
+         * The result of synchronizing the chain when it was opened.
+         */
+        private final int initialUpdate;
+
+        /**
          * Creates a new KstatChain instance.
          *
          * @param ctl the ctl
          */
         public KstatChain(Pointer ctl) {
             this.localCtlRef = ctl;
-            update();
+            this.initialUpdate = update();
+        }
+
+        /**
+         * Reads the kernel chain generation without refreshing the chain a second time.
+         *
+         * @return the chain generation or {@code -1} if the initial refresh failed
+         */
+        @GuardedBy("CHAIN")
+        private int chainId() {
+            return initialUpdate < Normal._0 ? Normal.__1 : localCtlRef.getInt(Normal._0);
         }
 
         /**
@@ -368,12 +437,18 @@ public class KstatKit {
         @GuardedBy("CHAIN")
         public List<Kstat> lookupAll(String module, int instance, String name) {
             List<Kstat> kstats = new ArrayList<>();
-            for (Kstat ksp = SolarisLibKstat.INSTANCE
-                    .kstat_lookup(localCtlRef, module, instance, name); ksp != null; ksp = ksp.next()) {
-                if ((module == null || module.equals(Native.toString(ksp.ks_module, Charset.US_ASCII)))
-                        && (instance < 0 || instance == ksp.ks_instance)
-                        && (name == null || name.equals(Native.toString(ksp.ks_name, Charset.US_ASCII)))) {
-                    kstats.add(ksp);
+            Kstat first = SolarisLibKstat.INSTANCE.kstat_lookup(localCtlRef, module, instance, name);
+            if (first == null) {
+                return kstats;
+            }
+            kstats.add(first);
+            for (Pointer next = first.ks_next; next != null; next = next.getPointer(KstatFields.NEXT)) {
+                if ((module == null || module.equals(next.getString(KstatFields.MODULE, Charset.US_ASCII.name())))
+                        && (instance < 0 || instance == next.getInt(KstatFields.INSTANCE))
+                        && (name == null || name.equals(next.getString(KstatFields.NAME, Charset.US_ASCII.name())))) {
+                    Kstat match = Structure.newInstance(Kstat.class, next);
+                    match.read();
+                    kstats.add(match);
                 }
             }
             return kstats;
@@ -397,6 +472,41 @@ public class KstatKit {
         @Override
         public void close() {
             CHAIN.unlock();
+        }
+
+    }
+
+    /**
+     * Exposes JNA-computed native offsets for a lightweight walk of the kstat chain.
+     */
+    public static final class KstatFields extends Kstat {
+
+        /**
+         * Native layout used only to determine offsets.
+         */
+        private static final KstatFields LAYOUT = new KstatFields();
+        /**
+         * Pointer to the next native entry.
+         */
+        private static final long NEXT = LAYOUT.fieldOffset("ks_next");
+        /**
+         * Native module-name field.
+         */
+        private static final long MODULE = LAYOUT.fieldOffset("ks_module");
+        /**
+         * Native instance-number field.
+         */
+        private static final long INSTANCE = LAYOUT.fieldOffset("ks_instance");
+        /**
+         * Native statistic-name field.
+         */
+        private static final long NAME = LAYOUT.fieldOffset("ks_name");
+
+        /**
+         * Creates a layout instance accessible to JNA.
+         */
+        public KstatFields() {
+            super();
         }
 
     }

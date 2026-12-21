@@ -131,7 +131,7 @@ public class ProcessorInformation {
     }
 
     /**
-     * Returns processor performance counters from the WMI formatted table.
+     * Returns raw performance counters and their bases for computing an interval percentage.
      *
      * @return Processor performance percentage counters for each processor.
      */
@@ -139,15 +139,14 @@ public class ProcessorInformation {
         if (PerfmonDisabled.PERF_OS_DISABLED) {
             return Pair.of(Collections.emptyList(), Collections.emptyMap());
         }
-        return PerfCounterWildcardQuery.queryInstancesAndValuesFromWMI(
+        return PerfCounterWildcardQuery.queryInstancesAndValues(
                 ProcessorPerformanceProperty.class,
-                PerfmonConsts.WIN32_PERF_FORMATTED_DATA_COUNTERS_PROCESSOR_INFORMATION_WHERE_NOT_NAME_LIKE_TOTAL);
+                PerfmonConsts.PROCESSOR_INFORMATION,
+                PerfmonConsts.WIN32_PERF_RAW_DATA_COUNTERS_PROCESSOR_INFORMATION_WHERE_NOT_NAME_LIKE_TOTAL);
     }
 
     /**
      * System interrupts counters
-     *
-     * @author Kimi Liu
      */
     public enum InterruptsProperty implements PerfCounterQuery.PdhCounterProperty {
 
@@ -201,8 +200,6 @@ public class ProcessorInformation {
 
     /**
      * Processor Frequency counters. Requires Win7 or greater
-     *
-     * @author Kimi Liu
      */
     public enum ProcessorFrequencyProperty implements PerfCounterWildcardQuery.PdhCounterWildcardProperty {
 
@@ -244,8 +241,6 @@ public class ProcessorInformation {
 
     /**
      * Processor performance counters from the WMI formatted data table.
-     *
-     * @author Kimi Liu
      */
     public enum ProcessorPerformanceProperty implements PerfCounterWildcardQuery.PdhCounterWildcardProperty {
 
@@ -257,7 +252,12 @@ public class ProcessorInformation {
         /**
          * Executes the percentprocessorperformance operation.
          */
-        PERCENTPROCESSORPERFORMANCE("% Processor Performance");
+        PERCENTPROCESSORPERFORMANCE("% Processor Performance"),
+
+        /**
+         * Base for the raw processor performance counter.
+         */
+        PERCENTPROCESSORPERFORMANCE_BASE("% Processor Performance_Base");
 
         /**
          * The counter value.
@@ -287,8 +287,6 @@ public class ProcessorInformation {
 
     /**
      * Processor performance counters
-     *
-     * @author Kimi Liu
      */
     public enum ProcessorTickCountProperty implements PerfCounterWildcardQuery.PdhCounterWildcardProperty {
 
@@ -345,8 +343,6 @@ public class ProcessorInformation {
 
     /**
      * Processor performance counters, including usage and timing counters.
-     *
-     * @author Kimi Liu
      */
     public enum ProcessorUsageTickCountProperty implements PerfCounterWildcardQuery.PdhCounterWildcardProperty {
 
@@ -421,8 +417,6 @@ public class ProcessorInformation {
 
     /**
      * System performance counters
-     *
-     * @author Kimi Liu
      */
     public enum SystemTickCountProperty implements PerfCounterQuery.PdhCounterProperty {
 

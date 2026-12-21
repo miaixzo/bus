@@ -42,12 +42,6 @@ import org.miaixz.bus.logger.Logger;
 public class HkeyPerformanceDataKit {
 
     /**
-     * Do a one-time lookup of the HKEY_PERFORMANCE_TEXT counter indices and store in a map for efficient lookups
-     * on-demand.
-     */
-    private static final String HKEY_PERFORMANCE_TEXT = "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Perflib\\009";
-
-    /**
      * The COUNTER constant.
      */
     private static final String COUNTER = "Counter";
@@ -290,8 +284,7 @@ public class HkeyPerformanceDataKit {
     private static Map<String, Integer> mapCounterIndicesFromRegistry() {
         HashMap<String, Integer> indexMap = new HashMap<>();
         try {
-            String[] counterText = Advapi32Util
-                    .registryGetStringArray(WinReg.HKEY_LOCAL_MACHINE, HKEY_PERFORMANCE_TEXT, COUNTER);
+            String[] counterText = Advapi32Util.registryGetStringArray(WinReg.HKEY_PERFORMANCE_TEXT, COUNTER);
             for (int i = 1; i < counterText.length; i += 2) {
                 int idx = Parsing.parseIntOrDefault(counterText[i - 1], 0);
                 if (idx > 0) {
@@ -302,7 +295,7 @@ public class HkeyPerformanceDataKit {
             Logger.error(
                     false,
                     "Health",
-                    "Unable to locate English counter names in registry Perflib 009. Counters may need to be rebuilt: ",
+                    "Unable to read English performance counter names. Counters may need to be rebuilt (lodctr /r): ",
                     we);
         }
         return Collections.unmodifiableMap(indexMap);

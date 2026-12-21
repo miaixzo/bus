@@ -228,9 +228,7 @@ final class SolarisComputerSystem extends AbstractComputerSystem {
     }
 
     /**
-     * The SmbType enum.
-     *
-     * @author Kimi Liu
+     * Identifies the Solaris SMBIOS sections used for BIOS, system, and baseboard information.
      */
     public enum SmbType {
         /**
@@ -249,9 +247,7 @@ final class SolarisComputerSystem extends AbstractComputerSystem {
     }
 
     /**
-     * The SmbiosStrings class.
-     *
-     * @author Kimi Liu
+     * Collects firmware, system, and baseboard identifiers parsed from Solaris SMBIOS output.
      */
     private static final class SmbiosStrings {
 

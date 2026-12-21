@@ -46,7 +46,7 @@ public class OpenBsdInternetProtocolStats extends AbstractInternetProtocolStats 
      */
     @Override
     public InternetProtocolStats.TcpStats getTCPv4Stats() {
-        return NetStat.queryBsdTcpStats();
+        return NetStat.queryBsdTcpSummary();
     }
 
     /**
@@ -56,7 +56,7 @@ public class OpenBsdInternetProtocolStats extends AbstractInternetProtocolStats 
      */
     @Override
     public InternetProtocolStats.UdpStats getUDPv4Stats() {
-        return NetStat.queryUdpStats("netstat -s -p udp");
+        return NetStat.queryBsdUdpSummary();
     }
 
 }

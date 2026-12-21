@@ -59,8 +59,6 @@ public class Win32Printer {
 
     /**
      * Printer properties from WMI
-     *
-     * @author Kimi Liu
      */
     public enum PrinterProperty {
         /**

@@ -794,8 +794,6 @@ public class WindowsHWDiskStore extends AbstractHWDiskStore {
 
     /**
      * Storage properties used to classify a disk.
-     *
-     * @author Kimi Liu
      */
     private static final class StorageProperties {
 
@@ -991,8 +989,6 @@ public class WindowsHWDiskStore extends AbstractHWDiskStore {
 
     /**
      * Maps to store read/write bytes per drive index
-     *
-     * @author Kimi Liu
      */
     private static final class DiskStats {
 
@@ -1035,8 +1031,6 @@ public class WindowsHWDiskStore extends AbstractHWDiskStore {
 
     /**
      * Maps for the partition structure
-     *
-     * @author Kimi Liu
      */
     private static final class PartitionMaps {
 

@@ -37,7 +37,9 @@ import org.miaixz.bus.health.Executor;
 import org.miaixz.bus.health.Memoizer;
 import org.miaixz.bus.health.Parsing;
 import org.miaixz.bus.health.builtin.hardware.CentralProcessor;
+import org.miaixz.bus.health.builtin.hardware.CpuStats;
 import org.miaixz.bus.health.builtin.hardware.common.AbstractCentralProcessor;
+import org.miaixz.bus.health.unix.bsd.Vmstat;
 import org.miaixz.bus.health.unix.openbsd.OpenBsdSysctlKit;
 import org.miaixz.bus.health.unix.shared.jna.OpenBsdLibc;
 
@@ -74,9 +76,18 @@ public class OpenBsdCentralProcessor extends AbstractCentralProcessor {
      * @return the query vm stats result
      */
     private static Pair<Long, Long> queryVmStats() {
+        return parseVmStats(Vmstat.querySummary());
+    }
+
+    /**
+     * Extracts context switches and interrupts from a virtual-memory summary.
+     *
+     * @param vmstat the summary lines
+     * @return the context switches and interrupts
+     */
+    private static Pair<Long, Long> parseVmStats(List<String> vmstat) {
         long contextSwitches = 0L;
         long interrupts = 0L;
-        List<String> vmstat = Executor.runNative("vmstat -s");
         for (String line : vmstat) {
             if (line.endsWith("cpu context switches")) {
                 contextSwitches = Parsing.parseLongOrDefault(line.trim().split("\\s+")[0], 0L);
@@ -85,6 +96,38 @@ public class OpenBsdCentralProcessor extends AbstractCentralProcessor {
             }
         }
         return Pair.of(contextSwitches, interrupts);
+    }
+
+    /**
+     * Opens a CPU statistics session that uses a fresh {@code vmstat -s} summary for event counts.
+     *
+     * @return a new, open CPU statistics session
+     */
+    @Override
+    public CpuStats createStatsSession() {
+        return new QueryingCpuStats() {
+
+            /**
+             * Reads the context switch count from a fresh {@code vmstat -s} summary.
+             *
+             * @return the cumulative context switch count, or {@code 0} if unavailable
+             */
+            @Override
+            protected long queryContextSwitches() {
+                return parseVmStats(Vmstat.queryFreshSummary()).getLeft();
+            }
+
+            /**
+             * Reads the interrupt count from a fresh {@code vmstat -s} summary.
+             *
+             * @return the cumulative interrupt count, or {@code 0} if unavailable
+             */
+            @Override
+            protected long queryInterrupts() {
+                return parseVmStats(Vmstat.queryFreshSummary()).getRight();
+            }
+
+        };
     }
 
     /**

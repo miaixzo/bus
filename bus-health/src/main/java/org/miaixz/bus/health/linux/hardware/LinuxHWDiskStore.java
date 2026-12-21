@@ -945,9 +945,7 @@ public class LinuxHWDiskStore extends AbstractHWDiskStore {
     }
 
     /**
-     * The UdevStat enum.
-     *
-     * @author Kimi Liu
+     * Maps disk I/O counters to their positions in the Linux block-device statistics row.
      */
     enum UdevStat {
 

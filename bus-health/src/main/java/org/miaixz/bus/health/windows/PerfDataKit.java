@@ -19,11 +19,13 @@
 */
 package org.miaixz.bus.health.windows;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
+import com.sun.jna.Memory;
 import com.sun.jna.platform.win32.BaseTSD.DWORD_PTR;
-import com.sun.jna.platform.win32.Pdh;
 import com.sun.jna.platform.win32.PdhMsg;
 import com.sun.jna.platform.win32.VersionHelpers;
 import com.sun.jna.platform.win32.WinDef.DWORD;
@@ -31,6 +33,7 @@ import com.sun.jna.platform.win32.WinDef.DWORDByReference;
 import com.sun.jna.platform.win32.WinError;
 import com.sun.jna.platform.win32.WinNT.HANDLEByReference;
 
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.annotation.Immutable;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
@@ -39,6 +42,8 @@ import org.miaixz.bus.health.Formats;
 import org.miaixz.bus.health.Parsing;
 import org.miaixz.bus.health.builtin.jna.ByRef.CloseableLONGLONGByReference;
 import org.miaixz.bus.health.builtin.jna.Struct.CloseablePdhRawCounter;
+import org.miaixz.bus.health.windows.jna.Pdh;
+import org.miaixz.bus.health.windows.jna.Pdh.PDH_RAW_COUNTER_ITEM;
 import org.miaixz.bus.logger.Logger;
 
 /**
@@ -177,6 +182,34 @@ public class PerfDataKit {
     }
 
     /**
+     * Reads a valid sample for a held-open single-instance counter.
+     *
+     * @param counter the native counter handle
+     * @param base    whether to read the second raw value
+     * @return the sample, or {@code null} if PDH could not read a valid value
+     */
+    static Long queryValidCounter(HANDLEByReference counter, boolean base) {
+        try (CloseablePdhRawCounter value = new CloseablePdhRawCounter()) {
+            int result = PDH.PdhGetRawCounterValue(counter.getValue(), PDH_FMT_RAW, value);
+            if (result != WinError.ERROR_SUCCESS) {
+                Logger.warn(false, "Health", "Failed to get counter. Error code: {}", Formats.formatError(result));
+                return null;
+            }
+            return isValidStatus(value.CStatus) ? (base ? value.SecondValue : value.FirstValue) : null;
+        }
+    }
+
+    /**
+     * Tests whether PDH considers the returned data valid.
+     *
+     * @param status the status embedded in the raw sample
+     * @return whether the value can be used
+     */
+    private static boolean isValidStatus(int status) {
+        return status == PdhMsg.PDH_CSTATUS_VALID_DATA || status == PdhMsg.PDH_CSTATUS_NEW_DATA;
+    }
+
+    /**
      * Get value of pdh counter's second value (base counters)
      *
      * @param counter The counter to get the value of
@@ -237,8 +270,6 @@ public class PerfDataKit {
 
     /**
      * Encapsulates the three string components of a performance counter
-     *
-     * @author Kimi Liu
      */
     @Immutable
     public static class PerfCounter {
@@ -385,6 +416,71 @@ public class PerfDataKit {
             return Objects.hash(object, instance, counter, baseCounter);
         }
 
+    }
+
+    /**
+     * Reads the instances of a wildcard counter in one native call after sizing its buffer.
+     *
+     * @param counter the wildcard counter handle
+     * @param base    whether to read the counter's second value
+     * @return the instance names and values, or {@code null} on failure
+     */
+    static List<CounterSample> queryCounterArray(HANDLEByReference counter, boolean base) {
+        DWORDByReference size = new DWORDByReference();
+        DWORDByReference count = new DWORDByReference();
+        int status = PDH.PdhGetRawCounterArray(counter.getValue(), size, count, null);
+        for (int attempt = Normal._0; status == PdhMsg.PDH_MORE_DATA && attempt < Normal._3; attempt++) {
+            long bytes = size.getValue().longValue();
+            if (bytes <= Normal._0) {
+                return null;
+            }
+            try (Memory memory = new Memory(bytes)) {
+                status = PDH.PdhGetRawCounterArray(counter.getValue(), size, count, memory);
+                if (status == WinError.ERROR_SUCCESS) {
+                    int entries = count.getValue().intValue();
+                    if (entries == Normal._0) {
+                        return List.of();
+                    }
+                    int stride = new PDH_RAW_COUNTER_ITEM().size();
+                    if (entries < Normal._0 || (long) entries * stride > bytes) {
+                        return null;
+                    }
+                    return readCounterSamples(memory, entries, base);
+                }
+            }
+        }
+        return status == WinError.ERROR_SUCCESS ? List.of() : null;
+    }
+
+    /**
+     * Decodes the PDH array while its backing memory is still open.
+     *
+     * @param memory  the native result buffer
+     * @param entries the validated number of array elements
+     * @param base    whether to read the counter's second value
+     * @return the sampled instances
+     */
+    private static List<CounterSample> readCounterSamples(Memory memory, int entries, boolean base) {
+        if (entries == Normal._0) {
+            return List.of();
+        }
+        var first = new PDH_RAW_COUNTER_ITEM(memory);
+        List<CounterSample> samples = new ArrayList<>(entries);
+        for (PDH_RAW_COUNTER_ITEM item : (PDH_RAW_COUNTER_ITEM[]) first.toArray(entries)) {
+            String name = item.szName == null ? Normal.EMPTY : item.szName.getWideString(Normal._0);
+            long value = base ? item.RawValue.SecondValue : item.RawValue.FirstValue;
+            samples.add(new CounterSample(name, isValidStatus(item.RawValue.CStatus) ? value : Normal._0));
+        }
+        return samples;
+    }
+
+    /**
+     * One row from a wildcard counter.
+     *
+     * @param name  the instance name
+     * @param value the raw counter value
+     */
+    record CounterSample(String name, long value) {
     }
 
 }

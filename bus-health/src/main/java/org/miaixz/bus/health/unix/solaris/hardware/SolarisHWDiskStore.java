@@ -33,6 +33,7 @@ import org.miaixz.bus.core.lang.tuple.Tuple;
 import org.miaixz.bus.health.builtin.hardware.HWDiskStore;
 import org.miaixz.bus.health.builtin.hardware.HWPartition;
 import org.miaixz.bus.health.builtin.hardware.common.AbstractHWDiskStore;
+import org.miaixz.bus.health.builtin.hardware.common.DiskInfoCache;
 import org.miaixz.bus.health.unix.solaris.KstatKit;
 import org.miaixz.bus.health.unix.solaris.KstatKit.KstatChain;
 import org.miaixz.bus.health.unix.solaris.driver.disk.Iostat;
@@ -47,6 +48,22 @@ import org.miaixz.bus.health.unix.solaris.software.SolarisOperatingSystem;
  */
 @ThreadSafe
 public class SolarisHWDiskStore extends AbstractHWDiskStore {
+
+    /**
+     * Cached disk metadata, invalidated when the attached disk set changes.
+     */
+    private static final DiskInfoCache<DiskInfo> DISK_INFO = new DiskInfoCache<>(info -> true);
+
+    /**
+     * Static details of a disk.
+     *
+     * @param model      the device model
+     * @param serial     the device serial number
+     * @param size       the device capacity in bytes
+     * @param partitions the device partitions
+     */
+    private record DiskInfo(String model, String serial, long size, List<HWPartition> partitions) {
+    }
 
     /**
      * The reads value.
@@ -108,7 +125,26 @@ public class SolarisHWDiskStore extends AbstractHWDiskStore {
     public static List<HWDiskStore> getDisks() {
         // Create map to correlate disk name with block device mount point for
         // later use in partition info
-        Map<String, String> deviceMap = Iostat.queryPartitionToMountMap();
+        List<String> disks = Iostat.queryDiskList();
+        Map<String, DiskInfo> details = DISK_INFO.get(Iostat.parseDiskNames(disks), names -> queryDiskInfo(disks));
+        List<HWDiskStore> stores = new ArrayList<>();
+        details.forEach((name, info) -> {
+            SolarisHWDiskStore store = new SolarisHWDiskStore(name, info.model(), info.serial(), info.size());
+            store.partitionList = info.partitions();
+            store.updateAttributes();
+            stores.add(store);
+        });
+        return stores;
+    }
+
+    /**
+     * Reads the model, serial, capacity and partition details of the listed disks.
+     *
+     * @param disks the current iostat disk listing
+     * @return the disk details keyed by name
+     */
+    private static Map<String, DiskInfo> queryDiskInfo(List<String> disks) {
+        Map<String, String> deviceMap = Iostat.queryPartitionToMountMap(disks);
 
         // Create map to correlate disk name with block device mount point for
         // later use in partition info. Run lshal, if available, to get block device
@@ -119,23 +155,23 @@ public class SolarisHWDiskStore extends AbstractHWDiskStore {
         // We'll use Model if available, otherwise Vendor+Product
         Map<String, Tuple> deviceStringMap = Iostat.queryDeviceStrings(deviceMap.keySet());
 
-        List<HWDiskStore> storeList = new ArrayList<>();
+        Map<String, DiskInfo> details = new LinkedHashMap<>();
         for (Entry<String, Tuple> entry : deviceStringMap.entrySet()) {
             String storeName = entry.getKey();
             Tuple val = entry.getValue();
-            storeList.add(
-                    createStore(
-                            storeName,
-                            val.get(0),
-                            val.get(1),
-                            val.get(2),
-                            val.get(3),
-                            val.get(4),
+            String model = val.get(Normal._0);
+            if (model.isEmpty()) {
+                model = (val.get(Normal._1) + Symbol.SPACE + val.get(Normal._2)).trim();
+            }
+            List<HWPartition> partitions = Prtvtoc
+                    .queryPartitions(
                             deviceMap.getOrDefault(storeName, Normal.EMPTY),
-                            majorMap.getOrDefault(storeName, 0)));
+                            majorMap.getOrDefault(storeName, Normal._0))
+                    .stream().sorted(Comparator.comparing(HWPartition::getName)).toList();
+            details.put(storeName, new DiskInfo(model, val.get(Normal._3), val.get(Normal._4), partitions));
         }
 
-        return storeList;
+        return details;
     }
 
     /**

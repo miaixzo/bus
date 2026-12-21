@@ -105,11 +105,32 @@ public class Lscfg {
      * @return A pair containing the model and serial number for the device, or null if not found
      */
     public static Pair<String, String> queryModelSerial(String device) {
+        return parseModelSerial(queryDevice(device), device);
+    }
+
+    /**
+     * Reads the hardware details for a device.
+     *
+     * @param device the disk name
+     * @return the lscfg output
+     */
+    public static List<String> queryDevice(String device) {
+        return Executor.runNative("lscfg -vl " + device);
+    }
+
+    /**
+     * Extracts the model and serial from previously read device details.
+     *
+     * @param lines  the lscfg output
+     * @param device the disk name
+     * @return the model and serial, either of which may be absent
+     */
+    public static Pair<String, String> parseModelSerial(List<String> lines, String device) {
         String modelMarker = "Machine Type and Model";
         String serialMarker = "Serial Number";
         String model = null;
         String serial = null;
-        for (String s : Executor.runNative("lscfg -vl " + device)) {
+        for (String s : lines) {
             // Default model to description at end of first line.
             if (model == null && s.contains(device)) {
                 String locDesc = s.substring(s.indexOf(device) + device.length()).trim();

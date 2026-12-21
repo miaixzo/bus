@@ -106,9 +106,19 @@ final class WindowsGpuStats implements GpuStats {
     private String cachedNvmlDevice;
 
     /**
+     * Whether this sampling session owns an NVML reference.
+     */
+    private boolean nvmlRetained;
+
+    /**
      * Integer.MIN_VALUE = not yet resolved, -1 = unavailable.
      */
     private int cachedAdlIndex = Integer.MIN_VALUE;
+
+    /**
+     * The native ADL context reserved for this sampling session.
+     */
+    private AdlKit.Session adlSession;
 
     /**
      * Previous tick snapshot for the PDH-based usage fallback; null = not yet sampled.
@@ -137,7 +147,17 @@ final class WindowsGpuStats implements GpuStats {
      */
     @Override
     public synchronized void close() {
-        closed = true;
+        if (!closed) {
+            closed = true;
+            try {
+                releaseNvml();
+            } finally {
+                if (adlSession != null) {
+                    adlSession.close();
+                    adlSession = null;
+                }
+            }
+        }
     }
 
     /**
@@ -214,7 +234,7 @@ final class WindowsGpuStats implements GpuStats {
         }
         int adlIndex = findAdlIndex();
         if (adlIndex >= 0) {
-            double val = AdlKit.getGpuUsage(adlIndex);
+            double val = adlSession.getGpuUsage(adlIndex);
             if (val >= 0) {
                 return val;
             }
@@ -307,7 +327,7 @@ final class WindowsGpuStats implements GpuStats {
         }
         int adlIndex = findAdlIndex();
         if (adlIndex >= 0) {
-            double val = AdlKit.getTemperature(adlIndex);
+            double val = adlSession.getTemperature(adlIndex);
             if (val >= 0) {
                 return val;
             }
@@ -332,7 +352,7 @@ final class WindowsGpuStats implements GpuStats {
         }
         int adlIndex = findAdlIndex();
         if (adlIndex >= 0) {
-            double val = AdlKit.getPowerDraw(adlIndex);
+            double val = adlSession.getPowerDraw(adlIndex);
             if (val >= 0) {
                 return val;
             }
@@ -361,7 +381,7 @@ final class WindowsGpuStats implements GpuStats {
         }
         int adlIndex = findAdlIndex();
         if (adlIndex >= 0) {
-            long val = AdlKit.getCoreClockMhz(adlIndex);
+            long val = adlSession.getCoreClockMhz(adlIndex);
             if (val >= 0) {
                 return val;
             }
@@ -387,7 +407,7 @@ final class WindowsGpuStats implements GpuStats {
         }
         int adlIndex = findAdlIndex();
         if (adlIndex >= 0) {
-            long val = AdlKit.getMemoryClockMhz(adlIndex);
+            long val = adlSession.getMemoryClockMhz(adlIndex);
             if (val >= 0) {
                 return val;
             }
@@ -413,7 +433,7 @@ final class WindowsGpuStats implements GpuStats {
         }
         int adlIndex = findAdlIndex();
         if (adlIndex >= 0) {
-            double val = AdlKit.getFanSpeedPercent(adlIndex);
+            double val = adlSession.getFanSpeedPercent(adlIndex);
             if (val >= 0) {
                 return val;
             }
@@ -474,15 +494,32 @@ final class WindowsGpuStats implements GpuStats {
             cachedNvmlDevice = Normal.EMPTY;
             return null;
         }
+        nvmlRetained = NvmlKit.retain();
         String id = null;
-        if (!pciBusId.isEmpty()) {
-            id = NvmlKit.findDevice(pciBusId);
-        }
-        if (id == null) {
-            id = NvmlKit.findDeviceByName(cardName);
+        try {
+            if (!pciBusId.isEmpty()) {
+                id = NvmlKit.findDevice(pciBusId);
+            }
+            if (id == null) {
+                id = NvmlKit.findDeviceByName(cardName);
+            }
+        } finally {
+            if (id == null) {
+                releaseNvml();
+            }
         }
         cachedNvmlDevice = id != null ? id : Normal.EMPTY;
         return id;
+    }
+
+    /**
+     * Releases the NVML reference owned by this session, if any.
+     */
+    private void releaseNvml() {
+        if (nvmlRetained) {
+            nvmlRetained = false;
+            NvmlKit.release();
+        }
     }
 
     /**
@@ -498,7 +535,21 @@ final class WindowsGpuStats implements GpuStats {
             cachedAdlIndex = -1;
             return -1;
         }
-        cachedAdlIndex = AdlKit.findAdapterIndex(pciBusNumber);
+        AdlKit.Session candidate = AdlKit.openSession();
+        if (candidate == null) {
+            cachedAdlIndex = Normal.__1;
+            return cachedAdlIndex;
+        }
+        try {
+            cachedAdlIndex = candidate.findAdapterIndex(pciBusNumber);
+            if (cachedAdlIndex >= Normal._0) {
+                adlSession = candidate;
+            }
+        } finally {
+            if (adlSession == null) {
+                candidate.close();
+            }
+        }
         return cachedAdlIndex;
     }
 

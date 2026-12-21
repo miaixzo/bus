@@ -31,6 +31,7 @@ import org.miaixz.bus.core.lang.tuple.Tuple;
 import org.miaixz.bus.health.Memoizer;
 import org.miaixz.bus.health.Parsing;
 import org.miaixz.bus.health.builtin.hardware.CentralProcessor;
+import org.miaixz.bus.health.builtin.hardware.CpuStats;
 import org.miaixz.bus.logger.Logger;
 
 /**
@@ -407,13 +408,96 @@ public abstract class AbstractCentralProcessor implements CentralProcessor {
      */
     @Override
     public long[] getCurrentFreq() {
-        long[] freq = currentFreq.get();
+        return perProcessorFreqs(currentFreq.get());
+    }
+
+    /**
+     * Expands a platform-wide frequency into one value per logical processor.
+     *
+     * @param freq the queried frequencies
+     * @return the frequency for each logical processor
+     */
+    protected final long[] perProcessorFreqs(long[] freq) {
         if (freq.length == getLogicalProcessorCount()) {
             return freq;
         }
         long[] freqs = new long[getLogicalProcessorCount()];
-        Arrays.fill(freqs, freq[0]);
+        Arrays.fill(freqs, freq.length > Normal._0 ? freq[Normal._0] : -1L);
         return freqs;
+    }
+
+    /**
+     * Opens a session that samples CPU statistics using the platform query methods.
+     *
+     * @return a new, open CPU statistics session
+     */
+    @Override
+    public CpuStats createStatsSession() {
+        return new QueryingCpuStats();
+    }
+
+    /**
+     * Samples the processor using its platform query methods.
+     */
+    @ThreadSafe
+    protected class QueryingCpuStats extends AbstractCpuStats {
+
+        /**
+         * Creates an open session backed by the enclosing processor.
+         */
+        protected QueryingCpuStats() {
+        }
+
+        /**
+         * Samples system-wide CPU ticks through the underlying platform query.
+         *
+         * @return cumulative CPU ticks by tick type, in milliseconds
+         */
+        @Override
+        protected long[] querySystemCpuLoadTicks() {
+            return AbstractCentralProcessor.this.querySystemCpuLoadTicks();
+        }
+
+        /**
+         * Samples per-processor CPU ticks through the underlying platform query.
+         *
+         * @return cumulative ticks in milliseconds, indexed by logical processor and tick type
+         */
+        @Override
+        protected long[][] queryProcessorCpuLoadTicks() {
+            return AbstractCentralProcessor.this.queryProcessorCpuLoadTicks();
+        }
+
+        /**
+         * Samples the platform's current frequencies, expanding a single reported value to all logical processors.
+         *
+         * @return the current frequencies, in hertz
+         */
+        @Override
+        protected long[] queryCurrentFreq() {
+            return perProcessorFreqs(AbstractCentralProcessor.this.queryCurrentFreq());
+        }
+
+        /**
+         * Reads the platform's system-wide context switch counter.
+         *
+         * @return the cumulative context switch count, or {@code 0} if unavailable
+         */
+        @Override
+        protected long queryContextSwitches() {
+            return AbstractCentralProcessor.this.queryContextSwitches();
+        }
+
+        /**
+         * Reads the platform's system-wide interrupt counter.
+         *
+         * @return the cumulative interrupt count, or {@code 0} if unavailable
+         */
+        @Override
+        protected long queryInterrupts() {
+            return AbstractCentralProcessor.this.queryInterrupts();
+        }
+
     }
 
     /**

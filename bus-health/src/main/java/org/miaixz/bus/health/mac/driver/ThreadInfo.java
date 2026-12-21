@@ -152,8 +152,6 @@ public class ThreadInfo {
 
     /**
      * Class to encapsulate mach thread information.
-     *
-     * @author Kimi Liu
      */
     @Immutable
     public static class ThreadStats {

@@ -240,9 +240,7 @@ final class LinuxFirmware extends AbstractFirmware {
     }
 
     /**
-     * The VcGenCmdStrings class.
-     *
-     * @author Kimi Liu
+     * Holds Raspberry Pi firmware details parsed from the output of {@code vcgencmd}.
      */
     static final class VcGenCmdStrings {
 

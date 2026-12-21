@@ -60,9 +60,7 @@ public interface Nvml {
     int NVML_DEVICE_NAME_BUFFER_SIZE = 96;
 
     /**
-     * The NvmlLibrary interface.
-     *
-     * @author Kimi Liu
+     * Maps the NVIDIA Management Library functions used to discover devices and query their metrics.
      */
     interface NvmlLibrary extends Library {
 
@@ -175,9 +173,7 @@ public interface Nvml {
     }
 
     /**
-     * The NvmlUtilization class.
-     *
-     * @author Kimi Liu
+     * Maps the GPU and memory utilization percentages returned by NVML.
      */
     @FieldOrder({ "gpu", "memory" })
     class NvmlUtilization extends Structure {
@@ -202,9 +198,7 @@ public interface Nvml {
     }
 
     /**
-     * The NvmlMemory class.
-     *
-     * @author Kimi Liu
+     * Maps the total, free, and used device memory reported by NVML, in bytes.
      */
     @FieldOrder({ "total", "free", "used" })
     class NvmlMemory extends Structure {
@@ -234,9 +228,7 @@ public interface Nvml {
     }
 
     /**
-     * The NvmlPciInfo class.
-     *
-     * @author Kimi Liu
+     * Maps the PCI identifiers and bus addresses reported by NVML.
      */
     @FieldOrder({ "busIdLegacy", "domain", "bus", "device", "pciDeviceId", "pciSubSystemId", "busId" })
     class NvmlPciInfo extends Structure {

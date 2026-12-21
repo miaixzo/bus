@@ -22,7 +22,6 @@ package org.miaixz.bus.health.unix.aix.hardware;
 import java.util.*;
 
 import com.sun.jna.Native;
-import com.sun.jna.platform.unix.aix.Perfstat.perfstat_cpu_t;
 import com.sun.jna.platform.unix.aix.Perfstat.perfstat_cpu_total_t;
 import com.sun.jna.platform.unix.aix.Perfstat.perfstat_partition_config_t;
 
@@ -36,8 +35,11 @@ import org.miaixz.bus.health.Executor;
 import org.miaixz.bus.health.Memoizer;
 import org.miaixz.bus.health.Parsing;
 import org.miaixz.bus.health.builtin.hardware.CentralProcessor;
+import org.miaixz.bus.health.builtin.hardware.CpuStats;
 import org.miaixz.bus.health.builtin.hardware.common.AbstractCentralProcessor;
 import org.miaixz.bus.health.unix.aix.driver.Lssrad;
+import org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatBuffer;
+import org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatBuffer.CpuRow;
 import org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatConfig;
 import org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatCpu;
 
@@ -87,8 +89,8 @@ final class AixCentralProcessor extends AbstractCentralProcessor {
     /**
      * The cpuProc value.
      */
-    private final SupplierX<perfstat_cpu_t[]> cpuProc = Memoizer
-            .memoize(PerfstatCpu::queryCpu, Memoizer.defaultExpiration());
+    private final SupplierX<List<CpuRow>> cpuProc = Memoizer
+            .memoize(PerfstatBuffer::queryCpuRows, Memoizer.defaultExpiration());
 
     /**
      * The config value.
@@ -278,7 +280,16 @@ final class AixCentralProcessor extends AbstractCentralProcessor {
      */
     @Override
     public long[] querySystemCpuLoadTicks() {
-        perfstat_cpu_total_t perfstat = cpuTotal.get();
+        return systemTicks(cpuTotal.get());
+    }
+
+    /**
+     * Converts the raw perfstat totals to milliseconds.
+     *
+     * @param perfstat the raw CPU totals
+     * @return the system CPU ticks
+     */
+    private long[] systemTicks(perfstat_cpu_total_t perfstat) {
         long[] ticks = new long[CentralProcessor.TickType.values().length];
         ticks[CentralProcessor.TickType.USER.ordinal()] = perfstat.user * 1000L / USER_HZ;
         // Skip NICE
@@ -382,21 +393,83 @@ final class AixCentralProcessor extends AbstractCentralProcessor {
      */
     @Override
     public long[][] queryProcessorCpuLoadTicks() {
-        perfstat_cpu_t[] cpu = cpuProc.get();
+        return processorTicks(cpuProc.get());
+    }
+
+    /**
+     * Converts per-processor perfstat ticks to milliseconds.
+     *
+     * @param cpu the raw CPU snapshots
+     * @return the ticks for each logical processor
+     */
+    private long[][] processorTicks(List<CpuRow> cpu) {
         long timebasePerMillis = timebaseHz.get() / Normal._1000;
-        // oversize the array to ensure constant length; we'll only fill cpu.length of it
+        // Keep the array the same length even when perfstat returns fewer rows.
         long[][] ticks = new long[getLogicalProcessorCount()][CentralProcessor.TickType.values().length];
-        for (int i = 0; i < cpu.length && i < ticks.length; i++) {
-            ticks[i] = new long[CentralProcessor.TickType.values().length];
-            ticks[i][CentralProcessor.TickType.USER.ordinal()] = cpu[i].user * 1000L / USER_HZ;
+        for (int i = 0; i < cpu.size() && i < ticks.length; i++) {
+            CpuRow row = cpu.get(i);
+            ticks[i][CentralProcessor.TickType.USER.ordinal()] = row.user() * Normal._1000 / USER_HZ;
             // Skip NICE
-            ticks[i][CentralProcessor.TickType.SYSTEM.ordinal()] = cpu[i].sys * 1000L / USER_HZ;
-            ticks[i][CentralProcessor.TickType.IDLE.ordinal()] = cpu[i].idle * 1000L / USER_HZ;
-            ticks[i][CentralProcessor.TickType.IOWAIT.ordinal()] = cpu[i].wait * 1000L / USER_HZ;
-            ticks[i][CentralProcessor.TickType.STEAL.ordinal()] = (cpu[i].idle_stolen_purr + cpu[i].busy_stolen_purr)
+            ticks[i][CentralProcessor.TickType.SYSTEM.ordinal()] = row.sys() * Normal._1000 / USER_HZ;
+            ticks[i][CentralProcessor.TickType.IDLE.ordinal()] = row.idle() * Normal._1000 / USER_HZ;
+            ticks[i][CentralProcessor.TickType.IOWAIT.ordinal()] = row.ioWait() * Normal._1000 / USER_HZ;
+            ticks[i][CentralProcessor.TickType.STEAL.ordinal()] = (row.idle_stolen_purr() + row.busy_stolen_purr())
                     / timebasePerMillis;
         }
         return ticks;
+    }
+
+    /**
+     * Opens a CPU statistics session that samples AIX perfstat counters without using cached snapshots.
+     *
+     * @return a new, open CPU statistics session
+     */
+    @Override
+    public CpuStats createStatsSession() {
+        return new QueryingCpuStats() {
+
+            /**
+             * Reads system-wide CPU ticks from the native perfstat CPU totals.
+             *
+             * @return cumulative CPU ticks by tick type, in milliseconds
+             */
+            @Override
+            protected long[] querySystemCpuLoadTicks() {
+                return systemTicks(PerfstatCpu.queryCpuTotal());
+            }
+
+            /**
+             * Reads native perfstat ticks for each logical processor.
+             *
+             * @return cumulative ticks in milliseconds, indexed by logical processor and tick type
+             */
+            @Override
+            protected long[][] queryProcessorCpuLoadTicks() {
+                return processorTicks(PerfstatBuffer.queryCpuRows());
+            }
+
+            /**
+             * Reads the system-wide context switch counter from a fresh perfstat sample.
+             *
+             * @return the cumulative context switch count, or {@code 0} if unavailable
+             */
+            @Override
+            protected long queryContextSwitches() {
+                return PerfstatCpu.queryCpuTotal().pswitch;
+            }
+
+            /**
+             * Reads the device and software interrupt counters from a fresh perfstat sample.
+             *
+             * @return the sum of the two interrupt counters
+             */
+            @Override
+            protected long queryInterrupts() {
+                perfstat_cpu_total_t cpu = PerfstatCpu.queryCpuTotal();
+                return cpu.devintrs + cpu.softintrs;
+            }
+
+        };
     }
 
 }

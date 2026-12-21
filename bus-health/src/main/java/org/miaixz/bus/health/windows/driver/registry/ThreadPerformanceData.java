@@ -188,8 +188,6 @@ public class ThreadPerformanceData {
 
     /**
      * Class to encapsulate data from the registry performance counter block
-     *
-     * @author Kimi Liu
      */
     @Immutable
     public static class PerfCounterBlock {

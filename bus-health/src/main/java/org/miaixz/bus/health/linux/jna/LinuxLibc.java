@@ -88,8 +88,6 @@ public interface LinuxLibc extends LibC, CLibrary {
 
     /**
      * JNA wrapper for the rusage structure.
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "ru_utime_sec", "ru_utime_usec", "ru_stime_sec", "ru_stime_usec", "ru_maxrss", "ru_ixrss", "ru_idrss",
             "ru_isrss", "ru_minflt", "ru_majflt", "ru_nswap", "ru_inblock", "ru_oublock", "ru_msgsnd", "ru_msgrcv",
@@ -209,8 +207,6 @@ public interface LinuxLibc extends LibC, CLibrary {
      * struct exit_status ut_exit; int ut_session; struct timeval ut_tv; int32_t ut_addr_v6[4]; char reserved[20];
      * }; }
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "ut_type", "ut_pid", "ut_line", "ut_id", "ut_user", "ut_host", "ut_exit", "ut_session", "ut_tv",
             "ut_addr_v6", "reserved" })
@@ -285,8 +281,6 @@ public interface LinuxLibc extends LibC, CLibrary {
      * <p>
      * This class maps to the native Linux exit_status structure which is part of utmpx.
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "e_termination", "e_exit" })
     class Exit_status extends Structure {
@@ -315,8 +309,6 @@ public interface LinuxLibc extends LibC, CLibrary {
      * <p>
      * This class maps to the native Linux timeval structure: {@code struct timeval { int tv_sec; int tv_usec; }; }
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "tv_sec", "tv_usec" })
     class Ut_Tv extends Structure {

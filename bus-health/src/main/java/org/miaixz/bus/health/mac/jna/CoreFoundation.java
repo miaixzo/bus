@@ -77,8 +77,6 @@ public interface CoreFoundation extends com.sun.jna.platform.mac.CoreFoundation 
     /**
      * Enum of values used for {@link CFDateFormatterStyle} in {@link #CFDateFormatterCreate}. Use
      * {@link CFDateFormatterStyle#index} for the expected integer value corresponding to the C-style enum.
-     *
-     * @author Kimi Liu
      */
     enum CFDateFormatterStyle {
 

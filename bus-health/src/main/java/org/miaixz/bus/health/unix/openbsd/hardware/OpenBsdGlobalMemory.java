@@ -23,11 +23,11 @@ import com.sun.jna.Memory;
 
 import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
-import org.miaixz.bus.health.Executor;
 import org.miaixz.bus.health.Memoizer;
 import org.miaixz.bus.health.Parsing;
 import org.miaixz.bus.health.builtin.hardware.VirtualMemory;
 import org.miaixz.bus.health.builtin.hardware.common.AbstractGlobalMemory;
+import org.miaixz.bus.health.unix.bsd.Vmstat;
 import org.miaixz.bus.health.unix.openbsd.OpenBsdSysctlKit;
 import org.miaixz.bus.health.unix.shared.jna.OpenBsdLibc;
 
@@ -68,7 +68,7 @@ final class OpenBsdGlobalMemory extends AbstractGlobalMemory {
     private static long queryAvailable() {
         long free = 0L;
         long inactive = 0L;
-        for (String line : Executor.runNative("vmstat -s")) {
+        for (String line : Vmstat.queryFreshSummary()) {
             if (line.endsWith("pages free")) {
                 free = Parsing.getFirstIntValue(line);
             } else if (line.endsWith("pages inactive")) {

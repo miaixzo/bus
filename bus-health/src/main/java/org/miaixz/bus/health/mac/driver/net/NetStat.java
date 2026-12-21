@@ -130,8 +130,6 @@ public class NetStat {
 
     /**
      * Class to encapsulate network interface data for method return.
-     *
-     * @author Kimi Liu
      */
     @Immutable
     public static class IFdata {

@@ -59,8 +59,14 @@ public class LinuxCgroupInfo implements CgroupInfo {
     /**
      * Known cgroup path markers for container runtimes.
      */
-    private static final String[] CONTAINER_MARKERS = { "/docker/", "docker-", "/kubepods/", "kubepods.slice", "/lxc/",
+    private static final String[] CONTAINER_MARKERS = { "/docker/", "/kubepods/", "kubepods.slice", "/lxc/",
             "/containerd/", "cri-containerd-", "/crio-", "/buildkit/", "/libpod-", "/podman-" };
+
+    /**
+     * Docker systemd scopes contain the full container ID, unlike services such as docker-registry.
+     */
+    private static final java.util.regex.Pattern DOCKER_SCOPE = java.util.regex.Pattern
+            .compile("docker-\\p{XDigit}{64}\\.scope");
 
     /**
      * Memoized cgroup version supplier.
@@ -234,22 +240,30 @@ public class LinuxCgroupInfo implements CgroupInfo {
         if (new File("/.dockerenv").exists() || new File("/run/.containerenv").exists()) {
             return true;
         }
-        String cgroupPath = cgroupPathSupplier.get();
-        if (!cgroupPath.isEmpty()) {
-            for (String marker : CONTAINER_MARKERS) {
-                if (cgroupPath.contains(marker)) {
-                    return true;
-                }
-            }
+        if (hasContainerMarker(cgroupPathSupplier.get())) {
+            return true;
         }
         for (String line : selfCgroupSupplier.get()) {
-            for (String marker : CONTAINER_MARKERS) {
-                if (line.contains(marker)) {
-                    return true;
-                }
+            if (hasContainerMarker(line)) {
+                return true;
             }
         }
         return false;
+    }
+
+    /**
+     * Tests whether a cgroup path carries a known container runtime marker.
+     *
+     * @param cgroup the cgroup path or entry
+     * @return whether the entry identifies a container
+     */
+    static boolean hasContainerMarker(String cgroup) {
+        for (String marker : CONTAINER_MARKERS) {
+            if (cgroup.contains(marker)) {
+                return true;
+            }
+        }
+        return DOCKER_SCOPE.matcher(cgroup).find();
     }
 
     /**

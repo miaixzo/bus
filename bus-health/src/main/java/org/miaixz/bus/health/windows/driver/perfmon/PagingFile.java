@@ -57,8 +57,6 @@ public class PagingFile {
 
     /**
      * For swap file usage
-     *
-     * @author Kimi Liu
      */
     public enum PagingPercentProperty implements PerfCounterQuery.PdhCounterProperty {
 

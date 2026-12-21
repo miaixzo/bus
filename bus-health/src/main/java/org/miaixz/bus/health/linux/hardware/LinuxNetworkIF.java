@@ -21,6 +21,7 @@ package org.miaixz.bus.health.linux.hardware;
 
 import java.io.File;
 import java.net.NetworkInterface;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -36,6 +37,7 @@ import org.miaixz.bus.health.Builder;
 import org.miaixz.bus.health.Parsing;
 import org.miaixz.bus.health.builtin.hardware.NetworkIF;
 import org.miaixz.bus.health.builtin.hardware.common.AbstractNetworkIF;
+import org.miaixz.bus.health.linux.ProcPath;
 import org.miaixz.bus.health.linux.SysPath;
 import org.miaixz.bus.health.linux.UdevData;
 import org.miaixz.bus.health.linux.software.LinuxOperatingSystem;
@@ -125,8 +127,19 @@ public class LinuxNetworkIF extends AbstractNetworkIF {
      * @throws InstantiationException if the instantiation exception condition occurs
      */
     public LinuxNetworkIF(NetworkInterface netint) throws InstantiationException {
+        this(netint, queryProcNetDev());
+    }
+
+    /**
+     * Creates an interface from counters collected for the entire network list.
+     *
+     * @param netint   the network interface
+     * @param snapshot the shared counter snapshot
+     * @throws InstantiationException if the interface cannot be instantiated
+     */
+    private LinuxNetworkIF(NetworkInterface netint, ProcNetDev snapshot) throws InstantiationException {
         super(netint, queryIfModel(netint));
-        updateAttributes();
+        updateAttributes(snapshot);
     }
 
     /**
@@ -197,7 +210,8 @@ public class LinuxNetworkIF extends AbstractNetworkIF {
      * @return A list of {@link NetworkIF} objects representing the interfaces
      */
     public static List<NetworkIF> getNetworks(boolean includeLocalInterfaces) {
-        return getNetworks(includeLocalInterfaces, LinuxNetworkIF::new);
+        ProcNetDev snapshot = queryProcNetDev();
+        return getNetworks(includeLocalInterfaces, netint -> new LinuxNetworkIF(netint, snapshot));
     }
 
     /**
@@ -379,6 +393,16 @@ public class LinuxNetworkIF extends AbstractNetworkIF {
      */
     @Override
     public synchronized boolean updateAttributes() {
+        return updateAttributes(queryProcNetDev());
+    }
+
+    /**
+     * Updates the interface from the supplied procfs snapshot when available.
+     *
+     * @param snapshot the shared counter snapshot
+     * @return whether the interface is available
+     */
+    private boolean updateAttributes(ProcNetDev snapshot) {
         String name = SysPath.NET + getName();
         try {
             File ifDir = new File(name + "/statistics");
@@ -389,16 +413,29 @@ public class LinuxNetworkIF extends AbstractNetworkIF {
             return false;
         }
 
-        this.timeStamp = System.currentTimeMillis();
         this.ifType = Builder.getIntFromFile(name + "/type");
         this.connectorPresent = Builder.getIntFromFile(name + "/carrier") > 0;
-        this.bytesSent = Builder.getUnsignedLongFromFile(name + "/statistics/tx_bytes");
-        this.bytesRecv = Builder.getUnsignedLongFromFile(name + "/statistics/rx_bytes");
-        this.packetsSent = Builder.getUnsignedLongFromFile(name + "/statistics/tx_packets");
-        this.packetsRecv = Builder.getUnsignedLongFromFile(name + "/statistics/rx_packets");
-        this.outErrors = Builder.getUnsignedLongFromFile(name + "/statistics/tx_errors");
-        this.inErrors = Builder.getUnsignedLongFromFile(name + "/statistics/rx_errors");
-        this.collisions = Builder.getUnsignedLongFromFile(name + "/statistics/collisions");
+        long[] counters = snapshot.counters().get(getName());
+        if (counters != null) {
+            this.timeStamp = snapshot.timeStamp();
+            this.bytesRecv = counters[Normal._0];
+            this.packetsRecv = counters[Normal._1];
+            this.inErrors = counters[Normal._2];
+            this.bytesSent = counters[Normal._8];
+            this.packetsSent = counters[Normal._9];
+            this.outErrors = counters[Normal._10];
+            this.collisions = counters[Normal._13];
+        } else {
+            this.timeStamp = System.currentTimeMillis();
+            this.bytesSent = Builder.getUnsignedLongFromFile(name + "/statistics/tx_bytes");
+            this.bytesRecv = Builder.getUnsignedLongFromFile(name + "/statistics/rx_bytes");
+            this.packetsSent = Builder.getUnsignedLongFromFile(name + "/statistics/tx_packets");
+            this.packetsRecv = Builder.getUnsignedLongFromFile(name + "/statistics/rx_packets");
+            this.outErrors = Builder.getUnsignedLongFromFile(name + "/statistics/tx_errors");
+            this.inErrors = Builder.getUnsignedLongFromFile(name + "/statistics/rx_errors");
+            this.collisions = Builder.getUnsignedLongFromFile(name + "/statistics/collisions");
+        }
+        // Procfs includes missed packets in its drop count; sysfs exposes drops alone.
         this.inDrops = Builder.getUnsignedLongFromFile(name + "/statistics/rx_dropped");
         long speedMbps = Builder.getUnsignedLongFromFile(name + "/speed");
         // speed may be -1 from file.
@@ -407,6 +444,49 @@ public class LinuxNetworkIF extends AbstractNetworkIF {
         this.ifOperStatus = parseIfOperStatus(Builder.getStringFromFile(name + "/operstate"));
 
         return true;
+    }
+
+    /**
+     * Reads counters for every interface from the current network namespace.
+     *
+     * @return a timestamped snapshot
+     */
+    private static ProcNetDev queryProcNetDev() {
+        return new ProcNetDev(System.currentTimeMillis(), parseProcNetDev(Builder.readFile(ProcPath.NET_DEV, false)));
+    }
+
+    /**
+     * Parses the receive and transmit counters in procfs field order.
+     *
+     * @param lines the contents of proc net dev
+     * @return counters keyed by interface name
+     */
+    static Map<String, long[]> parseProcNetDev(List<String> lines) {
+        Map<String, long[]> result = new HashMap<>();
+        for (String line : lines) {
+            int colon = line.indexOf(Symbol.C_COLON);
+            if (colon <= Normal._0) {
+                continue;
+            }
+            String[] fields = line.substring(colon + Normal._1).trim().split("\\s+");
+            if (fields.length >= Normal._16) {
+                long[] counters = new long[Normal._16];
+                for (int i = Normal._0; i < counters.length; i++) {
+                    counters[i] = Parsing.parseUnsignedLongOrDefault(fields[i], Normal._0);
+                }
+                result.put(line.substring(Normal._0, colon).trim(), counters);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * A snapshot of all interfaces' network counters.
+     *
+     * @param timeStamp the time of the read in milliseconds
+     * @param counters  the data keyed by interface name
+     */
+    private record ProcNetDev(long timeStamp, Map<String, long[]> counters) {
     }
 
 }

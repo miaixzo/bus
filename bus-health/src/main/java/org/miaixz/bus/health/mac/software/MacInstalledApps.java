@@ -248,18 +248,33 @@ public class MacInstalledApps {
 
             String val;
             if (startsWith(dictInner, vOpen, TAG_STRING_OPEN)) {
-                String inner = extractSimpleInner(dictInner, vOpen, TAG_STRING_OPEN, TAG_STRING_CLOSE);
-                val = unescape(inner);
-                pos = dictInner.indexOf(TAG_STRING_CLOSE, vOpen) + TAG_STRING_CLOSE.length();
+                int close = dictInner.indexOf(TAG_STRING_CLOSE, vOpen);
+                if (close < 0) {
+                    break;
+                }
+                val = unescape(dictInner.substring(vOpen + TAG_STRING_OPEN.length(), close));
+                pos = close + TAG_STRING_CLOSE.length();
             } else if (startsWith(dictInner, vOpen, "<date>")) {
-                String inner = extractSimpleInner(dictInner, vOpen, "<date>", "</date>");
-                val = inner.trim();
-                pos = dictInner.indexOf("</date>", vOpen) + "</date>".length();
+                int close = dictInner.indexOf("</date>", vOpen);
+                if (close < 0) {
+                    break;
+                }
+                val = dictInner.substring(vOpen + "<date>".length(), close).trim();
+                pos = close + "</date>".length();
             } else if (startsWith(dictInner, vOpen, TAG_ARRAY_OPEN)) {
-                String inner = extractBalancedInner(dictInner, vOpen, TAG_ARRAY_OPEN, TAG_ARRAY_CLOSE);
-                String parsed = inner == null ? null : parseStringArray(inner);
-                val = parsed == null ? Normal.EMPTY : parsed;
-                pos = dictInner.indexOf(TAG_ARRAY_CLOSE, vOpen) + TAG_ARRAY_CLOSE.length();
+                pos = balancedEnd(dictInner, vOpen, TAG_ARRAY_OPEN, TAG_ARRAY_CLOSE);
+                if (pos < 0) {
+                    break;
+                }
+                val = Parsing.getStringValueOrEmpty(
+                        parseStringArray(
+                                dictInner.substring(vOpen + TAG_ARRAY_OPEN.length(), pos - TAG_ARRAY_CLOSE.length())));
+            } else if (startsWith(dictInner, vOpen, "<dict>")) {
+                pos = balancedEnd(dictInner, vOpen, "<dict>", "</dict>");
+                if (pos < 0) {
+                    break;
+                }
+                continue;
             } else {
                 // other irrelevant tags: go to next tag
                 pos = vOpen + 1;
@@ -332,9 +347,23 @@ public class MacInstalledApps {
      * @return the extract balanced inner result
      */
     private static String extractBalancedInner(String s, int openPos, String openTag, String closeTag) {
+        int end = balancedEnd(s, openPos, openTag, closeTag);
+        return end < 0 ? null : s.substring(openPos + openTag.length(), end - closeTag.length());
+    }
+
+    /**
+     * Finds the end of a block, accounting for nested occurrences of the same tag.
+     *
+     * @param s        the text to scan
+     * @param openPos  the start of the opening tag
+     * @param openTag  the opening tag
+     * @param closeTag the closing tag
+     * @return the index just past the matching closing tag, or {@code -1}
+     */
+    private static int balancedEnd(String s, int openPos, String openTag, String closeTag) {
         int pos = openPos;
         if (!startsWith(s, pos, openTag)) {
-            return null;
+            return -1;
         }
         pos += openTag.length();
         int depth = 1;
@@ -342,20 +371,20 @@ public class MacInstalledApps {
             int nextOpen = s.indexOf(openTag, pos);
             int nextClose = s.indexOf(closeTag, pos);
             if (nextClose == -1) {
-                return null;
+                return -1;
             }
             if (nextOpen != -1 && nextOpen < nextClose) {
                 depth++;
                 pos = nextOpen + openTag.length();
             } else {
                 depth--;
-                if (depth == 0) {
-                    return s.substring(openPos + openTag.length(), nextClose);
-                }
                 pos = nextClose + closeTag.length();
+                if (depth == 0) {
+                    return pos;
+                }
             }
         }
-        return null;
+        return -1;
     }
 
     /**
@@ -374,13 +403,12 @@ public class MacInstalledApps {
             if (open < 0) {
                 break;
             }
-            String inner = extractBalancedInner(containerInner, open, openTag, closeTag);
-            if (inner == null) {
+            int end = balancedEnd(containerInner, open, openTag, closeTag);
+            if (end < 0) {
                 break;
             }
-            blocks.add(inner);
-            int closeEnd = containerInner.indexOf(closeTag, open) + closeTag.length();
-            pos = closeEnd;
+            blocks.add(containerInner.substring(open + openTag.length(), end - closeTag.length()));
+            pos = end;
         }
         return blocks;
     }
@@ -392,8 +420,8 @@ public class MacInstalledApps {
      * @return the unescape result
      */
     static String unescape(String s) {
-        return s.replace("&amp;", Symbol.AND).replace("&lt;", Symbol.LT).replace("&gt;", Symbol.GT)
-                .replace("&quot;", Symbol.DOUBLE_QUOTES).replace("&apos;", Symbol.SINGLE_QUOTE);
+        return s.replace("&lt;", Symbol.LT).replace("&gt;", Symbol.GT).replace("&quot;", Symbol.DOUBLE_QUOTES)
+                .replace("&apos;", Symbol.SINGLE_QUOTE).replace("&amp;", Symbol.AND);
     }
 
     /**

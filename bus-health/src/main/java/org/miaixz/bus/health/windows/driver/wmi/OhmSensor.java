@@ -141,8 +141,6 @@ public class OhmSensor {
 
     /**
      * Sensor value property
-     *
-     * @author Kimi Liu
      */
     public enum ValueProperty {
         /**

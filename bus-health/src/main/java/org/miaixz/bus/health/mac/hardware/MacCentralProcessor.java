@@ -581,13 +581,20 @@ final class MacCentralProcessor extends AbstractCentralProcessor {
             logProcs.add(new CentralProcessor.LogicalProcessor(i, coreId, pkgId));
             pkgCoreKeys.add((pkgId << 16) + coreId);
         }
-        Map<Integer, Pair<String, String>> coreProps = queryCoreProperties();
+        Map<Integer, Pair<String, String>> propsByCore = queryCoreProperties();
         int perflevels = Math.max(1, SysctlKit.sysctl("hw.nperflevels", 1, false));
         int[] perfLevelCores = new int[perflevels];
         for (int i = 0; i < perflevels; i++) {
             perfLevelCores[i] = SysctlKit.sysctl("hw.perflevel" + i + ".physicalcpu", 0, false);
         }
         List<Integer> coreKeys = pkgCoreKeys.stream().sorted().collect(Collectors.toList());
+        Map<Integer, Pair<String, String>> coreProps = new HashMap<>();
+        for (int key : coreKeys) {
+            Pair<String, String> props = propsByCore.get(key & 0xffff);
+            if (props != null) {
+                coreProps.put(key, props);
+            }
+        }
         Map<Integer, Integer> efficiencyMap = deriveEfficiencyClasses(coreKeys, coreProps, perfLevelCores);
         List<CentralProcessor.PhysicalProcessor> physProcs = new ArrayList<>(coreKeys.size());
         for (Integer key : coreKeys) {

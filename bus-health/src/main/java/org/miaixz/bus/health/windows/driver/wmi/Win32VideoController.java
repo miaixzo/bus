@@ -60,8 +60,6 @@ public class Win32VideoController {
 
     /**
      * Video Controller properties
-     *
-     * @author Kimi Liu
      */
     public enum VideoControllerProperty {
         /**

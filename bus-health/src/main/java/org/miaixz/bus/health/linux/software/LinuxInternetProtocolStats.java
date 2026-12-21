@@ -275,8 +275,19 @@ public class LinuxInternetProtocolStats extends AbstractInternetProtocolStats {
      */
     @Override
     public List<InternetProtocolStats.IPConnection> getConnections() {
+        return getConnections(true);
+    }
+
+    /**
+     * Lists IPv4 and IPv6 TCP and UDP connections from the Linux procfs socket tables.
+     *
+     * @param includeOwningProcess whether to map socket inodes to owning process IDs
+     * @return the connections, with an owning process ID of {@code -1} when omitted or unknown
+     */
+    @Override
+    public List<InternetProtocolStats.IPConnection> getConnections(boolean includeOwningProcess) {
         List<InternetProtocolStats.IPConnection> conns = new ArrayList<>();
-        Map<Long, Integer> pidMap = ProcessStat.querySocketToPidMap();
+        Map<Long, Integer> pidMap = includeOwningProcess ? ProcessStat.querySocketToPidMap() : Map.of();
         conns.addAll(queryConnections(Protocol.TCP.name, 4, pidMap));
         conns.addAll(queryConnections(Protocol.TCP.name, 6, pidMap));
         conns.addAll(queryConnections(Protocol.UDP.name, 4, pidMap));
@@ -285,9 +296,7 @@ public class LinuxInternetProtocolStats extends AbstractInternetProtocolStats {
     }
 
     /**
-     * The TcpStat enum.
-     *
-     * @author Kimi Liu
+     * Identifies the TCP fields read from the Linux protocol statistics table.
      */
     private enum TcpStat {
         /**

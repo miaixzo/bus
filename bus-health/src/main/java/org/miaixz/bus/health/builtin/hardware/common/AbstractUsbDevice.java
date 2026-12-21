@@ -301,8 +301,6 @@ public abstract class AbstractUsbDevice implements UsbDevice {
 
     /**
      * Creates a platform-specific USB device from resolved fields.
-     *
-     * @author Kimi Liu
      */
     @FunctionalInterface
     public interface UsbDeviceFactory {

@@ -23,6 +23,8 @@ import java.io.File;
 import java.util.*;
 import java.util.Map.Entry;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.IntFunction;
+import java.util.function.LongSupplier;
 import java.util.stream.Collectors;
 
 import com.sun.jna.Native;
@@ -44,6 +46,8 @@ import org.miaixz.bus.health.builtin.software.*;
 import org.miaixz.bus.health.builtin.software.common.AbstractOperatingSystem;
 import org.miaixz.bus.health.unix.aix.driver.Uptime;
 import org.miaixz.bus.health.unix.aix.driver.Who;
+import org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatBuffer;
+import org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatBuffer.ProcessRow;
 import org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatConfig;
 import org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatProcess;
 import org.miaixz.bus.health.unix.shared.jna.AixLibc;
@@ -68,10 +72,10 @@ public class AixOperatingSystem extends AbstractOperatingSystem {
     private final SupplierX<perfstat_partition_config_t> config = Memoizer.memoize(PerfstatConfig::queryConfig);
 
     /**
-     * The procCpu value.
+     * Shares a recent process table between full scans and bursts of individual lookups.
      */
-    private final SupplierX<perfstat_process_t[]> procCpu = Memoizer
-            .memoize(PerfstatProcess::queryProcesses, Memoizer.defaultExpiration());
+    private final ProcessTable processTable = new ProcessTable(PerfstatBuffer::queryProcessRows,
+            PerfstatBuffer::queryProcessRow, Memoizer.defaultExpiration(), System::nanoTime);
 
     /**
      * Constructs a new AixOperatingSystem instance.
@@ -212,14 +216,17 @@ public class AixOperatingSystem extends AbstractOperatingSystem {
     @Override
     public OSProcess getProcess(int pid) {
         if (pid < Normal._0) {
-            // A negative PID is the internal "all processes" sentinel, not a real process identifier.
             return null;
         }
-        List<OSProcess> procs = getProcessListFromProcfs(pid);
-        if (procs.isEmpty()) {
+        ProcessRow stat = processTable.get(pid);
+        if (stat == null) {
             return null;
         }
-        return procs.get(0);
+        OSProcess process = new AixOSProcess(pid, cpuMem(stat), this, () -> {
+            ProcessRow refreshed = processTable.get(pid);
+            return refreshed == null ? null : cpuMem(refreshed);
+        });
+        return process.getState() == OSProcess.State.INVALID ? null : process;
     }
 
     /**
@@ -231,29 +238,171 @@ public class AixOperatingSystem extends AbstractOperatingSystem {
     private List<OSProcess> getProcessListFromProcfs(int pid) {
         List<OSProcess> procs = new ArrayList<>();
         // Fetch user/system times from perfstat
-        perfstat_process_t[] perfstat = procCpu.get();
+        List<ProcessRow> perfstat = processTable.getAll();
         Map<Integer, Tuple> cpuMemMap = new HashMap<>();
-        for (perfstat_process_t stat : perfstat) {
-            int statpid = (int) stat.pid;
+        for (ProcessRow stat : perfstat) {
+            int statpid = (int) stat.pid();
             if (pid < 0 || statpid == pid) {
-                cpuMemMap.put(
-                        statpid,
-                        Tuple.of(
-                                (long) stat.ucpu_time,
-                                (long) stat.scpu_time,
-                                stat.real_inuse * 1024L,
-                                (stat.proc_real_mem_data + stat.proc_real_mem_text) * 1024L));
+                cpuMemMap.put(statpid, cpuMem(stat));
             }
         }
 
         // Keys of this map are pids
         for (Entry<Integer, Tuple> entry : cpuMemMap.entrySet()) {
-            OSProcess proc = new AixOSProcess(entry.getKey(), entry.getValue(), procCpu, this);
+            int currentPid = entry.getKey();
+            OSProcess proc = new AixOSProcess(currentPid, entry.getValue(), this, () -> {
+                ProcessRow refreshed = processTable.get(currentPid);
+                return refreshed == null ? null : cpuMem(refreshed);
+            });
             if (proc.getState() != OSProcess.State.INVALID) {
                 procs.add(proc);
             }
         }
         return procs;
+    }
+
+    /**
+     * Converts native process CPU and memory counters to milliseconds and bytes.
+     *
+     * @param stat the native process record
+     * @return the user time, system time, resident bytes and private resident bytes
+     */
+    static Tuple cpuMem(perfstat_process_t stat) {
+        return Tuple.of(
+                (long) stat.ucpu_time,
+                (long) stat.scpu_time,
+                stat.real_inuse * Normal._1024,
+                (stat.proc_real_mem_data + stat.proc_real_mem_text) * Normal._1024);
+    }
+
+    /**
+     * Converts the selectively decoded process counters to milliseconds and bytes.
+     *
+     * @param stat the process record
+     * @return the user time, system time, resident bytes and private resident bytes
+     */
+    private static Tuple cpuMem(ProcessRow stat) {
+        return Tuple.of(
+                (long) stat.ucpu_time(),
+                (long) stat.scpu_time(),
+                stat.real_inuse() * Normal.BYTES_PER_KB,
+                (stat.proc_real_mem_data() + stat.proc_real_mem_text()) * Normal.BYTES_PER_KB);
+    }
+
+    /**
+     * Reads one process directly unless a recent table is available or the caller is walking many processes.
+     */
+    @ThreadSafe
+    static final class ProcessTable {
+
+        /**
+         * Source of full-table snapshots.
+         */
+        private final SupplierX<List<ProcessRow>> queryAll;
+        /**
+         * Source of individual process records.
+         */
+        private final IntFunction<ProcessRow> queryOne;
+        /**
+         * How long a table or lookup window lasts, in nanoseconds.
+         */
+        private final long ttl;
+        /**
+         * Monotonic clock for cache expiration.
+         */
+        private final LongSupplier clock;
+        /**
+         * Latest full-table sample, or {@code null} before the first read.
+         */
+        private List<ProcessRow> table;
+        /**
+         * Time of the last full-table read.
+         */
+        private long sampledAt;
+        /**
+         * Start of the current lookup window.
+         */
+        private long windowStart;
+        /**
+         * Number of individual queries in the lookup window.
+         */
+        private int singleQueries;
+
+        /**
+         * Creates a process table with the given sources and expiration policy.
+         *
+         * @param queryAll the full-table source
+         * @param queryOne the per-process source
+         * @param ttl      the validity interval in nanoseconds, or negative for no expiration
+         * @param clock    the monotonic clock
+         */
+        ProcessTable(SupplierX<List<ProcessRow>> queryAll, IntFunction<ProcessRow> queryOne, long ttl,
+                LongSupplier clock) {
+            this.queryAll = queryAll;
+            this.queryOne = queryOne;
+            this.ttl = ttl;
+            this.clock = clock;
+        }
+
+        /**
+         * Returns the current process table, loading it if necessary.
+         *
+         * @return the process records
+         */
+        synchronized List<ProcessRow> getAll() {
+            long now = clock.getAsLong();
+            return isFresh(now) ? table : readAll(now);
+        }
+
+        /**
+         * Returns one process, favoring a per-PID read during sparse polling.
+         *
+         * @param pid the process ID
+         * @return the record, or {@code null} if unavailable
+         */
+        synchronized ProcessRow get(int pid) {
+            long now = clock.getAsLong();
+            if (!isFresh(now)) {
+                if (singleQueries == Normal._0 || ttl >= Normal._0 && now - windowStart >= ttl) {
+                    windowStart = now;
+                    singleQueries = Normal._0;
+                }
+                if (singleQueries < Normal._16) {
+                    singleQueries++;
+                    return queryOne.apply(pid);
+                }
+                readAll(now);
+            }
+            for (ProcessRow process : table) {
+                if ((int) process.pid() == pid) {
+                    return process;
+                }
+            }
+            return null;
+        }
+
+        /**
+         * Tests whether the current table is still within the configured validity interval.
+         *
+         * @param now the current monotonic time
+         * @return whether the table can be reused
+         */
+        private boolean isFresh(long now) {
+            return table != null && (ttl < Normal._0 || now - sampledAt < ttl);
+        }
+
+        /**
+         * Replaces the current sample.
+         *
+         * @param now the time at which the read began
+         * @return the new process records
+         */
+        private List<ProcessRow> readAll(long now) {
+            table = queryAll.get();
+            sampledAt = now;
+            return table;
+        }
+
     }
 
     /**
@@ -273,7 +422,7 @@ public class AixOperatingSystem extends AbstractOperatingSystem {
      */
     @Override
     public int getProcessCount() {
-        return procCpu.get().length;
+        return PerfstatProcess.queryProcessCount();
     }
 
     /**
@@ -308,8 +457,8 @@ public class AixOperatingSystem extends AbstractOperatingSystem {
     @Override
     public int getThreadCount() {
         long tc = 0L;
-        for (perfstat_process_t proc : procCpu.get()) {
-            tc += proc.num_threads;
+        for (ProcessRow proc : processTable.getAll()) {
+            tc += proc.num_threads();
         }
         return (int) tc;
     }

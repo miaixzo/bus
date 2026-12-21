@@ -178,7 +178,7 @@ public class OpenBsdFileSystem extends AbstractFileSystem {
      */
     @Override
     public long getOpenFileDescriptors() {
-        return OpenBsdSysctlKit.sysctl("kern.nfiles", 0);
+        return OpenBsdSysctlKit.sysctl(new int[] { 1, 56 }, 0);
     }
 
     /**
@@ -188,7 +188,7 @@ public class OpenBsdFileSystem extends AbstractFileSystem {
      */
     @Override
     public long getMaxFileDescriptors() {
-        return OpenBsdSysctlKit.sysctl("kern.maxfiles", 0);
+        return OpenBsdSysctlKit.sysctl(new int[] { 1, 7 }, 0);
     }
 
     /**

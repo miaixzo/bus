@@ -21,14 +21,20 @@ package org.miaixz.bus.health.unix.freebsd.hardware;
 
 import java.util.List;
 
+import com.sun.jna.Memory;
+import com.sun.jna.platform.unix.LibCAPI.size_t;
+
 import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.center.regex.Pattern;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.health.Executor;
 import org.miaixz.bus.health.Memoizer;
 import org.miaixz.bus.health.Parsing;
 import org.miaixz.bus.health.builtin.hardware.common.AbstractVirtualMemory;
+import org.miaixz.bus.health.builtin.jna.ByRef.CloseableSizeTByReference;
 import org.miaixz.bus.health.unix.freebsd.BsdSysctlKit;
+import org.miaixz.bus.health.unix.shared.jna.FreeBsdLibc;
 
 /**
  * Memory obtained by swapinfo
@@ -46,8 +52,7 @@ final class FreeBsdVirtualMemory extends AbstractVirtualMemory {
     /**
      * The used value.
      */
-    private final SupplierX<Long> used = Memoizer
-            .memoize(FreeBsdVirtualMemory::querySwapUsed, Memoizer.defaultExpiration());
+    private final SupplierX<Long> used = Memoizer.memoize(this::querySwapUsed, Memoizer.defaultExpiration());
 
     /**
      * The total value.
@@ -81,8 +86,43 @@ final class FreeBsdVirtualMemory extends AbstractVirtualMemory {
      *
      * @return the query swap used result
      */
-    private static long querySwapUsed() {
-        return sumSwapUsed(Executor.runNative("swapinfo -k"));
+    private long querySwapUsed() {
+        long pages = querySwapInfoUsedPages();
+        return pages < Normal._0 ? sumSwapUsed(Executor.runNative("swapinfo -k")) : pages * global.getPageSize();
+    }
+
+    /**
+     * Sums the pages in use on each swap device through FreeBSD's vm.swap_info table.
+     *
+     * @return pages in use, or {@code -1} if the table layout or lookup fails
+     */
+    private static long querySwapInfoUsedPages() {
+        int[] mib = new int[Normal._3];
+        try (Memory prefix = new Memory((long) Normal._2 * Integer.BYTES);
+                CloseableSizeTByReference length = new CloseableSizeTByReference(Normal._2)) {
+            if (FreeBsdLibc.INSTANCE.sysctlnametomib("vm.swap_info", prefix, length) != Normal._0
+                    || length.getValue().intValue() != Normal._2) {
+                return -1L;
+            }
+            mib[Normal._0] = prefix.getInt(Normal._0);
+            mib[Normal._1] = prefix.getInt(Integer.BYTES);
+        }
+        long pages = Normal._0;
+        try (Memory entry = new Memory(Normal._32);
+                CloseableSizeTByReference length = new CloseableSizeTByReference(Normal._32)) {
+            for (int device = Normal._0;; device++) {
+                mib[Normal._2] = device;
+                length.setValue(new size_t(Normal._32));
+                if (FreeBsdLibc.INSTANCE.sysctl(mib, mib.length, entry, length, null, size_t.ZERO) != Normal._0) {
+                    return pages;
+                }
+                // FreeBSD's version-2 xswdev layout places the used-pages field at byte 24.
+                if (length.getValue().longValue() < Normal._32 || entry.getInt(Normal._0) != Normal._2) {
+                    return -1L;
+                }
+                pages += Integer.toUnsignedLong(entry.getInt(Normal._24));
+            }
+        }
     }
 
     /**

@@ -957,6 +957,7 @@ public class Parsing {
         boolean numeric = true;
         boolean numberFound = false; // Ignore non-digits at the end
         boolean dashSeen = false; // Flag UUID as non-numeric
+        boolean overflow = false;
         while (--charIndex >= 0 && parsedIndex >= 0) {
             c = s.charAt(charIndex);
             if (c == delimiter) {
@@ -971,20 +972,28 @@ public class Parsing {
                     delimCurrent = true;
                     power = 0;
                     dashSeen = false;
+                    overflow = false;
                     numeric = true;
                 }
             } else if (indices[parsedIndex] != stringIndex || c == Symbol.C_PLUS || !numeric) {
                 // Does not affect parsing, ignore
                 delimCurrent = false;
             } else if (c >= Symbol.C_ZERO && c <= Symbol.C_NINE && !dashSeen) {
-                if (power > 18 || power == 17 && c == Symbol.C_NINE && parsed[parsedIndex] > 223_372_036_854_775_807L) {
+                if (power > 18) {
+                    if (c != Symbol.C_ZERO) {
+                        parsed[parsedIndex] = Long.MAX_VALUE;
+                        overflow = true;
+                    }
+                } else if (power == 18 && c == Symbol.C_NINE && parsed[parsedIndex] > 223_372_036_854_775_807L) {
                     parsed[parsedIndex] = Long.MAX_VALUE;
+                    overflow = true;
+                    power++;
                 } else {
                     parsed[parsedIndex] += (c - Symbol.C_ZERO) * Parsing.POWERS_OF_TEN[power++];
                 }
                 delimCurrent = false;
             } else if (c == Symbol.C_MINUS) {
-                parsed[parsedIndex] *= -1L;
+                parsed[parsedIndex] = overflow ? Long.MIN_VALUE : -parsed[parsedIndex];
                 delimCurrent = false;
                 dashSeen = true;
             } else {
@@ -1094,13 +1103,13 @@ public class Parsing {
      */
     public static String getTextBetweenStrings(String text, String before, String after) {
 
-        String result = Normal.EMPTY;
-
-        if (text.contains(before) && text.contains(after)) {
-            result = text.substring(text.indexOf(before) + before.length());
-            result = result.substring(0, result.indexOf(after));
+        int beforeIndex = text.indexOf(before);
+        if (beforeIndex < Normal._0) {
+            return Normal.EMPTY;
         }
-        return result;
+        int start = beforeIndex + before.length();
+        int end = text.indexOf(after, start);
+        return end < Normal._0 ? Normal.EMPTY : text.substring(start, end);
     }
 
     /**

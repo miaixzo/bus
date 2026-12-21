@@ -93,6 +93,21 @@ public class LinuxInstalledApps {
     }
 
     /**
+     * Identifies the package manager used by the installed application query.
+     *
+     * @return the package database name, or an empty string if none is available
+     */
+    static String packageDatabase() {
+        if (!PACKAGE_MANAGER_COMMANDS.isEmpty()) {
+            return PACKAGE_MANAGER_COMMANDS.keySet().iterator().next();
+        }
+        if (new File(APK_INSTALLED).isFile()) {
+            return "apk";
+        }
+        return new File(PACMAN_LOCAL).isDirectory() ? "pacman" : Normal.EMPTY;
+    }
+
+    /**
      * Reads installed packages directly from Alpine or Arch package databases.
      *
      * @param apkInstalled the Alpine installed-package database path

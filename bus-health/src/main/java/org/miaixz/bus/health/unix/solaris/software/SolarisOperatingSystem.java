@@ -45,6 +45,7 @@ import org.miaixz.bus.health.linux.driver.proc.ProcessStat;
 import org.miaixz.bus.health.unix.shared.jna.SolarisLibc;
 import org.miaixz.bus.health.unix.solaris.KstatKit;
 import org.miaixz.bus.health.unix.solaris.KstatKit.KstatChain;
+import org.miaixz.bus.health.unix.solaris.driver.PsInfo;
 import org.miaixz.bus.health.unix.solaris.driver.Who;
 
 /**
@@ -64,6 +65,16 @@ public class SolarisOperatingSystem extends AbstractOperatingSystem {
     @Override
     protected List<ApplicationInfo> queryInstalledApps() {
         return SolarisInstalledApps.queryInstalledApps();
+    }
+
+    /**
+     * Queries available updates using the local Solaris Image Packaging System metadata.
+     *
+     * @return the available package updates, or {@code AvailableUpdates.NONE} if {@code pkg} cannot be queried
+     */
+    @Override
+    protected org.miaixz.bus.health.builtin.software.AvailableUpdates queryAvailableUpdates() {
+        return SolarisAvailableUpdates.queryAvailableUpdates();
     }
 
     /**
@@ -319,6 +330,16 @@ public class SolarisOperatingSystem extends AbstractOperatingSystem {
      */
     @Override
     public int getThreadCount() {
+        int threads = Normal._0;
+        for (File pid : ProcessStat.getPidFiles()) {
+            SolarisLibc.SolarisPsInfo info = PsInfo.queryPsInfo(Parsing.parseIntOrDefault(pid.getName(), -1));
+            if (info != null) {
+                threads += info.pr_nlwp;
+            }
+        }
+        if (threads > Normal._0) {
+            return threads;
+        }
         List<String> threadList = Executor.runNative("ps -eLo pid");
         if (!threadList.isEmpty()) {
             // Subtract 1 for header

@@ -107,8 +107,6 @@ public class OhmHardware {
 
     /**
      * HW Identifier Property
-     *
-     * @author Kimi Liu
      */
     public enum IdentifierProperty {
         /**

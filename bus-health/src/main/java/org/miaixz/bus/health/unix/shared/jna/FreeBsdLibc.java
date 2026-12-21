@@ -130,8 +130,6 @@ public interface FreeBsdLibc extends CLibrary {
      * <p>
      * This class maps to the native FreeBSD utmpx structure representing user accounting database entries.
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "ut_type", "ut_tv", "ut_id", "ut_pid", "ut_user", "ut_line", "ut_host", "ut_spare" })
     class FreeBsdUtmpx extends Structure {
@@ -191,8 +189,6 @@ public interface FreeBsdLibc extends CLibrary {
      * This class maps to the native FreeBSD timeval structure: {@code struct timeval { time_t tv_sec; suseconds_t
      * tv_usec; }; }
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "tv_sec", "tv_usec" })
     class Timeval extends Structure {
@@ -221,8 +217,6 @@ public interface FreeBsdLibc extends CLibrary {
      * <p>
      * This class maps to the native FreeBSD CPU time tracking structure.
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "cpu_ticks" })
     class CpTime extends Structure implements AutoCloseable {

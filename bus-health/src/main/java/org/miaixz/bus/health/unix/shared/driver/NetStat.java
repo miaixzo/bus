@@ -24,6 +24,7 @@ import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.center.regex.Pattern;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
@@ -31,6 +32,7 @@ import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.core.lang.tuple.Pair;
 import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.health.Executor;
+import org.miaixz.bus.health.Memoizer;
 import org.miaixz.bus.health.Parsing;
 import org.miaixz.bus.health.builtin.software.InternetProtocolStats;
 
@@ -41,6 +43,19 @@ import org.miaixz.bus.health.builtin.software.InternetProtocolStats;
  */
 @ThreadSafe
 public class NetStat {
+
+    /**
+     * Shared BSD protocol summary.
+     */
+    private static final SupplierX<List<String>> BSD_PROTOCOLS = Memoizer
+            .memoize(() -> Executor.runNative("netstat -s"), Memoizer.defaultExpiration());
+
+    /**
+     * Shared count of established IPv4 connections.
+     */
+    private static final SupplierX<Long> BSD_ESTABLISHED = Memoizer.memoize(
+            () -> queryTcpnetstat(Executor.runNative("netstat -n -f inet")).getLeft(),
+            Memoizer.defaultExpiration());
 
     /**
      * Creates a new NetStat instance.
@@ -430,6 +445,48 @@ public class NetStat {
      */
     public static InternetProtocolStats.TcpStats queryBsdTcpStats() {
         return queryTcpStats("netstat -s -p tcp", queryTcpnetstat(Executor.runNative("netstat -n -f inet")).getLeft());
+    }
+
+    /**
+     * Reads IPv4 TCP statistics from the shared BSD protocol snapshot.
+     *
+     * @return the TCP counters
+     */
+    public static InternetProtocolStats.TcpStats queryBsdTcpSummary() {
+        return withEstablished(queryTcpStats(netstatSection(BSD_PROTOCOLS.get(), "tcp")), BSD_ESTABLISHED.get());
+    }
+
+    /**
+     * Reads IPv4 UDP statistics from the shared BSD protocol snapshot.
+     *
+     * @return the UDP counters
+     */
+    public static InternetProtocolStats.UdpStats queryBsdUdpSummary() {
+        return queryUdpStats(netstatSection(BSD_PROTOCOLS.get(), "udp"));
+    }
+
+    /**
+     * Extracts one protocol section and its indented statistics.
+     *
+     * @param lines    the protocol summary
+     * @param protocol the heading without the trailing colon
+     * @return the matching section
+     */
+    static List<String> netstatSection(List<String> lines, String protocol) {
+        List<String> section = new ArrayList<>();
+        boolean matched = false;
+        for (String line : lines) {
+            if (!line.isEmpty() && !Character.isWhitespace(line.charAt(Normal._0))) {
+                if (matched) {
+                    break;
+                }
+                matched = line.equals(protocol + Symbol.COLON);
+            }
+            if (matched) {
+                section.add(line);
+            }
+        }
+        return section;
     }
 
     /**

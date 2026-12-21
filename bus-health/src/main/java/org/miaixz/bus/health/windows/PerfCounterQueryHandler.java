@@ -174,4 +174,26 @@ public class PerfCounterQueryHandler implements AutoCloseable {
         removeAllCounters();
     }
 
+    /**
+     * Reads all instances for a collected wildcard counter.
+     *
+     * @param counter the wildcard counter
+     * @return instance rows or {@code null} if collection failed
+     */
+    java.util.List<PerfDataKit.CounterSample> queryCounterArray(PerfCounter counter) {
+        var handle = counterHandleMap.get(counter);
+        return handle == null ? null : PerfDataKit.queryCounterArray(handle, counter.isBaseCounter());
+    }
+
+    /**
+     * Reads a valid sample from a collected single-instance counter.
+     *
+     * @param counter the counter to read
+     * @return the value, or {@code null} if it was unavailable or invalid
+     */
+    public Long queryValidCounter(PerfCounter counter) {
+        var handle = counterHandleMap.get(counter);
+        return handle == null ? null : PerfDataKit.queryValidCounter(handle, counter.isBaseCounter());
+    }
+
 }

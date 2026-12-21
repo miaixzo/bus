@@ -605,9 +605,9 @@ public class LinuxOperatingSystem extends AbstractOperatingSystem {
                         f.getName().endsWith("-version") || //
                         f.getName().endsWith("_release") || //
                         f.getName().endsWith("_version")) //
-                        && !(f.getName().endsWith("os-release") || //
-                                f.getName().endsWith("lsb-release") || //
-                                f.getName().endsWith("system-release")));
+                        && !(f.getName().equals("os-release") || //
+                                f.getName().equals("lsb-release") || //
+                                f.getName().equals("system-release")));
         if (matchingFiles != null && matchingFiles.length > 0) {
             return matchingFiles[0].getPath();
         }
@@ -979,6 +979,16 @@ public class LinuxOperatingSystem extends AbstractOperatingSystem {
     @Override
     protected List<ApplicationInfo> queryInstalledApps() {
         return LinuxInstalledApps.queryInstalledApps();
+    }
+
+    /**
+     * Queries the package manager associated with the installed applications without refreshing its metadata.
+     *
+     * @return the available package updates, or {@code AvailableUpdates.NONE} if they cannot be queried
+     */
+    @Override
+    protected org.miaixz.bus.health.builtin.software.AvailableUpdates queryAvailableUpdates() {
+        return LinuxAvailableUpdates.queryAvailableUpdates(this::getInstalledApplications);
     }
 
     /**

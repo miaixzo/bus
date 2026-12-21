@@ -215,8 +215,6 @@ public interface CLibrary extends LibCAPI, Library {
 
     /**
      * Socket address structure.
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "sa_family", "sa_data" })
     class Sockaddr extends Structure {
@@ -240,8 +238,6 @@ public interface CLibrary extends LibCAPI, Library {
 
         /**
          * A reference to a {@link Sockaddr} structure.
-         *
-         * @author Kimi Liu
          */
         public static class ByReference extends Sockaddr implements Structure.ByReference {
 
@@ -258,8 +254,6 @@ public interface CLibrary extends LibCAPI, Library {
 
     /**
      * TCP statistics structure for BSD.
-     *
-     * @author Kimi Liu
      */
     class BsdTcpstat {
 
@@ -329,8 +323,6 @@ public interface CLibrary extends LibCAPI, Library {
 
     /**
      * UDP statistics structure for BSD.
-     *
-     * @author Kimi Liu
      */
     class BsdUdpstat {
 
@@ -395,8 +387,6 @@ public interface CLibrary extends LibCAPI, Library {
 
     /**
      * IP statistics structure for BSD.
-     *
-     * @author Kimi Liu
      */
     class BsdIpstat {
 
@@ -446,8 +436,6 @@ public interface CLibrary extends LibCAPI, Library {
 
     /**
      * IPv6 statistics structure for BSD.
-     *
-     * @author Kimi Liu
      */
     class BsdIp6stat {
 
@@ -475,8 +463,6 @@ public interface CLibrary extends LibCAPI, Library {
      * <p>
      * The field order differs by platform: glibc declares {@code ai_addr} before {@code ai_canonname}, while BSDs and
      * macOS declare them the other way around.
-     *
-     * @author Kimi Liu
      */
     class Addrinfo extends Structure implements AutoCloseable {
 
@@ -584,8 +570,6 @@ public interface CLibrary extends LibCAPI, Library {
 
         /**
          * A reference to an {@link Addrinfo} structure.
-         *
-         * @author Kimi Liu
          */
         public static class ByReference extends Addrinfo implements Structure.ByReference {
 

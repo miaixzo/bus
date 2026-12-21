@@ -232,8 +232,6 @@ public class ProcessStat {
 
     /**
      * Enum corresponding to the fields in the output of {@code /proc/[pid]/stat}
-     *
-     * @author Kimi Liu
      */
     public enum PidStat {
         /**
@@ -498,8 +496,6 @@ public class ProcessStat {
 
     /**
      * Enum corresponding to the fields in the output of {@code /proc/[pid]/statm}
-     *
-     * @author Kimi Liu
      */
     public enum PidStatM {
         /**

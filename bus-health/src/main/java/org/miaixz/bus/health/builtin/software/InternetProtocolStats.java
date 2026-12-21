@@ -75,9 +75,17 @@ public interface InternetProtocolStats {
     List<IPConnection> getConnections();
 
     /**
-     * The TCP connection state as described in RFC 793.
+     * Lists TCP and UDP connections, optionally skipping process ownership lookups.
      *
-     * @author Kimi Liu
+     * @param includeOwningProcess whether to resolve the owning process when supported
+     * @return the connections; on Linux and macOS, omitted owners have an ID of {@code -1}
+     */
+    default List<IPConnection> getConnections(boolean includeOwningProcess) {
+        return getConnections();
+    }
+
+    /**
+     * The TCP connection state as described in RFC 793.
      */
     enum TcpState {
 
@@ -289,8 +297,6 @@ public interface InternetProtocolStats {
 
     /**
      * Encapsulates statistics associated with a TCP connection.
-     *
-     * @author Kimi Liu
      */
     @Immutable
     class TcpStats {
@@ -493,8 +499,6 @@ public interface InternetProtocolStats {
 
     /**
      * Encapsulates statistics associated with a UDP connection.
-     *
-     * @author Kimi Liu
      */
     @Immutable
     class UdpStats {
@@ -589,8 +593,6 @@ public interface InternetProtocolStats {
 
     /**
      * Encapsulates information associated with an IP connection.
-     *
-     * @author Kimi Liu
      */
     @Immutable
     class IPConnection {

@@ -86,7 +86,7 @@ public class AixOSProcess extends AbstractOSProcess {
     /**
      * Memoized copy from OperatingSystem.
      */
-    private final SupplierX<perfstat_process_t[]> procCpu;
+    private final SupplierX<Tuple> procCpu;
 
     /**
      * The commandLine value.
@@ -202,6 +202,25 @@ public class AixOSProcess extends AbstractOSProcess {
      * @param os      the os
      */
     public AixOSProcess(int pid, Tuple cpuMem, SupplierX<perfstat_process_t[]> procCpu, AixOperatingSystem os) {
+        this(pid, cpuMem, os, () -> {
+            for (perfstat_process_t stat : procCpu.get()) {
+                if ((int) stat.pid == pid) {
+                    return AixOperatingSystem.cpuMem(stat);
+                }
+            }
+            return null;
+        });
+    }
+
+    /**
+     * Creates a process with a source for refreshing its CPU and memory counters.
+     *
+     * @param pid     the process ID
+     * @param cpuMem  the initial CPU and memory values
+     * @param os      the operating system
+     * @param procCpu the source for the process counters, or {@code null} from that source if the process disappeared
+     */
+    AixOSProcess(int pid, Tuple cpuMem, AixOperatingSystem os, SupplierX<Tuple> procCpu) {
         super(pid);
         this.procCpu = procCpu;
         this.os = os;
@@ -634,17 +653,9 @@ public class AixOSProcess extends AbstractOSProcess {
      */
     @Override
     public boolean updateAttributes() {
-        perfstat_process_t[] perfstat = procCpu.get();
-        for (perfstat_process_t stat : perfstat) {
-            int statpid = (int) stat.pid;
-            if (statpid == getProcessID()) {
-                return updateAttributes(
-                        Tuple.of(
-                                stat.ucpu_time,
-                                stat.scpu_time,
-                                stat.real_inuse * 1024L,
-                                (stat.proc_real_mem_data + stat.proc_real_mem_text) * 1024L));
-            }
+        Tuple cpuMem = procCpu.get();
+        if (cpuMem != null) {
+            return updateAttributes(cpuMem);
         }
         this.state = OSProcess.State.INVALID;
         return false;

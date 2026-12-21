@@ -66,14 +66,8 @@ final class SolarisVirtualMemory extends AbstractVirtualMemory {
     /**
      * The pagesIn value.
      */
-    private final SupplierX<Long> pagesIn = Memoizer
-            .memoize(SolarisVirtualMemory::queryPagesIn, Memoizer.defaultExpiration());
-
-    /**
-     * The pagesOut value.
-     */
-    private final SupplierX<Long> pagesOut = Memoizer
-            .memoize(SolarisVirtualMemory::queryPagesOut, Memoizer.defaultExpiration());
+    private final SupplierX<Pair<Long, Long>> pagesInOut = Memoizer
+            .memoize(SystemPages::querySwapPagesInOut, Memoizer.defaultExpiration());
 
     /**
      * Constructor for SolarisVirtualMemory.
@@ -82,32 +76,6 @@ final class SolarisVirtualMemory extends AbstractVirtualMemory {
      */
     SolarisVirtualMemory(SolarisGlobalMemory solarisGlobalMemory) {
         this.global = solarisGlobalMemory;
-    }
-
-    /**
-     * Queries the pages in.
-     *
-     * @return the query pages in result
-     */
-    private static long queryPagesIn() {
-        long swapPagesIn = 0L;
-        for (String s : Executor.runNative("kstat -p cpu_stat:::pgswapin")) {
-            swapPagesIn += Parsing.parseLastLong(s, 0L);
-        }
-        return swapPagesIn;
-    }
-
-    /**
-     * Queries the pages out.
-     *
-     * @return the query pages out result
-     */
-    private static long queryPagesOut() {
-        long swapPagesOut = 0L;
-        for (String s : Executor.runNative("kstat -p cpu_stat:::pgswapout")) {
-            swapPagesOut += Parsing.parseLastLong(s, 0L);
-        }
-        return swapPagesOut;
     }
 
     /**
@@ -185,7 +153,7 @@ final class SolarisVirtualMemory extends AbstractVirtualMemory {
      */
     @Override
     public long getSwapPagesIn() {
-        return pagesIn.get();
+        return pagesInOut.get().getLeft();
     }
 
     /**
@@ -195,7 +163,7 @@ final class SolarisVirtualMemory extends AbstractVirtualMemory {
      */
     @Override
     public long getSwapPagesOut() {
-        return pagesOut.get();
+        return pagesInOut.get().getRight();
     }
 
 }

@@ -41,9 +41,7 @@ import org.miaixz.bus.health.Builder;
 public interface ByRef {
 
     /**
-     * The CloseableIntByReference class.
-     *
-     * @author Kimi Liu
+     * Wraps a JNA reference to a native integer with explicit native-buffer cleanup.
      */
     class CloseableIntByReference extends IntByReference implements AutoCloseable {
 
@@ -74,9 +72,7 @@ public interface ByRef {
     }
 
     /**
-     * The CloseableLongByReference class.
-     *
-     * @author Kimi Liu
+     * Wraps a JNA reference to a 64-bit integer with explicit native-buffer cleanup.
      */
     class CloseableLongByReference extends LongByReference implements AutoCloseable {
 
@@ -107,9 +103,7 @@ public interface ByRef {
     }
 
     /**
-     * The CloseableNativeLongByReference class.
-     *
-     * @author Kimi Liu
+     * Wraps a JNA reference to a platform-sized C long with explicit native-buffer cleanup.
      */
     class CloseableNativeLongByReference extends NativeLongByReference implements AutoCloseable {
 
@@ -140,9 +134,7 @@ public interface ByRef {
     }
 
     /**
-     * The CloseablePointerByReference class.
-     *
-     * @author Kimi Liu
+     * Wraps a JNA reference to a native pointer with explicit native-buffer cleanup.
      */
     class CloseablePointerByReference extends PointerByReference implements AutoCloseable {
 
@@ -164,9 +156,7 @@ public interface ByRef {
     }
 
     /**
-     * The CloseableLONGLONGByReference class.
-     *
-     * @author Kimi Liu
+     * Wraps a JNA reference to a Windows signed 64-bit integer with explicit native-buffer cleanup.
      */
     class CloseableLONGLONGByReference extends LONGLONGByReference implements AutoCloseable {
 
@@ -188,9 +178,7 @@ public interface ByRef {
     }
 
     /**
-     * The CloseableULONGptrByReference class.
-     *
-     * @author Kimi Liu
+     * Wraps a JNA reference to a Windows pointer-sized unsigned integer with explicit native-buffer cleanup.
      */
     class CloseableULONGptrByReference extends ULONG_PTRByReference implements AutoCloseable {
 
@@ -212,9 +200,7 @@ public interface ByRef {
     }
 
     /**
-     * The CloseableHANDLEByReference class.
-     *
-     * @author Kimi Liu
+     * Wraps a Windows handle by reference. Closing frees the reference buffer, not the handle itself.
      */
     class CloseableHANDLEByReference extends HANDLEByReference implements AutoCloseable {
 
@@ -236,9 +222,7 @@ public interface ByRef {
     }
 
     /**
-     * The CloseableSizeTByReference class.
-     *
-     * @author Kimi Liu
+     * Wraps a JNA reference to a native size_t value with explicit native-buffer cleanup.
      */
     class CloseableSizeTByReference extends size_t.ByReference implements AutoCloseable {
 
@@ -269,9 +253,7 @@ public interface ByRef {
     }
 
     /**
-     * The CloseablePROCESSENTRY32ByReference class.
-     *
-     * @author Kimi Liu
+     * Wraps a JNA reference to a Windows process-snapshot entry with explicit native-buffer cleanup.
      */
     class CloseablePROCESSENTRY32ByReference extends PROCESSENTRY32.ByReference implements AutoCloseable {
 

@@ -72,8 +72,6 @@ public class SystemInformation {
 
     /**
      * Context switch property
-     *
-     * @author Kimi Liu
      */
     public enum ContextSwitchProperty implements PerfCounterQuery.PdhCounterProperty {
 
@@ -127,8 +125,6 @@ public class SystemInformation {
 
     /**
      * Processor Queue Length property
-     *
-     * @author Kimi Liu
      */
     public enum ProcessorQueueLengthProperty implements PerfCounterQuery.PdhCounterProperty {
 

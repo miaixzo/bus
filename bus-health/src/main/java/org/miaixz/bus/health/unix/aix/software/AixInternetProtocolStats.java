@@ -19,16 +19,15 @@
 */
 package org.miaixz.bus.health.unix.aix.software;
 
-import com.sun.jna.Native;
-import com.sun.jna.platform.unix.aix.Perfstat.perfstat_protocol_t;
+import java.util.List;
 
 import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
-import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.health.Memoizer;
 import org.miaixz.bus.health.builtin.software.InternetProtocolStats;
 import org.miaixz.bus.health.builtin.software.common.AbstractInternetProtocolStats;
-import org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatProtocol;
+import org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatBuffer;
+import org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatBuffer.IpRow;
 
 /**
  * Internet Protocol Stats implementation
@@ -41,8 +40,8 @@ public class AixInternetProtocolStats extends AbstractInternetProtocolStats {
     /**
      * The ipstats value.
      */
-    private final SupplierX<perfstat_protocol_t[]> ipstats = Memoizer
-            .memoize(PerfstatProtocol::queryProtocols, Memoizer.defaultExpiration());
+    private final SupplierX<List<IpRow>> ipstats = Memoizer
+            .memoize(PerfstatBuffer::queryIpRows, Memoizer.defaultExpiration());
 
     /**
      * Constructs a new AixInternetProtocolStats instance.
@@ -58,11 +57,9 @@ public class AixInternetProtocolStats extends AbstractInternetProtocolStats {
      */
     @Override
     public InternetProtocolStats.TcpStats getTCPv4Stats() {
-        for (perfstat_protocol_t stat : ipstats.get()) {
-            if (Protocol.TCP.name.equals(Native.toString(stat.name))) {
-                return new InternetProtocolStats.TcpStats(stat.u.tcp.established, stat.u.tcp.initiated,
-                        stat.u.tcp.accepted, 0L, stat.u.tcp.dropped, stat.u.tcp.opackets, stat.u.tcp.ipackets, 0L,
-                        stat.u.tcp.ierrors, 0L);
+        for (IpRow stat : ipstats.get()) {
+            if (stat.tcp() != null) {
+                return stat.tcp();
             }
         }
         return new InternetProtocolStats.TcpStats(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L);
@@ -75,10 +72,9 @@ public class AixInternetProtocolStats extends AbstractInternetProtocolStats {
      */
     @Override
     public InternetProtocolStats.UdpStats getUDPv4Stats() {
-        for (perfstat_protocol_t stat : ipstats.get()) {
-            if (Protocol.UDP.name.equals(Native.toString(stat.name))) {
-                return new InternetProtocolStats.UdpStats(stat.u.udp.opackets, stat.u.udp.ipackets,
-                        stat.u.udp.no_socket, 0L);
+        for (IpRow stat : ipstats.get()) {
+            if (stat.udp() != null) {
+                return stat.udp();
             }
         }
         return new InternetProtocolStats.UdpStats(0L, 0L, 0L, 0L);

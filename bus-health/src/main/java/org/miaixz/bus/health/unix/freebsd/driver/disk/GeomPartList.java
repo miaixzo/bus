@@ -188,8 +188,6 @@ public class GeomPartList {
 
     /**
      * Holds fields collected for one partition.
-     *
-     * @author Kimi Liu
      */
     private static final class PartitionBuilder {
 

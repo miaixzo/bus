@@ -37,6 +37,8 @@ import org.miaixz.bus.health.builtin.hardware.common.AbstractLogicalVolumeGroup;
 
 /**
  * An AIX Logical Volume Manager volume group, read with {@code lsvg} and {@code lspv}.
+ *
+ * @author Kimi Liu
  */
 @Immutable
 public final class AixLogicalVolumeGroup extends AbstractLogicalVolumeGroup {
