@@ -129,12 +129,6 @@
           "name": "DICTIONARY_TYPE_ID"
         },
         {
-          "name": "NUMBER_TYPE_ID"
-        },
-        {
-          "name": "STRING_TYPE_ID"
-        },
-        {
           "name": "kCFNotFound"
         },
         {
@@ -142,6 +136,12 @@
         },
         {
           "name": "kCFStringEncodingUTF8"
+        },
+        {
+          "name": "NUMBER_TYPE_ID"
+        },
+        {
+          "name": "STRING_TYPE_ID"
         }
       ],
       "methods": [
@@ -636,12 +636,6 @@
           "name": "MNT_WAIT"
         },
         {
-          "name": "PROCESSOR_BASIC_INFO"
-        },
-        {
-          "name": "PROCESSOR_CPU_LOAD_INFO"
-        },
-        {
           "name": "PROC_ALL_PIDS"
         },
         {
@@ -658,6 +652,12 @@
         },
         {
           "name": "PROC_PIDVNODEPATHINFO"
+        },
+        {
+          "name": "PROCESSOR_BASIC_INFO"
+        },
+        {
+          "name": "PROCESSOR_CPU_LOAD_INFO"
         },
         {
           "name": "RUSAGE_INFO_V2"
@@ -1348,83 +1348,6 @@
       ]
     },
     {
-      "type": "com.sun.jna.platform.win32.IPHlpAPI$MIB_IFROW",
-      "fields": [
-        {
-          "name": "bDescr"
-        },
-        {
-          "name": "bPhysAddr"
-        },
-        {
-          "name": "dwAdminStatus"
-        },
-        {
-          "name": "dwDescrLen"
-        },
-        {
-          "name": "dwInDiscards"
-        },
-        {
-          "name": "dwInErrors"
-        },
-        {
-          "name": "dwInNUcastPkts"
-        },
-        {
-          "name": "dwInOctets"
-        },
-        {
-          "name": "dwInUcastPkts"
-        },
-        {
-          "name": "dwInUnknownProtos"
-        },
-        {
-          "name": "dwIndex"
-        },
-        {
-          "name": "dwLastChange"
-        },
-        {
-          "name": "dwMtu"
-        },
-        {
-          "name": "dwOperStatus"
-        },
-        {
-          "name": "dwOutDiscards"
-        },
-        {
-          "name": "dwOutErrors"
-        },
-        {
-          "name": "dwOutNUcastPkts"
-        },
-        {
-          "name": "dwOutOctets"
-        },
-        {
-          "name": "dwOutQLen"
-        },
-        {
-          "name": "dwOutUcastPkts"
-        },
-        {
-          "name": "dwPhysAddrLen"
-        },
-        {
-          "name": "dwSpeed"
-        },
-        {
-          "name": "dwType"
-        },
-        {
-          "name": "wszName"
-        }
-      ]
-    },
-    {
       "type": "com.sun.jna.platform.win32.IPHlpAPI$MIB_IF_ROW2",
       "fields": [
         {
@@ -1464,15 +1387,6 @@
           "name": "InOctets"
         },
         {
-          "name": "InUcastOctets"
-        },
-        {
-          "name": "InUcastPkts"
-        },
-        {
-          "name": "InUnknownProtos"
-        },
-        {
           "name": "InterfaceAndOperStatusFlags"
         },
         {
@@ -1483,6 +1397,15 @@
         },
         {
           "name": "InterfaceLuid"
+        },
+        {
+          "name": "InUcastOctets"
+        },
+        {
+          "name": "InUcastPkts"
+        },
+        {
+          "name": "InUnknownProtos"
         },
         {
           "name": "MediaConnectState"
@@ -1549,6 +1472,83 @@
         },
         {
           "name": "Type"
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.platform.win32.IPHlpAPI$MIB_IFROW",
+      "fields": [
+        {
+          "name": "bDescr"
+        },
+        {
+          "name": "bPhysAddr"
+        },
+        {
+          "name": "dwAdminStatus"
+        },
+        {
+          "name": "dwDescrLen"
+        },
+        {
+          "name": "dwIndex"
+        },
+        {
+          "name": "dwInDiscards"
+        },
+        {
+          "name": "dwInErrors"
+        },
+        {
+          "name": "dwInNUcastPkts"
+        },
+        {
+          "name": "dwInOctets"
+        },
+        {
+          "name": "dwInUcastPkts"
+        },
+        {
+          "name": "dwInUnknownProtos"
+        },
+        {
+          "name": "dwLastChange"
+        },
+        {
+          "name": "dwMtu"
+        },
+        {
+          "name": "dwOperStatus"
+        },
+        {
+          "name": "dwOutDiscards"
+        },
+        {
+          "name": "dwOutErrors"
+        },
+        {
+          "name": "dwOutNUcastPkts"
+        },
+        {
+          "name": "dwOutOctets"
+        },
+        {
+          "name": "dwOutQLen"
+        },
+        {
+          "name": "dwOutUcastPkts"
+        },
+        {
+          "name": "dwPhysAddrLen"
+        },
+        {
+          "name": "dwSpeed"
+        },
+        {
+          "name": "dwType"
+        },
+        {
+          "name": "wszName"
         }
       ]
     },
@@ -1740,10 +1740,10 @@
           "name": "PF_RDRAND_INSTRUCTION_AVAILABLE"
         },
         {
-          "name": "PF_RDTSCP_INSTRUCTION_AVAILABLE"
+          "name": "PF_RDTSC_INSTRUCTION_AVAILABLE"
         },
         {
-          "name": "PF_RDTSC_INSTRUCTION_AVAILABLE"
+          "name": "PF_RDTSCP_INSTRUCTION_AVAILABLE"
         },
         {
           "name": "PF_RDWRFSGSBASE_AVAILABLE"
@@ -3098,19 +3098,19 @@
           "parameterTypes": []
         },
         {
-          "name": "VerSetConditionMask",
-          "parameterTypes": [
-            "long",
-            "int",
-            "byte"
-          ]
-        },
-        {
           "name": "VerifyVersionInfoW",
           "parameterTypes": [
             "com.sun.jna.platform.win32.WinNT$OSVERSIONINFOEX",
             "int",
             "long"
+          ]
+        },
+        {
+          "name": "VerSetConditionMask",
+          "parameterTypes": [
+            "long",
+            "int",
+            "byte"
           ]
         },
         {
@@ -3295,6 +3295,9 @@
       "type": "com.sun.jna.platform.win32.Psapi$PERFORMANCE_INFORMATION",
       "fields": [
         {
+          "name": "cb"
+        },
+        {
           "name": "CommitLimit"
         },
         {
@@ -3332,15 +3335,15 @@
         },
         {
           "name": "ThreadCount"
-        },
-        {
-          "name": "cb"
         }
       ]
     },
     {
       "type": "com.sun.jna.platform.win32.SetupApi$SP_DEVICE_INTERFACE_DATA",
       "fields": [
+        {
+          "name": "cbSize"
+        },
         {
           "name": "Flags"
         },
@@ -3349,15 +3352,15 @@
         },
         {
           "name": "Reserved"
-        },
-        {
-          "name": "cbSize"
         }
       ]
     },
     {
       "type": "com.sun.jna.platform.win32.SetupApi$SP_DEVINFO_DATA",
       "fields": [
+        {
+          "name": "cbSize"
+        },
         {
           "name": "DevInst"
         },
@@ -3366,9 +3369,6 @@
         },
         {
           "name": "Reserved"
-        },
-        {
-          "name": "cbSize"
         }
       ]
     },
@@ -3456,13 +3456,13 @@
           "name": "CREATE_DEFAULT_ERROR_MODE"
         },
         {
-          "name": "CREATE_FORCEDOS"
-        },
-        {
           "name": "CREATE_FOR_DIR"
         },
         {
           "name": "CREATE_FOR_IMPORT"
+        },
+        {
+          "name": "CREATE_FORCEDOS"
         },
         {
           "name": "CREATE_NEW_CONSOLE"
@@ -3597,24 +3597,6 @@
           "name": "FILE_USER_DISALLOWED"
         },
         {
-          "name": "FORMAT_MESSAGE_ALLOCATE_BUFFER"
-        },
-        {
-          "name": "FORMAT_MESSAGE_ARGUMENT_ARRAY"
-        },
-        {
-          "name": "FORMAT_MESSAGE_FROM_HMODULE"
-        },
-        {
-          "name": "FORMAT_MESSAGE_FROM_STRING"
-        },
-        {
-          "name": "FORMAT_MESSAGE_FROM_SYSTEM"
-        },
-        {
-          "name": "FORMAT_MESSAGE_IGNORE_INSERTS"
-        },
-        {
           "name": "FileAlignmentInfo"
         },
         {
@@ -3694,6 +3676,24 @@
         },
         {
           "name": "FindExSearchNameMatch"
+        },
+        {
+          "name": "FORMAT_MESSAGE_ALLOCATE_BUFFER"
+        },
+        {
+          "name": "FORMAT_MESSAGE_ARGUMENT_ARRAY"
+        },
+        {
+          "name": "FORMAT_MESSAGE_FROM_HMODULE"
+        },
+        {
+          "name": "FORMAT_MESSAGE_FROM_STRING"
+        },
+        {
+          "name": "FORMAT_MESSAGE_FROM_SYSTEM"
+        },
+        {
+          "name": "FORMAT_MESSAGE_IGNORE_INSERTS"
         },
         {
           "name": "HANDLE_FLAG_INHERIT"
@@ -3985,6 +3985,222 @@
       ]
     },
     {
+      "type": "com.sun.jna.platform.win32.Wincon",
+      "fields": [
+        {
+          "name": "ATTACH_PARENT_PROCESS"
+        },
+        {
+          "name": "CONSOLE_FULLSCREEN"
+        },
+        {
+          "name": "CONSOLE_FULLSCREEN_HARDWARE"
+        },
+        {
+          "name": "CTRL_BREAK_EVENT"
+        },
+        {
+          "name": "CTRL_C_EVENT"
+        },
+        {
+          "name": "DISABLE_NEWLINE_AUTO_RETURN"
+        },
+        {
+          "name": "ENABLE_ECHO_INPUT"
+        },
+        {
+          "name": "ENABLE_EXTENDED_FLAGS"
+        },
+        {
+          "name": "ENABLE_INSERT_MODE"
+        },
+        {
+          "name": "ENABLE_LINE_INPUT"
+        },
+        {
+          "name": "ENABLE_MOUSE_INPUT"
+        },
+        {
+          "name": "ENABLE_PROCESSED_INPUT"
+        },
+        {
+          "name": "ENABLE_PROCESSED_OUTPUT"
+        },
+        {
+          "name": "ENABLE_QUICK_EDIT_MODE"
+        },
+        {
+          "name": "ENABLE_VIRTUAL_TERMINAL_INPUT"
+        },
+        {
+          "name": "ENABLE_VIRTUAL_TERMINAL_PROCESSING"
+        },
+        {
+          "name": "ENABLE_WINDOW_INPUT"
+        },
+        {
+          "name": "ENABLE_WRAP_AT_EOL_OUTPUT"
+        },
+        {
+          "name": "MAX_CONSOLE_TITLE_LENGTH"
+        },
+        {
+          "name": "STD_ERROR_HANDLE"
+        },
+        {
+          "name": "STD_INPUT_HANDLE"
+        },
+        {
+          "name": "STD_OUTPUT_HANDLE"
+        }
+      ],
+      "methods": [
+        {
+          "name": "AllocConsole",
+          "parameterTypes": []
+        },
+        {
+          "name": "AttachConsole",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "FlushConsoleInputBuffer",
+          "parameterTypes": [
+            "com.sun.jna.platform.win32.WinNT$HANDLE"
+          ]
+        },
+        {
+          "name": "FreeConsole",
+          "parameterTypes": []
+        },
+        {
+          "name": "GenerateConsoleCtrlEvent",
+          "parameterTypes": [
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "GetConsoleCP",
+          "parameterTypes": []
+        },
+        {
+          "name": "GetConsoleDisplayMode",
+          "parameterTypes": [
+            "com.sun.jna.ptr.IntByReference"
+          ]
+        },
+        {
+          "name": "GetConsoleMode",
+          "parameterTypes": [
+            "com.sun.jna.platform.win32.WinNT$HANDLE",
+            "com.sun.jna.ptr.IntByReference"
+          ]
+        },
+        {
+          "name": "GetConsoleOriginalTitle",
+          "parameterTypes": [
+            "char[]",
+            "int"
+          ]
+        },
+        {
+          "name": "GetConsoleOutputCP",
+          "parameterTypes": []
+        },
+        {
+          "name": "GetConsoleScreenBufferInfo",
+          "parameterTypes": [
+            "com.sun.jna.platform.win32.WinNT$HANDLE",
+            "com.sun.jna.platform.win32.Wincon$CONSOLE_SCREEN_BUFFER_INFO"
+          ]
+        },
+        {
+          "name": "GetConsoleTitle",
+          "parameterTypes": [
+            "char[]",
+            "int"
+          ]
+        },
+        {
+          "name": "GetConsoleWindow",
+          "parameterTypes": []
+        },
+        {
+          "name": "GetNumberOfConsoleInputEvents",
+          "parameterTypes": [
+            "com.sun.jna.platform.win32.WinNT$HANDLE",
+            "com.sun.jna.ptr.IntByReference"
+          ]
+        },
+        {
+          "name": "GetNumberOfConsoleMouseButtons",
+          "parameterTypes": [
+            "com.sun.jna.ptr.IntByReference"
+          ]
+        },
+        {
+          "name": "GetStdHandle",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "ReadConsoleInput",
+          "parameterTypes": [
+            "com.sun.jna.platform.win32.WinNT$HANDLE",
+            "com.sun.jna.platform.win32.Wincon$INPUT_RECORD[]",
+            "int",
+            "com.sun.jna.ptr.IntByReference"
+          ]
+        },
+        {
+          "name": "SetConsoleCP",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "SetConsoleMode",
+          "parameterTypes": [
+            "com.sun.jna.platform.win32.WinNT$HANDLE",
+            "int"
+          ]
+        },
+        {
+          "name": "SetConsoleOutputCP",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "SetConsoleTitle",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "SetStdHandle",
+          "parameterTypes": [
+            "int",
+            "com.sun.jna.platform.win32.WinNT$HANDLE"
+          ]
+        },
+        {
+          "name": "WriteConsole",
+          "parameterTypes": [
+            "com.sun.jna.platform.win32.WinNT$HANDLE",
+            "java.lang.String",
+            "int",
+            "com.sun.jna.ptr.IntByReference",
+            "com.sun.jna.platform.win32.WinDef$LPVOID"
+          ]
+        }
+      ]
+    },
+    {
       "type": "com.sun.jna.platform.win32.WinDef",
       "fields": [
         {
@@ -4047,6 +4263,60 @@
           "name": "CAT_E_NODESCRIPTION"
         },
         {
+          "name": "CERT_E_CHAINING"
+        },
+        {
+          "name": "CERT_E_CN_NO_MATCH"
+        },
+        {
+          "name": "CERT_E_CRITICAL"
+        },
+        {
+          "name": "CERT_E_EXPIRED"
+        },
+        {
+          "name": "CERT_E_INVALID_NAME"
+        },
+        {
+          "name": "CERT_E_INVALID_POLICY"
+        },
+        {
+          "name": "CERT_E_ISSUERCHAINING"
+        },
+        {
+          "name": "CERT_E_MALFORMED"
+        },
+        {
+          "name": "CERT_E_PATHLENCONST"
+        },
+        {
+          "name": "CERT_E_PURPOSE"
+        },
+        {
+          "name": "CERT_E_REVOCATION_FAILURE"
+        },
+        {
+          "name": "CERT_E_REVOKED"
+        },
+        {
+          "name": "CERT_E_ROLE"
+        },
+        {
+          "name": "CERT_E_UNTRUSTEDCA"
+        },
+        {
+          "name": "CERT_E_UNTRUSTEDROOT"
+        },
+        {
+          "name": "CERT_E_UNTRUSTEDTESTROOT"
+        },
+        {
+          "name": "CERT_E_VALIDITYPERIODNESTING"
+        },
+        {
+          "name": "CERT_E_WRONG_USAGE"
+        },
+        {
           "name": "CERTSRV_E_ALIGNMENT_FAULT"
         },
         {
@@ -4062,13 +4332,13 @@
           "name": "CERTSRV_E_BAD_RENEWAL_SUBJECT"
         },
         {
+          "name": "CERTSRV_E_BAD_REQUEST_KEY_ARCHIVAL"
+        },
+        {
           "name": "CERTSRV_E_BAD_REQUESTSTATUS"
         },
         {
           "name": "CERTSRV_E_BAD_REQUESTSUBJECT"
-        },
-        {
-          "name": "CERTSRV_E_BAD_REQUEST_KEY_ARCHIVAL"
         },
         {
           "name": "CERTSRV_E_BAD_TEMPLATE_VERSION"
@@ -4170,58 +4440,13 @@
           "name": "CERTSRV_E_UNSUPPORTED_CERT_TYPE"
         },
         {
-          "name": "CERT_E_CHAINING"
+          "name": "CLASS_E_CLASSNOTAVAILABLE"
         },
         {
-          "name": "CERT_E_CN_NO_MATCH"
+          "name": "CLASS_E_NOAGGREGATION"
         },
         {
-          "name": "CERT_E_CRITICAL"
-        },
-        {
-          "name": "CERT_E_EXPIRED"
-        },
-        {
-          "name": "CERT_E_INVALID_NAME"
-        },
-        {
-          "name": "CERT_E_INVALID_POLICY"
-        },
-        {
-          "name": "CERT_E_ISSUERCHAINING"
-        },
-        {
-          "name": "CERT_E_MALFORMED"
-        },
-        {
-          "name": "CERT_E_PATHLENCONST"
-        },
-        {
-          "name": "CERT_E_PURPOSE"
-        },
-        {
-          "name": "CERT_E_REVOCATION_FAILURE"
-        },
-        {
-          "name": "CERT_E_REVOKED"
-        },
-        {
-          "name": "CERT_E_ROLE"
-        },
-        {
-          "name": "CERT_E_UNTRUSTEDCA"
-        },
-        {
-          "name": "CERT_E_UNTRUSTEDROOT"
-        },
-        {
-          "name": "CERT_E_UNTRUSTEDTESTROOT"
-        },
-        {
-          "name": "CERT_E_VALIDITYPERIODNESTING"
-        },
-        {
-          "name": "CERT_E_WRONG_USAGE"
+          "name": "CLASS_E_NOTLICENSED"
         },
         {
           "name": "CLASSFACTORY_E_FIRST"
@@ -4234,15 +4459,6 @@
         },
         {
           "name": "CLASSFACTORY_S_LAST"
-        },
-        {
-          "name": "CLASS_E_CLASSNOTAVAILABLE"
-        },
-        {
-          "name": "CLASS_E_NOAGGREGATION"
-        },
-        {
-          "name": "CLASS_E_NOTLICENSED"
         },
         {
           "name": "CLIENTSITE_E_FIRST"
@@ -4284,6 +4500,360 @@
           "name": "CLIPBRD_S_LAST"
         },
         {
+          "name": "CO_E_ACCESSCHECKFAILED"
+        },
+        {
+          "name": "CO_E_ACESINWRONGORDER"
+        },
+        {
+          "name": "CO_E_ACNOTINITIALIZED"
+        },
+        {
+          "name": "CO_E_ACTIVATIONFAILED"
+        },
+        {
+          "name": "CO_E_ACTIVATIONFAILED_CATALOGERROR"
+        },
+        {
+          "name": "CO_E_ACTIVATIONFAILED_EVENTLOGGED"
+        },
+        {
+          "name": "CO_E_ACTIVATIONFAILED_TIMEOUT"
+        },
+        {
+          "name": "CO_E_ALREADYINITIALIZED"
+        },
+        {
+          "name": "CO_E_APPDIDNTREG"
+        },
+        {
+          "name": "CO_E_APPNOTFOUND"
+        },
+        {
+          "name": "CO_E_APPSINGLEUSE"
+        },
+        {
+          "name": "CO_E_ASYNC_WORK_REJECTED"
+        },
+        {
+          "name": "CO_E_ATTEMPT_TO_CREATE_OUTSIDE_CLIENT_CONTEXT"
+        },
+        {
+          "name": "CO_E_BAD_PATH"
+        },
+        {
+          "name": "CO_E_BAD_SERVER_NAME"
+        },
+        {
+          "name": "CO_E_CALL_OUT_OF_TX_SCOPE_NOT_ALLOWED"
+        },
+        {
+          "name": "CO_E_CANCEL_DISABLED"
+        },
+        {
+          "name": "CO_E_CANT_REMOTE"
+        },
+        {
+          "name": "CO_E_CANTDETERMINECLASS"
+        },
+        {
+          "name": "CO_E_CLASS_CREATE_FAILED"
+        },
+        {
+          "name": "CO_E_CLASS_DISABLED"
+        },
+        {
+          "name": "CO_E_CLASSSTRING"
+        },
+        {
+          "name": "CO_E_CLRNOTAVAILABLE"
+        },
+        {
+          "name": "CO_E_CLSREG_INCONSISTENT"
+        },
+        {
+          "name": "CO_E_CONVERSIONFAILED"
+        },
+        {
+          "name": "CO_E_CREATEPROCESS_FAILURE"
+        },
+        {
+          "name": "CO_E_DBERROR"
+        },
+        {
+          "name": "CO_E_DECODEFAILED"
+        },
+        {
+          "name": "CO_E_DLLNOTFOUND"
+        },
+        {
+          "name": "CO_E_ELEVATION_DISABLED"
+        },
+        {
+          "name": "CO_E_ERRORINAPP"
+        },
+        {
+          "name": "CO_E_ERRORINDLL"
+        },
+        {
+          "name": "CO_E_EXCEEDSYSACLLIMIT"
+        },
+        {
+          "name": "CO_E_EXIT_TRANSACTION_SCOPE_NOT_CALLED"
+        },
+        {
+          "name": "CO_E_FAILEDTOCLOSEHANDLE"
+        },
+        {
+          "name": "CO_E_FAILEDTOCREATEFILE"
+        },
+        {
+          "name": "CO_E_FAILEDTOGENUUID"
+        },
+        {
+          "name": "CO_E_FAILEDTOGETSECCTX"
+        },
+        {
+          "name": "CO_E_FAILEDTOGETTOKENINFO"
+        },
+        {
+          "name": "CO_E_FAILEDTOGETWINDIR"
+        },
+        {
+          "name": "CO_E_FAILEDTOIMPERSONATE"
+        },
+        {
+          "name": "CO_E_FAILEDTOOPENPROCESSTOKEN"
+        },
+        {
+          "name": "CO_E_FAILEDTOOPENTHREADTOKEN"
+        },
+        {
+          "name": "CO_E_FAILEDTOQUERYCLIENTBLANKET"
+        },
+        {
+          "name": "CO_E_FAILEDTOSETDACL"
+        },
+        {
+          "name": "CO_E_FIRST"
+        },
+        {
+          "name": "CO_E_IIDREG_INCONSISTENT"
+        },
+        {
+          "name": "CO_E_IIDSTRING"
+        },
+        {
+          "name": "CO_E_INCOMPATIBLESTREAMVERSION"
+        },
+        {
+          "name": "CO_E_INIT_CLASS_CACHE"
+        },
+        {
+          "name": "CO_E_INIT_MEMORY_ALLOCATOR"
+        },
+        {
+          "name": "CO_E_INIT_ONLY_SINGLE_THREADED"
+        },
+        {
+          "name": "CO_E_INIT_RPC_CHANNEL"
+        },
+        {
+          "name": "CO_E_INIT_SCM_EXEC_FAILURE"
+        },
+        {
+          "name": "CO_E_INIT_SCM_FILE_MAPPING_EXISTS"
+        },
+        {
+          "name": "CO_E_INIT_SCM_MAP_VIEW_OF_FILE"
+        },
+        {
+          "name": "CO_E_INIT_SCM_MUTEX_EXISTS"
+        },
+        {
+          "name": "CO_E_INIT_SHARED_ALLOCATOR"
+        },
+        {
+          "name": "CO_E_INIT_TLS"
+        },
+        {
+          "name": "CO_E_INIT_TLS_CHANNEL_CONTROL"
+        },
+        {
+          "name": "CO_E_INIT_TLS_SET_CHANNEL_CONTROL"
+        },
+        {
+          "name": "CO_E_INIT_UNACCEPTED_USER_ALLOCATOR"
+        },
+        {
+          "name": "CO_E_INITIALIZATIONFAILED"
+        },
+        {
+          "name": "CO_E_INVALIDSID"
+        },
+        {
+          "name": "CO_E_ISOLEVELMISMATCH"
+        },
+        {
+          "name": "CO_E_LAST"
+        },
+        {
+          "name": "CO_E_LAUNCH_PERMSSION_DENIED"
+        },
+        {
+          "name": "CO_E_LOOKUPACCNAMEFAILED"
+        },
+        {
+          "name": "CO_E_LOOKUPACCSIDFAILED"
+        },
+        {
+          "name": "CO_E_MALFORMED_SPN"
+        },
+        {
+          "name": "CO_E_MISSING_DISPLAYNAME"
+        },
+        {
+          "name": "CO_E_MSI_ERROR"
+        },
+        {
+          "name": "CO_E_NETACCESSAPIFAILED"
+        },
+        {
+          "name": "CO_E_NO_SECCTX_IN_ACTIVATE"
+        },
+        {
+          "name": "CO_E_NOCOOKIES"
+        },
+        {
+          "name": "CO_E_NOIISINTRINSICS"
+        },
+        {
+          "name": "CO_E_NOMATCHINGNAMEFOUND"
+        },
+        {
+          "name": "CO_E_NOMATCHINGSIDFOUND"
+        },
+        {
+          "name": "CO_E_NOSYNCHRONIZATION"
+        },
+        {
+          "name": "CO_E_NOT_SUPPORTED"
+        },
+        {
+          "name": "CO_E_NOTCONSTRUCTED"
+        },
+        {
+          "name": "CO_E_NOTINITIALIZED"
+        },
+        {
+          "name": "CO_E_NOTPOOLED"
+        },
+        {
+          "name": "CO_E_OBJISREG"
+        },
+        {
+          "name": "CO_E_OBJNOTCONNECTED"
+        },
+        {
+          "name": "CO_E_OBJNOTREG"
+        },
+        {
+          "name": "CO_E_OBJSRV_RPC_FAILURE"
+        },
+        {
+          "name": "CO_E_OLE1DDE_DISABLED"
+        },
+        {
+          "name": "CO_E_PATHTOOLONG"
+        },
+        {
+          "name": "CO_E_RELEASED"
+        },
+        {
+          "name": "CO_E_RELOAD_DLL"
+        },
+        {
+          "name": "CO_E_REMOTE_COMMUNICATION_FAILURE"
+        },
+        {
+          "name": "CO_E_RUNAS_CREATEPROCESS_FAILURE"
+        },
+        {
+          "name": "CO_E_RUNAS_LOGON_FAILURE"
+        },
+        {
+          "name": "CO_E_RUNAS_SYNTAX"
+        },
+        {
+          "name": "CO_E_RUNAS_VALUE_MUST_BE_AAA"
+        },
+        {
+          "name": "CO_E_SCM_ERROR"
+        },
+        {
+          "name": "CO_E_SCM_RPC_FAILURE"
+        },
+        {
+          "name": "CO_E_SERVER_EXEC_FAILURE"
+        },
+        {
+          "name": "CO_E_SERVER_INIT_TIMEOUT"
+        },
+        {
+          "name": "CO_E_SERVER_NOT_PAUSED"
+        },
+        {
+          "name": "CO_E_SERVER_PAUSED"
+        },
+        {
+          "name": "CO_E_SERVER_START_TIMEOUT"
+        },
+        {
+          "name": "CO_E_SERVER_STOPPING"
+        },
+        {
+          "name": "CO_E_SETSERLHNDLFAILED"
+        },
+        {
+          "name": "CO_E_START_SERVICE_FAILURE"
+        },
+        {
+          "name": "CO_E_SXS_CONFIG"
+        },
+        {
+          "name": "CO_E_THREADINGMODEL_CHANGED"
+        },
+        {
+          "name": "CO_E_THREADPOOL_CONFIG"
+        },
+        {
+          "name": "CO_E_TRACKER_CONFIG"
+        },
+        {
+          "name": "CO_E_TRUSTEEDOESNTMATCHCLIENT"
+        },
+        {
+          "name": "CO_E_WRONG_SERVER_IDENTITY"
+        },
+        {
+          "name": "CO_E_WRONGOSFORAPP"
+        },
+        {
+          "name": "CO_E_WRONGTRUSTEENAMESYNTAX"
+        },
+        {
+          "name": "CO_S_FIRST"
+        },
+        {
+          "name": "CO_S_LAST"
+        },
+        {
+          "name": "CO_S_MACHINENAMENOTFOUND"
+        },
+        {
+          "name": "CO_S_NOTALLINTERFACES"
+        },
+        {
           "name": "COMADMIN_E_ALREADYINSTALLED"
         },
         {
@@ -4291,15 +4861,6 @@
         },
         {
           "name": "COMADMIN_E_AMBIGUOUS_PARTITION_NAME"
-        },
-        {
-          "name": "COMADMIN_E_APPDIRNOTFOUND"
-        },
-        {
-          "name": "COMADMIN_E_APPLICATIONEXISTS"
-        },
-        {
-          "name": "COMADMIN_E_APPLID_MATCHES_CLSID"
         },
         {
           "name": "COMADMIN_E_APP_FILE_READFAIL"
@@ -4314,6 +4875,15 @@
           "name": "COMADMIN_E_APP_NOT_RUNNING"
         },
         {
+          "name": "COMADMIN_E_APPDIRNOTFOUND"
+        },
+        {
+          "name": "COMADMIN_E_APPLICATIONEXISTS"
+        },
+        {
+          "name": "COMADMIN_E_APPLID_MATCHES_CLSID"
+        },
+        {
           "name": "COMADMIN_E_AUTHENTICATIONLEVEL"
         },
         {
@@ -4326,13 +4896,25 @@
           "name": "COMADMIN_E_BADREGISTRYPROGID"
         },
         {
-          "name": "COMADMIN_E_BASEPARTITION_REQUIRED_IN_SET"
-        },
-        {
           "name": "COMADMIN_E_BASE_PARTITION_ONLY"
         },
         {
+          "name": "COMADMIN_E_BASEPARTITION_REQUIRED_IN_SET"
+        },
+        {
+          "name": "COMADMIN_E_CAN_NOT_EXPORT_APP_PROXY"
+        },
+        {
+          "name": "COMADMIN_E_CAN_NOT_EXPORT_SYS_APP"
+        },
+        {
+          "name": "COMADMIN_E_CAN_NOT_START_APP"
+        },
+        {
           "name": "COMADMIN_E_CANNOT_ALIAS_EVENTCLASS"
+        },
+        {
+          "name": "COMADMIN_E_CANT_SUBSCRIBE_TO_COMPONENT"
         },
         {
           "name": "COMADMIN_E_CANTCOPYFILE"
@@ -4345,18 +4927,6 @@
         },
         {
           "name": "COMADMIN_E_CANTRECYCLESERVICEAPPS"
-        },
-        {
-          "name": "COMADMIN_E_CANT_SUBSCRIBE_TO_COMPONENT"
-        },
-        {
-          "name": "COMADMIN_E_CAN_NOT_EXPORT_APP_PROXY"
-        },
-        {
-          "name": "COMADMIN_E_CAN_NOT_EXPORT_SYS_APP"
-        },
-        {
-          "name": "COMADMIN_E_CAN_NOT_START_APP"
         },
         {
           "name": "COMADMIN_E_CAT_BITNESSMISMATCH"
@@ -4389,6 +4959,21 @@
           "name": "COMADMIN_E_CLSIDORIIDMISMATCH"
         },
         {
+          "name": "COMADMIN_E_COMP_MOVE_BAD_DEST"
+        },
+        {
+          "name": "COMADMIN_E_COMP_MOVE_DEST"
+        },
+        {
+          "name": "COMADMIN_E_COMP_MOVE_LOCKED"
+        },
+        {
+          "name": "COMADMIN_E_COMP_MOVE_PRIVATE"
+        },
+        {
+          "name": "COMADMIN_E_COMP_MOVE_SOURCE"
+        },
+        {
           "name": "COMADMIN_E_COMPFILE_BADTLB"
         },
         {
@@ -4413,21 +4998,6 @@
           "name": "COMADMIN_E_COMPONENTEXISTS"
         },
         {
-          "name": "COMADMIN_E_COMP_MOVE_BAD_DEST"
-        },
-        {
-          "name": "COMADMIN_E_COMP_MOVE_DEST"
-        },
-        {
-          "name": "COMADMIN_E_COMP_MOVE_LOCKED"
-        },
-        {
-          "name": "COMADMIN_E_COMP_MOVE_PRIVATE"
-        },
-        {
-          "name": "COMADMIN_E_COMP_MOVE_SOURCE"
-        },
-        {
           "name": "COMADMIN_E_COREQCOMPINSTALLED"
         },
         {
@@ -4446,10 +5016,10 @@
           "name": "COMADMIN_E_FILE_PARTITION_DUPLICATE_FILES"
         },
         {
-          "name": "COMADMIN_E_INVALIDUSERIDS"
+          "name": "COMADMIN_E_INVALID_PARTITION"
         },
         {
-          "name": "COMADMIN_E_INVALID_PARTITION"
+          "name": "COMADMIN_E_INVALIDUSERIDS"
         },
         {
           "name": "COMADMIN_E_KEYMISSING"
@@ -4488,6 +5058,12 @@
           "name": "COMADMIN_E_NOUSER"
         },
         {
+          "name": "COMADMIN_E_OBJECT_DOES_NOT_EXIST"
+        },
+        {
+          "name": "COMADMIN_E_OBJECT_PARENT_MISSING"
+        },
+        {
           "name": "COMADMIN_E_OBJECTERRORS"
         },
         {
@@ -4500,19 +5076,13 @@
           "name": "COMADMIN_E_OBJECTNOTPOOLABLE"
         },
         {
-          "name": "COMADMIN_E_OBJECT_DOES_NOT_EXIST"
-        },
-        {
-          "name": "COMADMIN_E_OBJECT_PARENT_MISSING"
-        },
-        {
-          "name": "COMADMIN_E_PARTITIONS_DISABLED"
-        },
-        {
           "name": "COMADMIN_E_PARTITION_ACCESSDENIED"
         },
         {
           "name": "COMADMIN_E_PARTITION_MSI_ONLY"
+        },
+        {
+          "name": "COMADMIN_E_PARTITIONS_DISABLED"
         },
         {
           "name": "COMADMIN_E_PAUSEDPROCESSMAYNOTBERECYCLED"
@@ -4527,10 +5097,10 @@
           "name": "COMADMIN_E_PROGIDINUSEBYCLSID"
         },
         {
-          "name": "COMADMIN_E_PROPERTYSAVEFAILED"
+          "name": "COMADMIN_E_PROPERTY_OVERFLOW"
         },
         {
-          "name": "COMADMIN_E_PROPERTY_OVERFLOW"
+          "name": "COMADMIN_E_PROPERTYSAVEFAILED"
         },
         {
           "name": "COMADMIN_E_RECYCLEDPROCESSMAYNOTBEPAUSED"
@@ -4566,10 +5136,10 @@
           "name": "COMADMIN_E_REQUIRES_DIFFERENT_PLATFORM"
         },
         {
-          "name": "COMADMIN_E_ROLEEXISTS"
+          "name": "COMADMIN_E_ROLE_DOES_NOT_EXIST"
         },
         {
-          "name": "COMADMIN_E_ROLE_DOES_NOT_EXIST"
+          "name": "COMADMIN_E_ROLEEXISTS"
         },
         {
           "name": "COMADMIN_E_SAFERINVALID"
@@ -4593,10 +5163,10 @@
           "name": "COMADMIN_E_SYSTEMAPP"
         },
         {
-          "name": "COMADMIN_E_USERPASSWDNOTVALID"
+          "name": "COMADMIN_E_USER_IN_SET"
         },
         {
-          "name": "COMADMIN_E_USER_IN_SET"
+          "name": "COMADMIN_E_USERPASSWDNOTVALID"
         },
         {
           "name": "COMQC_E_APPLICATION_NOT_QUEUED"
@@ -4698,360 +5268,6 @@
           "name": "CONVERT10_S_NO_PRESENTATION"
         },
         {
-          "name": "CO_E_ACCESSCHECKFAILED"
-        },
-        {
-          "name": "CO_E_ACESINWRONGORDER"
-        },
-        {
-          "name": "CO_E_ACNOTINITIALIZED"
-        },
-        {
-          "name": "CO_E_ACTIVATIONFAILED"
-        },
-        {
-          "name": "CO_E_ACTIVATIONFAILED_CATALOGERROR"
-        },
-        {
-          "name": "CO_E_ACTIVATIONFAILED_EVENTLOGGED"
-        },
-        {
-          "name": "CO_E_ACTIVATIONFAILED_TIMEOUT"
-        },
-        {
-          "name": "CO_E_ALREADYINITIALIZED"
-        },
-        {
-          "name": "CO_E_APPDIDNTREG"
-        },
-        {
-          "name": "CO_E_APPNOTFOUND"
-        },
-        {
-          "name": "CO_E_APPSINGLEUSE"
-        },
-        {
-          "name": "CO_E_ASYNC_WORK_REJECTED"
-        },
-        {
-          "name": "CO_E_ATTEMPT_TO_CREATE_OUTSIDE_CLIENT_CONTEXT"
-        },
-        {
-          "name": "CO_E_BAD_PATH"
-        },
-        {
-          "name": "CO_E_BAD_SERVER_NAME"
-        },
-        {
-          "name": "CO_E_CALL_OUT_OF_TX_SCOPE_NOT_ALLOWED"
-        },
-        {
-          "name": "CO_E_CANCEL_DISABLED"
-        },
-        {
-          "name": "CO_E_CANTDETERMINECLASS"
-        },
-        {
-          "name": "CO_E_CANT_REMOTE"
-        },
-        {
-          "name": "CO_E_CLASSSTRING"
-        },
-        {
-          "name": "CO_E_CLASS_CREATE_FAILED"
-        },
-        {
-          "name": "CO_E_CLASS_DISABLED"
-        },
-        {
-          "name": "CO_E_CLRNOTAVAILABLE"
-        },
-        {
-          "name": "CO_E_CLSREG_INCONSISTENT"
-        },
-        {
-          "name": "CO_E_CONVERSIONFAILED"
-        },
-        {
-          "name": "CO_E_CREATEPROCESS_FAILURE"
-        },
-        {
-          "name": "CO_E_DBERROR"
-        },
-        {
-          "name": "CO_E_DECODEFAILED"
-        },
-        {
-          "name": "CO_E_DLLNOTFOUND"
-        },
-        {
-          "name": "CO_E_ELEVATION_DISABLED"
-        },
-        {
-          "name": "CO_E_ERRORINAPP"
-        },
-        {
-          "name": "CO_E_ERRORINDLL"
-        },
-        {
-          "name": "CO_E_EXCEEDSYSACLLIMIT"
-        },
-        {
-          "name": "CO_E_EXIT_TRANSACTION_SCOPE_NOT_CALLED"
-        },
-        {
-          "name": "CO_E_FAILEDTOCLOSEHANDLE"
-        },
-        {
-          "name": "CO_E_FAILEDTOCREATEFILE"
-        },
-        {
-          "name": "CO_E_FAILEDTOGENUUID"
-        },
-        {
-          "name": "CO_E_FAILEDTOGETSECCTX"
-        },
-        {
-          "name": "CO_E_FAILEDTOGETTOKENINFO"
-        },
-        {
-          "name": "CO_E_FAILEDTOGETWINDIR"
-        },
-        {
-          "name": "CO_E_FAILEDTOIMPERSONATE"
-        },
-        {
-          "name": "CO_E_FAILEDTOOPENPROCESSTOKEN"
-        },
-        {
-          "name": "CO_E_FAILEDTOOPENTHREADTOKEN"
-        },
-        {
-          "name": "CO_E_FAILEDTOQUERYCLIENTBLANKET"
-        },
-        {
-          "name": "CO_E_FAILEDTOSETDACL"
-        },
-        {
-          "name": "CO_E_FIRST"
-        },
-        {
-          "name": "CO_E_IIDREG_INCONSISTENT"
-        },
-        {
-          "name": "CO_E_IIDSTRING"
-        },
-        {
-          "name": "CO_E_INCOMPATIBLESTREAMVERSION"
-        },
-        {
-          "name": "CO_E_INITIALIZATIONFAILED"
-        },
-        {
-          "name": "CO_E_INIT_CLASS_CACHE"
-        },
-        {
-          "name": "CO_E_INIT_MEMORY_ALLOCATOR"
-        },
-        {
-          "name": "CO_E_INIT_ONLY_SINGLE_THREADED"
-        },
-        {
-          "name": "CO_E_INIT_RPC_CHANNEL"
-        },
-        {
-          "name": "CO_E_INIT_SCM_EXEC_FAILURE"
-        },
-        {
-          "name": "CO_E_INIT_SCM_FILE_MAPPING_EXISTS"
-        },
-        {
-          "name": "CO_E_INIT_SCM_MAP_VIEW_OF_FILE"
-        },
-        {
-          "name": "CO_E_INIT_SCM_MUTEX_EXISTS"
-        },
-        {
-          "name": "CO_E_INIT_SHARED_ALLOCATOR"
-        },
-        {
-          "name": "CO_E_INIT_TLS"
-        },
-        {
-          "name": "CO_E_INIT_TLS_CHANNEL_CONTROL"
-        },
-        {
-          "name": "CO_E_INIT_TLS_SET_CHANNEL_CONTROL"
-        },
-        {
-          "name": "CO_E_INIT_UNACCEPTED_USER_ALLOCATOR"
-        },
-        {
-          "name": "CO_E_INVALIDSID"
-        },
-        {
-          "name": "CO_E_ISOLEVELMISMATCH"
-        },
-        {
-          "name": "CO_E_LAST"
-        },
-        {
-          "name": "CO_E_LAUNCH_PERMSSION_DENIED"
-        },
-        {
-          "name": "CO_E_LOOKUPACCNAMEFAILED"
-        },
-        {
-          "name": "CO_E_LOOKUPACCSIDFAILED"
-        },
-        {
-          "name": "CO_E_MALFORMED_SPN"
-        },
-        {
-          "name": "CO_E_MISSING_DISPLAYNAME"
-        },
-        {
-          "name": "CO_E_MSI_ERROR"
-        },
-        {
-          "name": "CO_E_NETACCESSAPIFAILED"
-        },
-        {
-          "name": "CO_E_NOCOOKIES"
-        },
-        {
-          "name": "CO_E_NOIISINTRINSICS"
-        },
-        {
-          "name": "CO_E_NOMATCHINGNAMEFOUND"
-        },
-        {
-          "name": "CO_E_NOMATCHINGSIDFOUND"
-        },
-        {
-          "name": "CO_E_NOSYNCHRONIZATION"
-        },
-        {
-          "name": "CO_E_NOTCONSTRUCTED"
-        },
-        {
-          "name": "CO_E_NOTINITIALIZED"
-        },
-        {
-          "name": "CO_E_NOTPOOLED"
-        },
-        {
-          "name": "CO_E_NOT_SUPPORTED"
-        },
-        {
-          "name": "CO_E_NO_SECCTX_IN_ACTIVATE"
-        },
-        {
-          "name": "CO_E_OBJISREG"
-        },
-        {
-          "name": "CO_E_OBJNOTCONNECTED"
-        },
-        {
-          "name": "CO_E_OBJNOTREG"
-        },
-        {
-          "name": "CO_E_OBJSRV_RPC_FAILURE"
-        },
-        {
-          "name": "CO_E_OLE1DDE_DISABLED"
-        },
-        {
-          "name": "CO_E_PATHTOOLONG"
-        },
-        {
-          "name": "CO_E_RELEASED"
-        },
-        {
-          "name": "CO_E_RELOAD_DLL"
-        },
-        {
-          "name": "CO_E_REMOTE_COMMUNICATION_FAILURE"
-        },
-        {
-          "name": "CO_E_RUNAS_CREATEPROCESS_FAILURE"
-        },
-        {
-          "name": "CO_E_RUNAS_LOGON_FAILURE"
-        },
-        {
-          "name": "CO_E_RUNAS_SYNTAX"
-        },
-        {
-          "name": "CO_E_RUNAS_VALUE_MUST_BE_AAA"
-        },
-        {
-          "name": "CO_E_SCM_ERROR"
-        },
-        {
-          "name": "CO_E_SCM_RPC_FAILURE"
-        },
-        {
-          "name": "CO_E_SERVER_EXEC_FAILURE"
-        },
-        {
-          "name": "CO_E_SERVER_INIT_TIMEOUT"
-        },
-        {
-          "name": "CO_E_SERVER_NOT_PAUSED"
-        },
-        {
-          "name": "CO_E_SERVER_PAUSED"
-        },
-        {
-          "name": "CO_E_SERVER_START_TIMEOUT"
-        },
-        {
-          "name": "CO_E_SERVER_STOPPING"
-        },
-        {
-          "name": "CO_E_SETSERLHNDLFAILED"
-        },
-        {
-          "name": "CO_E_START_SERVICE_FAILURE"
-        },
-        {
-          "name": "CO_E_SXS_CONFIG"
-        },
-        {
-          "name": "CO_E_THREADINGMODEL_CHANGED"
-        },
-        {
-          "name": "CO_E_THREADPOOL_CONFIG"
-        },
-        {
-          "name": "CO_E_TRACKER_CONFIG"
-        },
-        {
-          "name": "CO_E_TRUSTEEDOESNTMATCHCLIENT"
-        },
-        {
-          "name": "CO_E_WRONGOSFORAPP"
-        },
-        {
-          "name": "CO_E_WRONGTRUSTEENAMESYNTAX"
-        },
-        {
-          "name": "CO_E_WRONG_SERVER_IDENTITY"
-        },
-        {
-          "name": "CO_S_FIRST"
-        },
-        {
-          "name": "CO_S_LAST"
-        },
-        {
-          "name": "CO_S_MACHINENAMENOTFOUND"
-        },
-        {
-          "name": "CO_S_NOTALLINTERFACES"
-        },
-        {
           "name": "CRYPT_E_ALREADY_DECRYPTED"
         },
         {
@@ -5136,10 +5352,10 @@
           "name": "CRYPT_E_EXISTS"
         },
         {
-          "name": "CRYPT_E_FILERESIZED"
+          "name": "CRYPT_E_FILE_ERROR"
         },
         {
-          "name": "CRYPT_E_FILE_ERROR"
+          "name": "CRYPT_E_FILERESIZED"
         },
         {
           "name": "CRYPT_E_HASH_VALUE"
@@ -5172,21 +5388,6 @@
           "name": "CRYPT_E_MSG_ERROR"
         },
         {
-          "name": "CRYPT_E_NOT_CHAR_STRING"
-        },
-        {
-          "name": "CRYPT_E_NOT_DECRYPTED"
-        },
-        {
-          "name": "CRYPT_E_NOT_FOUND"
-        },
-        {
-          "name": "CRYPT_E_NOT_IN_CTL"
-        },
-        {
-          "name": "CRYPT_E_NOT_IN_REVOCATION_DATABASE"
-        },
-        {
           "name": "CRYPT_E_NO_DECRYPT_CERT"
         },
         {
@@ -5215,6 +5416,21 @@
         },
         {
           "name": "CRYPT_E_NO_VERIFY_USAGE_DLL"
+        },
+        {
+          "name": "CRYPT_E_NOT_CHAR_STRING"
+        },
+        {
+          "name": "CRYPT_E_NOT_DECRYPTED"
+        },
+        {
+          "name": "CRYPT_E_NOT_FOUND"
+        },
+        {
+          "name": "CRYPT_E_NOT_IN_CTL"
+        },
+        {
+          "name": "CRYPT_E_NOT_IN_REVOCATION_DATABASE"
         },
         {
           "name": "CRYPT_E_OID_FORMAT"
@@ -5289,10 +5505,10 @@
           "name": "CS_E_NETWORK_ERROR"
         },
         {
-          "name": "CS_E_NOT_DELETABLE"
+          "name": "CS_E_NO_CLASSSTORE"
         },
         {
-          "name": "CS_E_NO_CLASSSTORE"
+          "name": "CS_E_NOT_DELETABLE"
         },
         {
           "name": "CS_E_OBJECT_ALREADY_EXISTS"
@@ -5517,6 +5733,27 @@
           "name": "DNS_ERROR_NEED_WINS_SERVERS"
         },
         {
+          "name": "DNS_ERROR_NO_BOOTFILE_IF_DS_ZONE"
+        },
+        {
+          "name": "DNS_ERROR_NO_CREATE_CACHE_DATA"
+        },
+        {
+          "name": "DNS_ERROR_NO_DNS_SERVERS"
+        },
+        {
+          "name": "DNS_ERROR_NO_MEMORY"
+        },
+        {
+          "name": "DNS_ERROR_NO_PACKET"
+        },
+        {
+          "name": "DNS_ERROR_NO_TCPIP"
+        },
+        {
+          "name": "DNS_ERROR_NO_ZONE_INFO"
+        },
+        {
           "name": "DNS_ERROR_NODE_CREATION_FAILED"
         },
         {
@@ -5542,27 +5779,6 @@
         },
         {
           "name": "DNS_ERROR_NOT_UNIQUE"
-        },
-        {
-          "name": "DNS_ERROR_NO_BOOTFILE_IF_DS_ZONE"
-        },
-        {
-          "name": "DNS_ERROR_NO_CREATE_CACHE_DATA"
-        },
-        {
-          "name": "DNS_ERROR_NO_DNS_SERVERS"
-        },
-        {
-          "name": "DNS_ERROR_NO_MEMORY"
-        },
-        {
-          "name": "DNS_ERROR_NO_PACKET"
-        },
-        {
-          "name": "DNS_ERROR_NO_TCPIP"
-        },
-        {
-          "name": "DNS_ERROR_NO_ZONE_INFO"
         },
         {
           "name": "DNS_ERROR_NUMERIC_NAME"
@@ -5598,16 +5814,16 @@
           "name": "DNS_ERROR_RCODE_NAME_ERROR"
         },
         {
-          "name": "DNS_ERROR_RCODE_NOTAUTH"
-        },
-        {
-          "name": "DNS_ERROR_RCODE_NOTZONE"
+          "name": "DNS_ERROR_RCODE_NO_ERROR"
         },
         {
           "name": "DNS_ERROR_RCODE_NOT_IMPLEMENTED"
         },
         {
-          "name": "DNS_ERROR_RCODE_NO_ERROR"
+          "name": "DNS_ERROR_RCODE_NOTAUTH"
+        },
+        {
+          "name": "DNS_ERROR_RCODE_NOTZONE"
         },
         {
           "name": "DNS_ERROR_RCODE_NXRRSET"
@@ -5799,13 +6015,46 @@
           "name": "DWM_E_COMPOSITIONDISABLED"
         },
         {
-          "name": "DWM_E_NOT_QUEUING_PRESENTS"
-        },
-        {
           "name": "DWM_E_NO_REDIRECTION_SURFACE_AVAILABLE"
         },
         {
+          "name": "DWM_E_NOT_QUEUING_PRESENTS"
+        },
+        {
           "name": "DWM_E_REMOTING_NOT_SUPPORTED"
+        },
+        {
+          "name": "E_ABORT"
+        },
+        {
+          "name": "E_ACCESSDENIED"
+        },
+        {
+          "name": "E_FAIL"
+        },
+        {
+          "name": "E_HANDLE"
+        },
+        {
+          "name": "E_INVALIDARG"
+        },
+        {
+          "name": "E_NOINTERFACE"
+        },
+        {
+          "name": "E_NOTIMPL"
+        },
+        {
+          "name": "E_OUTOFMEMORY"
+        },
+        {
+          "name": "E_PENDING"
+        },
+        {
+          "name": "E_POINTER"
+        },
+        {
+          "name": "E_UNEXPECTED"
         },
         {
           "name": "ENUM_E_FIRST"
@@ -5832,13 +6081,13 @@
           "name": "EPT_S_NOT_REGISTERED"
         },
         {
+          "name": "ERROR_ABANDON_HIBERFILE"
+        },
+        {
           "name": "ERROR_ABANDONED_WAIT_0"
         },
         {
           "name": "ERROR_ABANDONED_WAIT_63"
-        },
-        {
-          "name": "ERROR_ABANDON_HIBERFILE"
         },
         {
           "name": "ERROR_ABIOS_ERROR"
@@ -5901,12 +6150,6 @@
           "name": "ERROR_ALIAS_EXISTS"
         },
         {
-          "name": "ERROR_ALLOCATE_BUCKET"
-        },
-        {
-          "name": "ERROR_ALLOTTED_SPACE_EXCEEDED"
-        },
-        {
           "name": "ERROR_ALL_NODES_NOT_AVAILABLE"
         },
         {
@@ -5914,6 +6157,12 @@
         },
         {
           "name": "ERROR_ALL_USER_TRUST_QUOTA_EXCEEDED"
+        },
+        {
+          "name": "ERROR_ALLOCATE_BUCKET"
+        },
+        {
+          "name": "ERROR_ALLOTTED_SPACE_EXCEEDED"
         },
         {
           "name": "ERROR_ALREADY_ASSIGNED"
@@ -5946,13 +6195,13 @@
           "name": "ERROR_AMBIGUOUS_SYSTEM_DEVICE"
         },
         {
-          "name": "ERROR_APPHELP_BLOCK"
-        },
-        {
           "name": "ERROR_APP_INIT_FAILURE"
         },
         {
           "name": "ERROR_APP_WRONG_OS"
+        },
+        {
+          "name": "ERROR_APPHELP_BLOCK"
         },
         {
           "name": "ERROR_ARBITRATION_UNHANDLED"
@@ -5970,10 +6219,10 @@
           "name": "ERROR_ATOMIC_LOCKS_NOT_SUPPORTED"
         },
         {
-          "name": "ERROR_AUDITING_DISABLED"
+          "name": "ERROR_AUDIT_FAILED"
         },
         {
-          "name": "ERROR_AUDIT_FAILED"
+          "name": "ERROR_AUDITING_DISABLED"
         },
         {
           "name": "ERROR_AUTHENTICATION_FIREWALL_FAILED"
@@ -5986,15 +6235,6 @@
         },
         {
           "name": "ERROR_BACKUP_CONTROLLER"
-        },
-        {
-          "name": "ERROR_BADDB"
-        },
-        {
-          "name": "ERROR_BADKEY"
-        },
-        {
-          "name": "ERROR_BADSTARTPOSITION"
         },
         {
           "name": "ERROR_BAD_ACCESSOR_FLAGS"
@@ -6021,10 +6261,10 @@
           "name": "ERROR_BAD_DESCRIPTOR_FORMAT"
         },
         {
-          "name": "ERROR_BAD_DEVICE"
+          "name": "ERROR_BAD_DEV_TYPE"
         },
         {
-          "name": "ERROR_BAD_DEV_TYPE"
+          "name": "ERROR_BAD_DEVICE"
         },
         {
           "name": "ERROR_BAD_DLL_ENTRYPOINT"
@@ -6066,13 +6306,13 @@
           "name": "ERROR_BAD_MCFG_TABLE"
         },
         {
-          "name": "ERROR_BAD_NETPATH"
-        },
-        {
           "name": "ERROR_BAD_NET_NAME"
         },
         {
           "name": "ERROR_BAD_NET_RESP"
+        },
+        {
+          "name": "ERROR_BAD_NETPATH"
         },
         {
           "name": "ERROR_BAD_PATHNAME"
@@ -6111,13 +6351,22 @@
           "name": "ERROR_BAD_UNIT"
         },
         {
-          "name": "ERROR_BAD_USERNAME"
-        },
-        {
           "name": "ERROR_BAD_USER_PROFILE"
         },
         {
+          "name": "ERROR_BAD_USERNAME"
+        },
+        {
           "name": "ERROR_BAD_VALIDATION_CLASS"
+        },
+        {
+          "name": "ERROR_BADDB"
+        },
+        {
+          "name": "ERROR_BADKEY"
+        },
+        {
+          "name": "ERROR_BADSTARTPOSITION"
         },
         {
           "name": "ERROR_BEGINNING_OF_MEDIA"
@@ -6144,16 +6393,19 @@
           "name": "ERROR_BUFFER_OVERFLOW"
         },
         {
+          "name": "ERROR_BUS_RESET"
+        },
+        {
           "name": "ERROR_BUSY"
         },
         {
           "name": "ERROR_BUSY_DRIVE"
         },
         {
-          "name": "ERROR_BUS_RESET"
+          "name": "ERROR_CACHE_PAGE_LOCKED"
         },
         {
-          "name": "ERROR_CACHE_PAGE_LOCKED"
+          "name": "ERROR_CALL_NOT_IMPLEMENTED"
         },
         {
           "name": "ERROR_CALLBACK_POP_STACK"
@@ -6162,13 +6414,16 @@
           "name": "ERROR_CALLBACK_SUPPLIED_INVALID_DATA"
         },
         {
-          "name": "ERROR_CALL_NOT_IMPLEMENTED"
+          "name": "ERROR_CAN_NOT_COMPLETE"
         },
         {
-          "name": "ERROR_CANCELLED"
+          "name": "ERROR_CAN_NOT_DEL_LOCAL_WINS"
         },
         {
           "name": "ERROR_CANCEL_VIOLATION"
+        },
+        {
+          "name": "ERROR_CANCELLED"
         },
         {
           "name": "ERROR_CANNOT_ABORT_TRANSACTIONS"
@@ -6202,21 +6457,6 @@
         },
         {
           "name": "ERROR_CANNOT_OPEN_PROFILE"
-        },
-        {
-          "name": "ERROR_CANTFETCHBACKWARDS"
-        },
-        {
-          "name": "ERROR_CANTOPEN"
-        },
-        {
-          "name": "ERROR_CANTREAD"
-        },
-        {
-          "name": "ERROR_CANTSCROLLBACKWARDS"
-        },
-        {
-          "name": "ERROR_CANTWRITE"
         },
         {
           "name": "ERROR_CANT_ACCESS_DOMAIN_INFO"
@@ -6264,10 +6504,19 @@
           "name": "ERROR_CANT_WAIT"
         },
         {
-          "name": "ERROR_CAN_NOT_COMPLETE"
+          "name": "ERROR_CANTFETCHBACKWARDS"
         },
         {
-          "name": "ERROR_CAN_NOT_DEL_LOCAL_WINS"
+          "name": "ERROR_CANTOPEN"
+        },
+        {
+          "name": "ERROR_CANTREAD"
+        },
+        {
+          "name": "ERROR_CANTSCROLLBACKWARDS"
+        },
+        {
+          "name": "ERROR_CANTWRITE"
         },
         {
           "name": "ERROR_CARDBUS_NOT_SUPPORTED"
@@ -6328,21 +6577,6 @@
         },
         {
           "name": "ERROR_CLUSCFG_SYSTEM_DISK_DRIVE_LETTER_CONFLICT"
-        },
-        {
-          "name": "ERROR_CLUSTERLOG_CHKPOINT_NOT_FOUND"
-        },
-        {
-          "name": "ERROR_CLUSTERLOG_CORRUPT"
-        },
-        {
-          "name": "ERROR_CLUSTERLOG_EXCEEDS_MAXSIZE"
-        },
-        {
-          "name": "ERROR_CLUSTERLOG_NOT_ENOUGH_SPACE"
-        },
-        {
-          "name": "ERROR_CLUSTERLOG_RECORD_EXCEEDS_MAXSIZE"
         },
         {
           "name": "ERROR_CLUSTER_CANT_CREATE_DUP_CLUSTER_NAME"
@@ -6459,6 +6693,18 @@
           "name": "ERROR_CLUSTER_NETWORK_NOT_INTERNAL"
         },
         {
+          "name": "ERROR_CLUSTER_NO_NET_ADAPTERS"
+        },
+        {
+          "name": "ERROR_CLUSTER_NO_QUORUM"
+        },
+        {
+          "name": "ERROR_CLUSTER_NO_RPC_PACKAGES_REGISTERED"
+        },
+        {
+          "name": "ERROR_CLUSTER_NO_SECURITY_CONTEXT"
+        },
+        {
           "name": "ERROR_CLUSTER_NODE_ALREADY_DOWN"
         },
         {
@@ -6504,18 +6750,6 @@
           "name": "ERROR_CLUSTER_NOT_INSTALLED"
         },
         {
-          "name": "ERROR_CLUSTER_NO_NET_ADAPTERS"
-        },
-        {
-          "name": "ERROR_CLUSTER_NO_QUORUM"
-        },
-        {
-          "name": "ERROR_CLUSTER_NO_RPC_PACKAGES_REGISTERED"
-        },
-        {
-          "name": "ERROR_CLUSTER_NO_SECURITY_CONTEXT"
-        },
-        {
           "name": "ERROR_CLUSTER_NULL_DATA"
         },
         {
@@ -6555,13 +6789,13 @@
           "name": "ERROR_CLUSTER_RESNAME_NOT_FOUND"
         },
         {
-          "name": "ERROR_CLUSTER_RESOURCES_MUST_BE_ONLINE_ON_THE_SAME_NODE"
-        },
-        {
           "name": "ERROR_CLUSTER_RESOURCE_TYPE_BUSY"
         },
         {
           "name": "ERROR_CLUSTER_RESOURCE_TYPE_NOT_FOUND"
+        },
+        {
+          "name": "ERROR_CLUSTER_RESOURCES_MUST_BE_ONLINE_ON_THE_SAME_NODE"
         },
         {
           "name": "ERROR_CLUSTER_RESTYPE_NOT_SUPPORTED"
@@ -6577,6 +6811,21 @@
         },
         {
           "name": "ERROR_CLUSTER_WRONG_OS_VERSION"
+        },
+        {
+          "name": "ERROR_CLUSTERLOG_CHKPOINT_NOT_FOUND"
+        },
+        {
+          "name": "ERROR_CLUSTERLOG_CORRUPT"
+        },
+        {
+          "name": "ERROR_CLUSTERLOG_EXCEEDS_MAXSIZE"
+        },
+        {
+          "name": "ERROR_CLUSTERLOG_NOT_ENOUGH_SPACE"
+        },
+        {
+          "name": "ERROR_CLUSTERLOG_RECORD_EXCEEDS_MAXSIZE"
         },
         {
           "name": "ERROR_COLORSPACE_MISMATCH"
@@ -6627,13 +6876,13 @@
           "name": "ERROR_CONTINUE"
         },
         {
-          "name": "ERROR_CONTROLLING_IEPORT"
-        },
-        {
           "name": "ERROR_CONTROL_C_EXIT"
         },
         {
           "name": "ERROR_CONTROL_ID_NOT_FOUND"
+        },
+        {
+          "name": "ERROR_CONTROLLING_IEPORT"
         },
         {
           "name": "ERROR_CONVERT_TO_LARGE"
@@ -6675,9 +6924,6 @@
           "name": "ERROR_CRM_PROTOCOL_NOT_FOUND"
         },
         {
-          "name": "ERROR_CSCSHARE_OFFLINE"
-        },
-        {
           "name": "ERROR_CS_ENCRYPTION_EXISTING_ENCRYPTED_FILE"
         },
         {
@@ -6691,6 +6937,9 @@
         },
         {
           "name": "ERROR_CS_ENCRYPTION_UNSUPPORTED_SERVER"
+        },
+        {
+          "name": "ERROR_CSCSHARE_OFFLINE"
         },
         {
           "name": "ERROR_CTX_ACCOUNT_RESTRICTION"
@@ -6774,13 +7023,13 @@
           "name": "ERROR_CTX_MODEM_RESPONSE_VOICE"
         },
         {
-          "name": "ERROR_CTX_NOT_CONSOLE"
-        },
-        {
           "name": "ERROR_CTX_NO_FORCE_LOGOFF"
         },
         {
           "name": "ERROR_CTX_NO_OUTBUF"
+        },
+        {
+          "name": "ERROR_CTX_NOT_CONSOLE"
         },
         {
           "name": "ERROR_CTX_PD_NOT_FOUND"
@@ -6816,9 +7065,6 @@
           "name": "ERROR_CTX_WD_NOT_FOUND"
         },
         {
-          "name": "ERROR_CTX_WINSTATIONS_DISABLED"
-        },
-        {
           "name": "ERROR_CTX_WINSTATION_ACCESS_DENIED"
         },
         {
@@ -6834,6 +7080,9 @@
           "name": "ERROR_CTX_WINSTATION_NOT_FOUND"
         },
         {
+          "name": "ERROR_CTX_WINSTATIONS_DISABLED"
+        },
+        {
           "name": "ERROR_CURRENT_DIRECTORY"
         },
         {
@@ -6841,6 +7090,12 @@
         },
         {
           "name": "ERROR_CURRENT_TRANSACTION_NOT_VALID"
+        },
+        {
+          "name": "ERROR_DATA_LOST_REPAIR"
+        },
+        {
+          "name": "ERROR_DATA_NOT_ACCEPTED"
         },
         {
           "name": "ERROR_DATABASE_BACKUP_CORRUPT"
@@ -6856,12 +7111,6 @@
         },
         {
           "name": "ERROR_DATATYPE_MISMATCH"
-        },
-        {
-          "name": "ERROR_DATA_LOST_REPAIR"
-        },
-        {
-          "name": "ERROR_DATA_NOT_ACCEPTED"
         },
         {
           "name": "ERROR_DBG_COMMAND_EXCEPTION"
@@ -6906,10 +7155,10 @@
           "name": "ERROR_DDE_FAIL"
         },
         {
-          "name": "ERROR_DEBUGGER_INACTIVE"
+          "name": "ERROR_DEBUG_ATTACH_FAILED"
         },
         {
-          "name": "ERROR_DEBUG_ATTACH_FAILED"
+          "name": "ERROR_DEBUGGER_INACTIVE"
         },
         {
           "name": "ERROR_DECRYPTION_FAILED"
@@ -6951,6 +7200,9 @@
           "name": "ERROR_DESTROY_OBJECT_OF_OTHER_THREAD"
         },
         {
+          "name": "ERROR_DEV_NOT_EXIST"
+        },
+        {
           "name": "ERROR_DEVICE_ALREADY_ATTACHED"
         },
         {
@@ -6984,22 +7236,10 @@
           "name": "ERROR_DEVICE_REQUIRES_CLEANING"
         },
         {
-          "name": "ERROR_DEV_NOT_EXIST"
-        },
-        {
           "name": "ERROR_DHCP_ADDRESS_CONFLICT"
         },
         {
           "name": "ERROR_DIFFERENT_SERVICE_ACCOUNT"
-        },
-        {
-          "name": "ERROR_DIRECTORY"
-        },
-        {
-          "name": "ERROR_DIRECTORY_NOT_RM"
-        },
-        {
-          "name": "ERROR_DIRECT_ACCESS_HANDLE"
         },
         {
           "name": "ERROR_DIR_EFS_DISALLOWED"
@@ -7009,6 +7249,15 @@
         },
         {
           "name": "ERROR_DIR_NOT_ROOT"
+        },
+        {
+          "name": "ERROR_DIRECT_ACCESS_HANDLE"
+        },
+        {
+          "name": "ERROR_DIRECTORY"
+        },
+        {
+          "name": "ERROR_DIRECTORY_NOT_RM"
         },
         {
           "name": "ERROR_DISCARDED"
@@ -7077,7 +7326,10 @@
           "name": "ERROR_DOWNGRADE_DETECTED"
         },
         {
-          "name": "ERROR_DRIVERS_LEAKING_LOCKED_PAGES"
+          "name": "ERROR_DRIVE_LOCKED"
+        },
+        {
+          "name": "ERROR_DRIVE_MEDIA_MISMATCH"
         },
         {
           "name": "ERROR_DRIVER_BLOCKED"
@@ -7098,10 +7350,7 @@
           "name": "ERROR_DRIVER_PROCESS_TERMINATED"
         },
         {
-          "name": "ERROR_DRIVE_LOCKED"
-        },
-        {
-          "name": "ERROR_DRIVE_MEDIA_MISMATCH"
+          "name": "ERROR_DRIVERS_LEAKING_LOCKED_PAGES"
         },
         {
           "name": "ERROR_DS_ADD_REPLICA_INHIBITED"
@@ -7116,9 +7365,6 @@
           "name": "ERROR_DS_AG_CANT_HAVE_UNIVERSAL_MEMBER"
         },
         {
-          "name": "ERROR_DS_ALIASED_OBJ_MISSING"
-        },
-        {
           "name": "ERROR_DS_ALIAS_DEREF_PROBLEM"
         },
         {
@@ -7128,13 +7374,7 @@
           "name": "ERROR_DS_ALIAS_PROBLEM"
         },
         {
-          "name": "ERROR_DS_ATTRIBUTE_OR_VALUE_EXISTS"
-        },
-        {
-          "name": "ERROR_DS_ATTRIBUTE_OWNED_BY_SAM"
-        },
-        {
-          "name": "ERROR_DS_ATTRIBUTE_TYPE_UNDEFINED"
+          "name": "ERROR_DS_ALIASED_OBJ_MISSING"
         },
         {
           "name": "ERROR_DS_ATT_ALREADY_EXISTS"
@@ -7158,16 +7398,25 @@
           "name": "ERROR_DS_ATT_VAL_ALREADY_EXISTS"
         },
         {
-          "name": "ERROR_DS_AUDIT_FAILURE"
+          "name": "ERROR_DS_ATTRIBUTE_OR_VALUE_EXISTS"
         },
         {
-          "name": "ERROR_DS_AUTHORIZATION_FAILED"
+          "name": "ERROR_DS_ATTRIBUTE_OWNED_BY_SAM"
+        },
+        {
+          "name": "ERROR_DS_ATTRIBUTE_TYPE_UNDEFINED"
+        },
+        {
+          "name": "ERROR_DS_AUDIT_FAILURE"
         },
         {
           "name": "ERROR_DS_AUTH_METHOD_NOT_SUPPORTED"
         },
         {
           "name": "ERROR_DS_AUTH_UNKNOWN"
+        },
+        {
+          "name": "ERROR_DS_AUTHORIZATION_FAILED"
         },
         {
           "name": "ERROR_DS_AUX_CLS_TEST_FAIL"
@@ -7221,13 +7470,13 @@
           "name": "ERROR_DS_CANT_CREATE_UNDER_SCHEMA"
         },
         {
+          "name": "ERROR_DS_CANT_DEL_MASTER_CROSSREF"
+        },
+        {
           "name": "ERROR_DS_CANT_DELETE"
         },
         {
           "name": "ERROR_DS_CANT_DELETE_DSA_OBJ"
-        },
-        {
-          "name": "ERROR_DS_CANT_DEL_MASTER_CROSSREF"
         },
         {
           "name": "ERROR_DS_CANT_DEMOTE_WITH_WRITEABLE_NC"
@@ -7287,16 +7536,16 @@
           "name": "ERROR_DS_CANT_ON_RDN"
         },
         {
-          "name": "ERROR_DS_CANT_REMOVE_ATT_CACHE"
-        },
-        {
-          "name": "ERROR_DS_CANT_REMOVE_CLASS_CACHE"
-        },
-        {
           "name": "ERROR_DS_CANT_REM_MISSING_ATT"
         },
         {
           "name": "ERROR_DS_CANT_REM_MISSING_ATT_VAL"
+        },
+        {
+          "name": "ERROR_DS_CANT_REMOVE_ATT_CACHE"
+        },
+        {
+          "name": "ERROR_DS_CANT_REMOVE_CLASS_CACHE"
         },
         {
           "name": "ERROR_DS_CANT_REPLACE_HIDDEN_REC"
@@ -7377,10 +7626,16 @@
           "name": "ERROR_DS_COUNTING_AB_INDICES_FAILED"
         },
         {
-          "name": "ERROR_DS_CROSS_DOMAIN_CLEANUP_REQD"
+          "name": "ERROR_DS_CR_IMPOSSIBLE_TO_VALIDATE"
+        },
+        {
+          "name": "ERROR_DS_CR_IMPOSSIBLE_TO_VALIDATE_V2"
         },
         {
           "name": "ERROR_DS_CROSS_DOM_MOVE_ERROR"
+        },
+        {
+          "name": "ERROR_DS_CROSS_DOMAIN_CLEANUP_REQD"
         },
         {
           "name": "ERROR_DS_CROSS_NC_DN_RENAME"
@@ -7390,12 +7645,6 @@
         },
         {
           "name": "ERROR_DS_CROSS_REF_EXISTS"
-        },
-        {
-          "name": "ERROR_DS_CR_IMPOSSIBLE_TO_VALIDATE"
-        },
-        {
-          "name": "ERROR_DS_CR_IMPOSSIBLE_TO_VALIDATE_V2"
         },
         {
           "name": "ERROR_DS_DATABASE_ERROR"
@@ -7485,10 +7734,10 @@
           "name": "ERROR_DS_DRA_NAME_COLLISION"
         },
         {
-          "name": "ERROR_DS_DRA_NOT_SUPPORTED"
+          "name": "ERROR_DS_DRA_NO_REPLICA"
         },
         {
-          "name": "ERROR_DS_DRA_NO_REPLICA"
+          "name": "ERROR_DS_DRA_NOT_SUPPORTED"
         },
         {
           "name": "ERROR_DS_DRA_OBJ_IS_REP_SOURCE"
@@ -7545,6 +7794,9 @@
           "name": "ERROR_DS_DRS_EXTENSIONS_CHANGED"
         },
         {
+          "name": "ERROR_DS_DS_REQUIRED"
+        },
+        {
           "name": "ERROR_DS_DSA_MUST_BE_INT_MASTER"
         },
         {
@@ -7552,12 +7804,6 @@
         },
         {
           "name": "ERROR_DS_DST_NC_MISMATCH"
-        },
-        {
-          "name": "ERROR_DS_DS_REQUIRED"
-        },
-        {
-          "name": "ERROR_DS_DUPLICATE_ID_FOUND"
         },
         {
           "name": "ERROR_DS_DUP_LDAP_DISPLAY_NAME"
@@ -7579,6 +7825,9 @@
         },
         {
           "name": "ERROR_DS_DUP_SCHEMA_ID_GUID"
+        },
+        {
+          "name": "ERROR_DS_DUPLICATE_ID_FOUND"
         },
         {
           "name": "ERROR_DS_ENCODING_ERROR"
@@ -7620,13 +7869,13 @@
           "name": "ERROR_DS_FOREST_VERSION_TOO_LOW"
         },
         {
-          "name": "ERROR_DS_GCVERIFY_ERROR"
-        },
-        {
           "name": "ERROR_DS_GC_NOT_AVAILABLE"
         },
         {
           "name": "ERROR_DS_GC_REQUIRED"
+        },
+        {
+          "name": "ERROR_DS_GCVERIFY_ERROR"
         },
         {
           "name": "ERROR_DS_GENERIC_ERROR"
@@ -7698,10 +7947,10 @@
           "name": "ERROR_DS_INSTALL_SCHEMA_MISMATCH"
         },
         {
-          "name": "ERROR_DS_INSUFFICIENT_ATTR_TO_CREATE_OBJECT"
+          "name": "ERROR_DS_INSUFF_ACCESS_RIGHTS"
         },
         {
-          "name": "ERROR_DS_INSUFF_ACCESS_RIGHTS"
+          "name": "ERROR_DS_INSUFFICIENT_ATTR_TO_CREATE_OBJECT"
         },
         {
           "name": "ERROR_DS_INTERNAL_FAILURE"
@@ -7812,16 +8061,16 @@
           "name": "ERROR_DS_NAME_ERROR_DOMAIN_ONLY"
         },
         {
-          "name": "ERROR_DS_NAME_ERROR_NOT_FOUND"
-        },
-        {
-          "name": "ERROR_DS_NAME_ERROR_NOT_UNIQUE"
-        },
-        {
           "name": "ERROR_DS_NAME_ERROR_NO_MAPPING"
         },
         {
           "name": "ERROR_DS_NAME_ERROR_NO_SYNTACTICAL_MAPPING"
+        },
+        {
+          "name": "ERROR_DS_NAME_ERROR_NOT_FOUND"
+        },
+        {
+          "name": "ERROR_DS_NAME_ERROR_NOT_UNIQUE"
         },
         {
           "name": "ERROR_DS_NAME_ERROR_RESOLVING"
@@ -7857,58 +8106,16 @@
           "name": "ERROR_DS_NAMING_VIOLATION"
         },
         {
-          "name": "ERROR_DS_NCNAME_MISSING_CR_REF"
-        },
-        {
-          "name": "ERROR_DS_NCNAME_MUST_BE_NC"
-        },
-        {
           "name": "ERROR_DS_NC_MUST_HAVE_NC_PARENT"
         },
         {
           "name": "ERROR_DS_NC_STILL_HAS_DSAS"
         },
         {
-          "name": "ERROR_DS_NONEXISTENT_MAY_HAVE"
+          "name": "ERROR_DS_NCNAME_MISSING_CR_REF"
         },
         {
-          "name": "ERROR_DS_NONEXISTENT_MUST_HAVE"
-        },
-        {
-          "name": "ERROR_DS_NONEXISTENT_POSS_SUP"
-        },
-        {
-          "name": "ERROR_DS_NONSAFE_SCHEMA_CHANGE"
-        },
-        {
-          "name": "ERROR_DS_NON_ASQ_SEARCH"
-        },
-        {
-          "name": "ERROR_DS_NON_BASE_SEARCH"
-        },
-        {
-          "name": "ERROR_DS_NOTIFY_FILTER_TOO_COMPLEX"
-        },
-        {
-          "name": "ERROR_DS_NOT_AN_OBJECT"
-        },
-        {
-          "name": "ERROR_DS_NOT_AUTHORITIVE_FOR_DST_NC"
-        },
-        {
-          "name": "ERROR_DS_NOT_CLOSEST"
-        },
-        {
-          "name": "ERROR_DS_NOT_INSTALLED"
-        },
-        {
-          "name": "ERROR_DS_NOT_ON_BACKLINK"
-        },
-        {
-          "name": "ERROR_DS_NOT_SUPPORTED"
-        },
-        {
-          "name": "ERROR_DS_NOT_SUPPORTED_SORT_ORDER"
+          "name": "ERROR_DS_NCNAME_MUST_BE_NC"
         },
         {
           "name": "ERROR_DS_NO_ATTRIBUTE_OR_VALUE"
@@ -7983,19 +8190,52 @@
           "name": "ERROR_DS_NO_TREE_DELETE_ABOVE_NC"
         },
         {
+          "name": "ERROR_DS_NON_ASQ_SEARCH"
+        },
+        {
+          "name": "ERROR_DS_NON_BASE_SEARCH"
+        },
+        {
+          "name": "ERROR_DS_NONEXISTENT_MAY_HAVE"
+        },
+        {
+          "name": "ERROR_DS_NONEXISTENT_MUST_HAVE"
+        },
+        {
+          "name": "ERROR_DS_NONEXISTENT_POSS_SUP"
+        },
+        {
+          "name": "ERROR_DS_NONSAFE_SCHEMA_CHANGE"
+        },
+        {
+          "name": "ERROR_DS_NOT_AN_OBJECT"
+        },
+        {
+          "name": "ERROR_DS_NOT_AUTHORITIVE_FOR_DST_NC"
+        },
+        {
+          "name": "ERROR_DS_NOT_CLOSEST"
+        },
+        {
+          "name": "ERROR_DS_NOT_INSTALLED"
+        },
+        {
+          "name": "ERROR_DS_NOT_ON_BACKLINK"
+        },
+        {
+          "name": "ERROR_DS_NOT_SUPPORTED"
+        },
+        {
+          "name": "ERROR_DS_NOT_SUPPORTED_SORT_ORDER"
+        },
+        {
+          "name": "ERROR_DS_NOTIFY_FILTER_TOO_COMPLEX"
+        },
+        {
           "name": "ERROR_DS_NTDSCRIPT_PROCESS_ERROR"
         },
         {
           "name": "ERROR_DS_NTDSCRIPT_SYNTAX_ERROR"
-        },
-        {
-          "name": "ERROR_DS_OBJECT_BEING_REMOVED"
-        },
-        {
-          "name": "ERROR_DS_OBJECT_CLASS_REQUIRED"
-        },
-        {
-          "name": "ERROR_DS_OBJECT_RESULTS_TOO_LARGE"
         },
         {
           "name": "ERROR_DS_OBJ_CLASS_NOT_DEFINED"
@@ -8017,6 +8257,15 @@
         },
         {
           "name": "ERROR_DS_OBJ_TOO_LARGE"
+        },
+        {
+          "name": "ERROR_DS_OBJECT_BEING_REMOVED"
+        },
+        {
+          "name": "ERROR_DS_OBJECT_CLASS_REQUIRED"
+        },
+        {
+          "name": "ERROR_DS_OBJECT_RESULTS_TOO_LARGE"
         },
         {
           "name": "ERROR_DS_OFFSET_RANGE_ERROR"
@@ -8067,13 +8316,13 @@
           "name": "ERROR_DS_REMOTE_CROSSREF_OP_FAILED"
         },
         {
-          "name": "ERROR_DS_REPLICATOR_ONLY"
+          "name": "ERROR_DS_REPL_LIFETIME_EXCEEDED"
         },
         {
           "name": "ERROR_DS_REPLICA_SET_CHANGE_NOT_ALLOWED_ON_DISABLED_CR"
         },
         {
-          "name": "ERROR_DS_REPL_LIFETIME_EXCEEDED"
+          "name": "ERROR_DS_REPLICATOR_ONLY"
         },
         {
           "name": "ERROR_DS_RESERVED_LINK_ID"
@@ -8115,16 +8364,16 @@
           "name": "ERROR_DS_SCHEMA_UPDATE_DISALLOWED"
         },
         {
-          "name": "ERROR_DS_SECURITY_CHECKING_ERROR"
-        },
-        {
-          "name": "ERROR_DS_SECURITY_ILLEGAL_MODIFY"
-        },
-        {
           "name": "ERROR_DS_SEC_DESC_INVALID"
         },
         {
           "name": "ERROR_DS_SEC_DESC_TOO_SHORT"
+        },
+        {
+          "name": "ERROR_DS_SECURITY_CHECKING_ERROR"
+        },
+        {
+          "name": "ERROR_DS_SECURITY_ILLEGAL_MODIFY"
         },
         {
           "name": "ERROR_DS_SEMANTIC_ATT_TEST"
@@ -8184,13 +8433,13 @@
           "name": "ERROR_DS_STRONG_AUTH_REQUIRED"
         },
         {
+          "name": "ERROR_DS_SUB_CLS_TEST_FAIL"
+        },
+        {
           "name": "ERROR_DS_SUBREF_MUST_HAVE_PARENT"
         },
         {
           "name": "ERROR_DS_SUBTREE_NOTIFY_NOT_NC_HEAD"
-        },
-        {
-          "name": "ERROR_DS_SUB_CLS_TEST_FAIL"
         },
         {
           "name": "ERROR_DS_SYNTAX_MISMATCH"
@@ -8244,25 +8493,19 @@
           "name": "ERROR_DS_WRONG_OM_OBJ_CLASS"
         },
         {
-          "name": "ERROR_DUPLICATE_SERVICE_NAME"
-        },
-        {
-          "name": "ERROR_DUPLICATE_TAG"
-        },
-        {
           "name": "ERROR_DUP_DOMAINNAME"
         },
         {
           "name": "ERROR_DUP_NAME"
         },
         {
+          "name": "ERROR_DUPLICATE_SERVICE_NAME"
+        },
+        {
+          "name": "ERROR_DUPLICATE_TAG"
+        },
+        {
           "name": "ERROR_DYNLINK_FROM_INVALID_RING"
-        },
-        {
-          "name": "ERROR_EAS_DIDNT_FIT"
-        },
-        {
-          "name": "ERROR_EAS_NOT_SUPPORTED"
         },
         {
           "name": "ERROR_EA_ACCESS_DENIED"
@@ -8277,13 +8520,19 @@
           "name": "ERROR_EA_TABLE_FULL"
         },
         {
+          "name": "ERROR_EAS_DIDNT_FIT"
+        },
+        {
+          "name": "ERROR_EAS_NOT_SUPPORTED"
+        },
+        {
           "name": "ERROR_EC_CIRCULAR_FORWARDING"
         },
         {
-          "name": "ERROR_EC_CREDSTORE_FULL"
+          "name": "ERROR_EC_CRED_NOT_FOUND"
         },
         {
-          "name": "ERROR_EC_CRED_NOT_FOUND"
+          "name": "ERROR_EC_CREDSTORE_FULL"
         },
         {
           "name": "ERROR_EC_LOG_DISABLED"
@@ -8340,6 +8589,12 @@
           "name": "ERROR_EVALUATION_EXPIRATION"
         },
         {
+          "name": "ERROR_EVENT_DONE"
+        },
+        {
+          "name": "ERROR_EVENT_PENDING"
+        },
+        {
           "name": "ERROR_EVENTLOG_CANT_START"
         },
         {
@@ -8347,12 +8602,6 @@
         },
         {
           "name": "ERROR_EVENTLOG_FILE_CORRUPT"
-        },
-        {
-          "name": "ERROR_EVENT_DONE"
-        },
-        {
-          "name": "ERROR_EVENT_PENDING"
         },
         {
           "name": "ERROR_EVT_CANNOT_OPEN_CHANNEL_OF_QUERY"
@@ -8496,12 +8745,6 @@
           "name": "ERROR_EXTRANEOUS_INFORMATION"
         },
         {
-          "name": "ERROR_FAILED_DRIVER_ENTRY"
-        },
-        {
-          "name": "ERROR_FAILED_SERVICE_CONTROLLER_CONNECT"
-        },
-        {
           "name": "ERROR_FAIL_I24"
         },
         {
@@ -8520,13 +8763,13 @@
           "name": "ERROR_FAIL_SHUTDOWN"
         },
         {
+          "name": "ERROR_FAILED_DRIVER_ENTRY"
+        },
+        {
+          "name": "ERROR_FAILED_SERVICE_CONTROLLER_CONNECT"
+        },
+        {
           "name": "ERROR_FATAL_APP_EXIT"
-        },
-        {
-          "name": "ERROR_FILEMARK_DETECTED"
-        },
-        {
-          "name": "ERROR_FILENAME_EXCED_RANGE"
         },
         {
           "name": "ERROR_FILE_CHECKED_OUT"
@@ -8565,16 +8808,22 @@
           "name": "ERROR_FILE_TOO_LARGE"
         },
         {
-          "name": "ERROR_FIRMWARE_UPDATED"
+          "name": "ERROR_FILEMARK_DETECTED"
         },
         {
-          "name": "ERROR_FLOATED_SECTION"
+          "name": "ERROR_FILENAME_EXCED_RANGE"
+        },
+        {
+          "name": "ERROR_FIRMWARE_UPDATED"
         },
         {
           "name": "ERROR_FLOAT_MULTIPLE_FAULTS"
         },
         {
           "name": "ERROR_FLOAT_MULTIPLE_TRAPS"
+        },
+        {
+          "name": "ERROR_FLOATED_SECTION"
         },
         {
           "name": "ERROR_FLOPPY_BAD_REGISTERS"
@@ -8658,12 +8907,6 @@
           "name": "ERROR_FLT_NAME_CACHE_MISS"
         },
         {
-          "name": "ERROR_FLT_NOT_INITIALIZED"
-        },
-        {
-          "name": "ERROR_FLT_NOT_SAFE_TO_POST_OPERATION"
-        },
-        {
           "name": "ERROR_FLT_NO_DEVICE_OBJECT"
         },
         {
@@ -8671,6 +8914,12 @@
         },
         {
           "name": "ERROR_FLT_NO_WAITER_FOR_REPLY"
+        },
+        {
+          "name": "ERROR_FLT_NOT_INITIALIZED"
+        },
+        {
+          "name": "ERROR_FLT_NOT_SAFE_TO_POST_OPERATION"
         },
         {
           "name": "ERROR_FLT_POST_OPERATION_CLEANUP"
@@ -8688,10 +8937,10 @@
           "name": "ERROR_FOUND_OUT_OF_SCOPE"
         },
         {
-          "name": "ERROR_FSFILTER_OP_COMPLETED_SUCCESSFULLY"
+          "name": "ERROR_FS_DRIVER_REQUIRED"
         },
         {
-          "name": "ERROR_FS_DRIVER_REQUIRED"
+          "name": "ERROR_FSFILTER_OP_COMPLETED_SUCCESSFULLY"
         },
         {
           "name": "ERROR_FT_READ_RECOVERY_FROM_BACKUP"
@@ -8700,10 +8949,10 @@
           "name": "ERROR_FT_WRITE_RECOVERY"
         },
         {
-          "name": "ERROR_FULLSCREEN_MODE"
+          "name": "ERROR_FULL_BACKUP"
         },
         {
-          "name": "ERROR_FULL_BACKUP"
+          "name": "ERROR_FULLSCREEN_MODE"
         },
         {
           "name": "ERROR_FUNCTION_FAILED"
@@ -8712,13 +8961,13 @@
           "name": "ERROR_FUNCTION_NOT_CALLED"
         },
         {
+          "name": "ERROR_GEN_FAILURE"
+        },
+        {
           "name": "ERROR_GENERIC_COMMAND_FAILED"
         },
         {
           "name": "ERROR_GENERIC_NOT_MAPPED"
-        },
-        {
-          "name": "ERROR_GEN_FAILURE"
         },
         {
           "name": "ERROR_GLOBAL_ONLY_HOOK"
@@ -8895,28 +9144,28 @@
           "name": "ERROR_GRAPHICS_INVALID_MODE_PRUNING_ALGORITHM"
         },
         {
-          "name": "ERROR_GRAPHICS_INVALID_MONITORDESCRIPTOR"
-        },
-        {
-          "name": "ERROR_GRAPHICS_INVALID_MONITORDESCRIPTORSET"
-        },
-        {
           "name": "ERROR_GRAPHICS_INVALID_MONITOR_CAPABILITY_ORIGIN"
         },
         {
           "name": "ERROR_GRAPHICS_INVALID_MONITOR_FREQUENCYRANGE"
         },
         {
+          "name": "ERROR_GRAPHICS_INVALID_MONITOR_FREQUENCYRANGE_CONSTRAINT"
+        },
+        {
           "name": "ERROR_GRAPHICS_INVALID_MONITOR_FREQUENCYRANGESET"
         },
         {
-          "name": "ERROR_GRAPHICS_INVALID_MONITOR_FREQUENCYRANGE_CONSTRAINT"
+          "name": "ERROR_GRAPHICS_INVALID_MONITOR_SOURCE_MODE"
         },
         {
           "name": "ERROR_GRAPHICS_INVALID_MONITOR_SOURCEMODESET"
         },
         {
-          "name": "ERROR_GRAPHICS_INVALID_MONITOR_SOURCE_MODE"
+          "name": "ERROR_GRAPHICS_INVALID_MONITORDESCRIPTOR"
+        },
+        {
+          "name": "ERROR_GRAPHICS_INVALID_MONITORDESCRIPTORSET"
         },
         {
           "name": "ERROR_GRAPHICS_INVALID_PATH_CONTENT_GEOMETRY_TRANSFORMATION"
@@ -8952,12 +9201,6 @@
           "name": "ERROR_GRAPHICS_INVALID_TOTAL_REGION"
         },
         {
-          "name": "ERROR_GRAPHICS_INVALID_VIDEOPRESENTSOURCESET"
-        },
-        {
-          "name": "ERROR_GRAPHICS_INVALID_VIDEOPRESENTTARGETSET"
-        },
-        {
           "name": "ERROR_GRAPHICS_INVALID_VIDEO_PRESENT_SOURCE"
         },
         {
@@ -8970,6 +9213,12 @@
           "name": "ERROR_GRAPHICS_INVALID_VIDEO_PRESENT_TARGET_MODE"
         },
         {
+          "name": "ERROR_GRAPHICS_INVALID_VIDEOPRESENTSOURCESET"
+        },
+        {
+          "name": "ERROR_GRAPHICS_INVALID_VIDEOPRESENTTARGETSET"
+        },
+        {
           "name": "ERROR_GRAPHICS_INVALID_VIDPN"
         },
         {
@@ -8979,10 +9228,10 @@
           "name": "ERROR_GRAPHICS_INVALID_VIDPN_SOURCEMODESET"
         },
         {
-          "name": "ERROR_GRAPHICS_INVALID_VIDPN_TARGETMODESET"
+          "name": "ERROR_GRAPHICS_INVALID_VIDPN_TARGET_SUBSET_TYPE"
         },
         {
-          "name": "ERROR_GRAPHICS_INVALID_VIDPN_TARGET_SUBSET_TYPE"
+          "name": "ERROR_GRAPHICS_INVALID_VIDPN_TARGETMODESET"
         },
         {
           "name": "ERROR_GRAPHICS_INVALID_VIDPN_TOPOLOGY"
@@ -9042,6 +9291,15 @@
           "name": "ERROR_GRAPHICS_MODE_NOT_PINNED"
         },
         {
+          "name": "ERROR_GRAPHICS_MONITOR_COULD_NOT_BE_ASSOCIATED_WITH_ADAPTER"
+        },
+        {
+          "name": "ERROR_GRAPHICS_MONITOR_NO_LONGER_EXISTS"
+        },
+        {
+          "name": "ERROR_GRAPHICS_MONITOR_NOT_CONNECTED"
+        },
+        {
           "name": "ERROR_GRAPHICS_MONITORDESCRIPTOR_ALREADY_IN_SET"
         },
         {
@@ -9051,25 +9309,7 @@
           "name": "ERROR_GRAPHICS_MONITORDESCRIPTOR_NOT_IN_SET"
         },
         {
-          "name": "ERROR_GRAPHICS_MONITOR_COULD_NOT_BE_ASSOCIATED_WITH_ADAPTER"
-        },
-        {
-          "name": "ERROR_GRAPHICS_MONITOR_NOT_CONNECTED"
-        },
-        {
-          "name": "ERROR_GRAPHICS_MONITOR_NO_LONGER_EXISTS"
-        },
-        {
           "name": "ERROR_GRAPHICS_MULTISAMPLING_NOT_SUPPORTED"
-        },
-        {
-          "name": "ERROR_GRAPHICS_NOT_A_LINKED_ADAPTER"
-        },
-        {
-          "name": "ERROR_GRAPHICS_NOT_EXCLUSIVE_MODE_OWNER"
-        },
-        {
-          "name": "ERROR_GRAPHICS_NOT_POST_DEVICE_DRIVER"
         },
         {
           "name": "ERROR_GRAPHICS_NO_ACTIVE_VIDPN"
@@ -9108,6 +9348,15 @@
           "name": "ERROR_GRAPHICS_NO_VIDPNMGR"
         },
         {
+          "name": "ERROR_GRAPHICS_NOT_A_LINKED_ADAPTER"
+        },
+        {
+          "name": "ERROR_GRAPHICS_NOT_EXCLUSIVE_MODE_OWNER"
+        },
+        {
+          "name": "ERROR_GRAPHICS_NOT_POST_DEVICE_DRIVER"
+        },
+        {
           "name": "ERROR_GRAPHICS_ONLY_CONSOLE_SESSION_SUPPORTED"
         },
         {
@@ -9138,10 +9387,10 @@
           "name": "ERROR_GRAPHICS_OPM_INVALID_SRM"
         },
         {
-          "name": "ERROR_GRAPHICS_OPM_NOT_SUPPORTED"
+          "name": "ERROR_GRAPHICS_OPM_NO_VIDEO_OUTPUTS_EXIST"
         },
         {
-          "name": "ERROR_GRAPHICS_OPM_NO_VIDEO_OUTPUTS_EXIST"
+          "name": "ERROR_GRAPHICS_OPM_NOT_SUPPORTED"
         },
         {
           "name": "ERROR_GRAPHICS_OPM_OUTPUT_DOES_NOT_SUPPORT_ACP"
@@ -9312,9 +9561,6 @@
           "name": "ERROR_GUID_SUBSTITUTION_MADE"
         },
         {
-          "name": "ERROR_HANDLES_CLOSED"
-        },
-        {
           "name": "ERROR_HANDLE_DISK_FULL"
         },
         {
@@ -9322,6 +9568,9 @@
         },
         {
           "name": "ERROR_HANDLE_NO_LONGER_VALID"
+        },
+        {
+          "name": "ERROR_HANDLES_CLOSED"
         },
         {
           "name": "ERROR_HIBERNATED"
@@ -9372,6 +9621,9 @@
           "name": "ERROR_IEPORT_FULL"
         },
         {
+          "name": "ERROR_ILL_FORMED_PASSWORD"
+        },
+        {
           "name": "ERROR_ILLEGAL_CHARACTER"
         },
         {
@@ -9382,9 +9634,6 @@
         },
         {
           "name": "ERROR_ILLEGAL_FLOAT_CONTEXT"
-        },
-        {
-          "name": "ERROR_ILL_FORMED_PASSWORD"
         },
         {
           "name": "ERROR_IMAGE_MACHINE_TYPE_MISMATCH"
@@ -9402,6 +9651,9 @@
           "name": "ERROR_IMPLICIT_TRANSACTION_NOT_SUPPORTED"
         },
         {
+          "name": "ERROR_INC_BACKUP"
+        },
+        {
           "name": "ERROR_INCOMPATIBLE_SERVICE_PRIVILEGE"
         },
         {
@@ -9412,9 +9664,6 @@
         },
         {
           "name": "ERROR_INCORRECT_SIZE"
-        },
-        {
-          "name": "ERROR_INC_BACKUP"
         },
         {
           "name": "ERROR_INDEX_ABSENT"
@@ -9591,13 +9840,13 @@
           "name": "ERROR_INVALID_DLL"
         },
         {
-          "name": "ERROR_INVALID_DOMAINNAME"
-        },
-        {
           "name": "ERROR_INVALID_DOMAIN_ROLE"
         },
         {
           "name": "ERROR_INVALID_DOMAIN_STATE"
+        },
+        {
+          "name": "ERROR_INVALID_DOMAINNAME"
         },
         {
           "name": "ERROR_INVALID_DRIVE"
@@ -9621,10 +9870,10 @@
           "name": "ERROR_INVALID_ENVIRONMENT"
         },
         {
-          "name": "ERROR_INVALID_EVENTNAME"
+          "name": "ERROR_INVALID_EVENT_COUNT"
         },
         {
-          "name": "ERROR_INVALID_EVENT_COUNT"
+          "name": "ERROR_INVALID_EVENTNAME"
         },
         {
           "name": "ERROR_INVALID_EXE_SIGNATURE"
@@ -9636,10 +9885,10 @@
           "name": "ERROR_INVALID_FILTER_PROC"
         },
         {
-          "name": "ERROR_INVALID_FLAGS"
+          "name": "ERROR_INVALID_FLAG_NUMBER"
         },
         {
-          "name": "ERROR_INVALID_FLAG_NUMBER"
+          "name": "ERROR_INVALID_FLAGS"
         },
         {
           "name": "ERROR_INVALID_FORM_NAME"
@@ -9651,10 +9900,10 @@
           "name": "ERROR_INVALID_FUNCTION"
         },
         {
-          "name": "ERROR_INVALID_GROUPNAME"
+          "name": "ERROR_INVALID_GROUP_ATTRIBUTES"
         },
         {
-          "name": "ERROR_INVALID_GROUP_ATTRIBUTES"
+          "name": "ERROR_INVALID_GROUPNAME"
         },
         {
           "name": "ERROR_INVALID_GW_COMMAND"
@@ -9801,6 +10050,9 @@
           "name": "ERROR_INVALID_PRIMARY_GROUP"
         },
         {
+          "name": "ERROR_INVALID_PRINT_MONITOR"
+        },
+        {
           "name": "ERROR_INVALID_PRINTER_COMMAND"
         },
         {
@@ -9808,9 +10060,6 @@
         },
         {
           "name": "ERROR_INVALID_PRINTER_STATE"
-        },
-        {
-          "name": "ERROR_INVALID_PRINT_MONITOR"
         },
         {
           "name": "ERROR_INVALID_PRIORITY"
@@ -9843,9 +10092,6 @@
           "name": "ERROR_INVALID_SERVER_STATE"
         },
         {
-          "name": "ERROR_INVALID_SERVICENAME"
-        },
-        {
           "name": "ERROR_INVALID_SERVICE_ACCOUNT"
         },
         {
@@ -9853,6 +10099,9 @@
         },
         {
           "name": "ERROR_INVALID_SERVICE_LOCK"
+        },
+        {
+          "name": "ERROR_INVALID_SERVICENAME"
         },
         {
           "name": "ERROR_INVALID_SHARENAME"
@@ -9927,9 +10176,6 @@
           "name": "ERROR_INVALID_WORKSTATION"
         },
         {
-          "name": "ERROR_IOPL_NOT_ENABLED"
-        },
-        {
           "name": "ERROR_IO_DEVICE"
         },
         {
@@ -9943,6 +10189,15 @@
         },
         {
           "name": "ERROR_IO_REISSUE_AS_CACHED"
+        },
+        {
+          "name": "ERROR_IOPL_NOT_ENABLED"
+        },
+        {
+          "name": "ERROR_IP_ADDRESS_CONFLICT1"
+        },
+        {
+          "name": "ERROR_IP_ADDRESS_CONFLICT2"
         },
         {
           "name": "ERROR_IPSEC_BAD_SPI"
@@ -10095,19 +10350,16 @@
           "name": "ERROR_IPSEC_IKE_MM_LIMIT"
         },
         {
-          "name": "ERROR_IPSEC_IKE_NEGOTIATION_DISABLED"
-        },
-        {
-          "name": "ERROR_IPSEC_IKE_NEGOTIATION_PENDING"
-        },
-        {
           "name": "ERROR_IPSEC_IKE_NEG_STATUS_BEGIN"
         },
         {
           "name": "ERROR_IPSEC_IKE_NEG_STATUS_END"
         },
         {
-          "name": "ERROR_IPSEC_IKE_NOTCBPRIV"
+          "name": "ERROR_IPSEC_IKE_NEGOTIATION_DISABLED"
+        },
+        {
+          "name": "ERROR_IPSEC_IKE_NEGOTIATION_PENDING"
         },
         {
           "name": "ERROR_IPSEC_IKE_NO_CERT"
@@ -10126,6 +10378,9 @@
         },
         {
           "name": "ERROR_IPSEC_IKE_NO_PUBLIC_KEY"
+        },
+        {
+          "name": "ERROR_IPSEC_IKE_NOTCBPRIV"
         },
         {
           "name": "ERROR_IPSEC_IKE_OUT_OF_MEMORY"
@@ -10323,16 +10578,7 @@
           "name": "ERROR_IPSEC_WRONG_SA"
         },
         {
-          "name": "ERROR_IP_ADDRESS_CONFLICT1"
-        },
-        {
-          "name": "ERROR_IP_ADDRESS_CONFLICT2"
-        },
-        {
           "name": "ERROR_IRQ_BUSY"
-        },
-        {
-          "name": "ERROR_IS_JOINED"
         },
         {
           "name": "ERROR_IS_JOIN_PATH"
@@ -10341,13 +10587,16 @@
           "name": "ERROR_IS_JOIN_TARGET"
         },
         {
-          "name": "ERROR_IS_SUBSTED"
+          "name": "ERROR_IS_JOINED"
         },
         {
           "name": "ERROR_IS_SUBST_PATH"
         },
         {
           "name": "ERROR_IS_SUBST_TARGET"
+        },
+        {
+          "name": "ERROR_IS_SUBSTED"
         },
         {
           "name": "ERROR_ITERATED_DATA_EXCEEDS_64k"
@@ -10410,37 +10659,13 @@
           "name": "ERROR_LOCAL_USER_SESSION_KEY"
         },
         {
-          "name": "ERROR_LOCKED"
-        },
-        {
           "name": "ERROR_LOCK_FAILED"
         },
         {
           "name": "ERROR_LOCK_VIOLATION"
         },
         {
-          "name": "ERROR_LOGIN_TIME_RESTRICTION"
-        },
-        {
-          "name": "ERROR_LOGIN_WKSTA_RESTRICTION"
-        },
-        {
-          "name": "ERROR_LOGON_FAILURE"
-        },
-        {
-          "name": "ERROR_LOGON_NOT_GRANTED"
-        },
-        {
-          "name": "ERROR_LOGON_SERVER_CONFLICT"
-        },
-        {
-          "name": "ERROR_LOGON_SESSION_COLLISION"
-        },
-        {
-          "name": "ERROR_LOGON_SESSION_EXISTS"
-        },
-        {
-          "name": "ERROR_LOGON_TYPE_NOT_GRANTED"
+          "name": "ERROR_LOCKED"
         },
         {
           "name": "ERROR_LOG_APPENDED_FLUSH_FAILED"
@@ -10452,9 +10677,6 @@
           "name": "ERROR_LOG_ARCHIVE_NOT_IN_PROGRESS"
         },
         {
-          "name": "ERROR_LOG_BLOCKS_EXHAUSTED"
-        },
-        {
           "name": "ERROR_LOG_BLOCK_INCOMPLETE"
         },
         {
@@ -10462,6 +10684,9 @@
         },
         {
           "name": "ERROR_LOG_BLOCK_VERSION"
+        },
+        {
+          "name": "ERROR_LOG_BLOCKS_EXHAUSTED"
         },
         {
           "name": "ERROR_LOG_CANT_DELETE"
@@ -10533,10 +10758,10 @@
           "name": "ERROR_LOG_MULTIPLEXED"
         },
         {
-          "name": "ERROR_LOG_NOT_ENOUGH_CONTAINERS"
+          "name": "ERROR_LOG_NO_RESTART"
         },
         {
-          "name": "ERROR_LOG_NO_RESTART"
+          "name": "ERROR_LOG_NOT_ENOUGH_CONTAINERS"
         },
         {
           "name": "ERROR_LOG_PINNED"
@@ -10566,10 +10791,10 @@
           "name": "ERROR_LOG_READ_MODE_INVALID"
         },
         {
-          "name": "ERROR_LOG_RECORDS_RESERVED_INVALID"
+          "name": "ERROR_LOG_RECORD_NONEXISTENT"
         },
         {
-          "name": "ERROR_LOG_RECORD_NONEXISTENT"
+          "name": "ERROR_LOG_RECORDS_RESERVED_INVALID"
         },
         {
           "name": "ERROR_LOG_RESERVATION_INVALID"
@@ -10600,6 +10825,30 @@
         },
         {
           "name": "ERROR_LOG_TAIL_INVALID"
+        },
+        {
+          "name": "ERROR_LOGIN_TIME_RESTRICTION"
+        },
+        {
+          "name": "ERROR_LOGIN_WKSTA_RESTRICTION"
+        },
+        {
+          "name": "ERROR_LOGON_FAILURE"
+        },
+        {
+          "name": "ERROR_LOGON_NOT_GRANTED"
+        },
+        {
+          "name": "ERROR_LOGON_SERVER_CONFLICT"
+        },
+        {
+          "name": "ERROR_LOGON_SESSION_COLLISION"
+        },
+        {
+          "name": "ERROR_LOGON_SESSION_EXISTS"
+        },
+        {
+          "name": "ERROR_LOGON_TYPE_NOT_GRANTED"
         },
         {
           "name": "ERROR_LONGJUMP"
@@ -10692,9 +10941,6 @@
           "name": "ERROR_MEDIUM_NOT_ACCESSIBLE"
         },
         {
-          "name": "ERROR_MEMBERS_PRIMARY_GROUP"
-        },
-        {
           "name": "ERROR_MEMBER_IN_ALIAS"
         },
         {
@@ -10705,6 +10951,9 @@
         },
         {
           "name": "ERROR_MEMBER_NOT_IN_GROUP"
+        },
+        {
+          "name": "ERROR_MEMBERS_PRIMARY_GROUP"
         },
         {
           "name": "ERROR_MEMORY_HARDWARE"
@@ -10719,10 +10968,10 @@
           "name": "ERROR_MESSAGE_SYNC_ONLY"
         },
         {
-          "name": "ERROR_METAFILE_NOT_SUPPORTED"
+          "name": "ERROR_META_EXPANSION_TOO_LONG"
         },
         {
-          "name": "ERROR_META_EXPANSION_TOO_LONG"
+          "name": "ERROR_METAFILE_NOT_SUPPORTED"
         },
         {
           "name": "ERROR_MINIVERSION_INACCESSIBLE_FROM_SPECIFIED_TRANSACTION"
@@ -10929,6 +11178,12 @@
           "name": "ERROR_NESTING_NOT_ALLOWED"
         },
         {
+          "name": "ERROR_NET_OPEN_FAILED"
+        },
+        {
+          "name": "ERROR_NET_WRITE_FAULT"
+        },
+        {
           "name": "ERROR_NETLOGON_NOT_STARTED"
         },
         {
@@ -10945,156 +11200,6 @@
         },
         {
           "name": "ERROR_NETWORK_UNREACHABLE"
-        },
-        {
-          "name": "ERROR_NET_OPEN_FAILED"
-        },
-        {
-          "name": "ERROR_NET_WRITE_FAULT"
-        },
-        {
-          "name": "ERROR_NOACCESS"
-        },
-        {
-          "name": "ERROR_NODE_CANNOT_BE_CLUSTERED"
-        },
-        {
-          "name": "ERROR_NODE_CANT_HOST_RESOURCE"
-        },
-        {
-          "name": "ERROR_NODE_NOT_AVAILABLE"
-        },
-        {
-          "name": "ERROR_NOINTERFACE"
-        },
-        {
-          "name": "ERROR_NOLOGON_INTERDOMAIN_TRUST_ACCOUNT"
-        },
-        {
-          "name": "ERROR_NOLOGON_SERVER_TRUST_ACCOUNT"
-        },
-        {
-          "name": "ERROR_NOLOGON_WORKSTATION_TRUST_ACCOUNT"
-        },
-        {
-          "name": "ERROR_NONE_MAPPED"
-        },
-        {
-          "name": "ERROR_NONPAGED_SYSTEM_RESOURCES"
-        },
-        {
-          "name": "ERROR_NON_ACCOUNT_SID"
-        },
-        {
-          "name": "ERROR_NON_DOMAIN_SID"
-        },
-        {
-          "name": "ERROR_NON_MDICHILD_WINDOW"
-        },
-        {
-          "name": "ERROR_NOTHING_TO_TERMINATE"
-        },
-        {
-          "name": "ERROR_NOTIFY_CLEANUP"
-        },
-        {
-          "name": "ERROR_NOTIFY_ENUM_DIR"
-        },
-        {
-          "name": "ERROR_NOT_ALL_ASSIGNED"
-        },
-        {
-          "name": "ERROR_NOT_AUTHENTICATED"
-        },
-        {
-          "name": "ERROR_NOT_A_REPARSE_POINT"
-        },
-        {
-          "name": "ERROR_NOT_CAPABLE"
-        },
-        {
-          "name": "ERROR_NOT_CHILD_WINDOW"
-        },
-        {
-          "name": "ERROR_NOT_CONNECTED"
-        },
-        {
-          "name": "ERROR_NOT_CONTAINER"
-        },
-        {
-          "name": "ERROR_NOT_DOS_DISK"
-        },
-        {
-          "name": "ERROR_NOT_EMPTY"
-        },
-        {
-          "name": "ERROR_NOT_ENOUGH_MEMORY"
-        },
-        {
-          "name": "ERROR_NOT_ENOUGH_QUOTA"
-        },
-        {
-          "name": "ERROR_NOT_ENOUGH_SERVER_MEMORY"
-        },
-        {
-          "name": "ERROR_NOT_EXPORT_FORMAT"
-        },
-        {
-          "name": "ERROR_NOT_FOUND"
-        },
-        {
-          "name": "ERROR_NOT_JOINED"
-        },
-        {
-          "name": "ERROR_NOT_LOCKED"
-        },
-        {
-          "name": "ERROR_NOT_LOGGED_ON"
-        },
-        {
-          "name": "ERROR_NOT_LOGON_PROCESS"
-        },
-        {
-          "name": "ERROR_NOT_OWNER"
-        },
-        {
-          "name": "ERROR_NOT_QUORUM_CAPABLE"
-        },
-        {
-          "name": "ERROR_NOT_QUORUM_CLASS"
-        },
-        {
-          "name": "ERROR_NOT_READY"
-        },
-        {
-          "name": "ERROR_NOT_REGISTRY_FILE"
-        },
-        {
-          "name": "ERROR_NOT_SAFEBOOT_SERVICE"
-        },
-        {
-          "name": "ERROR_NOT_SAFE_MODE_DRIVER"
-        },
-        {
-          "name": "ERROR_NOT_SAME_DEVICE"
-        },
-        {
-          "name": "ERROR_NOT_SNAPSHOT_VOLUME"
-        },
-        {
-          "name": "ERROR_NOT_SUBSTED"
-        },
-        {
-          "name": "ERROR_NOT_SUPPORTED"
-        },
-        {
-          "name": "ERROR_NOT_SUPPORTED_ON_SBS"
-        },
-        {
-          "name": "ERROR_NOT_SUPPORTED_ON_STANDARD_SERVER"
-        },
-        {
-          "name": "ERROR_NOT_TINY_STREAM"
         },
         {
           "name": "ERROR_NO_ASSOCIATION"
@@ -11130,10 +11235,10 @@
           "name": "ERROR_NO_LINK_TRACKING_IN_TRANSACTION"
         },
         {
-          "name": "ERROR_NO_LOGON_SERVERS"
+          "name": "ERROR_NO_LOG_SPACE"
         },
         {
-          "name": "ERROR_NO_LOG_SPACE"
+          "name": "ERROR_NO_LOGON_SERVERS"
         },
         {
           "name": "ERROR_NO_MATCH"
@@ -11160,10 +11265,10 @@
           "name": "ERROR_NO_MORE_USER_HANDLES"
         },
         {
-          "name": "ERROR_NO_NETWORK"
+          "name": "ERROR_NO_NET_OR_BAD_PATH"
         },
         {
-          "name": "ERROR_NO_NET_OR_BAD_PATH"
+          "name": "ERROR_NO_NETWORK"
         },
         {
           "name": "ERROR_NO_PAGEFILE"
@@ -11202,10 +11307,10 @@
           "name": "ERROR_NO_SIGNAL_SENT"
         },
         {
-          "name": "ERROR_NO_SITENAME"
+          "name": "ERROR_NO_SITE_SETTINGS_OBJECT"
         },
         {
-          "name": "ERROR_NO_SITE_SETTINGS_OBJECT"
+          "name": "ERROR_NO_SITENAME"
         },
         {
           "name": "ERROR_NO_SPOOL_SPACE"
@@ -11286,10 +11391,154 @@
           "name": "ERROR_NO_YIELD_PERFORMED"
         },
         {
-          "name": "ERROR_NTLM_BLOCKED"
+          "name": "ERROR_NOACCESS"
+        },
+        {
+          "name": "ERROR_NODE_CANNOT_BE_CLUSTERED"
+        },
+        {
+          "name": "ERROR_NODE_CANT_HOST_RESOURCE"
+        },
+        {
+          "name": "ERROR_NODE_NOT_AVAILABLE"
+        },
+        {
+          "name": "ERROR_NOINTERFACE"
+        },
+        {
+          "name": "ERROR_NOLOGON_INTERDOMAIN_TRUST_ACCOUNT"
+        },
+        {
+          "name": "ERROR_NOLOGON_SERVER_TRUST_ACCOUNT"
+        },
+        {
+          "name": "ERROR_NOLOGON_WORKSTATION_TRUST_ACCOUNT"
+        },
+        {
+          "name": "ERROR_NON_ACCOUNT_SID"
+        },
+        {
+          "name": "ERROR_NON_DOMAIN_SID"
+        },
+        {
+          "name": "ERROR_NON_MDICHILD_WINDOW"
+        },
+        {
+          "name": "ERROR_NONE_MAPPED"
+        },
+        {
+          "name": "ERROR_NONPAGED_SYSTEM_RESOURCES"
+        },
+        {
+          "name": "ERROR_NOT_A_REPARSE_POINT"
+        },
+        {
+          "name": "ERROR_NOT_ALL_ASSIGNED"
+        },
+        {
+          "name": "ERROR_NOT_AUTHENTICATED"
+        },
+        {
+          "name": "ERROR_NOT_CAPABLE"
+        },
+        {
+          "name": "ERROR_NOT_CHILD_WINDOW"
+        },
+        {
+          "name": "ERROR_NOT_CONNECTED"
+        },
+        {
+          "name": "ERROR_NOT_CONTAINER"
+        },
+        {
+          "name": "ERROR_NOT_DOS_DISK"
+        },
+        {
+          "name": "ERROR_NOT_EMPTY"
+        },
+        {
+          "name": "ERROR_NOT_ENOUGH_MEMORY"
+        },
+        {
+          "name": "ERROR_NOT_ENOUGH_QUOTA"
+        },
+        {
+          "name": "ERROR_NOT_ENOUGH_SERVER_MEMORY"
+        },
+        {
+          "name": "ERROR_NOT_EXPORT_FORMAT"
+        },
+        {
+          "name": "ERROR_NOT_FOUND"
+        },
+        {
+          "name": "ERROR_NOT_JOINED"
+        },
+        {
+          "name": "ERROR_NOT_LOCKED"
+        },
+        {
+          "name": "ERROR_NOT_LOGGED_ON"
+        },
+        {
+          "name": "ERROR_NOT_LOGON_PROCESS"
+        },
+        {
+          "name": "ERROR_NOT_OWNER"
+        },
+        {
+          "name": "ERROR_NOT_QUORUM_CAPABLE"
+        },
+        {
+          "name": "ERROR_NOT_QUORUM_CLASS"
+        },
+        {
+          "name": "ERROR_NOT_READY"
+        },
+        {
+          "name": "ERROR_NOT_REGISTRY_FILE"
+        },
+        {
+          "name": "ERROR_NOT_SAFE_MODE_DRIVER"
+        },
+        {
+          "name": "ERROR_NOT_SAFEBOOT_SERVICE"
+        },
+        {
+          "name": "ERROR_NOT_SAME_DEVICE"
+        },
+        {
+          "name": "ERROR_NOT_SNAPSHOT_VOLUME"
+        },
+        {
+          "name": "ERROR_NOT_SUBSTED"
+        },
+        {
+          "name": "ERROR_NOT_SUPPORTED"
+        },
+        {
+          "name": "ERROR_NOT_SUPPORTED_ON_SBS"
+        },
+        {
+          "name": "ERROR_NOT_SUPPORTED_ON_STANDARD_SERVER"
+        },
+        {
+          "name": "ERROR_NOT_TINY_STREAM"
+        },
+        {
+          "name": "ERROR_NOTHING_TO_TERMINATE"
+        },
+        {
+          "name": "ERROR_NOTIFY_CLEANUP"
+        },
+        {
+          "name": "ERROR_NOTIFY_ENUM_DIR"
         },
         {
           "name": "ERROR_NT_CROSS_ENCRYPTION_REQUIRED"
+        },
+        {
+          "name": "ERROR_NTLM_BLOCKED"
         },
         {
           "name": "ERROR_NULL_LM_PASSWORD"
@@ -11304,10 +11553,10 @@
           "name": "ERROR_OBJECT_NAME_EXISTS"
         },
         {
-          "name": "ERROR_OBJECT_NOT_FOUND"
+          "name": "ERROR_OBJECT_NO_LONGER_EXISTS"
         },
         {
-          "name": "ERROR_OBJECT_NO_LONGER_EXISTS"
+          "name": "ERROR_OBJECT_NOT_FOUND"
         },
         {
           "name": "ERROR_OLD_WIN_VERSION"
@@ -11334,28 +11583,16 @@
           "name": "ERROR_OPLOCK_NOT_GRANTED"
         },
         {
-          "name": "ERROR_OUTOFMEMORY"
-        },
-        {
           "name": "ERROR_OUT_OF_PAPER"
         },
         {
           "name": "ERROR_OUT_OF_STRUCTURES"
         },
         {
+          "name": "ERROR_OUTOFMEMORY"
+        },
+        {
           "name": "ERROR_OVERRIDE_NOCHANGES"
-        },
-        {
-          "name": "ERROR_PAGED_SYSTEM_RESOURCES"
-        },
-        {
-          "name": "ERROR_PAGEFILE_CREATE_FAILED"
-        },
-        {
-          "name": "ERROR_PAGEFILE_QUOTA"
-        },
-        {
-          "name": "ERROR_PAGEFILE_QUOTA_EXCEEDED"
         },
         {
           "name": "ERROR_PAGE_FAULT_COPY_ON_WRITE"
@@ -11371,6 +11608,18 @@
         },
         {
           "name": "ERROR_PAGE_FAULT_TRANSITION"
+        },
+        {
+          "name": "ERROR_PAGED_SYSTEM_RESOURCES"
+        },
+        {
+          "name": "ERROR_PAGEFILE_CREATE_FAILED"
+        },
+        {
+          "name": "ERROR_PAGEFILE_QUOTA"
+        },
+        {
+          "name": "ERROR_PAGEFILE_QUOTA_EXCEEDED"
         },
         {
           "name": "ERROR_PARAMETER_QUOTA_EXCEEDED"
@@ -11499,6 +11748,21 @@
           "name": "ERROR_PRIMARY_TRANSPORT_CONNECT_FAILED"
         },
         {
+          "name": "ERROR_PRINT_CANCELLED"
+        },
+        {
+          "name": "ERROR_PRINT_JOB_RESTART_REQUIRED"
+        },
+        {
+          "name": "ERROR_PRINT_MONITOR_ALREADY_INSTALLED"
+        },
+        {
+          "name": "ERROR_PRINT_MONITOR_IN_USE"
+        },
+        {
+          "name": "ERROR_PRINT_PROCESSOR_ALREADY_INSTALLED"
+        },
+        {
           "name": "ERROR_PRINTER_ALREADY_EXISTS"
         },
         {
@@ -11532,25 +11796,13 @@
           "name": "ERROR_PRINTQ_FULL"
         },
         {
-          "name": "ERROR_PRINT_CANCELLED"
-        },
-        {
-          "name": "ERROR_PRINT_JOB_RESTART_REQUIRED"
-        },
-        {
-          "name": "ERROR_PRINT_MONITOR_ALREADY_INSTALLED"
-        },
-        {
-          "name": "ERROR_PRINT_MONITOR_IN_USE"
-        },
-        {
-          "name": "ERROR_PRINT_PROCESSOR_ALREADY_INSTALLED"
-        },
-        {
           "name": "ERROR_PRIVATE_DIALOG_INDEX"
         },
         {
           "name": "ERROR_PRIVILEGE_NOT_HELD"
+        },
+        {
+          "name": "ERROR_PROC_NOT_FOUND"
         },
         {
           "name": "ERROR_PROCESS_ABORTED"
@@ -11569,9 +11821,6 @@
         },
         {
           "name": "ERROR_PROCESS_NOT_IN_JOB"
-        },
-        {
-          "name": "ERROR_PROC_NOT_FOUND"
         },
         {
           "name": "ERROR_PRODUCT_UNINSTALLED"
@@ -11613,9 +11862,6 @@
           "name": "ERROR_PWD_TOO_SHORT"
         },
         {
-          "name": "ERROR_QUORUMLOG_OPEN_FAILED"
-        },
-        {
           "name": "ERROR_QUORUM_DISK_NOT_FOUND"
         },
         {
@@ -11629,6 +11875,9 @@
         },
         {
           "name": "ERROR_QUORUM_RESOURCE_ONLINE_FAILED"
+        },
+        {
+          "name": "ERROR_QUORUMLOG_OPEN_FAILED"
         },
         {
           "name": "ERROR_QUOTA_LIST_INCONSISTENT"
@@ -11646,6 +11895,9 @@
           "name": "ERROR_READ_FAULT"
         },
         {
+          "name": "ERROR_REC_NON_EXISTENT"
+        },
+        {
           "name": "ERROR_RECEIVE_EXPEDITED"
         },
         {
@@ -11661,13 +11913,13 @@
           "name": "ERROR_RECOVERY_NOT_NEEDED"
         },
         {
-          "name": "ERROR_REC_NON_EXISTENT"
+          "name": "ERROR_REDIR_PAUSED"
         },
         {
           "name": "ERROR_REDIRECTOR_HAS_OPEN_HANDLES"
         },
         {
-          "name": "ERROR_REDIR_PAUSED"
+          "name": "ERROR_REG_NAT_CONSUMPTION"
         },
         {
           "name": "ERROR_REGISTRY_CORRUPT"
@@ -11685,10 +11937,10 @@
           "name": "ERROR_REGISTRY_RECOVERED"
         },
         {
-          "name": "ERROR_REG_NAT_CONSUMPTION"
+          "name": "ERROR_RELOC_CHAIN_XEEDS_SEGLIM"
         },
         {
-          "name": "ERROR_RELOC_CHAIN_XEEDS_SEGLIM"
+          "name": "ERROR_REM_NOT_LIST"
         },
         {
           "name": "ERROR_REMOTE_FILE_VERSION_MISMATCH"
@@ -11704,9 +11956,6 @@
         },
         {
           "name": "ERROR_REMOTE_STORAGE_NOT_ACTIVE"
-        },
-        {
-          "name": "ERROR_REM_NOT_LIST"
         },
         {
           "name": "ERROR_REPARSE"
@@ -11727,6 +11976,9 @@
           "name": "ERROR_REPLY_MESSAGE_MISMATCH"
         },
         {
+          "name": "ERROR_REQ_NOT_ACCEP"
+        },
+        {
           "name": "ERROR_REQUEST_ABORTED"
         },
         {
@@ -11739,9 +11991,6 @@
           "name": "ERROR_REQUIRES_INTERACTIVE_WINDOWSTATION"
         },
         {
-          "name": "ERROR_REQ_NOT_ACCEP"
-        },
-        {
           "name": "ERROR_RESMON_CREATE_FAILED"
         },
         {
@@ -11749,12 +11998,6 @@
         },
         {
           "name": "ERROR_RESMON_ONLINE_FAILED"
-        },
-        {
-          "name": "ERROR_RESOURCEMANAGER_NOT_FOUND"
-        },
-        {
-          "name": "ERROR_RESOURCEMANAGER_READ_ONLY"
         },
         {
           "name": "ERROR_RESOURCE_CALL_TIMED_OUT"
@@ -11805,6 +12048,12 @@
           "name": "ERROR_RESOURCE_TYPE_NOT_FOUND"
         },
         {
+          "name": "ERROR_RESOURCEMANAGER_NOT_FOUND"
+        },
+        {
+          "name": "ERROR_RESOURCEMANAGER_READ_ONLY"
+        },
+        {
           "name": "ERROR_RESTART_APPLICATION"
         },
         {
@@ -11817,13 +12066,10 @@
           "name": "ERROR_REVISION_MISMATCH"
         },
         {
-          "name": "ERROR_RING2SEG_MUST_BE_MOVABLE"
-        },
-        {
           "name": "ERROR_RING2_STACK_IN_USE"
         },
         {
-          "name": "ERROR_RMODE_APP"
+          "name": "ERROR_RING2SEG_MUST_BE_MOVABLE"
         },
         {
           "name": "ERROR_RM_ALREADY_STARTED"
@@ -11838,6 +12084,9 @@
           "name": "ERROR_RM_NOT_ACTIVE"
         },
         {
+          "name": "ERROR_RMODE_APP"
+        },
+        {
           "name": "ERROR_ROLLBACK_TIMER_EXPIRED"
         },
         {
@@ -11847,13 +12096,13 @@
           "name": "ERROR_RPL_NOT_ALLOWED"
         },
         {
-          "name": "ERROR_RXACT_COMMITTED"
-        },
-        {
           "name": "ERROR_RXACT_COMMIT_FAILURE"
         },
         {
           "name": "ERROR_RXACT_COMMIT_NECESSARY"
+        },
+        {
+          "name": "ERROR_RXACT_COMMITTED"
         },
         {
           "name": "ERROR_RXACT_INVALID_STATE"
@@ -11862,10 +12111,10 @@
           "name": "ERROR_RXACT_STATE_CREATED"
         },
         {
-          "name": "ERROR_SAME_DRIVE"
+          "name": "ERROR_SAM_INIT_FAILURE"
         },
         {
-          "name": "ERROR_SAM_INIT_FAILURE"
+          "name": "ERROR_SAME_DRIVE"
         },
         {
           "name": "ERROR_SCOPE_NOT_FOUND"
@@ -11955,10 +12204,7 @@
           "name": "ERROR_SERVICE_NEVER_STARTED"
         },
         {
-          "name": "ERROR_SERVICE_NOTIFICATION"
-        },
-        {
-          "name": "ERROR_SERVICE_NOTIFY_CLIENT_LAGGING"
+          "name": "ERROR_SERVICE_NO_THREAD"
         },
         {
           "name": "ERROR_SERVICE_NOT_ACTIVE"
@@ -11970,7 +12216,10 @@
           "name": "ERROR_SERVICE_NOT_IN_EXE"
         },
         {
-          "name": "ERROR_SERVICE_NO_THREAD"
+          "name": "ERROR_SERVICE_NOTIFICATION"
+        },
+        {
+          "name": "ERROR_SERVICE_NOTIFY_CLIENT_LAGGING"
         },
         {
           "name": "ERROR_SERVICE_REQUEST_TIMEOUT"
@@ -11985,12 +12234,6 @@
           "name": "ERROR_SESSION_CREDENTIAL_CONFLICT"
         },
         {
-          "name": "ERROR_SETCOUNT_ON_BAD_LB"
-        },
-        {
-          "name": "ERROR_SETMARK_DETECTED"
-        },
-        {
           "name": "ERROR_SET_NOT_FOUND"
         },
         {
@@ -11998,6 +12241,12 @@
         },
         {
           "name": "ERROR_SET_POWER_STATE_VETOED"
+        },
+        {
+          "name": "ERROR_SETCOUNT_ON_BAD_LB"
+        },
+        {
+          "name": "ERROR_SETMARK_DETECTED"
         },
         {
           "name": "ERROR_SHARED_POLICY"
@@ -12129,10 +12378,10 @@
           "name": "ERROR_SXS_COMPONENT_STORE_CORRUPT"
         },
         {
-          "name": "ERROR_SXS_CORRUPTION"
+          "name": "ERROR_SXS_CORRUPT_ACTIVATION_STACK"
         },
         {
-          "name": "ERROR_SXS_CORRUPT_ACTIVATION_STACK"
+          "name": "ERROR_SXS_CORRUPTION"
         },
         {
           "name": "ERROR_SXS_DUPLICATE_ASSEMBLY_NAME"
@@ -12330,15 +12579,6 @@
           "name": "ERROR_SXS_XML_E_INTERNALERROR"
         },
         {
-          "name": "ERROR_SXS_XML_E_INVALIDATROOTLEVEL"
-        },
-        {
-          "name": "ERROR_SXS_XML_E_INVALIDENCODING"
-        },
-        {
-          "name": "ERROR_SXS_XML_E_INVALIDSWITCH"
-        },
-        {
           "name": "ERROR_SXS_XML_E_INVALID_DECIMAL"
         },
         {
@@ -12352,6 +12592,18 @@
         },
         {
           "name": "ERROR_SXS_XML_E_INVALID_VERSION"
+        },
+        {
+          "name": "ERROR_SXS_XML_E_INVALIDATROOTLEVEL"
+        },
+        {
+          "name": "ERROR_SXS_XML_E_INVALIDENCODING"
+        },
+        {
+          "name": "ERROR_SXS_XML_E_INVALIDSWITCH"
+        },
+        {
+          "name": "ERROR_SXS_XML_E_MISSING_PAREN"
         },
         {
           "name": "ERROR_SXS_XML_E_MISSINGEQUALS"
@@ -12369,13 +12621,10 @@
           "name": "ERROR_SXS_XML_E_MISSINGWHITESPACE"
         },
         {
-          "name": "ERROR_SXS_XML_E_MISSING_PAREN"
+          "name": "ERROR_SXS_XML_E_MULTIPLE_COLONS"
         },
         {
           "name": "ERROR_SXS_XML_E_MULTIPLEROOTS"
-        },
-        {
-          "name": "ERROR_SXS_XML_E_MULTIPLE_COLONS"
         },
         {
           "name": "ERROR_SXS_XML_E_RESERVEDNAMESPACE"
@@ -12405,16 +12654,16 @@
           "name": "ERROR_SXS_XML_E_UNCLOSEDTAG"
         },
         {
-          "name": "ERROR_SXS_XML_E_UNEXPECTEDENDTAG"
-        },
-        {
-          "name": "ERROR_SXS_XML_E_UNEXPECTEDEOF"
-        },
-        {
           "name": "ERROR_SXS_XML_E_UNEXPECTED_STANDALONE"
         },
         {
           "name": "ERROR_SXS_XML_E_UNEXPECTED_WHITESPACE"
+        },
+        {
+          "name": "ERROR_SXS_XML_E_UNEXPECTEDENDTAG"
+        },
+        {
+          "name": "ERROR_SXS_XML_E_UNEXPECTEDEOF"
         },
         {
           "name": "ERROR_SXS_XML_E_WHITESPACEORQUESTIONMARK"
@@ -12429,10 +12678,10 @@
           "name": "ERROR_SYMLINK_NOT_SUPPORTED"
         },
         {
-          "name": "ERROR_SYNCHRONIZATION_REQUIRED"
+          "name": "ERROR_SYNC_FOREGROUND_REFRESH_REQUIRED"
         },
         {
-          "name": "ERROR_SYNC_FOREGROUND_REFRESH_REQUIRED"
+          "name": "ERROR_SYNCHRONIZATION_REQUIRED"
         },
         {
           "name": "ERROR_SYSTEM_DEVICE_NOT_FOUND"
@@ -12483,6 +12732,9 @@
           "name": "ERROR_THREAD_WAS_SUSPENDED"
         },
         {
+          "name": "ERROR_TIME_SKEW"
+        },
+        {
           "name": "ERROR_TIMEOUT"
         },
         {
@@ -12493,9 +12745,6 @@
         },
         {
           "name": "ERROR_TIMER_RESUME_IGNORED"
-        },
-        {
-          "name": "ERROR_TIME_SKEW"
         },
         {
           "name": "ERROR_TLW_WITH_WSCHILD"
@@ -12543,10 +12792,10 @@
           "name": "ERROR_TOO_MANY_SECRETS"
         },
         {
-          "name": "ERROR_TOO_MANY_SEMAPHORES"
+          "name": "ERROR_TOO_MANY_SEM_REQUESTS"
         },
         {
-          "name": "ERROR_TOO_MANY_SEM_REQUESTS"
+          "name": "ERROR_TOO_MANY_SEMAPHORES"
         },
         {
           "name": "ERROR_TOO_MANY_SESS"
@@ -12562,27 +12811,6 @@
         },
         {
           "name": "ERROR_TRANSACTED_MAPPING_UNSUPPORTED_REMOTE"
-        },
-        {
-          "name": "ERROR_TRANSACTIONAL_CONFLICT"
-        },
-        {
-          "name": "ERROR_TRANSACTIONAL_OPEN_NOT_ALLOWED"
-        },
-        {
-          "name": "ERROR_TRANSACTIONMANAGER_NOT_FOUND"
-        },
-        {
-          "name": "ERROR_TRANSACTIONMANAGER_NOT_ONLINE"
-        },
-        {
-          "name": "ERROR_TRANSACTIONMANAGER_RECOVERY_NAME_COLLISION"
-        },
-        {
-          "name": "ERROR_TRANSACTIONS_NOT_FROZEN"
-        },
-        {
-          "name": "ERROR_TRANSACTIONS_UNSUPPORTED_REMOTE"
         },
         {
           "name": "ERROR_TRANSACTION_ALREADY_ABORTED"
@@ -12639,6 +12867,27 @@
           "name": "ERROR_TRANSACTION_SUPERIOR_EXISTS"
         },
         {
+          "name": "ERROR_TRANSACTIONAL_CONFLICT"
+        },
+        {
+          "name": "ERROR_TRANSACTIONAL_OPEN_NOT_ALLOWED"
+        },
+        {
+          "name": "ERROR_TRANSACTIONMANAGER_NOT_FOUND"
+        },
+        {
+          "name": "ERROR_TRANSACTIONMANAGER_NOT_ONLINE"
+        },
+        {
+          "name": "ERROR_TRANSACTIONMANAGER_RECOVERY_NAME_COLLISION"
+        },
+        {
+          "name": "ERROR_TRANSACTIONS_NOT_FROZEN"
+        },
+        {
+          "name": "ERROR_TRANSACTIONS_UNSUPPORTED_REMOTE"
+        },
+        {
           "name": "ERROR_TRANSFORM_NOT_SUPPORTED"
         },
         {
@@ -12648,13 +12897,13 @@
           "name": "ERROR_TRANSPORT_FULL"
         },
         {
+          "name": "ERROR_TRUST_FAILURE"
+        },
+        {
           "name": "ERROR_TRUSTED_DOMAIN_FAILURE"
         },
         {
           "name": "ERROR_TRUSTED_RELATIONSHIP_FAILURE"
-        },
-        {
-          "name": "ERROR_TRUST_FAILURE"
         },
         {
           "name": "ERROR_TS_INCOMPATIBLE_SESSIONS"
@@ -12705,6 +12954,9 @@
           "name": "ERROR_UNDEFINED_CHARACTER"
         },
         {
+          "name": "ERROR_UNEXP_NET_ERR"
+        },
+        {
           "name": "ERROR_UNEXPECTED_MM_CREATE_ERR"
         },
         {
@@ -12715,9 +12967,6 @@
         },
         {
           "name": "ERROR_UNEXPECTED_OMID"
-        },
-        {
-          "name": "ERROR_UNEXP_NET_ERR"
         },
         {
           "name": "ERROR_UNHANDLED_EXCEPTION"
@@ -12738,13 +12987,13 @@
           "name": "ERROR_UNKNOWN_PORT"
         },
         {
+          "name": "ERROR_UNKNOWN_PRINT_MONITOR"
+        },
+        {
           "name": "ERROR_UNKNOWN_PRINTER_DRIVER"
         },
         {
           "name": "ERROR_UNKNOWN_PRINTPROCESSOR"
-        },
-        {
-          "name": "ERROR_UNKNOWN_PRINT_MONITOR"
         },
         {
           "name": "ERROR_UNKNOWN_PRODUCT"
@@ -12957,13 +13206,13 @@
           "name": "ERROR_WX86_WARNING"
         },
         {
-          "name": "ERROR_XMLDSIG_ERROR"
-        },
-        {
           "name": "ERROR_XML_ENCODING_MISMATCH"
         },
         {
           "name": "ERROR_XML_PARSE_ERROR"
+        },
+        {
+          "name": "ERROR_XMLDSIG_ERROR"
         },
         {
           "name": "EVENT_E_ALL_SUBSCRIBERS_FAILED"
@@ -13027,39 +13276,6 @@
         },
         {
           "name": "EVENT_S_SOME_SUBSCRIBERS_FAILED"
-        },
-        {
-          "name": "E_ABORT"
-        },
-        {
-          "name": "E_ACCESSDENIED"
-        },
-        {
-          "name": "E_FAIL"
-        },
-        {
-          "name": "E_HANDLE"
-        },
-        {
-          "name": "E_INVALIDARG"
-        },
-        {
-          "name": "E_NOINTERFACE"
-        },
-        {
-          "name": "E_NOTIMPL"
-        },
-        {
-          "name": "E_OUTOFMEMORY"
-        },
-        {
-          "name": "E_PENDING"
-        },
-        {
-          "name": "E_POINTER"
-        },
-        {
-          "name": "E_UNEXPECTED"
         },
         {
           "name": "FACILITY_AAF"
@@ -13188,13 +13404,13 @@
           "name": "FACILITY_WINDOWS"
         },
         {
-          "name": "FACILITY_WINDOWSUPDATE"
-        },
-        {
           "name": "FACILITY_WINDOWS_CE"
         },
         {
           "name": "FACILITY_WINDOWS_DEFENDER"
+        },
+        {
+          "name": "FACILITY_WINDOWSUPDATE"
         },
         {
           "name": "FACILITY_WINRM"
@@ -13362,19 +13578,37 @@
           "name": "FVE_E_INVALID_PROTECTOR_TYPE"
         },
         {
-          "name": "FVE_E_KEYFILE_INVALID"
+          "name": "FVE_E_KEY_REQUIRED"
         },
         {
-          "name": "FVE_E_KEYFILE_NOT_FOUND"
+          "name": "FVE_E_KEYFILE_INVALID"
         },
         {
           "name": "FVE_E_KEYFILE_NO_VMK"
         },
         {
-          "name": "FVE_E_KEY_REQUIRED"
+          "name": "FVE_E_KEYFILE_NOT_FOUND"
         },
         {
           "name": "FVE_E_LOCKED_VOLUME"
+        },
+        {
+          "name": "FVE_E_NO_BOOTMGR_METRIC"
+        },
+        {
+          "name": "FVE_E_NO_BOOTSECTOR_METRIC"
+        },
+        {
+          "name": "FVE_E_NO_LICENSE"
+        },
+        {
+          "name": "FVE_E_NO_MBR_METRIC"
+        },
+        {
+          "name": "FVE_E_NO_PROTECTORS_TO_TEST"
+        },
+        {
+          "name": "FVE_E_NO_TPM_BIOS"
         },
         {
           "name": "FVE_E_NOT_ACTIVATED"
@@ -13402,24 +13636,6 @@
         },
         {
           "name": "FVE_E_NOT_SUPPORTED"
-        },
-        {
-          "name": "FVE_E_NO_BOOTMGR_METRIC"
-        },
-        {
-          "name": "FVE_E_NO_BOOTSECTOR_METRIC"
-        },
-        {
-          "name": "FVE_E_NO_LICENSE"
-        },
-        {
-          "name": "FVE_E_NO_MBR_METRIC"
-        },
-        {
-          "name": "FVE_E_NO_PROTECTORS_TO_TEST"
-        },
-        {
-          "name": "FVE_E_NO_TPM_BIOS"
         },
         {
           "name": "FVE_E_OS_NOT_PROTECTED"
@@ -13476,10 +13692,10 @@
           "name": "FVE_E_TPM_INVALID_PCR"
         },
         {
-          "name": "FVE_E_TPM_NOT_OWNED"
+          "name": "FVE_E_TPM_NO_VMK"
         },
         {
-          "name": "FVE_E_TPM_NO_VMK"
+          "name": "FVE_E_TPM_NOT_OWNED"
         },
         {
           "name": "FVE_E_TPM_SRK_AUTH_NOT_ZERO"
@@ -13512,10 +13728,10 @@
           "name": "FWP_E_BUILTIN_OBJECT"
         },
         {
-          "name": "FWP_E_CALLOUT_NOTIFICATION_FAILED"
+          "name": "FWP_E_CALLOUT_NOT_FOUND"
         },
         {
-          "name": "FWP_E_CALLOUT_NOT_FOUND"
+          "name": "FWP_E_CALLOUT_NOTIFICATION_FAILED"
         },
         {
           "name": "FWP_E_CONDITION_NOT_FOUND"
@@ -13540,6 +13756,9 @@
         },
         {
           "name": "FWP_E_FILTER_NOT_FOUND"
+        },
+        {
+          "name": "FWP_E_IN_USE"
         },
         {
           "name": "FWP_E_INCOMPATIBLE_AUTH_METHOD"
@@ -13587,9 +13806,6 @@
           "name": "FWP_E_INVALID_WEIGHT"
         },
         {
-          "name": "FWP_E_IN_USE"
-        },
-        {
           "name": "FWP_E_KM_CLIENTS_ONLY"
         },
         {
@@ -13608,13 +13824,13 @@
           "name": "FWP_E_NEVER_MATCH"
         },
         {
-          "name": "FWP_E_NOTIFICATION_DROPPED"
+          "name": "FWP_E_NO_TXN_IN_PROGRESS"
         },
         {
           "name": "FWP_E_NOT_FOUND"
         },
         {
-          "name": "FWP_E_NO_TXN_IN_PROGRESS"
+          "name": "FWP_E_NOTIFICATION_DROPPED"
         },
         {
           "name": "FWP_E_NULL_DISPLAY_NAME"
@@ -13743,6 +13959,9 @@
           "name": "MK_E_NEEDGENERIC"
         },
         {
+          "name": "MK_E_NO_NORMALIZED"
+        },
+        {
           "name": "MK_E_NOINVERSE"
         },
         {
@@ -13759,9 +13978,6 @@
         },
         {
           "name": "MK_E_NOTBOUND"
-        },
-        {
-          "name": "MK_E_NO_NORMALIZED"
         },
         {
           "name": "MK_E_SYNTAX"
@@ -13794,9 +14010,6 @@
           "name": "MSDTC_E_DUPLICATE_RESOURCE"
         },
         {
-          "name": "MSSIPOTF_E_BADVERSION"
-        },
-        {
           "name": "MSSIPOTF_E_BAD_FIRST_TABLE_PLACEMENT"
         },
         {
@@ -13804,6 +14017,9 @@
         },
         {
           "name": "MSSIPOTF_E_BAD_OFFSET_TABLE"
+        },
+        {
+          "name": "MSSIPOTF_E_BADVERSION"
         },
         {
           "name": "MSSIPOTF_E_CANTGETOBJECT"
@@ -13824,10 +14040,10 @@
           "name": "MSSIPOTF_E_FILE"
         },
         {
-          "name": "MSSIPOTF_E_FILETOOSMALL"
+          "name": "MSSIPOTF_E_FILE_CHECKSUM"
         },
         {
-          "name": "MSSIPOTF_E_FILE_CHECKSUM"
+          "name": "MSSIPOTF_E_FILETOOSMALL"
         },
         {
           "name": "MSSIPOTF_E_NOHEADTABLE"
@@ -13845,9 +14061,6 @@
           "name": "MSSIPOTF_E_STRUCTURE"
         },
         {
-          "name": "MSSIPOTF_E_TABLES_OVERLAP"
-        },
-        {
           "name": "MSSIPOTF_E_TABLE_CHECKSUM"
         },
         {
@@ -13860,10 +14073,13 @@
           "name": "MSSIPOTF_E_TABLE_TAGORDER"
         },
         {
-          "name": "NOERROR"
+          "name": "MSSIPOTF_E_TABLES_OVERLAP"
         },
         {
           "name": "NO_ERROR"
+        },
+        {
+          "name": "NOERROR"
         },
         {
           "name": "NTE_BAD_ALGID"
@@ -13884,22 +14100,22 @@
           "name": "NTE_BAD_KEY"
         },
         {
+          "name": "NTE_BAD_KEY_STATE"
+        },
+        {
           "name": "NTE_BAD_KEYSET"
         },
         {
           "name": "NTE_BAD_KEYSET_PARAM"
         },
         {
-          "name": "NTE_BAD_KEY_STATE"
-        },
-        {
           "name": "NTE_BAD_LEN"
         },
         {
-          "name": "NTE_BAD_PROVIDER"
+          "name": "NTE_BAD_PROV_TYPE"
         },
         {
-          "name": "NTE_BAD_PROV_TYPE"
+          "name": "NTE_BAD_PROVIDER"
         },
         {
           "name": "NTE_BAD_PUBLIC_KEY"
@@ -13917,10 +14133,10 @@
           "name": "NTE_BAD_VER"
         },
         {
-          "name": "NTE_BUFFERS_OVERLAP"
+          "name": "NTE_BUFFER_TOO_SMALL"
         },
         {
-          "name": "NTE_BUFFER_TOO_SMALL"
+          "name": "NTE_BUFFERS_OVERLAP"
         },
         {
           "name": "NTE_DECRYPTION_FAILURE"
@@ -13956,12 +14172,6 @@
           "name": "NTE_KEYSET_NOT_DEF"
         },
         {
-          "name": "NTE_NOT_FOUND"
-        },
-        {
-          "name": "NTE_NOT_SUPPORTED"
-        },
-        {
           "name": "NTE_NO_KEY"
         },
         {
@@ -13971,13 +14181,16 @@
           "name": "NTE_NO_MORE_ITEMS"
         },
         {
+          "name": "NTE_NOT_FOUND"
+        },
+        {
+          "name": "NTE_NOT_SUPPORTED"
+        },
+        {
           "name": "NTE_OP_OK"
         },
         {
           "name": "NTE_PERM"
-        },
-        {
-          "name": "NTE_PROVIDER_DLL_FAIL"
         },
         {
           "name": "NTE_PROV_DLL_NOT_FOUND"
@@ -13986,10 +14199,13 @@
           "name": "NTE_PROV_TYPE_ENTRY_BAD"
         },
         {
+          "name": "NTE_PROV_TYPE_NO_MATCH"
+        },
+        {
           "name": "NTE_PROV_TYPE_NOT_DEF"
         },
         {
-          "name": "NTE_PROV_TYPE_NO_MATCH"
+          "name": "NTE_PROVIDER_DLL_FAIL"
         },
         {
           "name": "NTE_SIGNATURE_FILE_BAD"
@@ -14010,33 +14226,6 @@
           "name": "NTE_UI_REQUIRED"
         },
         {
-          "name": "OLEOBJ_E_FIRST"
-        },
-        {
-          "name": "OLEOBJ_E_INVALIDVERB"
-        },
-        {
-          "name": "OLEOBJ_E_LAST"
-        },
-        {
-          "name": "OLEOBJ_E_NOVERBS"
-        },
-        {
-          "name": "OLEOBJ_S_CANNOT_DOVERB_NOW"
-        },
-        {
-          "name": "OLEOBJ_S_FIRST"
-        },
-        {
-          "name": "OLEOBJ_S_INVALIDHWND"
-        },
-        {
-          "name": "OLEOBJ_S_INVALIDVERB"
-        },
-        {
-          "name": "OLEOBJ_S_LAST"
-        },
-        {
           "name": "OLE_E_ADVF"
         },
         {
@@ -14046,13 +14235,13 @@
           "name": "OLE_E_BLANK"
         },
         {
-          "name": "OLE_E_CANTCONVERT"
-        },
-        {
           "name": "OLE_E_CANT_BINDTOSOURCE"
         },
         {
           "name": "OLE_E_CANT_GETMONIKER"
+        },
+        {
+          "name": "OLE_E_CANTCONVERT"
         },
         {
           "name": "OLE_E_CLASSDIFF"
@@ -14082,10 +14271,10 @@
           "name": "OLE_E_NOSTORAGE"
         },
         {
-          "name": "OLE_E_NOTRUNNING"
+          "name": "OLE_E_NOT_INPLACEACTIVE"
         },
         {
-          "name": "OLE_E_NOT_INPLACEACTIVE"
+          "name": "OLE_E_NOTRUNNING"
         },
         {
           "name": "OLE_E_OLEVERB"
@@ -14113,6 +14302,33 @@
         },
         {
           "name": "OLE_S_USEREG"
+        },
+        {
+          "name": "OLEOBJ_E_FIRST"
+        },
+        {
+          "name": "OLEOBJ_E_INVALIDVERB"
+        },
+        {
+          "name": "OLEOBJ_E_LAST"
+        },
+        {
+          "name": "OLEOBJ_E_NOVERBS"
+        },
+        {
+          "name": "OLEOBJ_S_CANNOT_DOVERB_NOW"
+        },
+        {
+          "name": "OLEOBJ_S_FIRST"
+        },
+        {
+          "name": "OLEOBJ_S_INVALIDHWND"
+        },
+        {
+          "name": "OLEOBJ_S_INVALIDVERB"
+        },
+        {
+          "name": "OLEOBJ_S_LAST"
         },
         {
           "name": "OR_INVALID_OID"
@@ -14280,6 +14496,12 @@
           "name": "PLA_E_CREDENTIALS_REQUIRED"
         },
         {
+          "name": "PLA_E_DC_ALREADY_EXISTS"
+        },
+        {
+          "name": "PLA_E_DC_START_WAIT_TIMEOUT"
+        },
+        {
           "name": "PLA_E_DCS_ALREADY_EXISTS"
         },
         {
@@ -14296,12 +14518,6 @@
         },
         {
           "name": "PLA_E_DCS_START_WAIT_TIMEOUT"
-        },
-        {
-          "name": "PLA_E_DC_ALREADY_EXISTS"
-        },
-        {
-          "name": "PLA_E_DC_START_WAIT_TIMEOUT"
         },
         {
           "name": "PLA_E_EXE_ALREADY_CONFIGURED"
@@ -14436,9 +14652,6 @@
           "name": "RPC_E_FULLSIC_REQUIRED"
         },
         {
-          "name": "RPC_E_INVALIDMETHOD"
-        },
-        {
           "name": "RPC_E_INVALID_CALLDATA"
         },
         {
@@ -14469,7 +14682,7 @@
           "name": "RPC_E_INVALID_STD_NAME"
         },
         {
-          "name": "RPC_E_NOT_REGISTERED"
+          "name": "RPC_E_INVALIDMETHOD"
         },
         {
           "name": "RPC_E_NO_CONTEXT"
@@ -14481,6 +14694,9 @@
           "name": "RPC_E_NO_SYNC"
         },
         {
+          "name": "RPC_E_NOT_REGISTERED"
+        },
+        {
           "name": "RPC_E_OUT_OF_RESOURCES"
         },
         {
@@ -14488,15 +14704,6 @@
         },
         {
           "name": "RPC_E_RETRY"
-        },
-        {
-          "name": "RPC_E_SERVERCALL_REJECTED"
-        },
-        {
-          "name": "RPC_E_SERVERCALL_RETRYLATER"
-        },
-        {
-          "name": "RPC_E_SERVERFAULT"
         },
         {
           "name": "RPC_E_SERVER_CANTMARSHAL_DATA"
@@ -14509,6 +14716,15 @@
         },
         {
           "name": "RPC_E_SERVER_DIED_DNE"
+        },
+        {
+          "name": "RPC_E_SERVERCALL_REJECTED"
+        },
+        {
+          "name": "RPC_E_SERVERCALL_RETRYLATER"
+        },
+        {
+          "name": "RPC_E_SERVERFAULT"
         },
         {
           "name": "RPC_E_SYS_CALL_FAILED"
@@ -14550,9 +14766,6 @@
           "name": "RPC_S_BINDING_INCOMPLETE"
         },
         {
-          "name": "RPC_S_CALLPENDING"
-        },
-        {
           "name": "RPC_S_CALL_CANCELLED"
         },
         {
@@ -14563,6 +14776,9 @@
         },
         {
           "name": "RPC_S_CALL_IN_PROGRESS"
+        },
+        {
+          "name": "RPC_S_CALLPENDING"
         },
         {
           "name": "RPC_S_CANNOT_SUPPORT"
@@ -14640,10 +14856,10 @@
           "name": "RPC_S_INVALID_NAME_SYNTAX"
         },
         {
-          "name": "RPC_S_INVALID_NETWORK_OPTIONS"
+          "name": "RPC_S_INVALID_NET_ADDR"
         },
         {
-          "name": "RPC_S_INVALID_NET_ADDR"
+          "name": "RPC_S_INVALID_NETWORK_OPTIONS"
         },
         {
           "name": "RPC_S_INVALID_OBJECT"
@@ -14671,24 +14887,6 @@
         },
         {
           "name": "RPC_S_NAME_SERVICE_UNAVAILABLE"
-        },
-        {
-          "name": "RPC_S_NOTHING_TO_EXPORT"
-        },
-        {
-          "name": "RPC_S_NOT_ALL_OBJS_EXPORTED"
-        },
-        {
-          "name": "RPC_S_NOT_ALL_OBJS_UNEXPORTED"
-        },
-        {
-          "name": "RPC_S_NOT_CANCELLED"
-        },
-        {
-          "name": "RPC_S_NOT_LISTENING"
-        },
-        {
-          "name": "RPC_S_NOT_RPC_ERROR"
         },
         {
           "name": "RPC_S_NO_BINDINGS"
@@ -14722,6 +14920,24 @@
         },
         {
           "name": "RPC_S_NO_PROTSEQS_REGISTERED"
+        },
+        {
+          "name": "RPC_S_NOT_ALL_OBJS_EXPORTED"
+        },
+        {
+          "name": "RPC_S_NOT_ALL_OBJS_UNEXPORTED"
+        },
+        {
+          "name": "RPC_S_NOT_CANCELLED"
+        },
+        {
+          "name": "RPC_S_NOT_LISTENING"
+        },
+        {
+          "name": "RPC_S_NOT_RPC_ERROR"
+        },
+        {
+          "name": "RPC_S_NOTHING_TO_EXPORT"
         },
         {
           "name": "RPC_S_OBJECT_NOT_FOUND"
@@ -14877,6 +15093,12 @@
           "name": "RPC_X_WRONG_STUB_VERSION"
         },
         {
+          "name": "S_FALSE"
+        },
+        {
+          "name": "S_OK"
+        },
+        {
           "name": "SCARD_E_BAD_SEEK"
         },
         {
@@ -14931,12 +15153,6 @@
           "name": "SCARD_E_INVALID_VALUE"
         },
         {
-          "name": "SCARD_E_NOT_READY"
-        },
-        {
-          "name": "SCARD_E_NOT_TRANSACTED"
-        },
-        {
           "name": "SCARD_E_NO_ACCESS"
         },
         {
@@ -14962,6 +15178,12 @@
         },
         {
           "name": "SCARD_E_NO_SUCH_CERTIFICATE"
+        },
+        {
+          "name": "SCARD_E_NOT_READY"
+        },
+        {
+          "name": "SCARD_E_NOT_TRANSACTED"
         },
         {
           "name": "SCARD_E_PCI_TOO_SMALL"
@@ -15084,13 +15306,13 @@
           "name": "SCHED_E_CANNOT_OPEN_TASK"
         },
         {
-          "name": "SCHED_E_INVALIDVALUE"
-        },
-        {
           "name": "SCHED_E_INVALID_TASK"
         },
         {
           "name": "SCHED_E_INVALID_TASK_HASH"
+        },
+        {
+          "name": "SCHED_E_INVALIDVALUE"
         },
         {
           "name": "SCHED_E_MALFORMEDXML"
@@ -15174,13 +15396,13 @@
           "name": "SCHED_S_TASK_HAS_NOT_RUN"
         },
         {
-          "name": "SCHED_S_TASK_NOT_SCHEDULED"
-        },
-        {
           "name": "SCHED_S_TASK_NO_MORE_RUNS"
         },
         {
           "name": "SCHED_S_TASK_NO_VALID_TRIGGERS"
+        },
+        {
+          "name": "SCHED_S_TASK_NOT_SCHEDULED"
         },
         {
           "name": "SCHED_S_TASK_QUEUED"
@@ -15306,12 +15528,6 @@
           "name": "SEC_E_MUST_BE_KDC"
         },
         {
-          "name": "SEC_E_NOT_OWNER"
-        },
-        {
-          "name": "SEC_E_NOT_SUPPORTED"
-        },
-        {
           "name": "SEC_E_NO_AUTHENTICATING_AUTHORITY"
         },
         {
@@ -15337,6 +15553,12 @@
         },
         {
           "name": "SEC_E_NO_TGT_REPLY"
+        },
+        {
+          "name": "SEC_E_NOT_OWNER"
+        },
+        {
+          "name": "SEC_E_NOT_SUPPORTED"
         },
         {
           "name": "SEC_E_OK"
@@ -15456,10 +15678,10 @@
           "name": "SPAPI_E_AUTHENTICODE_PUBLISHER_NOT_TRUSTED"
         },
         {
-          "name": "SPAPI_E_AUTHENTICODE_TRUSTED_PUBLISHER"
+          "name": "SPAPI_E_AUTHENTICODE_TRUST_NOT_ESTABLISHED"
         },
         {
-          "name": "SPAPI_E_AUTHENTICODE_TRUST_NOT_ESTABLISHED"
+          "name": "SPAPI_E_AUTHENTICODE_TRUSTED_PUBLISHER"
         },
         {
           "name": "SPAPI_E_BAD_INTERFACE_INSTALLSECT"
@@ -15480,10 +15702,10 @@
           "name": "SPAPI_E_CLASS_MISMATCH"
         },
         {
-          "name": "SPAPI_E_DEVICE_INSTALLER_NOT_READY"
+          "name": "SPAPI_E_DEVICE_INSTALL_BLOCKED"
         },
         {
-          "name": "SPAPI_E_DEVICE_INSTALL_BLOCKED"
+          "name": "SPAPI_E_DEVICE_INSTALLER_NOT_READY"
         },
         {
           "name": "SPAPI_E_DEVICE_INTERFACE_ACTIVE"
@@ -15501,19 +15723,19 @@
           "name": "SPAPI_E_DEVINFO_NOT_REGISTERED"
         },
         {
-          "name": "SPAPI_E_DEVINSTALL_QUEUE_NONNATIVE"
+          "name": "SPAPI_E_DEVINST_ALREADY_EXISTS"
         },
         {
-          "name": "SPAPI_E_DEVINST_ALREADY_EXISTS"
+          "name": "SPAPI_E_DEVINSTALL_QUEUE_NONNATIVE"
         },
         {
           "name": "SPAPI_E_DI_BAD_PATH"
         },
         {
-          "name": "SPAPI_E_DI_DONT_INSTALL"
+          "name": "SPAPI_E_DI_DO_DEFAULT"
         },
         {
-          "name": "SPAPI_E_DI_DO_DEFAULT"
+          "name": "SPAPI_E_DI_DONT_INSTALL"
         },
         {
           "name": "SPAPI_E_DI_FUNCTION_OBSOLETE"
@@ -15546,13 +15768,16 @@
           "name": "SPAPI_E_EXPECTED_SECTION_NAME"
         },
         {
-          "name": "SPAPI_E_FILEQUEUE_LOCKED"
-        },
-        {
           "name": "SPAPI_E_FILE_HASH_NOT_IN_CATALOG"
         },
         {
+          "name": "SPAPI_E_FILEQUEUE_LOCKED"
+        },
+        {
           "name": "SPAPI_E_GENERAL_SYNTAX"
+        },
+        {
+          "name": "SPAPI_E_IN_WOW64"
         },
         {
           "name": "SPAPI_E_INCORRECTLY_COPIED_INF"
@@ -15597,9 +15822,6 @@
           "name": "SPAPI_E_INVALID_TARGET"
         },
         {
-          "name": "SPAPI_E_IN_WOW64"
-        },
-        {
           "name": "SPAPI_E_KEY_DOES_NOT_EXIST"
         },
         {
@@ -15607,18 +15829,6 @@
         },
         {
           "name": "SPAPI_E_MACHINE_UNAVAILABLE"
-        },
-        {
-          "name": "SPAPI_E_NON_WINDOWS_DRIVER"
-        },
-        {
-          "name": "SPAPI_E_NON_WINDOWS_NT_DRIVER"
-        },
-        {
-          "name": "SPAPI_E_NOT_AN_INSTALLED_OEM_INF"
-        },
-        {
-          "name": "SPAPI_E_NOT_DISABLEABLE"
         },
         {
           "name": "SPAPI_E_NO_ASSOCIATED_CLASS"
@@ -15636,10 +15846,10 @@
           "name": "SPAPI_E_NO_CATALOG_FOR_OEM_INF"
         },
         {
-          "name": "SPAPI_E_NO_CLASSINSTALL_PARAMS"
+          "name": "SPAPI_E_NO_CLASS_DRIVER_LIST"
         },
         {
-          "name": "SPAPI_E_NO_CLASS_DRIVER_LIST"
+          "name": "SPAPI_E_NO_CLASSINSTALL_PARAMS"
         },
         {
           "name": "SPAPI_E_NO_COMPAT_DRIVERS"
@@ -15670,6 +15880,18 @@
         },
         {
           "name": "SPAPI_E_NO_SUCH_INTERFACE_CLASS"
+        },
+        {
+          "name": "SPAPI_E_NON_WINDOWS_DRIVER"
+        },
+        {
+          "name": "SPAPI_E_NON_WINDOWS_NT_DRIVER"
+        },
+        {
+          "name": "SPAPI_E_NOT_AN_INSTALLED_OEM_INF"
+        },
+        {
+          "name": "SPAPI_E_NOT_DISABLEABLE"
         },
         {
           "name": "SPAPI_E_ONLY_VALIDATE_VIA_AUTHENTICODE"
@@ -15873,93 +16095,6 @@
           "name": "STG_S_RETRYNOW"
         },
         {
-          "name": "S_FALSE"
-        },
-        {
-          "name": "S_OK"
-        },
-        {
-          "name": "TBSIMP_E_BUFFER_TOO_SMALL"
-        },
-        {
-          "name": "TBSIMP_E_CLEANUP_FAILED"
-        },
-        {
-          "name": "TBSIMP_E_COMMAND_CANCELED"
-        },
-        {
-          "name": "TBSIMP_E_COMMAND_FAILED"
-        },
-        {
-          "name": "TBSIMP_E_DUPLICATE_VHANDLE"
-        },
-        {
-          "name": "TBSIMP_E_HASH_BAD_KEY"
-        },
-        {
-          "name": "TBSIMP_E_HASH_TABLE_FULL"
-        },
-        {
-          "name": "TBSIMP_E_INVALID_CONTEXT_HANDLE"
-        },
-        {
-          "name": "TBSIMP_E_INVALID_CONTEXT_PARAM"
-        },
-        {
-          "name": "TBSIMP_E_INVALID_OUTPUT_POINTER"
-        },
-        {
-          "name": "TBSIMP_E_INVALID_PARAMETER"
-        },
-        {
-          "name": "TBSIMP_E_INVALID_RESOURCE"
-        },
-        {
-          "name": "TBSIMP_E_LIST_NOT_FOUND"
-        },
-        {
-          "name": "TBSIMP_E_LIST_NO_MORE_ITEMS"
-        },
-        {
-          "name": "TBSIMP_E_NOTHING_TO_UNLOAD"
-        },
-        {
-          "name": "TBSIMP_E_NOT_ENOUGH_SPACE"
-        },
-        {
-          "name": "TBSIMP_E_NOT_ENOUGH_TPM_CONTEXTS"
-        },
-        {
-          "name": "TBSIMP_E_OUT_OF_MEMORY"
-        },
-        {
-          "name": "TBSIMP_E_PPI_NOT_SUPPORTED"
-        },
-        {
-          "name": "TBSIMP_E_RESOURCE_EXPIRED"
-        },
-        {
-          "name": "TBSIMP_E_RPC_INIT_FAILED"
-        },
-        {
-          "name": "TBSIMP_E_SCHEDULER_NOT_RUNNING"
-        },
-        {
-          "name": "TBSIMP_E_TOO_MANY_RESOURCES"
-        },
-        {
-          "name": "TBSIMP_E_TOO_MANY_TBS_CONTEXTS"
-        },
-        {
-          "name": "TBSIMP_E_TPM_ERROR"
-        },
-        {
-          "name": "TBSIMP_E_TPM_INCOMPATIBLE"
-        },
-        {
-          "name": "TBSIMP_E_UNKNOWN_ORDINAL"
-        },
-        {
           "name": "TBS_E_BAD_PARAMETER"
         },
         {
@@ -16008,88 +16143,88 @@
           "name": "TBS_E_TPM_NOT_FOUND"
         },
         {
-          "name": "TPMAPI_E_ACCESS_DENIED"
+          "name": "TBSIMP_E_BUFFER_TOO_SMALL"
         },
         {
-          "name": "TPMAPI_E_AUTHORIZATION_FAILED"
+          "name": "TBSIMP_E_CLEANUP_FAILED"
         },
         {
-          "name": "TPMAPI_E_BUFFER_TOO_SMALL"
+          "name": "TBSIMP_E_COMMAND_CANCELED"
         },
         {
-          "name": "TPMAPI_E_ENCRYPTION_FAILED"
+          "name": "TBSIMP_E_COMMAND_FAILED"
         },
         {
-          "name": "TPMAPI_E_FIPS_RNG_CHECK_FAILED"
+          "name": "TBSIMP_E_DUPLICATE_VHANDLE"
         },
         {
-          "name": "TPMAPI_E_INTERNAL_ERROR"
+          "name": "TBSIMP_E_HASH_BAD_KEY"
         },
         {
-          "name": "TPMAPI_E_INVALID_CONTEXT_HANDLE"
+          "name": "TBSIMP_E_HASH_TABLE_FULL"
         },
         {
-          "name": "TPMAPI_E_INVALID_CONTEXT_PARAMS"
+          "name": "TBSIMP_E_INVALID_CONTEXT_HANDLE"
         },
         {
-          "name": "TPMAPI_E_INVALID_DELEGATE_BLOB"
+          "name": "TBSIMP_E_INVALID_CONTEXT_PARAM"
         },
         {
-          "name": "TPMAPI_E_INVALID_ENCODING"
+          "name": "TBSIMP_E_INVALID_OUTPUT_POINTER"
         },
         {
-          "name": "TPMAPI_E_INVALID_KEY_BLOB"
+          "name": "TBSIMP_E_INVALID_PARAMETER"
         },
         {
-          "name": "TPMAPI_E_INVALID_KEY_PARAMS"
+          "name": "TBSIMP_E_INVALID_RESOURCE"
         },
         {
-          "name": "TPMAPI_E_INVALID_KEY_SIZE"
+          "name": "TBSIMP_E_LIST_NO_MORE_ITEMS"
         },
         {
-          "name": "TPMAPI_E_INVALID_MIGRATION_AUTHORIZATION_BLOB"
+          "name": "TBSIMP_E_LIST_NOT_FOUND"
         },
         {
-          "name": "TPMAPI_E_INVALID_OUTPUT_POINTER"
+          "name": "TBSIMP_E_NOT_ENOUGH_SPACE"
         },
         {
-          "name": "TPMAPI_E_INVALID_OWNER_AUTH"
+          "name": "TBSIMP_E_NOT_ENOUGH_TPM_CONTEXTS"
         },
         {
-          "name": "TPMAPI_E_INVALID_PARAMETER"
+          "name": "TBSIMP_E_NOTHING_TO_UNLOAD"
         },
         {
-          "name": "TPMAPI_E_INVALID_PCR_DATA"
+          "name": "TBSIMP_E_OUT_OF_MEMORY"
         },
         {
-          "name": "TPMAPI_E_INVALID_PCR_INDEX"
+          "name": "TBSIMP_E_PPI_NOT_SUPPORTED"
         },
         {
-          "name": "TPMAPI_E_INVALID_STATE"
+          "name": "TBSIMP_E_RESOURCE_EXPIRED"
         },
         {
-          "name": "TPMAPI_E_MESSAGE_TOO_LARGE"
+          "name": "TBSIMP_E_RPC_INIT_FAILED"
         },
         {
-          "name": "TPMAPI_E_NOT_ENOUGH_DATA"
+          "name": "TBSIMP_E_SCHEDULER_NOT_RUNNING"
         },
         {
-          "name": "TPMAPI_E_OUT_OF_MEMORY"
+          "name": "TBSIMP_E_TOO_MANY_RESOURCES"
         },
         {
-          "name": "TPMAPI_E_TBS_COMMUNICATION_ERROR"
+          "name": "TBSIMP_E_TOO_MANY_TBS_CONTEXTS"
         },
         {
-          "name": "TPMAPI_E_TOO_MUCH_DATA"
+          "name": "TBSIMP_E_TPM_ERROR"
         },
         {
-          "name": "TPMAPI_E_TPM_COMMAND_ERROR"
+          "name": "TBSIMP_E_TPM_INCOMPATIBLE"
+        },
+        {
+          "name": "TBSIMP_E_UNKNOWN_ORDINAL"
         },
         {
           "name": "TPM_E_AREA_LOCKED"
-        },
-        {
-          "name": "TPM_E_AUDITFAILURE"
         },
         {
           "name": "TPM_E_AUDITFAIL_SUCCESSFUL"
@@ -16098,22 +16233,16 @@
           "name": "TPM_E_AUDITFAIL_UNSUCCESSFUL"
         },
         {
-          "name": "TPM_E_AUTH2FAIL"
+          "name": "TPM_E_AUDITFAILURE"
         },
         {
-          "name": "TPM_E_AUTHFAIL"
+          "name": "TPM_E_AUTH2FAIL"
         },
         {
           "name": "TPM_E_AUTH_CONFLICT"
         },
         {
-          "name": "TPM_E_BADCONTEXT"
-        },
-        {
-          "name": "TPM_E_BADINDEX"
-        },
-        {
-          "name": "TPM_E_BADTAG"
+          "name": "TPM_E_AUTHFAIL"
         },
         {
           "name": "TPM_E_BAD_ATTRIBUTES"
@@ -16146,10 +16275,10 @@
           "name": "TPM_E_BAD_ORDINAL"
         },
         {
-          "name": "TPM_E_BAD_PARAMETER"
+          "name": "TPM_E_BAD_PARAM_SIZE"
         },
         {
-          "name": "TPM_E_BAD_PARAM_SIZE"
+          "name": "TPM_E_BAD_PARAMETER"
         },
         {
           "name": "TPM_E_BAD_PRESENCE"
@@ -16165,6 +16294,15 @@
         },
         {
           "name": "TPM_E_BAD_VERSION"
+        },
+        {
+          "name": "TPM_E_BADCONTEXT"
+        },
+        {
+          "name": "TPM_E_BADINDEX"
+        },
+        {
+          "name": "TPM_E_BADTAG"
         },
         {
           "name": "TPM_E_CLEAR_DISABLED"
@@ -16290,16 +16428,13 @@
           "name": "TPM_E_IOERROR"
         },
         {
-          "name": "TPM_E_KEYNOTFOUND"
-        },
-        {
           "name": "TPM_E_KEY_NOTSUPPORTED"
         },
         {
           "name": "TPM_E_KEY_OWNER_CONTROL"
         },
         {
-          "name": "TPM_E_MAXNVWRITES"
+          "name": "TPM_E_KEYNOTFOUND"
         },
         {
           "name": "TPM_E_MA_AUTHORITY"
@@ -16314,10 +16449,22 @@
           "name": "TPM_E_MA_TICKET_SIGNATURE"
         },
         {
+          "name": "TPM_E_MAXNVWRITES"
+        },
+        {
           "name": "TPM_E_MIGRATEFAIL"
         },
         {
           "name": "TPM_E_NEEDS_SELFTEST"
+        },
+        {
+          "name": "TPM_E_NO_ENDORSEMENT"
+        },
+        {
+          "name": "TPM_E_NO_NV_PERMISSION"
+        },
+        {
+          "name": "TPM_E_NO_WRAP_TRANSPORT"
         },
         {
           "name": "TPM_E_NOCONTEXTSPACE"
@@ -16332,6 +16479,9 @@
           "name": "TPM_E_NOSRK"
         },
         {
+          "name": "TPM_E_NOT_FULLWRITE"
+        },
+        {
           "name": "TPM_E_NOTFIPS"
         },
         {
@@ -16344,28 +16494,16 @@
           "name": "TPM_E_NOTSEALED_BLOB"
         },
         {
-          "name": "TPM_E_NOT_FULLWRITE"
-        },
-        {
-          "name": "TPM_E_NO_ENDORSEMENT"
-        },
-        {
-          "name": "TPM_E_NO_NV_PERMISSION"
-        },
-        {
-          "name": "TPM_E_NO_WRAP_TRANSPORT"
-        },
-        {
           "name": "TPM_E_OWNER_CONTROL"
         },
         {
           "name": "TPM_E_OWNER_SET"
         },
         {
-          "name": "TPM_E_PERMANENTEK"
+          "name": "TPM_E_PER_NOWRITE"
         },
         {
-          "name": "TPM_E_PER_NOWRITE"
+          "name": "TPM_E_PERMANENTEK"
         },
         {
           "name": "TPM_E_PPI_ACPI_FAILURE"
@@ -16416,10 +16554,88 @@
           "name": "TPM_E_WRITE_LOCKED"
         },
         {
+          "name": "TPM_E_WRONG_ENTITYTYPE"
+        },
+        {
           "name": "TPM_E_WRONGPCRVAL"
         },
         {
-          "name": "TPM_E_WRONG_ENTITYTYPE"
+          "name": "TPMAPI_E_ACCESS_DENIED"
+        },
+        {
+          "name": "TPMAPI_E_AUTHORIZATION_FAILED"
+        },
+        {
+          "name": "TPMAPI_E_BUFFER_TOO_SMALL"
+        },
+        {
+          "name": "TPMAPI_E_ENCRYPTION_FAILED"
+        },
+        {
+          "name": "TPMAPI_E_FIPS_RNG_CHECK_FAILED"
+        },
+        {
+          "name": "TPMAPI_E_INTERNAL_ERROR"
+        },
+        {
+          "name": "TPMAPI_E_INVALID_CONTEXT_HANDLE"
+        },
+        {
+          "name": "TPMAPI_E_INVALID_CONTEXT_PARAMS"
+        },
+        {
+          "name": "TPMAPI_E_INVALID_DELEGATE_BLOB"
+        },
+        {
+          "name": "TPMAPI_E_INVALID_ENCODING"
+        },
+        {
+          "name": "TPMAPI_E_INVALID_KEY_BLOB"
+        },
+        {
+          "name": "TPMAPI_E_INVALID_KEY_PARAMS"
+        },
+        {
+          "name": "TPMAPI_E_INVALID_KEY_SIZE"
+        },
+        {
+          "name": "TPMAPI_E_INVALID_MIGRATION_AUTHORIZATION_BLOB"
+        },
+        {
+          "name": "TPMAPI_E_INVALID_OUTPUT_POINTER"
+        },
+        {
+          "name": "TPMAPI_E_INVALID_OWNER_AUTH"
+        },
+        {
+          "name": "TPMAPI_E_INVALID_PARAMETER"
+        },
+        {
+          "name": "TPMAPI_E_INVALID_PCR_DATA"
+        },
+        {
+          "name": "TPMAPI_E_INVALID_PCR_INDEX"
+        },
+        {
+          "name": "TPMAPI_E_INVALID_STATE"
+        },
+        {
+          "name": "TPMAPI_E_MESSAGE_TOO_LARGE"
+        },
+        {
+          "name": "TPMAPI_E_NOT_ENOUGH_DATA"
+        },
+        {
+          "name": "TPMAPI_E_OUT_OF_MEMORY"
+        },
+        {
+          "name": "TPMAPI_E_TBS_COMMUNICATION_ERROR"
+        },
+        {
+          "name": "TPMAPI_E_TOO_MUCH_DATA"
+        },
+        {
+          "name": "TPMAPI_E_TPM_COMMAND_ERROR"
         },
         {
           "name": "TRUST_E_ACTION_UNKNOWN"
@@ -16446,10 +16662,10 @@
           "name": "TRUST_E_FINANCIAL_CRITERIA"
         },
         {
-          "name": "TRUST_E_NOSIGNATURE"
+          "name": "TRUST_E_NO_SIGNER_CERT"
         },
         {
-          "name": "TRUST_E_NO_SIGNER_CERT"
+          "name": "TRUST_E_NOSIGNATURE"
         },
         {
           "name": "TRUST_E_PROVIDER_UNKNOWN"
@@ -16570,6 +16786,93 @@
         },
         {
           "name": "WARNING_IPSEC_QM_POLICY_PRUNED"
+        },
+        {
+          "name": "WSA_E_CANCELLED"
+        },
+        {
+          "name": "WSA_E_NO_MORE"
+        },
+        {
+          "name": "WSA_QOS_ADMISSION_FAILURE"
+        },
+        {
+          "name": "WSA_QOS_BAD_OBJECT"
+        },
+        {
+          "name": "WSA_QOS_BAD_STYLE"
+        },
+        {
+          "name": "WSA_QOS_EFILTERCOUNT"
+        },
+        {
+          "name": "WSA_QOS_EFILTERSTYLE"
+        },
+        {
+          "name": "WSA_QOS_EFILTERTYPE"
+        },
+        {
+          "name": "WSA_QOS_EFLOWCOUNT"
+        },
+        {
+          "name": "WSA_QOS_EFLOWDESC"
+        },
+        {
+          "name": "WSA_QOS_EFLOWSPEC"
+        },
+        {
+          "name": "WSA_QOS_EOBJLENGTH"
+        },
+        {
+          "name": "WSA_QOS_EPOLICYOBJ"
+        },
+        {
+          "name": "WSA_QOS_EPROVSPECBUF"
+        },
+        {
+          "name": "WSA_QOS_EPSFILTERSPEC"
+        },
+        {
+          "name": "WSA_QOS_EPSFLOWSPEC"
+        },
+        {
+          "name": "WSA_QOS_ESDMODEOBJ"
+        },
+        {
+          "name": "WSA_QOS_ESERVICETYPE"
+        },
+        {
+          "name": "WSA_QOS_ESHAPERATEOBJ"
+        },
+        {
+          "name": "WSA_QOS_EUNKOWNPSOBJ"
+        },
+        {
+          "name": "WSA_QOS_GENERIC_ERROR"
+        },
+        {
+          "name": "WSA_QOS_NO_RECEIVERS"
+        },
+        {
+          "name": "WSA_QOS_NO_SENDERS"
+        },
+        {
+          "name": "WSA_QOS_POLICY_FAILURE"
+        },
+        {
+          "name": "WSA_QOS_RECEIVERS"
+        },
+        {
+          "name": "WSA_QOS_REQUEST_CONFIRMED"
+        },
+        {
+          "name": "WSA_QOS_RESERVED_PETYPE"
+        },
+        {
+          "name": "WSA_QOS_SENDERS"
+        },
+        {
+          "name": "WSA_QOS_TRAFFIC_CTRL_ERROR"
         },
         {
           "name": "WSABASEERR"
@@ -16728,13 +17031,13 @@
           "name": "WSAHOST_NOT_FOUND"
         },
         {
-          "name": "WSANOTINITIALISED"
-        },
-        {
           "name": "WSANO_DATA"
         },
         {
           "name": "WSANO_RECOVERY"
+        },
+        {
+          "name": "WSANOTINITIALISED"
         },
         {
           "name": "WSASERVICE_NOT_FOUND"
@@ -16753,93 +17056,6 @@
         },
         {
           "name": "WSAVERNOTSUPPORTED"
-        },
-        {
-          "name": "WSA_E_CANCELLED"
-        },
-        {
-          "name": "WSA_E_NO_MORE"
-        },
-        {
-          "name": "WSA_QOS_ADMISSION_FAILURE"
-        },
-        {
-          "name": "WSA_QOS_BAD_OBJECT"
-        },
-        {
-          "name": "WSA_QOS_BAD_STYLE"
-        },
-        {
-          "name": "WSA_QOS_EFILTERCOUNT"
-        },
-        {
-          "name": "WSA_QOS_EFILTERSTYLE"
-        },
-        {
-          "name": "WSA_QOS_EFILTERTYPE"
-        },
-        {
-          "name": "WSA_QOS_EFLOWCOUNT"
-        },
-        {
-          "name": "WSA_QOS_EFLOWDESC"
-        },
-        {
-          "name": "WSA_QOS_EFLOWSPEC"
-        },
-        {
-          "name": "WSA_QOS_EOBJLENGTH"
-        },
-        {
-          "name": "WSA_QOS_EPOLICYOBJ"
-        },
-        {
-          "name": "WSA_QOS_EPROVSPECBUF"
-        },
-        {
-          "name": "WSA_QOS_EPSFILTERSPEC"
-        },
-        {
-          "name": "WSA_QOS_EPSFLOWSPEC"
-        },
-        {
-          "name": "WSA_QOS_ESDMODEOBJ"
-        },
-        {
-          "name": "WSA_QOS_ESERVICETYPE"
-        },
-        {
-          "name": "WSA_QOS_ESHAPERATEOBJ"
-        },
-        {
-          "name": "WSA_QOS_EUNKOWNPSOBJ"
-        },
-        {
-          "name": "WSA_QOS_GENERIC_ERROR"
-        },
-        {
-          "name": "WSA_QOS_NO_RECEIVERS"
-        },
-        {
-          "name": "WSA_QOS_NO_SENDERS"
-        },
-        {
-          "name": "WSA_QOS_POLICY_FAILURE"
-        },
-        {
-          "name": "WSA_QOS_RECEIVERS"
-        },
-        {
-          "name": "WSA_QOS_REQUEST_CONFIRMED"
-        },
-        {
-          "name": "WSA_QOS_RESERVED_PETYPE"
-        },
-        {
-          "name": "WSA_QOS_SENDERS"
-        },
-        {
-          "name": "WSA_QOS_TRAFFIC_CTRL_ERROR"
         },
         {
           "name": "XACT_E_ABORTED"
@@ -17037,10 +17253,10 @@
           "name": "XENROLL_E_CANNOT_ADD_ROOT_CERT"
         },
         {
-          "name": "XENROLL_E_KEYSPEC_SMIME_MISMATCH"
+          "name": "XENROLL_E_KEY_NOT_EXPORTABLE"
         },
         {
-          "name": "XENROLL_E_KEY_NOT_EXPORTABLE"
+          "name": "XENROLL_E_KEYSPEC_SMIME_MISMATCH"
         },
         {
           "name": "XENROLL_E_RESPONSE_KA_HASH_MISMATCH"
@@ -17165,6 +17381,12 @@
           "name": "DELETE"
         },
         {
+          "name": "EVENT_ALL_ACCESS"
+        },
+        {
+          "name": "EVENT_MODIFY_STATE"
+        },
+        {
           "name": "EVENTLOG_AUDIT_FAILURE"
         },
         {
@@ -17193,12 +17415,6 @@
         },
         {
           "name": "EVENTLOG_WARNING_TYPE"
-        },
-        {
-          "name": "EVENT_ALL_ACCESS"
-        },
-        {
-          "name": "EVENT_MODIFY_STATE"
         },
         {
           "name": "FILE_ACTION_ADDED"
@@ -17474,10 +17690,10 @@
           "name": "GUID_CONSOLE_DISPLAY_STATE"
         },
         {
-          "name": "INHERITED_ACE"
+          "name": "INHERIT_ONLY_ACE"
         },
         {
-          "name": "INHERIT_ONLY_ACE"
+          "name": "INHERITED_ACE"
         },
         {
           "name": "IO_REPARSE_TAG_CSV"
@@ -17801,6 +18017,9 @@
           "name": "LTP_PC_SMT"
         },
         {
+          "name": "MAX_ACL_REVISION"
+        },
+        {
           "name": "MAXBYTE"
         },
         {
@@ -17817,9 +18036,6 @@
         },
         {
           "name": "MAXWORD"
-        },
-        {
-          "name": "MAX_ACL_REVISION"
         },
         {
           "name": "MEM_COALESCE_PLACEHOLDERS"
@@ -17867,6 +18083,9 @@
           "name": "MEM_TOP_DOWN"
         },
         {
+          "name": "MIN_ACL_REVISION"
+        },
+        {
           "name": "MINCHAR"
         },
         {
@@ -17874,9 +18093,6 @@
         },
         {
           "name": "MINSHORT"
-        },
-        {
-          "name": "MIN_ACL_REVISION"
         },
         {
           "name": "MUTANT_ALL_ACCESS"
@@ -18038,6 +18254,12 @@
           "name": "REG_MULTI_SZ"
         },
         {
+          "name": "REG_NO_COMPRESSION"
+        },
+        {
+          "name": "REG_NO_LAZY_FLUSH"
+        },
+        {
           "name": "REG_NONE"
         },
         {
@@ -18054,12 +18276,6 @@
         },
         {
           "name": "REG_NOTIFY_THREAD_AGNOSTIC"
-        },
-        {
-          "name": "REG_NO_COMPRESSION"
-        },
-        {
-          "name": "REG_NO_LAZY_FLUSH"
         },
         {
           "name": "REG_OPENED_EXISTING_KEY"
@@ -18114,6 +18330,150 @@
         },
         {
           "name": "SACL_SECURITY_INFORMATION"
+        },
+        {
+          "name": "SE_ASSIGNPRIMARYTOKEN_NAME"
+        },
+        {
+          "name": "SE_AUDIT_NAME"
+        },
+        {
+          "name": "SE_BACKUP_NAME"
+        },
+        {
+          "name": "SE_CHANGE_NOTIFY_NAME"
+        },
+        {
+          "name": "SE_CREATE_GLOBAL_NAME"
+        },
+        {
+          "name": "SE_CREATE_PAGEFILE_NAME"
+        },
+        {
+          "name": "SE_CREATE_PERMANENT_NAME"
+        },
+        {
+          "name": "SE_CREATE_TOKEN_NAME"
+        },
+        {
+          "name": "SE_DACL_AUTO_INHERIT_REQ"
+        },
+        {
+          "name": "SE_DACL_AUTO_INHERITED"
+        },
+        {
+          "name": "SE_DACL_DEFAULTED"
+        },
+        {
+          "name": "SE_DACL_PRESENT"
+        },
+        {
+          "name": "SE_DACL_PROTECTED"
+        },
+        {
+          "name": "SE_DEBUG_NAME"
+        },
+        {
+          "name": "SE_ENABLE_DELEGATION_NAME"
+        },
+        {
+          "name": "SE_GROUP_DEFAULTED"
+        },
+        {
+          "name": "SE_IMPERSONATE_NAME"
+        },
+        {
+          "name": "SE_INC_BASE_PRIORITY_NAME"
+        },
+        {
+          "name": "SE_INCREASE_QUOTA_NAME"
+        },
+        {
+          "name": "SE_LOAD_DRIVER_NAME"
+        },
+        {
+          "name": "SE_LOCK_MEMORY_NAME"
+        },
+        {
+          "name": "SE_MACHINE_ACCOUNT_NAME"
+        },
+        {
+          "name": "SE_MANAGE_VOLUME_NAME"
+        },
+        {
+          "name": "SE_OWNER_DEFAULTED"
+        },
+        {
+          "name": "SE_PRIVILEGE_ENABLED"
+        },
+        {
+          "name": "SE_PRIVILEGE_ENABLED_BY_DEFAULT"
+        },
+        {
+          "name": "SE_PRIVILEGE_REMOVED"
+        },
+        {
+          "name": "SE_PRIVILEGE_USED_FOR_ACCESS"
+        },
+        {
+          "name": "SE_PROF_SINGLE_PROCESS_NAME"
+        },
+        {
+          "name": "SE_REMOTE_SHUTDOWN_NAME"
+        },
+        {
+          "name": "SE_RESTORE_NAME"
+        },
+        {
+          "name": "SE_RM_CONTROL_VALID"
+        },
+        {
+          "name": "SE_SACL_AUTO_INHERIT_REQ"
+        },
+        {
+          "name": "SE_SACL_AUTO_INHERITED"
+        },
+        {
+          "name": "SE_SACL_DEFAULTED"
+        },
+        {
+          "name": "SE_SACL_PRESENT"
+        },
+        {
+          "name": "SE_SACL_PROTECTED"
+        },
+        {
+          "name": "SE_SECURITY_NAME"
+        },
+        {
+          "name": "SE_SELF_RELATIVE"
+        },
+        {
+          "name": "SE_SHUTDOWN_NAME"
+        },
+        {
+          "name": "SE_SYNC_AGENT_NAME"
+        },
+        {
+          "name": "SE_SYSTEM_ENVIRONMENT_NAME"
+        },
+        {
+          "name": "SE_SYSTEM_PROFILE_NAME"
+        },
+        {
+          "name": "SE_SYSTEMTIME_NAME"
+        },
+        {
+          "name": "SE_TAKE_OWNERSHIP_NAME"
+        },
+        {
+          "name": "SE_TCB_NAME"
+        },
+        {
+          "name": "SE_UNDOCK_NAME"
+        },
+        {
+          "name": "SE_UNSOLICITED_INPUT_NAME"
         },
         {
           "name": "SECTION_ALL_ACCESS"
@@ -18204,150 +18564,6 @@
         },
         {
           "name": "SERVICE_WIN32_SHARE_PROCESS"
-        },
-        {
-          "name": "SE_ASSIGNPRIMARYTOKEN_NAME"
-        },
-        {
-          "name": "SE_AUDIT_NAME"
-        },
-        {
-          "name": "SE_BACKUP_NAME"
-        },
-        {
-          "name": "SE_CHANGE_NOTIFY_NAME"
-        },
-        {
-          "name": "SE_CREATE_GLOBAL_NAME"
-        },
-        {
-          "name": "SE_CREATE_PAGEFILE_NAME"
-        },
-        {
-          "name": "SE_CREATE_PERMANENT_NAME"
-        },
-        {
-          "name": "SE_CREATE_TOKEN_NAME"
-        },
-        {
-          "name": "SE_DACL_AUTO_INHERITED"
-        },
-        {
-          "name": "SE_DACL_AUTO_INHERIT_REQ"
-        },
-        {
-          "name": "SE_DACL_DEFAULTED"
-        },
-        {
-          "name": "SE_DACL_PRESENT"
-        },
-        {
-          "name": "SE_DACL_PROTECTED"
-        },
-        {
-          "name": "SE_DEBUG_NAME"
-        },
-        {
-          "name": "SE_ENABLE_DELEGATION_NAME"
-        },
-        {
-          "name": "SE_GROUP_DEFAULTED"
-        },
-        {
-          "name": "SE_IMPERSONATE_NAME"
-        },
-        {
-          "name": "SE_INCREASE_QUOTA_NAME"
-        },
-        {
-          "name": "SE_INC_BASE_PRIORITY_NAME"
-        },
-        {
-          "name": "SE_LOAD_DRIVER_NAME"
-        },
-        {
-          "name": "SE_LOCK_MEMORY_NAME"
-        },
-        {
-          "name": "SE_MACHINE_ACCOUNT_NAME"
-        },
-        {
-          "name": "SE_MANAGE_VOLUME_NAME"
-        },
-        {
-          "name": "SE_OWNER_DEFAULTED"
-        },
-        {
-          "name": "SE_PRIVILEGE_ENABLED"
-        },
-        {
-          "name": "SE_PRIVILEGE_ENABLED_BY_DEFAULT"
-        },
-        {
-          "name": "SE_PRIVILEGE_REMOVED"
-        },
-        {
-          "name": "SE_PRIVILEGE_USED_FOR_ACCESS"
-        },
-        {
-          "name": "SE_PROF_SINGLE_PROCESS_NAME"
-        },
-        {
-          "name": "SE_REMOTE_SHUTDOWN_NAME"
-        },
-        {
-          "name": "SE_RESTORE_NAME"
-        },
-        {
-          "name": "SE_RM_CONTROL_VALID"
-        },
-        {
-          "name": "SE_SACL_AUTO_INHERITED"
-        },
-        {
-          "name": "SE_SACL_AUTO_INHERIT_REQ"
-        },
-        {
-          "name": "SE_SACL_DEFAULTED"
-        },
-        {
-          "name": "SE_SACL_PRESENT"
-        },
-        {
-          "name": "SE_SACL_PROTECTED"
-        },
-        {
-          "name": "SE_SECURITY_NAME"
-        },
-        {
-          "name": "SE_SELF_RELATIVE"
-        },
-        {
-          "name": "SE_SHUTDOWN_NAME"
-        },
-        {
-          "name": "SE_SYNC_AGENT_NAME"
-        },
-        {
-          "name": "SE_SYSTEMTIME_NAME"
-        },
-        {
-          "name": "SE_SYSTEM_ENVIRONMENT_NAME"
-        },
-        {
-          "name": "SE_SYSTEM_PROFILE_NAME"
-        },
-        {
-          "name": "SE_TAKE_OWNERSHIP_NAME"
-        },
-        {
-          "name": "SE_TCB_NAME"
-        },
-        {
-          "name": "SE_UNDOCK_NAME"
-        },
-        {
-          "name": "SE_UNSOLICITED_INPUT_NAME"
         },
         {
           "name": "SID_MAX_SUB_AUTHORITIES"
@@ -18869,9 +19085,6 @@
           "name": "VER_OR"
         },
         {
-          "name": "VER_PLATFORMID"
-        },
-        {
           "name": "VER_PLATFORM_WIN32_NT"
         },
         {
@@ -18879,6 +19092,9 @@
         },
         {
           "name": "VER_PLATFORM_WIN32s"
+        },
+        {
+          "name": "VER_PLATFORMID"
         },
         {
           "name": "VER_PRODUCT_TYPE"
@@ -18950,222 +19166,6 @@
           "name": "setValue",
           "parameterTypes": [
             "com.sun.jna.platform.win32.WinNT$HANDLE"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "com.sun.jna.platform.win32.Wincon",
-      "fields": [
-        {
-          "name": "ATTACH_PARENT_PROCESS"
-        },
-        {
-          "name": "CONSOLE_FULLSCREEN"
-        },
-        {
-          "name": "CONSOLE_FULLSCREEN_HARDWARE"
-        },
-        {
-          "name": "CTRL_BREAK_EVENT"
-        },
-        {
-          "name": "CTRL_C_EVENT"
-        },
-        {
-          "name": "DISABLE_NEWLINE_AUTO_RETURN"
-        },
-        {
-          "name": "ENABLE_ECHO_INPUT"
-        },
-        {
-          "name": "ENABLE_EXTENDED_FLAGS"
-        },
-        {
-          "name": "ENABLE_INSERT_MODE"
-        },
-        {
-          "name": "ENABLE_LINE_INPUT"
-        },
-        {
-          "name": "ENABLE_MOUSE_INPUT"
-        },
-        {
-          "name": "ENABLE_PROCESSED_INPUT"
-        },
-        {
-          "name": "ENABLE_PROCESSED_OUTPUT"
-        },
-        {
-          "name": "ENABLE_QUICK_EDIT_MODE"
-        },
-        {
-          "name": "ENABLE_VIRTUAL_TERMINAL_INPUT"
-        },
-        {
-          "name": "ENABLE_VIRTUAL_TERMINAL_PROCESSING"
-        },
-        {
-          "name": "ENABLE_WINDOW_INPUT"
-        },
-        {
-          "name": "ENABLE_WRAP_AT_EOL_OUTPUT"
-        },
-        {
-          "name": "MAX_CONSOLE_TITLE_LENGTH"
-        },
-        {
-          "name": "STD_ERROR_HANDLE"
-        },
-        {
-          "name": "STD_INPUT_HANDLE"
-        },
-        {
-          "name": "STD_OUTPUT_HANDLE"
-        }
-      ],
-      "methods": [
-        {
-          "name": "AllocConsole",
-          "parameterTypes": []
-        },
-        {
-          "name": "AttachConsole",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "FlushConsoleInputBuffer",
-          "parameterTypes": [
-            "com.sun.jna.platform.win32.WinNT$HANDLE"
-          ]
-        },
-        {
-          "name": "FreeConsole",
-          "parameterTypes": []
-        },
-        {
-          "name": "GenerateConsoleCtrlEvent",
-          "parameterTypes": [
-            "int",
-            "int"
-          ]
-        },
-        {
-          "name": "GetConsoleCP",
-          "parameterTypes": []
-        },
-        {
-          "name": "GetConsoleDisplayMode",
-          "parameterTypes": [
-            "com.sun.jna.ptr.IntByReference"
-          ]
-        },
-        {
-          "name": "GetConsoleMode",
-          "parameterTypes": [
-            "com.sun.jna.platform.win32.WinNT$HANDLE",
-            "com.sun.jna.ptr.IntByReference"
-          ]
-        },
-        {
-          "name": "GetConsoleOriginalTitle",
-          "parameterTypes": [
-            "char[]",
-            "int"
-          ]
-        },
-        {
-          "name": "GetConsoleOutputCP",
-          "parameterTypes": []
-        },
-        {
-          "name": "GetConsoleScreenBufferInfo",
-          "parameterTypes": [
-            "com.sun.jna.platform.win32.WinNT$HANDLE",
-            "com.sun.jna.platform.win32.Wincon$CONSOLE_SCREEN_BUFFER_INFO"
-          ]
-        },
-        {
-          "name": "GetConsoleTitle",
-          "parameterTypes": [
-            "char[]",
-            "int"
-          ]
-        },
-        {
-          "name": "GetConsoleWindow",
-          "parameterTypes": []
-        },
-        {
-          "name": "GetNumberOfConsoleInputEvents",
-          "parameterTypes": [
-            "com.sun.jna.platform.win32.WinNT$HANDLE",
-            "com.sun.jna.ptr.IntByReference"
-          ]
-        },
-        {
-          "name": "GetNumberOfConsoleMouseButtons",
-          "parameterTypes": [
-            "com.sun.jna.ptr.IntByReference"
-          ]
-        },
-        {
-          "name": "GetStdHandle",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "ReadConsoleInput",
-          "parameterTypes": [
-            "com.sun.jna.platform.win32.WinNT$HANDLE",
-            "com.sun.jna.platform.win32.Wincon$INPUT_RECORD[]",
-            "int",
-            "com.sun.jna.ptr.IntByReference"
-          ]
-        },
-        {
-          "name": "SetConsoleCP",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "SetConsoleMode",
-          "parameterTypes": [
-            "com.sun.jna.platform.win32.WinNT$HANDLE",
-            "int"
-          ]
-        },
-        {
-          "name": "SetConsoleOutputCP",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "SetConsoleTitle",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "SetStdHandle",
-          "parameterTypes": [
-            "int",
-            "com.sun.jna.platform.win32.WinNT$HANDLE"
-          ]
-        },
-        {
-          "name": "WriteConsole",
-          "parameterTypes": [
-            "com.sun.jna.platform.win32.WinNT$HANDLE",
-            "java.lang.String",
-            "int",
-            "com.sun.jna.ptr.IntByReference",
-            "com.sun.jna.platform.win32.WinDef$LPVOID"
           ]
         }
       ]

@@ -36,6 +36,93 @@
       ]
     },
     {
+      "type": "io.temporal.internal.retryer.GrpcRetryer",
+      "fields": [
+        {
+          "name": "serverCapabilities"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.function.Supplier"
+          ]
+        },
+        {
+          "name": "equals",
+          "parameterTypes": [
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "getClass",
+          "parameterTypes": []
+        },
+        {
+          "name": "hashCode",
+          "parameterTypes": []
+        },
+        {
+          "name": "lambda$retry$0",
+          "parameterTypes": [
+            "io.temporal.internal.retryer.GrpcRetryer$RetryableProc"
+          ]
+        },
+        {
+          "name": "notify",
+          "parameterTypes": []
+        },
+        {
+          "name": "notifyAll",
+          "parameterTypes": []
+        },
+        {
+          "name": "retry",
+          "parameterTypes": [
+            "io.temporal.internal.retryer.GrpcRetryer$RetryableProc",
+            "io.temporal.internal.retryer.GrpcRetryer$GrpcRetryerOptions"
+          ]
+        },
+        {
+          "name": "retryWithResult",
+          "parameterTypes": [
+            "io.temporal.internal.retryer.GrpcRetryer$RetryableFunc",
+            "io.temporal.internal.retryer.GrpcRetryer$GrpcRetryerOptions"
+          ]
+        },
+        {
+          "name": "retryWithResultAsync",
+          "parameterTypes": [
+            "java.util.concurrent.ScheduledExecutorService",
+            "java.util.function.Supplier",
+            "io.temporal.internal.retryer.GrpcRetryer$GrpcRetryerOptions"
+          ]
+        },
+        {
+          "name": "toString",
+          "parameterTypes": []
+        },
+        {
+          "name": "wait",
+          "parameterTypes": []
+        },
+        {
+          "name": "wait",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "wait",
+          "parameterTypes": [
+            "long",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
       "type": "io.temporal.internal.WorkflowThreadMarker",
       "fields": [
         {
@@ -98,93 +185,6 @@
           "parameterTypes": [
             "java.lang.Object",
             "java.lang.Class"
-          ]
-        },
-        {
-          "name": "toString",
-          "parameterTypes": []
-        },
-        {
-          "name": "wait",
-          "parameterTypes": []
-        },
-        {
-          "name": "wait",
-          "parameterTypes": [
-            "long"
-          ]
-        },
-        {
-          "name": "wait",
-          "parameterTypes": [
-            "long",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "io.temporal.internal.retryer.GrpcRetryer",
-      "fields": [
-        {
-          "name": "serverCapabilities"
-        }
-      ],
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.util.function.Supplier"
-          ]
-        },
-        {
-          "name": "equals",
-          "parameterTypes": [
-            "java.lang.Object"
-          ]
-        },
-        {
-          "name": "getClass",
-          "parameterTypes": []
-        },
-        {
-          "name": "hashCode",
-          "parameterTypes": []
-        },
-        {
-          "name": "lambda$retry$0",
-          "parameterTypes": [
-            "io.temporal.internal.retryer.GrpcRetryer$RetryableProc"
-          ]
-        },
-        {
-          "name": "notify",
-          "parameterTypes": []
-        },
-        {
-          "name": "notifyAll",
-          "parameterTypes": []
-        },
-        {
-          "name": "retry",
-          "parameterTypes": [
-            "io.temporal.internal.retryer.GrpcRetryer$RetryableProc",
-            "io.temporal.internal.retryer.GrpcRetryer$GrpcRetryerOptions"
-          ]
-        },
-        {
-          "name": "retryWithResult",
-          "parameterTypes": [
-            "io.temporal.internal.retryer.GrpcRetryer$RetryableFunc",
-            "io.temporal.internal.retryer.GrpcRetryer$GrpcRetryerOptions"
-          ]
-        },
-        {
-          "name": "retryWithResultAsync",
-          "parameterTypes": [
-            "java.util.concurrent.ScheduledExecutorService",
-            "java.util.function.Supplier",
-            "io.temporal.internal.retryer.GrpcRetryer$GrpcRetryerOptions"
           ]
         },
         {

@@ -122,272 +122,6 @@
           "parameterTypes": []
         },
         {
-          "name": "LUT",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat"
-          ]
-        },
-        {
-          "name": "LUT_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long"
-          ]
-        },
-        {
-          "name": "Mahalanobis",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat"
-          ]
-        },
-        {
-          "name": "Mahalanobis_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long"
-          ]
-        },
-        {
-          "name": "PCABackProject",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat"
-          ]
-        },
-        {
-          "name": "PCABackProject_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "long"
-          ]
-        },
-        {
-          "name": "PCACompute",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "double"
-          ]
-        },
-        {
-          "name": "PCACompute",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "int"
-          ]
-        },
-        {
-          "name": "PCACompute",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat"
-          ]
-        },
-        {
-          "name": "PCACompute2",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "double"
-          ]
-        },
-        {
-          "name": "PCACompute2",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "int"
-          ]
-        },
-        {
-          "name": "PCACompute2",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat"
-          ]
-        },
-        {
-          "name": "PCACompute2_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "long",
-            "int"
-          ]
-        },
-        {
-          "name": "PCACompute2_1",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "long"
-          ]
-        },
-        {
-          "name": "PCACompute2_2",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "long",
-            "double"
-          ]
-        },
-        {
-          "name": "PCACompute_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "int"
-          ]
-        },
-        {
-          "name": "PCACompute_1",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long"
-          ]
-        },
-        {
-          "name": "PCACompute_2",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "double"
-          ]
-        },
-        {
-          "name": "PCAProject",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat"
-          ]
-        },
-        {
-          "name": "PCAProject_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "long"
-          ]
-        },
-        {
-          "name": "PSNR",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "double"
-          ]
-        },
-        {
-          "name": "PSNR",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat"
-          ]
-        },
-        {
-          "name": "PSNR_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "double"
-          ]
-        },
-        {
-          "name": "PSNR_1",
-          "parameterTypes": [
-            "long",
-            "long"
-          ]
-        },
-        {
-          "name": "SVBackSubst",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat"
-          ]
-        },
-        {
-          "name": "SVBackSubst_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "long",
-            "long"
-          ]
-        },
-        {
-          "name": "SVDecomp",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "int"
-          ]
-        },
-        {
-          "name": "SVDecomp",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat"
-          ]
-        },
-        {
-          "name": "SVDecomp_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "long",
-            "int"
-          ]
-        },
-        {
-          "name": "SVDecomp_1",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "long"
-          ]
-        },
-        {
           "name": "absdiff",
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.Mat",
@@ -477,6 +211,69 @@
           ]
         },
         {
+          "name": "add_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "long",
+            "int"
+          ]
+        },
+        {
+          "name": "add_1",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "add_2",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "add_3",
+          "parameterTypes": [
+            "long",
+            "double",
+            "double",
+            "double",
+            "double",
+            "long",
+            "long",
+            "int"
+          ]
+        },
+        {
+          "name": "add_4",
+          "parameterTypes": [
+            "long",
+            "double",
+            "double",
+            "double",
+            "double",
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "add_5",
+          "parameterTypes": [
+            "long",
+            "double",
+            "double",
+            "double",
+            "double",
+            "long"
+          ]
+        },
+        {
           "name": "addSamplesDataSearchPath",
           "parameterTypes": [
             "java.lang.String"
@@ -541,69 +338,6 @@
             "long",
             "double",
             "long",
-            "double",
-            "double",
-            "long"
-          ]
-        },
-        {
-          "name": "add_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "long",
-            "int"
-          ]
-        },
-        {
-          "name": "add_1",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "long"
-          ]
-        },
-        {
-          "name": "add_2",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long"
-          ]
-        },
-        {
-          "name": "add_3",
-          "parameterTypes": [
-            "long",
-            "double",
-            "double",
-            "double",
-            "double",
-            "long",
-            "long",
-            "int"
-          ]
-        },
-        {
-          "name": "add_4",
-          "parameterTypes": [
-            "long",
-            "double",
-            "double",
-            "double",
-            "double",
-            "long",
-            "long"
-          ]
-        },
-        {
-          "name": "add_5",
-          "parameterTypes": [
-            "long",
-            "double",
-            "double",
             "double",
             "double",
             "long"
@@ -1384,44 +1118,6 @@
           ]
         },
         {
-          "name": "divSpectrums",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "int",
-            "boolean"
-          ]
-        },
-        {
-          "name": "divSpectrums",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "int"
-          ]
-        },
-        {
-          "name": "divSpectrums_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "int",
-            "boolean"
-          ]
-        },
-        {
-          "name": "divSpectrums_1",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "int"
-          ]
-        },
-        {
           "name": "divide",
           "parameterTypes": [
             "double",
@@ -1573,6 +1269,44 @@
           ]
         },
         {
+          "name": "divSpectrums",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "int",
+            "boolean"
+          ]
+        },
+        {
+          "name": "divSpectrums",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "int"
+          ]
+        },
+        {
+          "name": "divSpectrums_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "int",
+            "boolean"
+          ]
+        },
+        {
+          "name": "divSpectrums_1",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "int"
+          ]
+        },
+        {
           "name": "eigen",
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.Mat",
@@ -1585,6 +1319,21 @@
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.Mat",
             "org.miaixz.bus.opencv.core.Mat"
+          ]
+        },
+        {
+          "name": "eigen_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "eigen_1",
+          "parameterTypes": [
+            "long",
+            "long"
           ]
         },
         {
@@ -1599,21 +1348,6 @@
           "name": "eigenNonSymmetric_0",
           "parameterTypes": [
             "long",
-            "long",
-            "long"
-          ]
-        },
-        {
-          "name": "eigen_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long"
-          ]
-        },
-        {
-          "name": "eigen_1",
-          "parameterTypes": [
             "long",
             "long"
           ]
@@ -1684,6 +1418,27 @@
           ]
         },
         {
+          "name": "findFile_0",
+          "parameterTypes": [
+            "java.lang.String",
+            "boolean",
+            "boolean"
+          ]
+        },
+        {
+          "name": "findFile_1",
+          "parameterTypes": [
+            "java.lang.String",
+            "boolean"
+          ]
+        },
+        {
+          "name": "findFile_2",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
           "name": "findFileOrKeep",
           "parameterTypes": [
             "java.lang.String",
@@ -1705,27 +1460,6 @@
         },
         {
           "name": "findFileOrKeep_1",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "findFile_0",
-          "parameterTypes": [
-            "java.lang.String",
-            "boolean",
-            "boolean"
-          ]
-        },
-        {
-          "name": "findFile_1",
-          "parameterTypes": [
-            "java.lang.String",
-            "boolean"
-          ]
-        },
-        {
-          "name": "findFile_2",
           "parameterTypes": [
             "java.lang.String"
           ]
@@ -1815,6 +1549,14 @@
           ]
         },
         {
+          "name": "flip_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int"
+          ]
+        },
+        {
           "name": "flipND",
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.Mat",
@@ -1824,14 +1566,6 @@
         },
         {
           "name": "flipND_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int"
-          ]
-        },
-        {
-          "name": "flip_0",
           "parameterTypes": [
             "long",
             "long",
@@ -1941,19 +1675,19 @@
           "parameterTypes": []
         },
         {
-          "name": "getNumThreads",
-          "parameterTypes": []
-        },
-        {
-          "name": "getNumThreads_0",
-          "parameterTypes": []
-        },
-        {
           "name": "getNumberOfCPUs",
           "parameterTypes": []
         },
         {
           "name": "getNumberOfCPUs_0",
+          "parameterTypes": []
+        },
+        {
+          "name": "getNumThreads",
+          "parameterTypes": []
+        },
+        {
+          "name": "getNumThreads_0",
           "parameterTypes": []
         },
         {
@@ -2001,11 +1735,11 @@
           "parameterTypes": []
         },
         {
-          "name": "getVersionMajorJ",
+          "name": "getVersionMajor_0",
           "parameterTypes": []
         },
         {
-          "name": "getVersionMajor_0",
+          "name": "getVersionMajorJ",
           "parameterTypes": []
         },
         {
@@ -2013,11 +1747,11 @@
           "parameterTypes": []
         },
         {
-          "name": "getVersionMinorJ",
+          "name": "getVersionMinor_0",
           "parameterTypes": []
         },
         {
-          "name": "getVersionMinor_0",
+          "name": "getVersionMinorJ",
           "parameterTypes": []
         },
         {
@@ -2025,11 +1759,11 @@
           "parameterTypes": []
         },
         {
-          "name": "getVersionRevisionJ",
+          "name": "getVersionRevision_0",
           "parameterTypes": []
         },
         {
-          "name": "getVersionRevision_0",
+          "name": "getVersionRevisionJ",
           "parameterTypes": []
         },
         {
@@ -2313,6 +2047,22 @@
           ]
         },
         {
+          "name": "LUT",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat"
+          ]
+        },
+        {
+          "name": "LUT_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long"
+          ]
+        },
+        {
           "name": "magnitude",
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.Mat",
@@ -2322,6 +2072,22 @@
         },
         {
           "name": "magnitude_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "Mahalanobis",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat"
+          ]
+        },
+        {
+          "name": "Mahalanobis_0",
           "parameterTypes": [
             "long",
             "long",
@@ -2377,6 +2143,19 @@
           ]
         },
         {
+          "name": "mean_0",
+          "parameterTypes": [
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "mean_1",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
           "name": "meanStdDev",
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.Mat",
@@ -2411,19 +2190,6 @@
           ]
         },
         {
-          "name": "mean_0",
-          "parameterTypes": [
-            "long",
-            "long"
-          ]
-        },
-        {
-          "name": "mean_1",
-          "parameterTypes": [
-            "long"
-          ]
-        },
-        {
           "name": "merge",
           "parameterTypes": [
             "java.util.List",
@@ -2454,19 +2220,6 @@
           ]
         },
         {
-          "name": "minMaxLoc",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat"
-          ]
-        },
-        {
-          "name": "minMaxLoc",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat"
-          ]
-        },
-        {
           "name": "min_0",
           "parameterTypes": [
             "long",
@@ -2483,6 +2236,19 @@
             "double",
             "double",
             "long"
+          ]
+        },
+        {
+          "name": "minMaxLoc",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat"
+          ]
+        },
+        {
+          "name": "minMaxLoc",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat"
           ]
         },
         {
@@ -2537,82 +2303,6 @@
             "long",
             "long",
             "int"
-          ]
-        },
-        {
-          "name": "mulTransposed",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "boolean",
-            "org.miaixz.bus.opencv.core.Mat",
-            "double",
-            "int"
-          ]
-        },
-        {
-          "name": "mulTransposed",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "boolean",
-            "org.miaixz.bus.opencv.core.Mat",
-            "double"
-          ]
-        },
-        {
-          "name": "mulTransposed",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "boolean",
-            "org.miaixz.bus.opencv.core.Mat"
-          ]
-        },
-        {
-          "name": "mulTransposed",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "boolean"
-          ]
-        },
-        {
-          "name": "mulTransposed_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "boolean",
-            "long",
-            "double",
-            "int"
-          ]
-        },
-        {
-          "name": "mulTransposed_1",
-          "parameterTypes": [
-            "long",
-            "long",
-            "boolean",
-            "long",
-            "double"
-          ]
-        },
-        {
-          "name": "mulTransposed_2",
-          "parameterTypes": [
-            "long",
-            "long",
-            "boolean",
-            "long"
-          ]
-        },
-        {
-          "name": "mulTransposed_3",
-          "parameterTypes": [
-            "long",
-            "long",
-            "boolean"
           ]
         },
         {
@@ -2730,6 +2420,82 @@
             "double",
             "double",
             "long"
+          ]
+        },
+        {
+          "name": "mulTransposed",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "boolean",
+            "org.miaixz.bus.opencv.core.Mat",
+            "double",
+            "int"
+          ]
+        },
+        {
+          "name": "mulTransposed",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "boolean",
+            "org.miaixz.bus.opencv.core.Mat",
+            "double"
+          ]
+        },
+        {
+          "name": "mulTransposed",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "boolean",
+            "org.miaixz.bus.opencv.core.Mat"
+          ]
+        },
+        {
+          "name": "mulTransposed",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "boolean"
+          ]
+        },
+        {
+          "name": "mulTransposed_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "boolean",
+            "long",
+            "double",
+            "int"
+          ]
+        },
+        {
+          "name": "mulTransposed_1",
+          "parameterTypes": [
+            "long",
+            "long",
+            "boolean",
+            "long",
+            "double"
+          ]
+        },
+        {
+          "name": "mulTransposed_2",
+          "parameterTypes": [
+            "long",
+            "long",
+            "boolean",
+            "long"
+          ]
+        },
+        {
+          "name": "mulTransposed_3",
+          "parameterTypes": [
+            "long",
+            "long",
+            "boolean"
           ]
         },
         {
@@ -2970,6 +2736,152 @@
           ]
         },
         {
+          "name": "PCABackProject",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat"
+          ]
+        },
+        {
+          "name": "PCABackProject_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "PCACompute",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "double"
+          ]
+        },
+        {
+          "name": "PCACompute",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "int"
+          ]
+        },
+        {
+          "name": "PCACompute",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat"
+          ]
+        },
+        {
+          "name": "PCACompute2",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "double"
+          ]
+        },
+        {
+          "name": "PCACompute2",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "int"
+          ]
+        },
+        {
+          "name": "PCACompute2",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat"
+          ]
+        },
+        {
+          "name": "PCACompute2_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "long",
+            "int"
+          ]
+        },
+        {
+          "name": "PCACompute2_1",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "PCACompute2_2",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "long",
+            "double"
+          ]
+        },
+        {
+          "name": "PCACompute_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "int"
+          ]
+        },
+        {
+          "name": "PCACompute_1",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "PCACompute_2",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "double"
+          ]
+        },
+        {
+          "name": "PCAProject",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat"
+          ]
+        },
+        {
+          "name": "PCAProject_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "long"
+          ]
+        },
+        {
           "name": "perspectiveTransform",
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.Mat",
@@ -3074,6 +2986,52 @@
           ]
         },
         {
+          "name": "PSNR",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "double"
+          ]
+        },
+        {
+          "name": "PSNR",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat"
+          ]
+        },
+        {
+          "name": "PSNR_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "double"
+          ]
+        },
+        {
+          "name": "PSNR_1",
+          "parameterTypes": [
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "randn",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "randn_0",
+          "parameterTypes": [
+            "long",
+            "double",
+            "double"
+          ]
+        },
+        {
           "name": "randShuffle",
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.Mat",
@@ -3097,22 +3055,6 @@
           "name": "randShuffle_2",
           "parameterTypes": [
             "long"
-          ]
-        },
-        {
-          "name": "randn",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "randn_0",
-          "parameterTypes": [
-            "long",
-            "double",
-            "double"
           ]
         },
         {
@@ -3156,6 +3098,33 @@
             "org.miaixz.bus.opencv.core.Mat",
             "org.miaixz.bus.opencv.core.Mat",
             "org.miaixz.bus.opencv.core.ReduceParams"
+          ]
+        },
+        {
+          "name": "reduce_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "reduce_1",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "reduce_2",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long"
           ]
         },
         {
@@ -3224,33 +3193,6 @@
             "long",
             "long",
             "int"
-          ]
-        },
-        {
-          "name": "reduce_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int",
-            "int",
-            "int"
-          ]
-        },
-        {
-          "name": "reduce_1",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int",
-            "int"
-          ]
-        },
-        {
-          "name": "reduce_2",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long"
           ]
         },
         {
@@ -3494,6 +3436,23 @@
           ]
         },
         {
+          "name": "solve_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "int"
+          ]
+        },
+        {
+          "name": "solve_1",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long"
+          ]
+        },
+        {
           "name": "solveCubic",
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.Mat",
@@ -3572,27 +3531,18 @@
           ]
         },
         {
-          "name": "solve_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "int"
-          ]
-        },
-        {
-          "name": "solve_1",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long"
-          ]
-        },
-        {
           "name": "sort",
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.Mat",
             "org.miaixz.bus.opencv.core.Mat",
+            "int"
+          ]
+        },
+        {
+          "name": "sort_0",
+          "parameterTypes": [
+            "long",
+            "long",
             "int"
           ]
         },
@@ -3606,14 +3556,6 @@
         },
         {
           "name": "sortIdx_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int"
-          ]
-        },
-        {
-          "name": "sort_0",
           "parameterTypes": [
             "long",
             "long",
@@ -3826,6 +3768,64 @@
           ]
         },
         {
+          "name": "SVBackSubst",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat"
+          ]
+        },
+        {
+          "name": "SVBackSubst_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "SVDecomp",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "int"
+          ]
+        },
+        {
+          "name": "SVDecomp",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat"
+          ]
+        },
+        {
+          "name": "SVDecomp_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "long",
+            "int"
+          ]
+        },
+        {
+          "name": "SVDecomp_1",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "long"
+          ]
+        },
+        {
           "name": "texpr",
           "parameterTypes": [
             "java.lang.String",
@@ -3885,6 +3885,21 @@
           ]
         },
         {
+          "name": "transpose_0",
+          "parameterTypes": [
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "transpose_1",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long"
+          ]
+        },
+        {
           "name": "transposeND",
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.Mat",
@@ -3894,21 +3909,6 @@
         },
         {
           "name": "transposeND_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long"
-          ]
-        },
-        {
-          "name": "transpose_0",
-          "parameterTypes": [
-            "long",
-            "long"
-          ]
-        },
-        {
-          "name": "transpose_1",
           "parameterTypes": [
             "long",
             "long",
@@ -4203,15 +4203,6 @@
           "name": "NORM_TYPE_MASK"
         },
         {
-          "name": "PCA_DATA_AS_COL"
-        },
-        {
-          "name": "PCA_DATA_AS_ROW"
-        },
-        {
-          "name": "PCA_USE_AVG"
-        },
-        {
           "name": "Param_ALGORITHM"
         },
         {
@@ -4246,6 +4237,15 @@
         },
         {
           "name": "Param_UNSIGNED_INT"
+        },
+        {
+          "name": "PCA_DATA_AS_COL"
+        },
+        {
+          "name": "PCA_DATA_AS_ROW"
+        },
+        {
+          "name": "PCA_USE_AVG"
         },
         {
           "name": "REDUCE_AVG"
@@ -4399,6 +4399,12 @@
           "parameterTypes": []
         },
         {
+          "name": "channels",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
           "name": "CV_16BFC",
           "parameterTypes": [
             "int"
@@ -4477,19 +4483,13 @@
           ]
         },
         {
-          "name": "ELEM_SIZE",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "channels",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
           "name": "depth",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "ELEM_SIZE",
           "parameterTypes": [
             "int"
           ]
@@ -5339,346 +5339,6 @@
           ]
         },
         {
-          "name": "nDump",
-          "parameterTypes": [
-            "long"
-          ]
-        },
-        {
-          "name": "nGet",
-          "parameterTypes": [
-            "long",
-            "int",
-            "int"
-          ]
-        },
-        {
-          "name": "nGetB",
-          "parameterTypes": [
-            "long",
-            "int",
-            "int",
-            "int",
-            "byte[]"
-          ]
-        },
-        {
-          "name": "nGetBIdx",
-          "parameterTypes": [
-            "long",
-            "int[]",
-            "int",
-            "byte[]"
-          ]
-        },
-        {
-          "name": "nGetD",
-          "parameterTypes": [
-            "long",
-            "int",
-            "int",
-            "int",
-            "double[]"
-          ]
-        },
-        {
-          "name": "nGetDIdx",
-          "parameterTypes": [
-            "long",
-            "int[]",
-            "int",
-            "double[]"
-          ]
-        },
-        {
-          "name": "nGetF",
-          "parameterTypes": [
-            "long",
-            "int",
-            "int",
-            "int",
-            "float[]"
-          ]
-        },
-        {
-          "name": "nGetFIdx",
-          "parameterTypes": [
-            "long",
-            "int[]",
-            "int",
-            "float[]"
-          ]
-        },
-        {
-          "name": "nGetI",
-          "parameterTypes": [
-            "long",
-            "int",
-            "int",
-            "int",
-            "int[]"
-          ]
-        },
-        {
-          "name": "nGetIIdx",
-          "parameterTypes": [
-            "long",
-            "int[]",
-            "int",
-            "int[]"
-          ]
-        },
-        {
-          "name": "nGetIdx",
-          "parameterTypes": [
-            "long",
-            "int[]"
-          ]
-        },
-        {
-          "name": "nGetS",
-          "parameterTypes": [
-            "long",
-            "int",
-            "int",
-            "int",
-            "short[]"
-          ]
-        },
-        {
-          "name": "nGetSIdx",
-          "parameterTypes": [
-            "long",
-            "int[]",
-            "int",
-            "short[]"
-          ]
-        },
-        {
-          "name": "nPutB",
-          "parameterTypes": [
-            "long",
-            "int",
-            "int",
-            "int",
-            "byte[]"
-          ]
-        },
-        {
-          "name": "nPutBIdx",
-          "parameterTypes": [
-            "long",
-            "int[]",
-            "int",
-            "byte[]"
-          ]
-        },
-        {
-          "name": "nPutBwIdxOffset",
-          "parameterTypes": [
-            "long",
-            "int[]",
-            "int",
-            "int",
-            "byte[]"
-          ]
-        },
-        {
-          "name": "nPutBwOffset",
-          "parameterTypes": [
-            "long",
-            "int",
-            "int",
-            "int",
-            "int",
-            "byte[]"
-          ]
-        },
-        {
-          "name": "nPutD",
-          "parameterTypes": [
-            "long",
-            "int",
-            "int",
-            "int",
-            "double[]"
-          ]
-        },
-        {
-          "name": "nPutDIdx",
-          "parameterTypes": [
-            "long",
-            "int[]",
-            "int",
-            "double[]"
-          ]
-        },
-        {
-          "name": "nPutF",
-          "parameterTypes": [
-            "long",
-            "int",
-            "int",
-            "int",
-            "float[]"
-          ]
-        },
-        {
-          "name": "nPutFIdx",
-          "parameterTypes": [
-            "long",
-            "int[]",
-            "int",
-            "float[]"
-          ]
-        },
-        {
-          "name": "nPutI",
-          "parameterTypes": [
-            "long",
-            "int",
-            "int",
-            "int",
-            "int[]"
-          ]
-        },
-        {
-          "name": "nPutIIdx",
-          "parameterTypes": [
-            "long",
-            "int[]",
-            "int",
-            "int[]"
-          ]
-        },
-        {
-          "name": "nPutS",
-          "parameterTypes": [
-            "long",
-            "int",
-            "int",
-            "int",
-            "short[]"
-          ]
-        },
-        {
-          "name": "nPutSIdx",
-          "parameterTypes": [
-            "long",
-            "int[]",
-            "int",
-            "short[]"
-          ]
-        },
-        {
-          "name": "n_Mat",
-          "parameterTypes": [
-            "double",
-            "double",
-            "int",
-            "double",
-            "double",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "n_Mat",
-          "parameterTypes": [
-            "double",
-            "double",
-            "int"
-          ]
-        },
-        {
-          "name": "n_Mat",
-          "parameterTypes": [
-            "int",
-            "int",
-            "int",
-            "double",
-            "double",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "n_Mat",
-          "parameterTypes": [
-            "int",
-            "int",
-            "int",
-            "java.nio.ByteBuffer",
-            "long"
-          ]
-        },
-        {
-          "name": "n_Mat",
-          "parameterTypes": [
-            "int",
-            "int",
-            "int",
-            "java.nio.ByteBuffer"
-          ]
-        },
-        {
-          "name": "n_Mat",
-          "parameterTypes": [
-            "int",
-            "int",
-            "int"
-          ]
-        },
-        {
-          "name": "n_Mat",
-          "parameterTypes": [
-            "int",
-            "int[]",
-            "int",
-            "double",
-            "double",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "n_Mat",
-          "parameterTypes": [
-            "int",
-            "int[]",
-            "int"
-          ]
-        },
-        {
-          "name": "n_Mat",
-          "parameterTypes": [
-            "long",
-            "int",
-            "int",
-            "int",
-            "int"
-          ]
-        },
-        {
-          "name": "n_Mat",
-          "parameterTypes": [
-            "long",
-            "int",
-            "int"
-          ]
-        },
-        {
-          "name": "n_Mat",
-          "parameterTypes": [
-            "long",
-            "org.miaixz.bus.opencv.core.Range[]"
-          ]
-        },
-        {
-          "name": "n_Mat",
-          "parameterTypes": []
-        },
-        {
           "name": "n_adjustROI",
           "parameterTypes": [
             "long",
@@ -5941,6 +5601,114 @@
           ]
         },
         {
+          "name": "n_Mat",
+          "parameterTypes": [
+            "double",
+            "double",
+            "int",
+            "double",
+            "double",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "n_Mat",
+          "parameterTypes": [
+            "double",
+            "double",
+            "int"
+          ]
+        },
+        {
+          "name": "n_Mat",
+          "parameterTypes": [
+            "int",
+            "int",
+            "int",
+            "double",
+            "double",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "n_Mat",
+          "parameterTypes": [
+            "int",
+            "int",
+            "int",
+            "java.nio.ByteBuffer",
+            "long"
+          ]
+        },
+        {
+          "name": "n_Mat",
+          "parameterTypes": [
+            "int",
+            "int",
+            "int",
+            "java.nio.ByteBuffer"
+          ]
+        },
+        {
+          "name": "n_Mat",
+          "parameterTypes": [
+            "int",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "n_Mat",
+          "parameterTypes": [
+            "int",
+            "int[]",
+            "int",
+            "double",
+            "double",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "n_Mat",
+          "parameterTypes": [
+            "int",
+            "int[]",
+            "int"
+          ]
+        },
+        {
+          "name": "n_Mat",
+          "parameterTypes": [
+            "long",
+            "int",
+            "int",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "n_Mat",
+          "parameterTypes": [
+            "long",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "n_Mat",
+          "parameterTypes": [
+            "long",
+            "org.miaixz.bus.opencv.core.Range[]"
+          ]
+        },
+        {
+          "name": "n_Mat",
+          "parameterTypes": []
+        },
+        {
           "name": "n_matMul",
           "parameterTypes": [
             "long",
@@ -6173,6 +5941,238 @@
             "int",
             "int[]",
             "int"
+          ]
+        },
+        {
+          "name": "nDump",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "nGet",
+          "parameterTypes": [
+            "long",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "nGetB",
+          "parameterTypes": [
+            "long",
+            "int",
+            "int",
+            "int",
+            "byte[]"
+          ]
+        },
+        {
+          "name": "nGetBIdx",
+          "parameterTypes": [
+            "long",
+            "int[]",
+            "int",
+            "byte[]"
+          ]
+        },
+        {
+          "name": "nGetD",
+          "parameterTypes": [
+            "long",
+            "int",
+            "int",
+            "int",
+            "double[]"
+          ]
+        },
+        {
+          "name": "nGetDIdx",
+          "parameterTypes": [
+            "long",
+            "int[]",
+            "int",
+            "double[]"
+          ]
+        },
+        {
+          "name": "nGetF",
+          "parameterTypes": [
+            "long",
+            "int",
+            "int",
+            "int",
+            "float[]"
+          ]
+        },
+        {
+          "name": "nGetFIdx",
+          "parameterTypes": [
+            "long",
+            "int[]",
+            "int",
+            "float[]"
+          ]
+        },
+        {
+          "name": "nGetI",
+          "parameterTypes": [
+            "long",
+            "int",
+            "int",
+            "int",
+            "int[]"
+          ]
+        },
+        {
+          "name": "nGetIdx",
+          "parameterTypes": [
+            "long",
+            "int[]"
+          ]
+        },
+        {
+          "name": "nGetIIdx",
+          "parameterTypes": [
+            "long",
+            "int[]",
+            "int",
+            "int[]"
+          ]
+        },
+        {
+          "name": "nGetS",
+          "parameterTypes": [
+            "long",
+            "int",
+            "int",
+            "int",
+            "short[]"
+          ]
+        },
+        {
+          "name": "nGetSIdx",
+          "parameterTypes": [
+            "long",
+            "int[]",
+            "int",
+            "short[]"
+          ]
+        },
+        {
+          "name": "nPutB",
+          "parameterTypes": [
+            "long",
+            "int",
+            "int",
+            "int",
+            "byte[]"
+          ]
+        },
+        {
+          "name": "nPutBIdx",
+          "parameterTypes": [
+            "long",
+            "int[]",
+            "int",
+            "byte[]"
+          ]
+        },
+        {
+          "name": "nPutBwIdxOffset",
+          "parameterTypes": [
+            "long",
+            "int[]",
+            "int",
+            "int",
+            "byte[]"
+          ]
+        },
+        {
+          "name": "nPutBwOffset",
+          "parameterTypes": [
+            "long",
+            "int",
+            "int",
+            "int",
+            "int",
+            "byte[]"
+          ]
+        },
+        {
+          "name": "nPutD",
+          "parameterTypes": [
+            "long",
+            "int",
+            "int",
+            "int",
+            "double[]"
+          ]
+        },
+        {
+          "name": "nPutDIdx",
+          "parameterTypes": [
+            "long",
+            "int[]",
+            "int",
+            "double[]"
+          ]
+        },
+        {
+          "name": "nPutF",
+          "parameterTypes": [
+            "long",
+            "int",
+            "int",
+            "int",
+            "float[]"
+          ]
+        },
+        {
+          "name": "nPutFIdx",
+          "parameterTypes": [
+            "long",
+            "int[]",
+            "int",
+            "float[]"
+          ]
+        },
+        {
+          "name": "nPutI",
+          "parameterTypes": [
+            "long",
+            "int",
+            "int",
+            "int",
+            "int[]"
+          ]
+        },
+        {
+          "name": "nPutIIdx",
+          "parameterTypes": [
+            "long",
+            "int[]",
+            "int",
+            "int[]"
+          ]
+        },
+        {
+          "name": "nPutS",
+          "parameterTypes": [
+            "long",
+            "int",
+            "int",
+            "int",
+            "short[]"
+          ]
+        },
+        {
+          "name": "nPutSIdx",
+          "parameterTypes": [
+            "long",
+            "int[]",
+            "int",
+            "short[]"
           ]
         },
         {
@@ -8538,40 +8538,6 @@
           "parameterTypes": []
         },
         {
-          "name": "ReduceParams_0",
-          "parameterTypes": [
-            "int",
-            "long",
-            "boolean",
-            "int"
-          ]
-        },
-        {
-          "name": "ReduceParams_1",
-          "parameterTypes": [
-            "int",
-            "long",
-            "boolean"
-          ]
-        },
-        {
-          "name": "ReduceParams_2",
-          "parameterTypes": [
-            "int",
-            "long"
-          ]
-        },
-        {
-          "name": "ReduceParams_3",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "ReduceParams_4",
-          "parameterTypes": []
-        },
-        {
           "name": "__fromPtr__",
           "parameterTypes": [
             "long"
@@ -8582,10 +8548,6 @@
           "parameterTypes": [
             "long"
           ]
-        },
-        {
-          "name": "getNativeObjAddr",
-          "parameterTypes": []
         },
         {
           "name": "get_axes",
@@ -8626,6 +8588,44 @@
           "parameterTypes": [
             "long"
           ]
+        },
+        {
+          "name": "getNativeObjAddr",
+          "parameterTypes": []
+        },
+        {
+          "name": "ReduceParams_0",
+          "parameterTypes": [
+            "int",
+            "long",
+            "boolean",
+            "int"
+          ]
+        },
+        {
+          "name": "ReduceParams_1",
+          "parameterTypes": [
+            "int",
+            "long",
+            "boolean"
+          ]
+        },
+        {
+          "name": "ReduceParams_2",
+          "parameterTypes": [
+            "int",
+            "long"
+          ]
+        },
+        {
+          "name": "ReduceParams_3",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "ReduceParams_4",
+          "parameterTypes": []
         },
         {
           "name": "set_axes",
@@ -8977,10 +8977,10 @@
           "name": "EPS"
         },
         {
-          "name": "MAX_ITER"
+          "name": "epsilon"
         },
         {
-          "name": "epsilon"
+          "name": "MAX_ITER"
         },
         {
           "name": "maxCount"
@@ -9002,10 +9002,6 @@
         },
         {
           "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "TickMeter_0",
           "parameterTypes": []
         },
         {
@@ -9173,6 +9169,10 @@
           "parameterTypes": [
             "long"
           ]
+        },
+        {
+          "name": "TickMeter_0",
+          "parameterTypes": []
         }
       ],
       "fields": [
@@ -9188,135 +9188,6 @@
         {
           "name": "<init>",
           "parameterTypes": []
-        },
-        {
-          "name": "HuMoments",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.geometry.Moments",
-            "org.miaixz.bus.opencv.core.Mat"
-          ]
-        },
-        {
-          "name": "HuMoments_0",
-          "parameterTypes": [
-            "double",
-            "double",
-            "double",
-            "double",
-            "double",
-            "double",
-            "double",
-            "double",
-            "double",
-            "double",
-            "long"
-          ]
-        },
-        {
-          "name": "RQDecomp3x3",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat"
-          ]
-        },
-        {
-          "name": "RQDecomp3x3",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat"
-          ]
-        },
-        {
-          "name": "RQDecomp3x3",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat"
-          ]
-        },
-        {
-          "name": "RQDecomp3x3",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat"
-          ]
-        },
-        {
-          "name": "RQDecomp3x3_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "long",
-            "long",
-            "long"
-          ]
-        },
-        {
-          "name": "RQDecomp3x3_1",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "long",
-            "long"
-          ]
-        },
-        {
-          "name": "RQDecomp3x3_2",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "long"
-          ]
-        },
-        {
-          "name": "RQDecomp3x3_3",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long"
-          ]
-        },
-        {
-          "name": "Rodrigues",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat"
-          ]
-        },
-        {
-          "name": "Rodrigues",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat"
-          ]
-        },
-        {
-          "name": "Rodrigues_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long"
-          ]
-        },
-        {
-          "name": "Rodrigues_1",
-          "parameterTypes": [
-            "long",
-            "long"
-          ]
         },
         {
           "name": "approxPolyDP",
@@ -11742,6 +11613,58 @@
           ]
         },
         {
+          "name": "fisheye_solvePnP_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "long",
+            "long",
+            "long",
+            "boolean",
+            "int",
+            "int",
+            "int",
+            "double"
+          ]
+        },
+        {
+          "name": "fisheye_solvePnP_1",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "long",
+            "long",
+            "long",
+            "boolean",
+            "int"
+          ]
+        },
+        {
+          "name": "fisheye_solvePnP_2",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "long",
+            "long",
+            "long",
+            "boolean"
+          ]
+        },
+        {
+          "name": "fisheye_solvePnP_3",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "long",
+            "long",
+            "long"
+          ]
+        },
+        {
           "name": "fisheye_solvePnPRansac",
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.Mat",
@@ -11976,58 +11899,6 @@
           ]
         },
         {
-          "name": "fisheye_solvePnP_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "long",
-            "long",
-            "long",
-            "boolean",
-            "int",
-            "int",
-            "int",
-            "double"
-          ]
-        },
-        {
-          "name": "fisheye_solvePnP_1",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "long",
-            "long",
-            "long",
-            "boolean",
-            "int"
-          ]
-        },
-        {
-          "name": "fisheye_solvePnP_2",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "long",
-            "long",
-            "long",
-            "boolean"
-          ]
-        },
-        {
-          "name": "fisheye_solvePnP_3",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "long",
-            "long",
-            "long"
-          ]
-        },
-        {
           "name": "fisheye_undistortPoints",
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.Mat",
@@ -12120,6 +11991,12 @@
           ]
         },
         {
+          "name": "fitEllipse_0",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
           "name": "fitEllipseAMS",
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.Mat"
@@ -12139,12 +12016,6 @@
         },
         {
           "name": "fitEllipseDirect_0",
-          "parameterTypes": [
-            "long"
-          ]
-        },
-        {
-          "name": "fitEllipse_0",
           "parameterTypes": [
             "long"
           ]
@@ -12388,6 +12259,29 @@
           ]
         },
         {
+          "name": "HuMoments",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.geometry.Moments",
+            "org.miaixz.bus.opencv.core.Mat"
+          ]
+        },
+        {
+          "name": "HuMoments_0",
+          "parameterTypes": [
+            "double",
+            "double",
+            "double",
+            "double",
+            "double",
+            "double",
+            "double",
+            "double",
+            "double",
+            "double",
+            "long"
+          ]
+        },
+        {
           "name": "intersectConvexConvex",
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.Mat",
@@ -12448,24 +12342,6 @@
           ]
         },
         {
-          "name": "matMulDeriv",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat"
-          ]
-        },
-        {
-          "name": "matMulDeriv_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "long"
-          ]
-        },
-        {
           "name": "matchShapes",
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.Mat",
@@ -12481,6 +12357,24 @@
             "long",
             "int",
             "double"
+          ]
+        },
+        {
+          "name": "matMulDeriv",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat"
+          ]
+        },
+        {
+          "name": "matMulDeriv_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "long"
           ]
         },
         {
@@ -12656,6 +12550,42 @@
             "org.miaixz.bus.opencv.core.Mat",
             "org.miaixz.bus.opencv.core.MatOfDouble",
             "org.miaixz.bus.opencv.core.MatOfPoint2f"
+          ]
+        },
+        {
+          "name": "projectPoints_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "long",
+            "long",
+            "long",
+            "long",
+            "double"
+          ]
+        },
+        {
+          "name": "projectPoints_1",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "long",
+            "long",
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "projectPoints_2",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "long",
+            "long",
+            "long"
           ]
         },
         {
@@ -12836,42 +12766,6 @@
           "parameterTypes": [
             "long",
             "long",
-            "long",
-            "long",
-            "long",
-            "long",
-            "long",
-            "long"
-          ]
-        },
-        {
-          "name": "projectPoints_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "long",
-            "long",
-            "long",
-            "long",
-            "double"
-          ]
-        },
-        {
-          "name": "projectPoints_1",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "long",
-            "long",
-            "long",
-            "long"
-          ]
-        },
-        {
-          "name": "projectPoints_2",
-          "parameterTypes": [
             "long",
             "long",
             "long",
@@ -13259,6 +13153,36 @@
           ]
         },
         {
+          "name": "Rodrigues",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat"
+          ]
+        },
+        {
+          "name": "Rodrigues",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat"
+          ]
+        },
+        {
+          "name": "Rodrigues_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "Rodrigues_1",
+          "parameterTypes": [
+            "long",
+            "long"
+          ]
+        },
+        {
           "name": "rotatedRectangleIntersection",
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.RotatedRect",
@@ -13279,6 +13203,82 @@
             "double",
             "double",
             "double",
+            "long"
+          ]
+        },
+        {
+          "name": "RQDecomp3x3",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat"
+          ]
+        },
+        {
+          "name": "RQDecomp3x3",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat"
+          ]
+        },
+        {
+          "name": "RQDecomp3x3",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat"
+          ]
+        },
+        {
+          "name": "RQDecomp3x3",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat"
+          ]
+        },
+        {
+          "name": "RQDecomp3x3_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "long",
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "RQDecomp3x3_1",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "RQDecomp3x3_2",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "RQDecomp3x3_3",
+          "parameterTypes": [
+            "long",
+            "long",
             "long"
           ]
         },
@@ -13356,6 +13356,42 @@
             "org.miaixz.bus.opencv.core.MatOfDouble",
             "org.miaixz.bus.opencv.core.Mat",
             "org.miaixz.bus.opencv.core.Mat"
+          ]
+        },
+        {
+          "name": "solvePnP_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "long",
+            "long",
+            "long",
+            "boolean",
+            "int"
+          ]
+        },
+        {
+          "name": "solvePnP_1",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "long",
+            "long",
+            "long",
+            "boolean"
+          ]
+        },
+        {
+          "name": "solvePnP_2",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "long",
+            "long",
+            "long"
           ]
         },
         {
@@ -13891,42 +13927,6 @@
           ]
         },
         {
-          "name": "solvePnP_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "long",
-            "long",
-            "long",
-            "boolean",
-            "int"
-          ]
-        },
-        {
-          "name": "solvePnP_1",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "long",
-            "long",
-            "long",
-            "boolean"
-          ]
-        },
-        {
-          "name": "solvePnP_2",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "long",
-            "long",
-            "long"
-          ]
-        },
-        {
           "name": "triangulatePoints",
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.Mat",
@@ -14147,12 +14147,6 @@
           "name": "MAGSAC"
         },
         {
-          "name": "MST_KRUSKAL"
-        },
-        {
-          "name": "MST_PRIM"
-        },
-        {
           "name": "MatrixType_AUTO"
         },
         {
@@ -14160,6 +14154,12 @@
         },
         {
           "name": "MatrixType_SPARSE"
+        },
+        {
+          "name": "MST_KRUSKAL"
+        },
+        {
+          "name": "MST_PRIM"
         },
         {
           "name": "NEIGH_FLANN_KNN"
@@ -14265,108 +14265,6 @@
         },
         {
           "name": "VariableType_SO3"
-        }
-      ],
-      "jniAccessible": true
-    },
-    {
-      "type": "org.miaixz.bus.opencv.geometry.MSTEdge",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "long"
-          ]
-        },
-        {
-          "name": "__fromPtr__",
-          "parameterTypes": [
-            "long"
-          ]
-        },
-        {
-          "name": "delete",
-          "parameterTypes": [
-            "long"
-          ]
-        },
-        {
-          "name": "getNativeObjAddr",
-          "parameterTypes": []
-        },
-        {
-          "name": "get_source",
-          "parameterTypes": []
-        },
-        {
-          "name": "get_source_0",
-          "parameterTypes": [
-            "long"
-          ]
-        },
-        {
-          "name": "get_target",
-          "parameterTypes": []
-        },
-        {
-          "name": "get_target_0",
-          "parameterTypes": [
-            "long"
-          ]
-        },
-        {
-          "name": "get_weight",
-          "parameterTypes": []
-        },
-        {
-          "name": "get_weight_0",
-          "parameterTypes": [
-            "long"
-          ]
-        },
-        {
-          "name": "set_source",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "set_source_0",
-          "parameterTypes": [
-            "long",
-            "int"
-          ]
-        },
-        {
-          "name": "set_target",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "set_target_0",
-          "parameterTypes": [
-            "long",
-            "int"
-          ]
-        },
-        {
-          "name": "set_weight",
-          "parameterTypes": [
-            "double"
-          ]
-        },
-        {
-          "name": "set_weight_0",
-          "parameterTypes": [
-            "long",
-            "double"
-          ]
-        }
-      ],
-      "fields": [
-        {
-          "name": "nativeObj"
         }
       ],
       "jniAccessible": true
@@ -14731,6 +14629,108 @@
       "jniAccessible": true
     },
     {
+      "type": "org.miaixz.bus.opencv.geometry.MSTEdge",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "__fromPtr__",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "delete",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "get_source",
+          "parameterTypes": []
+        },
+        {
+          "name": "get_source_0",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "get_target",
+          "parameterTypes": []
+        },
+        {
+          "name": "get_target_0",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "get_weight",
+          "parameterTypes": []
+        },
+        {
+          "name": "get_weight_0",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "getNativeObjAddr",
+          "parameterTypes": []
+        },
+        {
+          "name": "set_source",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "set_source_0",
+          "parameterTypes": [
+            "long",
+            "int"
+          ]
+        },
+        {
+          "name": "set_target",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "set_target_0",
+          "parameterTypes": [
+            "long",
+            "int"
+          ]
+        },
+        {
+          "name": "set_weight",
+          "parameterTypes": [
+            "double"
+          ]
+        },
+        {
+          "name": "set_weight_0",
+          "parameterTypes": [
+            "long",
+            "double"
+          ]
+        }
+      ],
+      "fields": [
+        {
+          "name": "nativeObj"
+        }
+      ],
+      "jniAccessible": true
+    },
+    {
       "type": "org.miaixz.bus.opencv.geometry.Subdiv2D",
       "methods": [
         {
@@ -14748,19 +14748,6 @@
         {
           "name": "<init>",
           "parameterTypes": []
-        },
-        {
-          "name": "Subdiv2D_0",
-          "parameterTypes": []
-        },
-        {
-          "name": "Subdiv2D_1",
-          "parameterTypes": [
-            "int",
-            "int",
-            "int",
-            "int"
-          ]
         },
         {
           "name": "__fromPtr__",
@@ -14868,6 +14855,14 @@
           ]
         },
         {
+          "name": "getEdge_0",
+          "parameterTypes": [
+            "long",
+            "int",
+            "int"
+          ]
+        },
+        {
           "name": "getEdgeList",
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.MatOfFloat4"
@@ -14878,14 +14873,6 @@
           "parameterTypes": [
             "long",
             "long"
-          ]
-        },
-        {
-          "name": "getEdge_0",
-          "parameterTypes": [
-            "long",
-            "int",
-            "int"
           ]
         },
         {
@@ -15053,6 +15040,19 @@
           ]
         },
         {
+          "name": "Subdiv2D_0",
+          "parameterTypes": []
+        },
+        {
+          "name": "Subdiv2D_1",
+          "parameterTypes": [
+            "int",
+            "int",
+            "int",
+            "int"
+          ]
+        },
+        {
           "name": "symEdge",
           "parameterTypes": [
             "int"
@@ -15067,6 +15067,9 @@
         }
       ],
       "fields": [
+        {
+          "name": "nativeObj"
+        },
         {
           "name": "NEXT_AROUND_DST"
         },
@@ -15105,9 +15108,6 @@
         },
         {
           "name": "PTLOC_VERTEX"
-        },
-        {
-          "name": "nativeObj"
         }
       ],
       "jniAccessible": true
@@ -15126,10 +15126,6 @@
           "parameterTypes": []
         },
         {
-          "name": "UsacParams_0",
-          "parameterTypes": []
-        },
-        {
           "name": "__fromPtr__",
           "parameterTypes": [
             "long"
@@ -15140,10 +15136,6 @@
           "parameterTypes": [
             "long"
           ]
-        },
-        {
-          "name": "getNativeObjAddr",
-          "parameterTypes": []
         },
         {
           "name": "get_confidence",
@@ -15274,6 +15266,10 @@
           "parameterTypes": [
             "long"
           ]
+        },
+        {
+          "name": "getNativeObjAddr",
+          "parameterTypes": []
         },
         {
           "name": "set_confidence",
@@ -15443,6 +15439,10 @@
             "long",
             "double"
           ]
+        },
+        {
+          "name": "UsacParams_0",
+          "parameterTypes": []
         }
       ],
       "fields": [
@@ -15575,61 +15575,6 @@
         {
           "name": "create_0",
           "parameterTypes": []
-        },
-        {
-          "name": "delete",
-          "parameterTypes": [
-            "long"
-          ]
-        }
-      ],
-      "fields": [],
-      "jniAccessible": true
-    },
-    {
-      "type": "org.miaixz.bus.opencv.img_hash.ImgHashBase",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "long"
-          ]
-        },
-        {
-          "name": "__fromPtr__",
-          "parameterTypes": [
-            "long"
-          ]
-        },
-        {
-          "name": "compare",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat"
-          ]
-        },
-        {
-          "name": "compare_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long"
-          ]
-        },
-        {
-          "name": "compute",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat"
-          ]
-        },
-        {
-          "name": "compute_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long"
-          ]
         },
         {
           "name": "delete",
@@ -15825,6 +15770,61 @@
           "name": "BLOCK_MEAN_HASH_MODE_1"
         }
       ],
+      "jniAccessible": true
+    },
+    {
+      "type": "org.miaixz.bus.opencv.img_hash.ImgHashBase",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "__fromPtr__",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "compare",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat"
+          ]
+        },
+        {
+          "name": "compare_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "compute",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat"
+          ]
+        },
+        {
+          "name": "compute_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "delete",
+          "parameterTypes": [
+            "long"
+          ]
+        }
+      ],
+      "fields": [],
       "jniAccessible": true
     },
     {
@@ -16086,6 +16086,12 @@
           "parameterTypes": []
         },
         {
+          "name": "__fromPtr__",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
           "name": "Animation_0",
           "parameterTypes": [
             "int",
@@ -16106,20 +16112,10 @@
           "parameterTypes": []
         },
         {
-          "name": "__fromPtr__",
-          "parameterTypes": [
-            "long"
-          ]
-        },
-        {
           "name": "delete",
           "parameterTypes": [
             "long"
           ]
-        },
-        {
-          "name": "getNativeObjAddr",
-          "parameterTypes": []
         },
         {
           "name": "get_bgcolor",
@@ -16170,6 +16166,10 @@
           "parameterTypes": [
             "long"
           ]
+        },
+        {
+          "name": "getNativeObjAddr",
+          "parameterTypes": []
         },
         {
           "name": "set_bgcolor",
@@ -16460,24 +16460,6 @@
           ]
         },
         {
-          "name": "imdecodeWithMetadata",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.MatOfInt",
-            "java.util.List",
-            "int"
-          ]
-        },
-        {
-          "name": "imdecodeWithMetadata_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "int"
-          ]
-        },
-        {
           "name": "imdecode_0",
           "parameterTypes": [
             "long",
@@ -16568,6 +16550,24 @@
           ]
         },
         {
+          "name": "imdecodeWithMetadata",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.MatOfInt",
+            "java.util.List",
+            "int"
+          ]
+        },
+        {
+          "name": "imdecodeWithMetadata_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "int"
+          ]
+        },
+        {
           "name": "imencode",
           "parameterTypes": [
             "java.lang.String",
@@ -16582,48 +16582,6 @@
             "java.lang.String",
             "org.miaixz.bus.opencv.core.Mat",
             "org.miaixz.bus.opencv.core.MatOfByte"
-          ]
-        },
-        {
-          "name": "imencodeWithMetadata",
-          "parameterTypes": [
-            "java.lang.String",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.MatOfInt",
-            "java.util.List",
-            "org.miaixz.bus.opencv.core.MatOfByte",
-            "org.miaixz.bus.opencv.core.MatOfInt"
-          ]
-        },
-        {
-          "name": "imencodeWithMetadata",
-          "parameterTypes": [
-            "java.lang.String",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.MatOfInt",
-            "java.util.List",
-            "org.miaixz.bus.opencv.core.MatOfByte"
-          ]
-        },
-        {
-          "name": "imencodeWithMetadata_0",
-          "parameterTypes": [
-            "java.lang.String",
-            "long",
-            "long",
-            "long",
-            "long",
-            "long"
-          ]
-        },
-        {
-          "name": "imencodeWithMetadata_1",
-          "parameterTypes": [
-            "java.lang.String",
-            "long",
-            "long",
-            "long",
-            "long"
           ]
         },
         {
@@ -16712,6 +16670,48 @@
           ]
         },
         {
+          "name": "imencodeWithMetadata",
+          "parameterTypes": [
+            "java.lang.String",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.MatOfInt",
+            "java.util.List",
+            "org.miaixz.bus.opencv.core.MatOfByte",
+            "org.miaixz.bus.opencv.core.MatOfInt"
+          ]
+        },
+        {
+          "name": "imencodeWithMetadata",
+          "parameterTypes": [
+            "java.lang.String",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.MatOfInt",
+            "java.util.List",
+            "org.miaixz.bus.opencv.core.MatOfByte"
+          ]
+        },
+        {
+          "name": "imencodeWithMetadata_0",
+          "parameterTypes": [
+            "java.lang.String",
+            "long",
+            "long",
+            "long",
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "imencodeWithMetadata_1",
+          "parameterTypes": [
+            "java.lang.String",
+            "long",
+            "long",
+            "long",
+            "long"
+          ]
+        },
+        {
           "name": "imread",
           "parameterTypes": [
             "java.lang.String",
@@ -16737,40 +16737,6 @@
           "name": "imread",
           "parameterTypes": [
             "java.lang.String"
-          ]
-        },
-        {
-          "name": "imreadWithMetadata",
-          "parameterTypes": [
-            "java.lang.String",
-            "org.miaixz.bus.opencv.core.MatOfInt",
-            "java.util.List",
-            "int"
-          ]
-        },
-        {
-          "name": "imreadWithMetadata",
-          "parameterTypes": [
-            "java.lang.String",
-            "org.miaixz.bus.opencv.core.MatOfInt",
-            "java.util.List"
-          ]
-        },
-        {
-          "name": "imreadWithMetadata_0",
-          "parameterTypes": [
-            "java.lang.String",
-            "long",
-            "long",
-            "int"
-          ]
-        },
-        {
-          "name": "imreadWithMetadata_1",
-          "parameterTypes": [
-            "java.lang.String",
-            "long",
-            "long"
           ]
         },
         {
@@ -16918,6 +16884,40 @@
           ]
         },
         {
+          "name": "imreadWithMetadata",
+          "parameterTypes": [
+            "java.lang.String",
+            "org.miaixz.bus.opencv.core.MatOfInt",
+            "java.util.List",
+            "int"
+          ]
+        },
+        {
+          "name": "imreadWithMetadata",
+          "parameterTypes": [
+            "java.lang.String",
+            "org.miaixz.bus.opencv.core.MatOfInt",
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "imreadWithMetadata_0",
+          "parameterTypes": [
+            "java.lang.String",
+            "long",
+            "long",
+            "int"
+          ]
+        },
+        {
+          "name": "imreadWithMetadata_1",
+          "parameterTypes": [
+            "java.lang.String",
+            "long",
+            "long"
+          ]
+        },
+        {
           "name": "imwrite",
           "parameterTypes": [
             "java.lang.String",
@@ -16930,44 +16930,6 @@
           "parameterTypes": [
             "java.lang.String",
             "org.miaixz.bus.opencv.core.Mat"
-          ]
-        },
-        {
-          "name": "imwriteWithMetadata",
-          "parameterTypes": [
-            "java.lang.String",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.MatOfInt",
-            "java.util.List",
-            "org.miaixz.bus.opencv.core.MatOfInt"
-          ]
-        },
-        {
-          "name": "imwriteWithMetadata",
-          "parameterTypes": [
-            "java.lang.String",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.MatOfInt",
-            "java.util.List"
-          ]
-        },
-        {
-          "name": "imwriteWithMetadata_0",
-          "parameterTypes": [
-            "java.lang.String",
-            "long",
-            "long",
-            "long",
-            "long"
-          ]
-        },
-        {
-          "name": "imwriteWithMetadata_1",
-          "parameterTypes": [
-            "java.lang.String",
-            "long",
-            "long",
-            "long"
           ]
         },
         {
@@ -17044,6 +17006,44 @@
             "java.lang.String",
             "long"
           ]
+        },
+        {
+          "name": "imwriteWithMetadata",
+          "parameterTypes": [
+            "java.lang.String",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.MatOfInt",
+            "java.util.List",
+            "org.miaixz.bus.opencv.core.MatOfInt"
+          ]
+        },
+        {
+          "name": "imwriteWithMetadata",
+          "parameterTypes": [
+            "java.lang.String",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.MatOfInt",
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "imwriteWithMetadata_0",
+          "parameterTypes": [
+            "java.lang.String",
+            "long",
+            "long",
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "imwriteWithMetadata_1",
+          "parameterTypes": [
+            "java.lang.String",
+            "long",
+            "long",
+            "long"
+          ]
         }
       ],
       "fields": [
@@ -17114,9 +17114,6 @@
           "name": "DICOM_PARAM_J2K_COMPRESSION_FACTOR"
         },
         {
-          "name": "DICOM_PARAM_JPEGLS_LOSSY_ERROR"
-        },
-        {
           "name": "DICOM_PARAM_JPEG_MODE"
         },
         {
@@ -17127,6 +17124,9 @@
         },
         {
           "name": "DICOM_PARAM_JPEG_QUALITY"
+        },
+        {
+          "name": "DICOM_PARAM_JPEGLS_LOSSY_ERROR"
         },
         {
           "name": "DICOM_PARAM_JXL_DECODING_SPEED"
@@ -17372,18 +17372,6 @@
           "name": "IMWRITE_JPEG2000_COMPRESSION_X1000"
         },
         {
-          "name": "IMWRITE_JPEGXL_DECODING_SPEED"
-        },
-        {
-          "name": "IMWRITE_JPEGXL_DISTANCE"
-        },
-        {
-          "name": "IMWRITE_JPEGXL_EFFORT"
-        },
-        {
-          "name": "IMWRITE_JPEGXL_QUALITY"
-        },
-        {
           "name": "IMWRITE_JPEG_CHROMA_QUALITY"
         },
         {
@@ -17418,6 +17406,18 @@
         },
         {
           "name": "IMWRITE_JPEG_SAMPLING_FACTOR_444"
+        },
+        {
+          "name": "IMWRITE_JPEGXL_DECODING_SPEED"
+        },
+        {
+          "name": "IMWRITE_JPEGXL_DISTANCE"
+        },
+        {
+          "name": "IMWRITE_JPEGXL_EFFORT"
+        },
+        {
+          "name": "IMWRITE_JPEGXL_QUALITY"
         },
         {
           "name": "IMWRITE_PAM_FORMAT_BLACKANDWHITE"
@@ -17501,6 +17501,12 @@
           "name": "IMWRITE_TIFF_COMPRESSION_ADOBE_DEFLATE"
         },
         {
+          "name": "IMWRITE_TIFF_COMPRESSION_CCITT_T4"
+        },
+        {
+          "name": "IMWRITE_TIFF_COMPRESSION_CCITT_T6"
+        },
+        {
           "name": "IMWRITE_TIFF_COMPRESSION_CCITTFAX3"
         },
         {
@@ -17511,12 +17517,6 @@
         },
         {
           "name": "IMWRITE_TIFF_COMPRESSION_CCITTRLEW"
-        },
-        {
-          "name": "IMWRITE_TIFF_COMPRESSION_CCITT_T4"
-        },
-        {
-          "name": "IMWRITE_TIFF_COMPRESSION_CCITT_T6"
         },
         {
           "name": "IMWRITE_TIFF_COMPRESSION_DCS"
@@ -17837,10 +17837,6 @@
           ]
         },
         {
-          "name": "getNativeObjAddr",
-          "parameterTypes": []
-        },
-        {
           "name": "get_anchorX",
           "parameterTypes": []
         },
@@ -17899,6 +17895,10 @@
           "parameterTypes": [
             "long"
           ]
+        },
+        {
+          "name": "getNativeObjAddr",
+          "parameterTypes": []
         },
         {
           "name": "set_anchorX",
@@ -18006,16 +18006,6 @@
           "parameterTypes": []
         },
         {
-          "name": "FontFace_0",
-          "parameterTypes": []
-        },
-        {
-          "name": "FontFace_1",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
           "name": "__fromPtr__",
           "parameterTypes": [
             "long"
@@ -18025,6 +18015,16 @@
           "name": "delete",
           "parameterTypes": [
             "long"
+          ]
+        },
+        {
+          "name": "FontFace_0",
+          "parameterTypes": []
+        },
+        {
+          "name": "FontFace_1",
+          "parameterTypes": [
+            "java.lang.String"
           ]
         },
         {
@@ -18061,6 +18061,13 @@
           ]
         },
         {
+          "name": "set_0",
+          "parameterTypes": [
+            "long",
+            "java.lang.String"
+          ]
+        },
+        {
           "name": "setBuiltinFont",
           "parameterTypes": [
             "java.lang.String",
@@ -18085,13 +18092,6 @@
           "parameterTypes": [
             "long",
             "long"
-          ]
-        },
-        {
-          "name": "set_0",
-          "parameterTypes": [
-            "long",
-            "java.lang.String"
           ]
         }
       ],
@@ -18760,1198 +18760,6 @@
           "parameterTypes": []
         },
         {
-          "name": "Canny",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "double",
-            "double",
-            "int",
-            "boolean"
-          ]
-        },
-        {
-          "name": "Canny",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "double",
-            "double",
-            "int"
-          ]
-        },
-        {
-          "name": "Canny",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "Canny",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "double",
-            "double",
-            "boolean"
-          ]
-        },
-        {
-          "name": "Canny",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "Canny_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "double",
-            "double",
-            "int",
-            "boolean"
-          ]
-        },
-        {
-          "name": "Canny_1",
-          "parameterTypes": [
-            "long",
-            "long",
-            "double",
-            "double",
-            "int"
-          ]
-        },
-        {
-          "name": "Canny_2",
-          "parameterTypes": [
-            "long",
-            "long",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "Canny_3",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "double",
-            "double",
-            "boolean"
-          ]
-        },
-        {
-          "name": "Canny_4",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "EMD",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "int",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat"
-          ]
-        },
-        {
-          "name": "EMD",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "int",
-            "org.miaixz.bus.opencv.core.Mat"
-          ]
-        },
-        {
-          "name": "EMD",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "int"
-          ]
-        },
-        {
-          "name": "EMD_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int",
-            "long",
-            "long"
-          ]
-        },
-        {
-          "name": "EMD_1",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int",
-            "long"
-          ]
-        },
-        {
-          "name": "EMD_3",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int"
-          ]
-        },
-        {
-          "name": "GaussianBlur",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Size",
-            "double",
-            "double",
-            "int",
-            "int"
-          ]
-        },
-        {
-          "name": "GaussianBlur",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Size",
-            "double",
-            "double",
-            "int"
-          ]
-        },
-        {
-          "name": "GaussianBlur",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Size",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "GaussianBlur",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Size",
-            "double"
-          ]
-        },
-        {
-          "name": "GaussianBlur_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "double",
-            "double",
-            "double",
-            "double",
-            "int",
-            "int"
-          ]
-        },
-        {
-          "name": "GaussianBlur_1",
-          "parameterTypes": [
-            "long",
-            "long",
-            "double",
-            "double",
-            "double",
-            "double",
-            "int"
-          ]
-        },
-        {
-          "name": "GaussianBlur_2",
-          "parameterTypes": [
-            "long",
-            "long",
-            "double",
-            "double",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "GaussianBlur_3",
-          "parameterTypes": [
-            "long",
-            "long",
-            "double",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughCircles",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "int",
-            "double",
-            "double",
-            "double",
-            "double",
-            "int",
-            "int"
-          ]
-        },
-        {
-          "name": "HoughCircles",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "int",
-            "double",
-            "double",
-            "double",
-            "double",
-            "int"
-          ]
-        },
-        {
-          "name": "HoughCircles",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "int",
-            "double",
-            "double",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughCircles",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "int",
-            "double",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughCircles",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "int",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughCirclesWithAccumulator",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "int",
-            "double",
-            "double",
-            "double",
-            "double",
-            "int",
-            "int"
-          ]
-        },
-        {
-          "name": "HoughCirclesWithAccumulator",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "int",
-            "double",
-            "double",
-            "double",
-            "double",
-            "int"
-          ]
-        },
-        {
-          "name": "HoughCirclesWithAccumulator",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "int",
-            "double",
-            "double",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughCirclesWithAccumulator",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "int",
-            "double",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughCirclesWithAccumulator",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "int",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughCirclesWithAccumulator_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int",
-            "double",
-            "double",
-            "double",
-            "double",
-            "int",
-            "int"
-          ]
-        },
-        {
-          "name": "HoughCirclesWithAccumulator_1",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int",
-            "double",
-            "double",
-            "double",
-            "double",
-            "int"
-          ]
-        },
-        {
-          "name": "HoughCirclesWithAccumulator_2",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int",
-            "double",
-            "double",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughCirclesWithAccumulator_3",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int",
-            "double",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughCirclesWithAccumulator_4",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughCircles_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int",
-            "double",
-            "double",
-            "double",
-            "double",
-            "int",
-            "int"
-          ]
-        },
-        {
-          "name": "HoughCircles_1",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int",
-            "double",
-            "double",
-            "double",
-            "double",
-            "int"
-          ]
-        },
-        {
-          "name": "HoughCircles_2",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int",
-            "double",
-            "double",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughCircles_3",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int",
-            "double",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughCircles_4",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughLines",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "double",
-            "double",
-            "int",
-            "double",
-            "double",
-            "double",
-            "double",
-            "boolean"
-          ]
-        },
-        {
-          "name": "HoughLines",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "double",
-            "double",
-            "int",
-            "double",
-            "double",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughLines",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "double",
-            "double",
-            "int",
-            "double",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughLines",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "double",
-            "double",
-            "int",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughLines",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "double",
-            "double",
-            "int",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughLines",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "double",
-            "double",
-            "int"
-          ]
-        },
-        {
-          "name": "HoughLinesP",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "double",
-            "double",
-            "int",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughLinesP",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "double",
-            "double",
-            "int",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughLinesP",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "double",
-            "double",
-            "int"
-          ]
-        },
-        {
-          "name": "HoughLinesP_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "double",
-            "double",
-            "int",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughLinesP_1",
-          "parameterTypes": [
-            "long",
-            "long",
-            "double",
-            "double",
-            "int",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughLinesP_2",
-          "parameterTypes": [
-            "long",
-            "long",
-            "double",
-            "double",
-            "int"
-          ]
-        },
-        {
-          "name": "HoughLinesPointSet",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "int",
-            "int",
-            "double",
-            "double",
-            "double",
-            "double",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughLinesPointSet_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int",
-            "int",
-            "double",
-            "double",
-            "double",
-            "double",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughLinesWithAccumulator",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "double",
-            "double",
-            "int",
-            "double",
-            "double",
-            "double",
-            "double",
-            "boolean"
-          ]
-        },
-        {
-          "name": "HoughLinesWithAccumulator",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "double",
-            "double",
-            "int",
-            "double",
-            "double",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughLinesWithAccumulator",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "double",
-            "double",
-            "int",
-            "double",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughLinesWithAccumulator",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "double",
-            "double",
-            "int",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughLinesWithAccumulator",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "double",
-            "double",
-            "int",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughLinesWithAccumulator",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "double",
-            "double",
-            "int"
-          ]
-        },
-        {
-          "name": "HoughLinesWithAccumulator_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "double",
-            "double",
-            "int",
-            "double",
-            "double",
-            "double",
-            "double",
-            "boolean"
-          ]
-        },
-        {
-          "name": "HoughLinesWithAccumulator_1",
-          "parameterTypes": [
-            "long",
-            "long",
-            "double",
-            "double",
-            "int",
-            "double",
-            "double",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughLinesWithAccumulator_2",
-          "parameterTypes": [
-            "long",
-            "long",
-            "double",
-            "double",
-            "int",
-            "double",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughLinesWithAccumulator_3",
-          "parameterTypes": [
-            "long",
-            "long",
-            "double",
-            "double",
-            "int",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughLinesWithAccumulator_4",
-          "parameterTypes": [
-            "long",
-            "long",
-            "double",
-            "double",
-            "int",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughLinesWithAccumulator_5",
-          "parameterTypes": [
-            "long",
-            "long",
-            "double",
-            "double",
-            "int"
-          ]
-        },
-        {
-          "name": "HoughLines_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "double",
-            "double",
-            "int",
-            "double",
-            "double",
-            "double",
-            "double",
-            "boolean"
-          ]
-        },
-        {
-          "name": "HoughLines_1",
-          "parameterTypes": [
-            "long",
-            "long",
-            "double",
-            "double",
-            "int",
-            "double",
-            "double",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughLines_2",
-          "parameterTypes": [
-            "long",
-            "long",
-            "double",
-            "double",
-            "int",
-            "double",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughLines_3",
-          "parameterTypes": [
-            "long",
-            "long",
-            "double",
-            "double",
-            "int",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughLines_4",
-          "parameterTypes": [
-            "long",
-            "long",
-            "double",
-            "double",
-            "int",
-            "double"
-          ]
-        },
-        {
-          "name": "HoughLines_5",
-          "parameterTypes": [
-            "long",
-            "long",
-            "double",
-            "double",
-            "int"
-          ]
-        },
-        {
-          "name": "Laplacian",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "int",
-            "int",
-            "double",
-            "double",
-            "int"
-          ]
-        },
-        {
-          "name": "Laplacian",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "int",
-            "int",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "Laplacian",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "int",
-            "int",
-            "double"
-          ]
-        },
-        {
-          "name": "Laplacian",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "int",
-            "int"
-          ]
-        },
-        {
-          "name": "Laplacian",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "int"
-          ]
-        },
-        {
-          "name": "Laplacian_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int",
-            "int",
-            "double",
-            "double",
-            "int"
-          ]
-        },
-        {
-          "name": "Laplacian_1",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int",
-            "int",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "Laplacian_2",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int",
-            "int",
-            "double"
-          ]
-        },
-        {
-          "name": "Laplacian_3",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int",
-            "int"
-          ]
-        },
-        {
-          "name": "Laplacian_4",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int"
-          ]
-        },
-        {
-          "name": "Scharr",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "int",
-            "int",
-            "int",
-            "double",
-            "double",
-            "int"
-          ]
-        },
-        {
-          "name": "Scharr",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "int",
-            "int",
-            "int",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "Scharr",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "int",
-            "int",
-            "int",
-            "double"
-          ]
-        },
-        {
-          "name": "Scharr",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "int",
-            "int",
-            "int"
-          ]
-        },
-        {
-          "name": "Scharr_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int",
-            "int",
-            "int",
-            "double",
-            "double",
-            "int"
-          ]
-        },
-        {
-          "name": "Scharr_1",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int",
-            "int",
-            "int",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "Scharr_2",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int",
-            "int",
-            "int",
-            "double"
-          ]
-        },
-        {
-          "name": "Scharr_3",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int",
-            "int",
-            "int"
-          ]
-        },
-        {
-          "name": "Sobel",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "int",
-            "int",
-            "int",
-            "int",
-            "double",
-            "double",
-            "int"
-          ]
-        },
-        {
-          "name": "Sobel",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "int",
-            "int",
-            "int",
-            "int",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "Sobel",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "int",
-            "int",
-            "int",
-            "int",
-            "double"
-          ]
-        },
-        {
-          "name": "Sobel",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "int",
-            "int",
-            "int",
-            "int"
-          ]
-        },
-        {
-          "name": "Sobel",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "int",
-            "int",
-            "int"
-          ]
-        },
-        {
-          "name": "Sobel_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int",
-            "int",
-            "int",
-            "int",
-            "double",
-            "double",
-            "int"
-          ]
-        },
-        {
-          "name": "Sobel_1",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int",
-            "int",
-            "int",
-            "int",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "Sobel_2",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int",
-            "int",
-            "int",
-            "int",
-            "double"
-          ]
-        },
-        {
-          "name": "Sobel_3",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int",
-            "int",
-            "int",
-            "int"
-          ]
-        },
-        {
-          "name": "Sobel_4",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int",
-            "int",
-            "int"
-          ]
-        },
-        {
           "name": "accumulate",
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.Mat",
@@ -19964,6 +18772,21 @@
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.Mat",
             "org.miaixz.bus.opencv.core.Mat"
+          ]
+        },
+        {
+          "name": "accumulate_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "accumulate_1",
+          "parameterTypes": [
+            "long",
+            "long"
           ]
         },
         {
@@ -20062,21 +18885,6 @@
             "long",
             "long",
             "double"
-          ]
-        },
-        {
-          "name": "accumulate_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long"
-          ]
-        },
-        {
-          "name": "accumulate_1",
-          "parameterTypes": [
-            "long",
-            "long"
           ]
         },
         {
@@ -20605,6 +19413,108 @@
           ]
         },
         {
+          "name": "Canny",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "double",
+            "double",
+            "int",
+            "boolean"
+          ]
+        },
+        {
+          "name": "Canny",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "double",
+            "double",
+            "int"
+          ]
+        },
+        {
+          "name": "Canny",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "Canny",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "double",
+            "double",
+            "boolean"
+          ]
+        },
+        {
+          "name": "Canny",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "Canny_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "double",
+            "double",
+            "int",
+            "boolean"
+          ]
+        },
+        {
+          "name": "Canny_1",
+          "parameterTypes": [
+            "long",
+            "long",
+            "double",
+            "double",
+            "int"
+          ]
+        },
+        {
+          "name": "Canny_2",
+          "parameterTypes": [
+            "long",
+            "long",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "Canny_3",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "double",
+            "double",
+            "boolean"
+          ]
+        },
+        {
+          "name": "Canny_4",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "double",
+            "double"
+          ]
+        },
+        {
           "name": "circle",
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.Mat",
@@ -20768,6 +19678,30 @@
           ]
         },
         {
+          "name": "connectedComponents_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "connectedComponents_1",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int"
+          ]
+        },
+        {
+          "name": "connectedComponents_2",
+          "parameterTypes": [
+            "long",
+            "long"
+          ]
+        },
+        {
           "name": "connectedComponentsWithAlgorithm",
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.Mat",
@@ -20818,30 +19752,6 @@
           ]
         },
         {
-          "name": "connectedComponentsWithStatsWithAlgorithm",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "org.miaixz.bus.opencv.core.Mat",
-            "int",
-            "int",
-            "int"
-          ]
-        },
-        {
-          "name": "connectedComponentsWithStatsWithAlgorithm_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "long",
-            "int",
-            "int",
-            "int"
-          ]
-        },
-        {
           "name": "connectedComponentsWithStats_0",
           "parameterTypes": [
             "long",
@@ -20872,27 +19782,27 @@
           ]
         },
         {
-          "name": "connectedComponents_0",
+          "name": "connectedComponentsWithStatsWithAlgorithm",
           "parameterTypes": [
-            "long",
-            "long",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "int",
             "int",
             "int"
           ]
         },
         {
-          "name": "connectedComponents_1",
+          "name": "connectedComponentsWithStatsWithAlgorithm_0",
           "parameterTypes": [
             "long",
             "long",
+            "long",
+            "long",
+            "int",
+            "int",
             "int"
-          ]
-        },
-        {
-          "name": "connectedComponents_2",
-          "parameterTypes": [
-            "long",
-            "long"
           ]
         },
         {
@@ -21351,6 +20261,33 @@
           ]
         },
         {
+          "name": "cvtColor_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "cvtColor_1",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "cvtColor_2",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int"
+          ]
+        },
+        {
           "name": "cvtColorTwoPlane",
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.Mat",
@@ -21383,33 +20320,6 @@
           "name": "cvtColorTwoPlane_1",
           "parameterTypes": [
             "long",
-            "long",
-            "long",
-            "int"
-          ]
-        },
-        {
-          "name": "cvtColor_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int",
-            "int",
-            "int"
-          ]
-        },
-        {
-          "name": "cvtColor_1",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int",
-            "int"
-          ]
-        },
-        {
-          "name": "cvtColor_2",
-          "parameterTypes": [
             "long",
             "long",
             "int"
@@ -21576,6 +20486,25 @@
           ]
         },
         {
+          "name": "distanceTransform_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "distanceTransform_1",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int",
+            "int"
+          ]
+        },
+        {
           "name": "distanceTransformWithLabels",
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.Mat",
@@ -21611,25 +20540,6 @@
           "name": "distanceTransformWithLabels_1",
           "parameterTypes": [
             "long",
-            "long",
-            "long",
-            "int",
-            "int"
-          ]
-        },
-        {
-          "name": "distanceTransform_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "int",
-            "int",
-            "int"
-          ]
-        },
-        {
-          "name": "distanceTransform_1",
-          "parameterTypes": [
             "long",
             "long",
             "int",
@@ -22189,6 +21099,60 @@
           ]
         },
         {
+          "name": "EMD",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "int",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat"
+          ]
+        },
+        {
+          "name": "EMD",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "int",
+            "org.miaixz.bus.opencv.core.Mat"
+          ]
+        },
+        {
+          "name": "EMD",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "int"
+          ]
+        },
+        {
+          "name": "EMD_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int",
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "EMD_1",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int",
+            "long"
+          ]
+        },
+        {
+          "name": "EMD_3",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int"
+          ]
+        },
+        {
           "name": "equalizeHist",
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.Mat",
@@ -22604,6 +21568,28 @@
           ]
         },
         {
+          "name": "findContours_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "int",
+            "int",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "findContours_1",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "int",
+            "int"
+          ]
+        },
+        {
           "name": "findContoursLinkRuns",
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.Mat",
@@ -22631,28 +21617,6 @@
           "parameterTypes": [
             "long",
             "long"
-          ]
-        },
-        {
-          "name": "findContours_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "int",
-            "int",
-            "double",
-            "double"
-          ]
-        },
-        {
-          "name": "findContours_1",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "int",
-            "int"
           ]
         },
         {
@@ -22883,6 +21847,94 @@
             "double",
             "double",
             "double",
+            "double",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "GaussianBlur",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Size",
+            "double",
+            "double",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "GaussianBlur",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Size",
+            "double",
+            "double",
+            "int"
+          ]
+        },
+        {
+          "name": "GaussianBlur",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Size",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "GaussianBlur",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Size",
+            "double"
+          ]
+        },
+        {
+          "name": "GaussianBlur_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "double",
+            "double",
+            "double",
+            "double",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "GaussianBlur_1",
+          "parameterTypes": [
+            "long",
+            "long",
+            "double",
+            "double",
+            "double",
+            "double",
+            "int"
+          ]
+        },
+        {
+          "name": "GaussianBlur_2",
+          "parameterTypes": [
+            "long",
+            "long",
+            "double",
+            "double",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "GaussianBlur_3",
+          "parameterTypes": [
+            "long",
+            "long",
             "double",
             "double",
             "double"
@@ -23221,6 +22273,642 @@
           ]
         },
         {
+          "name": "HoughCircles",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "int",
+            "double",
+            "double",
+            "double",
+            "double",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "HoughCircles",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "int",
+            "double",
+            "double",
+            "double",
+            "double",
+            "int"
+          ]
+        },
+        {
+          "name": "HoughCircles",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "int",
+            "double",
+            "double",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "HoughCircles",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "int",
+            "double",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "HoughCircles",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "int",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "HoughCircles_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int",
+            "double",
+            "double",
+            "double",
+            "double",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "HoughCircles_1",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int",
+            "double",
+            "double",
+            "double",
+            "double",
+            "int"
+          ]
+        },
+        {
+          "name": "HoughCircles_2",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int",
+            "double",
+            "double",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "HoughCircles_3",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int",
+            "double",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "HoughCircles_4",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "HoughCirclesWithAccumulator",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "int",
+            "double",
+            "double",
+            "double",
+            "double",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "HoughCirclesWithAccumulator",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "int",
+            "double",
+            "double",
+            "double",
+            "double",
+            "int"
+          ]
+        },
+        {
+          "name": "HoughCirclesWithAccumulator",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "int",
+            "double",
+            "double",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "HoughCirclesWithAccumulator",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "int",
+            "double",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "HoughCirclesWithAccumulator",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "int",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "HoughCirclesWithAccumulator_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int",
+            "double",
+            "double",
+            "double",
+            "double",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "HoughCirclesWithAccumulator_1",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int",
+            "double",
+            "double",
+            "double",
+            "double",
+            "int"
+          ]
+        },
+        {
+          "name": "HoughCirclesWithAccumulator_2",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int",
+            "double",
+            "double",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "HoughCirclesWithAccumulator_3",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int",
+            "double",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "HoughCirclesWithAccumulator_4",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "HoughLines",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "double",
+            "double",
+            "int",
+            "double",
+            "double",
+            "double",
+            "double",
+            "boolean"
+          ]
+        },
+        {
+          "name": "HoughLines",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "double",
+            "double",
+            "int",
+            "double",
+            "double",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "HoughLines",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "double",
+            "double",
+            "int",
+            "double",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "HoughLines",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "double",
+            "double",
+            "int",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "HoughLines",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "double",
+            "double",
+            "int",
+            "double"
+          ]
+        },
+        {
+          "name": "HoughLines",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "double",
+            "double",
+            "int"
+          ]
+        },
+        {
+          "name": "HoughLines_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "double",
+            "double",
+            "int",
+            "double",
+            "double",
+            "double",
+            "double",
+            "boolean"
+          ]
+        },
+        {
+          "name": "HoughLines_1",
+          "parameterTypes": [
+            "long",
+            "long",
+            "double",
+            "double",
+            "int",
+            "double",
+            "double",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "HoughLines_2",
+          "parameterTypes": [
+            "long",
+            "long",
+            "double",
+            "double",
+            "int",
+            "double",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "HoughLines_3",
+          "parameterTypes": [
+            "long",
+            "long",
+            "double",
+            "double",
+            "int",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "HoughLines_4",
+          "parameterTypes": [
+            "long",
+            "long",
+            "double",
+            "double",
+            "int",
+            "double"
+          ]
+        },
+        {
+          "name": "HoughLines_5",
+          "parameterTypes": [
+            "long",
+            "long",
+            "double",
+            "double",
+            "int"
+          ]
+        },
+        {
+          "name": "HoughLinesP",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "double",
+            "double",
+            "int",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "HoughLinesP",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "double",
+            "double",
+            "int",
+            "double"
+          ]
+        },
+        {
+          "name": "HoughLinesP",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "double",
+            "double",
+            "int"
+          ]
+        },
+        {
+          "name": "HoughLinesP_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "double",
+            "double",
+            "int",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "HoughLinesP_1",
+          "parameterTypes": [
+            "long",
+            "long",
+            "double",
+            "double",
+            "int",
+            "double"
+          ]
+        },
+        {
+          "name": "HoughLinesP_2",
+          "parameterTypes": [
+            "long",
+            "long",
+            "double",
+            "double",
+            "int"
+          ]
+        },
+        {
+          "name": "HoughLinesPointSet",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "int",
+            "int",
+            "double",
+            "double",
+            "double",
+            "double",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "HoughLinesPointSet_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int",
+            "int",
+            "double",
+            "double",
+            "double",
+            "double",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "HoughLinesWithAccumulator",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "double",
+            "double",
+            "int",
+            "double",
+            "double",
+            "double",
+            "double",
+            "boolean"
+          ]
+        },
+        {
+          "name": "HoughLinesWithAccumulator",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "double",
+            "double",
+            "int",
+            "double",
+            "double",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "HoughLinesWithAccumulator",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "double",
+            "double",
+            "int",
+            "double",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "HoughLinesWithAccumulator",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "double",
+            "double",
+            "int",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "HoughLinesWithAccumulator",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "double",
+            "double",
+            "int",
+            "double"
+          ]
+        },
+        {
+          "name": "HoughLinesWithAccumulator",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "double",
+            "double",
+            "int"
+          ]
+        },
+        {
+          "name": "HoughLinesWithAccumulator_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "double",
+            "double",
+            "int",
+            "double",
+            "double",
+            "double",
+            "double",
+            "boolean"
+          ]
+        },
+        {
+          "name": "HoughLinesWithAccumulator_1",
+          "parameterTypes": [
+            "long",
+            "long",
+            "double",
+            "double",
+            "int",
+            "double",
+            "double",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "HoughLinesWithAccumulator_2",
+          "parameterTypes": [
+            "long",
+            "long",
+            "double",
+            "double",
+            "int",
+            "double",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "HoughLinesWithAccumulator_3",
+          "parameterTypes": [
+            "long",
+            "long",
+            "double",
+            "double",
+            "int",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "HoughLinesWithAccumulator_4",
+          "parameterTypes": [
+            "long",
+            "long",
+            "double",
+            "double",
+            "int",
+            "double"
+          ]
+        },
+        {
+          "name": "HoughLinesWithAccumulator_5",
+          "parameterTypes": [
+            "long",
+            "long",
+            "double",
+            "double",
+            "int"
+          ]
+        },
+        {
           "name": "initInverseRectificationMap",
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.Mat",
@@ -23416,6 +23104,106 @@
           "parameterTypes": [
             "long",
             "long"
+          ]
+        },
+        {
+          "name": "Laplacian",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "int",
+            "int",
+            "double",
+            "double",
+            "int"
+          ]
+        },
+        {
+          "name": "Laplacian",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "int",
+            "int",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "Laplacian",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "int",
+            "int",
+            "double"
+          ]
+        },
+        {
+          "name": "Laplacian",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "Laplacian",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "int"
+          ]
+        },
+        {
+          "name": "Laplacian_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int",
+            "int",
+            "double",
+            "double",
+            "int"
+          ]
+        },
+        {
+          "name": "Laplacian_1",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int",
+            "int",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "Laplacian_2",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int",
+            "int",
+            "double"
+          ]
+        },
+        {
+          "name": "Laplacian_3",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "Laplacian_4",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int"
           ]
         },
         {
@@ -23728,6 +23516,30 @@
           ]
         },
         {
+          "name": "phaseCorrelate_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "double[]"
+          ]
+        },
+        {
+          "name": "phaseCorrelate_1",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "phaseCorrelate_2",
+          "parameterTypes": [
+            "long",
+            "long"
+          ]
+        },
+        {
           "name": "phaseCorrelateIterative",
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.Mat",
@@ -23770,30 +23582,6 @@
         },
         {
           "name": "phaseCorrelateIterative_2",
-          "parameterTypes": [
-            "long",
-            "long"
-          ]
-        },
-        {
-          "name": "phaseCorrelate_0",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "double[]"
-          ]
-        },
-        {
-          "name": "phaseCorrelate_1",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long"
-          ]
-        },
-        {
-          "name": "phaseCorrelate_2",
           "parameterTypes": [
             "long",
             "long"
@@ -24707,6 +24495,98 @@
           ]
         },
         {
+          "name": "Scharr",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "int",
+            "int",
+            "int",
+            "double",
+            "double",
+            "int"
+          ]
+        },
+        {
+          "name": "Scharr",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "int",
+            "int",
+            "int",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "Scharr",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "int",
+            "int",
+            "int",
+            "double"
+          ]
+        },
+        {
+          "name": "Scharr",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "int",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "Scharr_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int",
+            "int",
+            "int",
+            "double",
+            "double",
+            "int"
+          ]
+        },
+        {
+          "name": "Scharr_1",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int",
+            "int",
+            "int",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "Scharr_2",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int",
+            "int",
+            "int",
+            "double"
+          ]
+        },
+        {
+          "name": "Scharr_3",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int",
+            "int",
+            "int"
+          ]
+        },
+        {
           "name": "sepFilter2D",
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.Mat",
@@ -24799,6 +24679,126 @@
             "int",
             "long",
             "long"
+          ]
+        },
+        {
+          "name": "Sobel",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "int",
+            "int",
+            "int",
+            "int",
+            "double",
+            "double",
+            "int"
+          ]
+        },
+        {
+          "name": "Sobel",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "int",
+            "int",
+            "int",
+            "int",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "Sobel",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "int",
+            "int",
+            "int",
+            "int",
+            "double"
+          ]
+        },
+        {
+          "name": "Sobel",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "int",
+            "int",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "Sobel",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.opencv.core.Mat",
+            "int",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "Sobel_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int",
+            "int",
+            "int",
+            "int",
+            "double",
+            "double",
+            "int"
+          ]
+        },
+        {
+          "name": "Sobel_1",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int",
+            "int",
+            "int",
+            "int",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "Sobel_2",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int",
+            "int",
+            "int",
+            "int",
+            "double"
+          ]
+        },
+        {
+          "name": "Sobel_3",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int",
+            "int",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "Sobel_4",
+          "parameterTypes": [
+            "long",
+            "long",
+            "int",
+            "int",
+            "int"
           ]
         },
         {
@@ -24974,6 +24974,16 @@
           ]
         },
         {
+          "name": "threshold_0",
+          "parameterTypes": [
+            "long",
+            "long",
+            "double",
+            "double",
+            "int"
+          ]
+        },
+        {
           "name": "thresholdWithMask",
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.Mat",
@@ -24988,16 +24998,6 @@
           "name": "thresholdWithMask_0",
           "parameterTypes": [
             "long",
-            "long",
-            "long",
-            "double",
-            "double",
-            "int"
-          ]
-        },
-        {
-          "name": "threshold_0",
-          "parameterTypes": [
             "long",
             "long",
             "double",
@@ -25371,6 +25371,24 @@
           "name": "ALPHA_COMPOSITE_XOR"
         },
         {
+          "name": "CC_STAT_AREA"
+        },
+        {
+          "name": "CC_STAT_HEIGHT"
+        },
+        {
+          "name": "CC_STAT_LEFT"
+        },
+        {
+          "name": "CC_STAT_MAX"
+        },
+        {
+          "name": "CC_STAT_TOP"
+        },
+        {
+          "name": "CC_STAT_WIDTH"
+        },
+        {
           "name": "CCL_BBDT"
         },
         {
@@ -25392,24 +25410,6 @@
           "name": "CCL_WU"
         },
         {
-          "name": "CC_STAT_AREA"
-        },
-        {
-          "name": "CC_STAT_HEIGHT"
-        },
-        {
-          "name": "CC_STAT_LEFT"
-        },
-        {
-          "name": "CC_STAT_MAX"
-        },
-        {
-          "name": "CC_STAT_TOP"
-        },
-        {
-          "name": "CC_STAT_WIDTH"
-        },
-        {
           "name": "CHAIN_APPROX_NONE"
         },
         {
@@ -25425,70 +25425,220 @@
           "name": "CHAIN_CODE"
         },
         {
-          "name": "COLORMAP_AUTUMN"
+          "name": "COLOR_BayerBG2BGR"
         },
         {
-          "name": "COLORMAP_BONE"
+          "name": "COLOR_BayerBG2BGR_EA"
         },
         {
-          "name": "COLORMAP_CIVIDIS"
+          "name": "COLOR_BayerBG2BGR_VNG"
         },
         {
-          "name": "COLORMAP_COOL"
+          "name": "COLOR_BayerBG2BGRA"
         },
         {
-          "name": "COLORMAP_DEEPGREEN"
+          "name": "COLOR_BayerBG2GRAY"
         },
         {
-          "name": "COLORMAP_HOT"
+          "name": "COLOR_BayerBG2RGB"
         },
         {
-          "name": "COLORMAP_HSV"
+          "name": "COLOR_BayerBG2RGB_EA"
         },
         {
-          "name": "COLORMAP_INFERNO"
+          "name": "COLOR_BayerBG2RGB_VNG"
         },
         {
-          "name": "COLORMAP_JET"
+          "name": "COLOR_BayerBG2RGBA"
         },
         {
-          "name": "COLORMAP_MAGMA"
+          "name": "COLOR_BayerBGGR2BGR"
         },
         {
-          "name": "COLORMAP_OCEAN"
+          "name": "COLOR_BayerBGGR2BGR_EA"
         },
         {
-          "name": "COLORMAP_PARULA"
+          "name": "COLOR_BayerBGGR2BGR_VNG"
         },
         {
-          "name": "COLORMAP_PINK"
+          "name": "COLOR_BayerBGGR2BGRA"
         },
         {
-          "name": "COLORMAP_PLASMA"
+          "name": "COLOR_BayerBGGR2GRAY"
         },
         {
-          "name": "COLORMAP_RAINBOW"
+          "name": "COLOR_BayerBGGR2RGB"
         },
         {
-          "name": "COLORMAP_SPRING"
+          "name": "COLOR_BayerBGGR2RGB_EA"
         },
         {
-          "name": "COLORMAP_SUMMER"
+          "name": "COLOR_BayerBGGR2RGB_VNG"
         },
         {
-          "name": "COLORMAP_TURBO"
+          "name": "COLOR_BayerBGGR2RGBA"
         },
         {
-          "name": "COLORMAP_TWILIGHT"
+          "name": "COLOR_BayerGB2BGR"
         },
         {
-          "name": "COLORMAP_TWILIGHT_SHIFTED"
+          "name": "COLOR_BayerGB2BGR_EA"
         },
         {
-          "name": "COLORMAP_VIRIDIS"
+          "name": "COLOR_BayerGB2BGR_VNG"
         },
         {
-          "name": "COLORMAP_WINTER"
+          "name": "COLOR_BayerGB2BGRA"
+        },
+        {
+          "name": "COLOR_BayerGB2GRAY"
+        },
+        {
+          "name": "COLOR_BayerGB2RGB"
+        },
+        {
+          "name": "COLOR_BayerGB2RGB_EA"
+        },
+        {
+          "name": "COLOR_BayerGB2RGB_VNG"
+        },
+        {
+          "name": "COLOR_BayerGB2RGBA"
+        },
+        {
+          "name": "COLOR_BayerGBRG2BGR"
+        },
+        {
+          "name": "COLOR_BayerGBRG2BGR_EA"
+        },
+        {
+          "name": "COLOR_BayerGBRG2BGR_VNG"
+        },
+        {
+          "name": "COLOR_BayerGBRG2BGRA"
+        },
+        {
+          "name": "COLOR_BayerGBRG2GRAY"
+        },
+        {
+          "name": "COLOR_BayerGBRG2RGB"
+        },
+        {
+          "name": "COLOR_BayerGBRG2RGB_EA"
+        },
+        {
+          "name": "COLOR_BayerGBRG2RGB_VNG"
+        },
+        {
+          "name": "COLOR_BayerGBRG2RGBA"
+        },
+        {
+          "name": "COLOR_BayerGR2BGR"
+        },
+        {
+          "name": "COLOR_BayerGR2BGR_EA"
+        },
+        {
+          "name": "COLOR_BayerGR2BGR_VNG"
+        },
+        {
+          "name": "COLOR_BayerGR2BGRA"
+        },
+        {
+          "name": "COLOR_BayerGR2GRAY"
+        },
+        {
+          "name": "COLOR_BayerGR2RGB"
+        },
+        {
+          "name": "COLOR_BayerGR2RGB_EA"
+        },
+        {
+          "name": "COLOR_BayerGR2RGB_VNG"
+        },
+        {
+          "name": "COLOR_BayerGR2RGBA"
+        },
+        {
+          "name": "COLOR_BayerGRBG2BGR"
+        },
+        {
+          "name": "COLOR_BayerGRBG2BGR_EA"
+        },
+        {
+          "name": "COLOR_BayerGRBG2BGR_VNG"
+        },
+        {
+          "name": "COLOR_BayerGRBG2BGRA"
+        },
+        {
+          "name": "COLOR_BayerGRBG2GRAY"
+        },
+        {
+          "name": "COLOR_BayerGRBG2RGB"
+        },
+        {
+          "name": "COLOR_BayerGRBG2RGB_EA"
+        },
+        {
+          "name": "COLOR_BayerGRBG2RGB_VNG"
+        },
+        {
+          "name": "COLOR_BayerGRBG2RGBA"
+        },
+        {
+          "name": "COLOR_BayerRG2BGR"
+        },
+        {
+          "name": "COLOR_BayerRG2BGR_EA"
+        },
+        {
+          "name": "COLOR_BayerRG2BGR_VNG"
+        },
+        {
+          "name": "COLOR_BayerRG2BGRA"
+        },
+        {
+          "name": "COLOR_BayerRG2GRAY"
+        },
+        {
+          "name": "COLOR_BayerRG2RGB"
+        },
+        {
+          "name": "COLOR_BayerRG2RGB_EA"
+        },
+        {
+          "name": "COLOR_BayerRG2RGB_VNG"
+        },
+        {
+          "name": "COLOR_BayerRG2RGBA"
+        },
+        {
+          "name": "COLOR_BayerRGGB2BGR"
+        },
+        {
+          "name": "COLOR_BayerRGGB2BGR_EA"
+        },
+        {
+          "name": "COLOR_BayerRGGB2BGR_VNG"
+        },
+        {
+          "name": "COLOR_BayerRGGB2BGRA"
+        },
+        {
+          "name": "COLOR_BayerRGGB2GRAY"
+        },
+        {
+          "name": "COLOR_BayerRGGB2RGB"
+        },
+        {
+          "name": "COLOR_BayerRGGB2RGB_EA"
+        },
+        {
+          "name": "COLOR_BayerRGGB2RGB_VNG"
+        },
+        {
+          "name": "COLOR_BayerRGGB2RGBA"
         },
         {
           "name": "COLOR_BGR2BGR555"
@@ -25647,222 +25797,6 @@
           "name": "COLOR_BGRA2YUV_YVYU"
         },
         {
-          "name": "COLOR_BayerBG2BGR"
-        },
-        {
-          "name": "COLOR_BayerBG2BGRA"
-        },
-        {
-          "name": "COLOR_BayerBG2BGR_EA"
-        },
-        {
-          "name": "COLOR_BayerBG2BGR_VNG"
-        },
-        {
-          "name": "COLOR_BayerBG2GRAY"
-        },
-        {
-          "name": "COLOR_BayerBG2RGB"
-        },
-        {
-          "name": "COLOR_BayerBG2RGBA"
-        },
-        {
-          "name": "COLOR_BayerBG2RGB_EA"
-        },
-        {
-          "name": "COLOR_BayerBG2RGB_VNG"
-        },
-        {
-          "name": "COLOR_BayerBGGR2BGR"
-        },
-        {
-          "name": "COLOR_BayerBGGR2BGRA"
-        },
-        {
-          "name": "COLOR_BayerBGGR2BGR_EA"
-        },
-        {
-          "name": "COLOR_BayerBGGR2BGR_VNG"
-        },
-        {
-          "name": "COLOR_BayerBGGR2GRAY"
-        },
-        {
-          "name": "COLOR_BayerBGGR2RGB"
-        },
-        {
-          "name": "COLOR_BayerBGGR2RGBA"
-        },
-        {
-          "name": "COLOR_BayerBGGR2RGB_EA"
-        },
-        {
-          "name": "COLOR_BayerBGGR2RGB_VNG"
-        },
-        {
-          "name": "COLOR_BayerGB2BGR"
-        },
-        {
-          "name": "COLOR_BayerGB2BGRA"
-        },
-        {
-          "name": "COLOR_BayerGB2BGR_EA"
-        },
-        {
-          "name": "COLOR_BayerGB2BGR_VNG"
-        },
-        {
-          "name": "COLOR_BayerGB2GRAY"
-        },
-        {
-          "name": "COLOR_BayerGB2RGB"
-        },
-        {
-          "name": "COLOR_BayerGB2RGBA"
-        },
-        {
-          "name": "COLOR_BayerGB2RGB_EA"
-        },
-        {
-          "name": "COLOR_BayerGB2RGB_VNG"
-        },
-        {
-          "name": "COLOR_BayerGBRG2BGR"
-        },
-        {
-          "name": "COLOR_BayerGBRG2BGRA"
-        },
-        {
-          "name": "COLOR_BayerGBRG2BGR_EA"
-        },
-        {
-          "name": "COLOR_BayerGBRG2BGR_VNG"
-        },
-        {
-          "name": "COLOR_BayerGBRG2GRAY"
-        },
-        {
-          "name": "COLOR_BayerGBRG2RGB"
-        },
-        {
-          "name": "COLOR_BayerGBRG2RGBA"
-        },
-        {
-          "name": "COLOR_BayerGBRG2RGB_EA"
-        },
-        {
-          "name": "COLOR_BayerGBRG2RGB_VNG"
-        },
-        {
-          "name": "COLOR_BayerGR2BGR"
-        },
-        {
-          "name": "COLOR_BayerGR2BGRA"
-        },
-        {
-          "name": "COLOR_BayerGR2BGR_EA"
-        },
-        {
-          "name": "COLOR_BayerGR2BGR_VNG"
-        },
-        {
-          "name": "COLOR_BayerGR2GRAY"
-        },
-        {
-          "name": "COLOR_BayerGR2RGB"
-        },
-        {
-          "name": "COLOR_BayerGR2RGBA"
-        },
-        {
-          "name": "COLOR_BayerGR2RGB_EA"
-        },
-        {
-          "name": "COLOR_BayerGR2RGB_VNG"
-        },
-        {
-          "name": "COLOR_BayerGRBG2BGR"
-        },
-        {
-          "name": "COLOR_BayerGRBG2BGRA"
-        },
-        {
-          "name": "COLOR_BayerGRBG2BGR_EA"
-        },
-        {
-          "name": "COLOR_BayerGRBG2BGR_VNG"
-        },
-        {
-          "name": "COLOR_BayerGRBG2GRAY"
-        },
-        {
-          "name": "COLOR_BayerGRBG2RGB"
-        },
-        {
-          "name": "COLOR_BayerGRBG2RGBA"
-        },
-        {
-          "name": "COLOR_BayerGRBG2RGB_EA"
-        },
-        {
-          "name": "COLOR_BayerGRBG2RGB_VNG"
-        },
-        {
-          "name": "COLOR_BayerRG2BGR"
-        },
-        {
-          "name": "COLOR_BayerRG2BGRA"
-        },
-        {
-          "name": "COLOR_BayerRG2BGR_EA"
-        },
-        {
-          "name": "COLOR_BayerRG2BGR_VNG"
-        },
-        {
-          "name": "COLOR_BayerRG2GRAY"
-        },
-        {
-          "name": "COLOR_BayerRG2RGB"
-        },
-        {
-          "name": "COLOR_BayerRG2RGBA"
-        },
-        {
-          "name": "COLOR_BayerRG2RGB_EA"
-        },
-        {
-          "name": "COLOR_BayerRG2RGB_VNG"
-        },
-        {
-          "name": "COLOR_BayerRGGB2BGR"
-        },
-        {
-          "name": "COLOR_BayerRGGB2BGRA"
-        },
-        {
-          "name": "COLOR_BayerRGGB2BGR_EA"
-        },
-        {
-          "name": "COLOR_BayerRGGB2BGR_VNG"
-        },
-        {
-          "name": "COLOR_BayerRGGB2GRAY"
-        },
-        {
-          "name": "COLOR_BayerRGGB2RGB"
-        },
-        {
-          "name": "COLOR_BayerRGGB2RGBA"
-        },
-        {
-          "name": "COLOR_BayerRGGB2RGB_EA"
-        },
-        {
-          "name": "COLOR_BayerRGGB2RGB_VNG"
-        },
-        {
           "name": "COLOR_COLORCVT_MAX"
         },
         {
@@ -25908,18 +25842,6 @@
           "name": "COLOR_HSV2RGB_FULL"
         },
         {
-          "name": "COLOR_LBGR2Lab"
-        },
-        {
-          "name": "COLOR_LBGR2Luv"
-        },
-        {
-          "name": "COLOR_LRGB2Lab"
-        },
-        {
-          "name": "COLOR_LRGB2Luv"
-        },
-        {
           "name": "COLOR_Lab2BGR"
         },
         {
@@ -25932,6 +25854,18 @@
           "name": "COLOR_Lab2RGB"
         },
         {
+          "name": "COLOR_LBGR2Lab"
+        },
+        {
+          "name": "COLOR_LBGR2Luv"
+        },
+        {
+          "name": "COLOR_LRGB2Lab"
+        },
+        {
+          "name": "COLOR_LRGB2Luv"
+        },
+        {
           "name": "COLOR_Luv2BGR"
         },
         {
@@ -25942,6 +25876,9 @@
         },
         {
           "name": "COLOR_Luv2RGB"
+        },
+        {
+          "name": "COLOR_mRGBA2RGBA"
         },
         {
           "name": "COLOR_Oklab2BGR"
@@ -26043,6 +25980,9 @@
           "name": "COLOR_RGBA2GRAY"
         },
         {
+          "name": "COLOR_RGBA2mRGBA"
+        },
+        {
           "name": "COLOR_RGBA2RGB"
         },
         {
@@ -26076,9 +26016,6 @@
           "name": "COLOR_RGBA2YUV_YVYU"
         },
         {
-          "name": "COLOR_RGBA2mRGBA"
-        },
-        {
           "name": "COLOR_XYZ2BGR"
         },
         {
@@ -26092,42 +26029,6 @@
         },
         {
           "name": "COLOR_YUV2BGR"
-        },
-        {
-          "name": "COLOR_YUV2BGRA_I420"
-        },
-        {
-          "name": "COLOR_YUV2BGRA_IYUV"
-        },
-        {
-          "name": "COLOR_YUV2BGRA_NV12"
-        },
-        {
-          "name": "COLOR_YUV2BGRA_NV21"
-        },
-        {
-          "name": "COLOR_YUV2BGRA_UYNV"
-        },
-        {
-          "name": "COLOR_YUV2BGRA_UYVY"
-        },
-        {
-          "name": "COLOR_YUV2BGRA_Y422"
-        },
-        {
-          "name": "COLOR_YUV2BGRA_YUNV"
-        },
-        {
-          "name": "COLOR_YUV2BGRA_YUY2"
-        },
-        {
-          "name": "COLOR_YUV2BGRA_YUYV"
-        },
-        {
-          "name": "COLOR_YUV2BGRA_YV12"
-        },
-        {
-          "name": "COLOR_YUV2BGRA_YVYU"
         },
         {
           "name": "COLOR_YUV2BGR_I420"
@@ -26164,6 +26065,42 @@
         },
         {
           "name": "COLOR_YUV2BGR_YVYU"
+        },
+        {
+          "name": "COLOR_YUV2BGRA_I420"
+        },
+        {
+          "name": "COLOR_YUV2BGRA_IYUV"
+        },
+        {
+          "name": "COLOR_YUV2BGRA_NV12"
+        },
+        {
+          "name": "COLOR_YUV2BGRA_NV21"
+        },
+        {
+          "name": "COLOR_YUV2BGRA_UYNV"
+        },
+        {
+          "name": "COLOR_YUV2BGRA_UYVY"
+        },
+        {
+          "name": "COLOR_YUV2BGRA_Y422"
+        },
+        {
+          "name": "COLOR_YUV2BGRA_YUNV"
+        },
+        {
+          "name": "COLOR_YUV2BGRA_YUY2"
+        },
+        {
+          "name": "COLOR_YUV2BGRA_YUYV"
+        },
+        {
+          "name": "COLOR_YUV2BGRA_YV12"
+        },
+        {
+          "name": "COLOR_YUV2BGRA_YVYU"
         },
         {
           "name": "COLOR_YUV2GRAY_420"
@@ -26208,42 +26145,6 @@
           "name": "COLOR_YUV2RGB"
         },
         {
-          "name": "COLOR_YUV2RGBA_I420"
-        },
-        {
-          "name": "COLOR_YUV2RGBA_IYUV"
-        },
-        {
-          "name": "COLOR_YUV2RGBA_NV12"
-        },
-        {
-          "name": "COLOR_YUV2RGBA_NV21"
-        },
-        {
-          "name": "COLOR_YUV2RGBA_UYNV"
-        },
-        {
-          "name": "COLOR_YUV2RGBA_UYVY"
-        },
-        {
-          "name": "COLOR_YUV2RGBA_Y422"
-        },
-        {
-          "name": "COLOR_YUV2RGBA_YUNV"
-        },
-        {
-          "name": "COLOR_YUV2RGBA_YUY2"
-        },
-        {
-          "name": "COLOR_YUV2RGBA_YUYV"
-        },
-        {
-          "name": "COLOR_YUV2RGBA_YV12"
-        },
-        {
-          "name": "COLOR_YUV2RGBA_YVYU"
-        },
-        {
           "name": "COLOR_YUV2RGB_I420"
         },
         {
@@ -26280,6 +26181,42 @@
           "name": "COLOR_YUV2RGB_YVYU"
         },
         {
+          "name": "COLOR_YUV2RGBA_I420"
+        },
+        {
+          "name": "COLOR_YUV2RGBA_IYUV"
+        },
+        {
+          "name": "COLOR_YUV2RGBA_NV12"
+        },
+        {
+          "name": "COLOR_YUV2RGBA_NV21"
+        },
+        {
+          "name": "COLOR_YUV2RGBA_UYNV"
+        },
+        {
+          "name": "COLOR_YUV2RGBA_UYVY"
+        },
+        {
+          "name": "COLOR_YUV2RGBA_Y422"
+        },
+        {
+          "name": "COLOR_YUV2RGBA_YUNV"
+        },
+        {
+          "name": "COLOR_YUV2RGBA_YUY2"
+        },
+        {
+          "name": "COLOR_YUV2RGBA_YUYV"
+        },
+        {
+          "name": "COLOR_YUV2RGBA_YV12"
+        },
+        {
+          "name": "COLOR_YUV2RGBA_YVYU"
+        },
+        {
           "name": "COLOR_YUV420p2BGR"
         },
         {
@@ -26310,7 +26247,70 @@
           "name": "COLOR_YUV420sp2RGBA"
         },
         {
-          "name": "COLOR_mRGBA2RGBA"
+          "name": "COLORMAP_AUTUMN"
+        },
+        {
+          "name": "COLORMAP_BONE"
+        },
+        {
+          "name": "COLORMAP_CIVIDIS"
+        },
+        {
+          "name": "COLORMAP_COOL"
+        },
+        {
+          "name": "COLORMAP_DEEPGREEN"
+        },
+        {
+          "name": "COLORMAP_HOT"
+        },
+        {
+          "name": "COLORMAP_HSV"
+        },
+        {
+          "name": "COLORMAP_INFERNO"
+        },
+        {
+          "name": "COLORMAP_JET"
+        },
+        {
+          "name": "COLORMAP_MAGMA"
+        },
+        {
+          "name": "COLORMAP_OCEAN"
+        },
+        {
+          "name": "COLORMAP_PARULA"
+        },
+        {
+          "name": "COLORMAP_PINK"
+        },
+        {
+          "name": "COLORMAP_PLASMA"
+        },
+        {
+          "name": "COLORMAP_RAINBOW"
+        },
+        {
+          "name": "COLORMAP_SPRING"
+        },
+        {
+          "name": "COLORMAP_SUMMER"
+        },
+        {
+          "name": "COLORMAP_TURBO"
+        },
+        {
+          "name": "COLORMAP_TWILIGHT"
+        },
+        {
+          "name": "COLORMAP_TWILIGHT_SHIFTED"
+        },
+        {
+          "name": "COLORMAP_VIRIDIS"
+        },
+        {
+          "name": "COLORMAP_WINTER"
         },
         {
           "name": "CONTOURS_MATCH_I1"
@@ -27210,7 +27210,35 @@
           "parameterTypes": []
         },
         {
+          "name": "Mat_to_vector_char",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "java.util.List"
+          ]
+        },
+        {
           "name": "Mat_to_vector_DMatch",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "Mat_to_vector_double",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "Mat_to_vector_float",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "Mat_to_vector_int",
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.Mat",
             "java.util.List"
@@ -27308,35 +27336,14 @@
           ]
         },
         {
-          "name": "Mat_to_vector_char",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "java.util.List"
-          ]
-        },
-        {
-          "name": "Mat_to_vector_double",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "java.util.List"
-          ]
-        },
-        {
-          "name": "Mat_to_vector_float",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "java.util.List"
-          ]
-        },
-        {
-          "name": "Mat_to_vector_int",
-          "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
-            "java.util.List"
-          ]
-        },
-        {
           "name": "Mat_to_vector_uchar",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "Mat_to_vector_vector_char",
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.Mat",
             "java.util.List"
@@ -27392,14 +27399,31 @@
           ]
         },
         {
-          "name": "Mat_to_vector_vector_char",
+          "name": "vector_char_to_Mat",
           "parameterTypes": [
-            "org.miaixz.bus.opencv.core.Mat",
             "java.util.List"
           ]
         },
         {
           "name": "vector_DMatch_to_Mat",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "vector_double_to_Mat",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "vector_float_to_Mat",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "vector_int_to_Mat",
           "parameterTypes": [
             "java.util.List"
           ]
@@ -27411,13 +27435,13 @@
           ]
         },
         {
-          "name": "vector_MatShape_to_Mat",
+          "name": "vector_Mat_to_Mat",
           "parameterTypes": [
             "java.util.List"
           ]
         },
         {
-          "name": "vector_Mat_to_Mat",
+          "name": "vector_MatShape_to_Mat",
           "parameterTypes": [
             "java.util.List"
           ]
@@ -27491,32 +27515,15 @@
           ]
         },
         {
-          "name": "vector_char_to_Mat",
-          "parameterTypes": [
-            "java.util.List"
-          ]
-        },
-        {
-          "name": "vector_double_to_Mat",
-          "parameterTypes": [
-            "java.util.List"
-          ]
-        },
-        {
-          "name": "vector_float_to_Mat",
-          "parameterTypes": [
-            "java.util.List"
-          ]
-        },
-        {
-          "name": "vector_int_to_Mat",
-          "parameterTypes": [
-            "java.util.List"
-          ]
-        },
-        {
           "name": "vector_uchar_to_Mat",
           "parameterTypes": [
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "vector_vector_char_to_Mat",
+          "parameterTypes": [
+            "java.util.List",
             "java.util.List"
           ]
         },
@@ -27535,14 +27542,14 @@
           ]
         },
         {
-          "name": "vector_vector_MatShape_to_Mat",
+          "name": "vector_vector_Mat_to_Mat",
           "parameterTypes": [
             "java.util.List",
             "java.util.List"
           ]
         },
         {
-          "name": "vector_vector_Mat_to_Mat",
+          "name": "vector_vector_MatShape_to_Mat",
           "parameterTypes": [
             "java.util.List",
             "java.util.List"
@@ -27564,13 +27571,6 @@
         },
         {
           "name": "vector_vector_Point_to_Mat",
-          "parameterTypes": [
-            "java.util.List",
-            "java.util.List"
-          ]
-        },
-        {
-          "name": "vector_vector_char_to_Mat",
           "parameterTypes": [
             "java.util.List",
             "java.util.List"
@@ -27817,7 +27817,16 @@
       "type": "org.miaixz.bus.opencv.waveform.WaveformSampleInterpretation",
       "fields": [
         {
+          "name": "bitsAllocated"
+        },
+        {
+          "name": "cvType"
+        },
+        {
           "name": "SB"
+        },
+        {
+          "name": "signed"
         },
         {
           "name": "SL"
@@ -27833,15 +27842,6 @@
         },
         {
           "name": "US"
-        },
-        {
-          "name": "bitsAllocated"
-        },
-        {
-          "name": "cvType"
-        },
-        {
-          "name": "signed"
         }
       ],
       "methods": [

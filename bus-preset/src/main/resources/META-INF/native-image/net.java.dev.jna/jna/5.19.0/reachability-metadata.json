@@ -91,6 +91,87 @@
       ]
     },
     {
+      "type": "com.sun.jna.ptr.ByReference",
+      "methods": [
+        {
+          "name": "toString",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.ptr.IntByReference",
+      "methods": [
+        {
+          "name": "getValue",
+          "parameterTypes": []
+        },
+        {
+          "name": "setValue",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "toString",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.ptr.LongByReference",
+      "methods": [
+        {
+          "name": "getValue",
+          "parameterTypes": []
+        },
+        {
+          "name": "setValue",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "toString",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.ptr.NativeLongByReference",
+      "methods": [
+        {
+          "name": "getValue",
+          "parameterTypes": []
+        },
+        {
+          "name": "setValue",
+          "parameterTypes": [
+            "com.sun.jna.NativeLong"
+          ]
+        },
+        {
+          "name": "toString",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.ptr.PointerByReference",
+      "methods": [
+        {
+          "name": "getValue",
+          "parameterTypes": []
+        },
+        {
+          "name": "setValue",
+          "parameterTypes": [
+            "com.sun.jna.Pointer"
+          ]
+        }
+      ]
+    },
+    {
       "type": "com.sun.jna.Structure",
       "fields": [
         {
@@ -322,87 +403,6 @@
           "name": "writeField",
           "parameterTypes": [
             "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "com.sun.jna.ptr.ByReference",
-      "methods": [
-        {
-          "name": "toString",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "com.sun.jna.ptr.IntByReference",
-      "methods": [
-        {
-          "name": "getValue",
-          "parameterTypes": []
-        },
-        {
-          "name": "setValue",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "toString",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "com.sun.jna.ptr.LongByReference",
-      "methods": [
-        {
-          "name": "getValue",
-          "parameterTypes": []
-        },
-        {
-          "name": "setValue",
-          "parameterTypes": [
-            "long"
-          ]
-        },
-        {
-          "name": "toString",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "com.sun.jna.ptr.NativeLongByReference",
-      "methods": [
-        {
-          "name": "getValue",
-          "parameterTypes": []
-        },
-        {
-          "name": "setValue",
-          "parameterTypes": [
-            "com.sun.jna.NativeLong"
-          ]
-        },
-        {
-          "name": "toString",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "com.sun.jna.ptr.PointerByReference",
-      "methods": [
-        {
-          "name": "getValue",
-          "parameterTypes": []
-        },
-        {
-          "name": "setValue",
-          "parameterTypes": [
-            "com.sun.jna.Pointer"
           ]
         }
       ]

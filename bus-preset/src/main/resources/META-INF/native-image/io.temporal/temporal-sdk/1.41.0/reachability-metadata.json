@@ -142,6 +142,13 @@
       }
     },
     {
+      "type": {
+        "proxy": [
+          "io.temporal.client.schedules.ScheduleClient"
+        ]
+      }
+    },
+    {
       "type": "io.temporal.client.WorkflowClient",
       "fields": [
         {
@@ -3349,13 +3356,6 @@
       ]
     },
     {
-      "type": {
-        "proxy": [
-          "io.temporal.client.schedules.ScheduleClient"
-        ]
-      }
-    },
-    {
       "type": "io.temporal.common.converter.DataConverter",
       "methods": [
         {
@@ -5835,6 +5835,87 @@
       ],
       "methods": [
         {
+          "name": "<init>",
+          "parameterTypes": [
+            "double",
+            "int",
+            "int",
+            "int",
+            "int",
+            "io.temporal.worker.tuning.WorkerTuner",
+            "double",
+            "int",
+            "int",
+            "int",
+            "boolean",
+            "long",
+            "java.time.Duration",
+            "java.time.Duration",
+            "java.time.Duration",
+            "boolean",
+            "int",
+            "boolean",
+            "java.lang.String",
+            "java.time.Duration",
+            "java.lang.String",
+            "boolean",
+            "boolean",
+            "boolean",
+            "boolean",
+            "io.temporal.worker.WorkerDeploymentOptions",
+            "io.temporal.worker.tuning.PollerBehavior",
+            "io.temporal.worker.tuning.PollerBehavior",
+            "io.temporal.worker.tuning.PollerBehavior",
+            "boolean",
+            "boolean",
+            "io.temporal.worker.PreferredVersionProvider",
+            "boolean",
+            "boolean",
+            "boolean"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "double",
+            "int",
+            "int",
+            "int",
+            "int",
+            "io.temporal.worker.tuning.WorkerTuner",
+            "double",
+            "int",
+            "int",
+            "int",
+            "boolean",
+            "long",
+            "java.time.Duration",
+            "java.time.Duration",
+            "java.time.Duration",
+            "boolean",
+            "int",
+            "boolean",
+            "java.lang.String",
+            "java.time.Duration",
+            "java.lang.String",
+            "boolean",
+            "boolean",
+            "boolean",
+            "boolean",
+            "io.temporal.worker.WorkerDeploymentOptions",
+            "io.temporal.worker.tuning.PollerBehavior",
+            "io.temporal.worker.tuning.PollerBehavior",
+            "io.temporal.worker.tuning.PollerBehavior",
+            "boolean",
+            "boolean",
+            "io.temporal.worker.PreferredVersionProvider",
+            "boolean",
+            "boolean",
+            "boolean",
+            "io.temporal.worker.WorkerOptions$1"
+          ]
+        },
+        {
           "name": "access$1000",
           "parameterTypes": [
             "io.temporal.worker.WorkerOptions"
@@ -6177,87 +6258,6 @@
           "parameterTypes": [
             "long",
             "int"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "double",
-            "int",
-            "int",
-            "int",
-            "int",
-            "io.temporal.worker.tuning.WorkerTuner",
-            "double",
-            "int",
-            "int",
-            "int",
-            "boolean",
-            "long",
-            "java.time.Duration",
-            "java.time.Duration",
-            "java.time.Duration",
-            "boolean",
-            "int",
-            "boolean",
-            "java.lang.String",
-            "java.time.Duration",
-            "java.lang.String",
-            "boolean",
-            "boolean",
-            "boolean",
-            "boolean",
-            "io.temporal.worker.WorkerDeploymentOptions",
-            "io.temporal.worker.tuning.PollerBehavior",
-            "io.temporal.worker.tuning.PollerBehavior",
-            "io.temporal.worker.tuning.PollerBehavior",
-            "boolean",
-            "boolean",
-            "io.temporal.worker.PreferredVersionProvider",
-            "boolean",
-            "boolean",
-            "boolean"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "double",
-            "int",
-            "int",
-            "int",
-            "int",
-            "io.temporal.worker.tuning.WorkerTuner",
-            "double",
-            "int",
-            "int",
-            "int",
-            "boolean",
-            "long",
-            "java.time.Duration",
-            "java.time.Duration",
-            "java.time.Duration",
-            "boolean",
-            "int",
-            "boolean",
-            "java.lang.String",
-            "java.time.Duration",
-            "java.lang.String",
-            "boolean",
-            "boolean",
-            "boolean",
-            "boolean",
-            "io.temporal.worker.WorkerDeploymentOptions",
-            "io.temporal.worker.tuning.PollerBehavior",
-            "io.temporal.worker.tuning.PollerBehavior",
-            "io.temporal.worker.tuning.PollerBehavior",
-            "boolean",
-            "boolean",
-            "io.temporal.worker.PreferredVersionProvider",
-            "boolean",
-            "boolean",
-            "boolean",
-            "io.temporal.worker.WorkerOptions$1"
           ]
         }
       ]

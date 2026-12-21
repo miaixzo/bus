@@ -16,378 +16,6 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.COMPOSITE$KeyFactory",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.COMPOSITE$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.CONTEXT$ContextAlgorithmParametersSpi",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.CONTEXT$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.CompositeKEMs$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.CompositeSignatures$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.DH$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.DSA$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.DSTU4145$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.EC$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.ECGOST$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.EXTERNAL$KeyFactory",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.EXTERNAL$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.EdEC$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.ElGamal$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.Falcon$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.FrodoKEM$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.GM$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.GOST$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.IES$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.LMS$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.MLDSA$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.MLKEM$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.NTRU$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.NoSig$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.NoSig$SigSpi",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.RSA$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.SLHDSA$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.X509$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.XMSS$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.XWing$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.cmce.CMCECipherSpi$Base",
       "methods": [
         {
@@ -1414,7 +1042,43 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.COMPOSITE$KeyFactory",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.COMPOSITE$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.compositekem.CompositeKEMCipherSpi$Base",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.compositekem.CompositeKEMSpi$MLKEM1024_ECDH_brainpoolP384r1_SHA3_256",
       "methods": [
         {
           "name": "<init>",
@@ -1450,18 +1114,6 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.compositekem.CompositeKEMSpi$MLKEM1024_ECDH_brainpoolP384r1_SHA3_256",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.compositekem.CompositeKEMSpi$MLKEM1024_RSA3072_SHA3_256",
       "methods": [
         {
@@ -1486,6 +1138,18 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.compositekem.CompositeKEMSpi$MLKEM768_ECDH_brainpoolP256r1_SHA3_256",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.compositekem.CompositeKEMSpi$MLKEM768_ECDH_P256_SHA3_256",
       "methods": [
         {
@@ -1499,18 +1163,6 @@
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.compositekem.CompositeKEMSpi$MLKEM768_ECDH_P384_SHA3_256",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.compositekem.CompositeKEMSpi$MLKEM768_ECDH_brainpoolP256r1_SHA3_256",
       "methods": [
         {
           "name": "<init>",
@@ -1570,6 +1222,18 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.compositekem.CompositeKeyGeneratorSpi$MLKEM1024_ECDH_brainpoolP384r1_SHA3_256",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.compositekem.CompositeKeyGeneratorSpi$MLKEM1024_ECDH_P384_SHA3_256",
       "methods": [
         {
@@ -1583,18 +1247,6 @@
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.compositekem.CompositeKeyGeneratorSpi$MLKEM1024_ECDH_P521_SHA3_256",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.compositekem.CompositeKeyGeneratorSpi$MLKEM1024_ECDH_brainpoolP384r1_SHA3_256",
       "methods": [
         {
           "name": "<init>",
@@ -1630,6 +1282,18 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.compositekem.CompositeKeyGeneratorSpi$MLKEM768_ECDH_brainpoolP256r1_SHA3_256",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.compositekem.CompositeKeyGeneratorSpi$MLKEM768_ECDH_P256_SHA3_256",
       "methods": [
         {
@@ -1643,18 +1307,6 @@
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.compositekem.CompositeKeyGeneratorSpi$MLKEM768_ECDH_P384_SHA3_256",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.compositekem.CompositeKeyGeneratorSpi$MLKEM768_ECDH_brainpoolP256r1_SHA3_256",
       "methods": [
         {
           "name": "<init>",
@@ -1714,6 +1366,18 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.compositekem.KeyPairGeneratorSpi$MLKEM1024_ECDH_brainpoolP384r1_SHA3_256",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.compositekem.KeyPairGeneratorSpi$MLKEM1024_ECDH_P384_SHA3_256",
       "methods": [
         {
@@ -1727,18 +1391,6 @@
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.compositekem.KeyPairGeneratorSpi$MLKEM1024_ECDH_P521_SHA3_256",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.compositekem.KeyPairGeneratorSpi$MLKEM1024_ECDH_brainpoolP384r1_SHA3_256",
       "methods": [
         {
           "name": "<init>",
@@ -1774,6 +1426,18 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.compositekem.KeyPairGeneratorSpi$MLKEM768_ECDH_brainpoolP256r1_SHA3_256",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.compositekem.KeyPairGeneratorSpi$MLKEM768_ECDH_P256_SHA3_256",
       "methods": [
         {
@@ -1787,18 +1451,6 @@
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.compositekem.KeyPairGeneratorSpi$MLKEM768_ECDH_P384_SHA3_256",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.compositekem.KeyPairGeneratorSpi$MLKEM768_ECDH_brainpoolP256r1_SHA3_256",
       "methods": [
         {
           "name": "<init>",
@@ -1858,6 +1510,30 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.CompositeKEMs$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.CompositeSignatures$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.compositesignatures.KeyPairGeneratorSpi$MLDSA44_ECDSA_P256_SHA256",
       "methods": [
         {
@@ -1906,6 +1582,18 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.compositesignatures.KeyPairGeneratorSpi$MLDSA65_ECDSA_brainpoolP256r1_SHA512",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.compositesignatures.KeyPairGeneratorSpi$MLDSA65_ECDSA_P256_SHA512",
       "methods": [
         {
@@ -1919,18 +1607,6 @@
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.compositesignatures.KeyPairGeneratorSpi$MLDSA65_ECDSA_P384_SHA512",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.compositesignatures.KeyPairGeneratorSpi$MLDSA65_ECDSA_brainpoolP256r1_SHA512",
       "methods": [
         {
           "name": "<init>",
@@ -2002,6 +1678,18 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.compositesignatures.KeyPairGeneratorSpi$MLDSA87_ECDSA_brainpoolP384r1_SHA512",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.compositesignatures.KeyPairGeneratorSpi$MLDSA87_ECDSA_P384_SHA512",
       "methods": [
         {
@@ -2015,18 +1703,6 @@
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.compositesignatures.KeyPairGeneratorSpi$MLDSA87_ECDSA_P521_SHA512",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.compositesignatures.KeyPairGeneratorSpi$MLDSA87_ECDSA_brainpoolP384r1_SHA512",
       "methods": [
         {
           "name": "<init>",
@@ -2182,6 +1858,30 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.compositesignatures.SignatureSpi$MLDSA65_ECDSA_brainpoolP256r1_SHA512",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.compositesignatures.SignatureSpi$MLDSA65_ECDSA_brainpoolP256r1_SHA512_PREHASH",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.compositesignatures.SignatureSpi$MLDSA65_ECDSA_P256_SHA512",
       "methods": [
         {
@@ -2219,30 +1919,6 @@
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.compositesignatures.SignatureSpi$MLDSA65_ECDSA_P384_SHA512_PREHASH",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.compositesignatures.SignatureSpi$MLDSA65_ECDSA_brainpoolP256r1_SHA512",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.compositesignatures.SignatureSpi$MLDSA65_ECDSA_brainpoolP256r1_SHA512_PREHASH",
       "methods": [
         {
           "name": "<init>",
@@ -2374,6 +2050,30 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.compositesignatures.SignatureSpi$MLDSA87_ECDSA_brainpoolP384r1_SHA512",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.compositesignatures.SignatureSpi$MLDSA87_ECDSA_brainpoolP384r1_SHA512_PREHASH",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.compositesignatures.SignatureSpi$MLDSA87_ECDSA_P384_SHA512",
       "methods": [
         {
@@ -2411,30 +2111,6 @@
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.compositesignatures.SignatureSpi$MLDSA87_ECDSA_P521_SHA512_PREHASH",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.compositesignatures.SignatureSpi$MLDSA87_ECDSA_brainpoolP384r1_SHA512",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.compositesignatures.SignatureSpi$MLDSA87_ECDSA_brainpoolP384r1_SHA512_PREHASH",
       "methods": [
         {
           "name": "<init>",
@@ -2507,6 +2183,42 @@
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.compositesignatures.SignatureSpi$MLDSA87_RSA4096_PSS_SHA512_PREHASH",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.CONTEXT$ContextAlgorithmParametersSpi",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.CONTEXT$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.DH$Mappings",
       "methods": [
         {
           "name": "<init>",
@@ -2949,6 +2661,18 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.DSA$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.dsa.AlgorithmParameterGeneratorSpi",
       "methods": [
         {
@@ -3274,6 +2998,30 @@
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.dstu.SignatureSpiLe",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.DSTU4145$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.EC$Mappings",
       "methods": [
         {
           "name": "<init>",
@@ -4511,162 +4259,6 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.ec.SignatureSpi$ecDSA",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.ec.SignatureSpi$ecDSA224",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.ec.SignatureSpi$ecDSA256",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.ec.SignatureSpi$ecDSA384",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.ec.SignatureSpi$ecDSA512",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.ec.SignatureSpi$ecDSARipeMD160",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.ec.SignatureSpi$ecDSASha3_224",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.ec.SignatureSpi$ecDSASha3_256",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.ec.SignatureSpi$ecDSASha3_384",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.ec.SignatureSpi$ecDSASha3_512",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.ec.SignatureSpi$ecDSAShake128",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.ec.SignatureSpi$ecDSAShake256",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.ec.SignatureSpi$ecDSAnone",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.ec.SignatureSpi$ecDetDSA",
       "methods": [
         {
@@ -4775,6 +4367,162 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.ec.SignatureSpi$ecDSA",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.ec.SignatureSpi$ecDSA224",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.ec.SignatureSpi$ecDSA256",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.ec.SignatureSpi$ecDSA384",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.ec.SignatureSpi$ecDSA512",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.ec.SignatureSpi$ecDSAnone",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.ec.SignatureSpi$ecDSARipeMD160",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.ec.SignatureSpi$ecDSASha3_224",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.ec.SignatureSpi$ecDSASha3_256",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.ec.SignatureSpi$ecDSASha3_384",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.ec.SignatureSpi$ecDSASha3_512",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.ec.SignatureSpi$ecDSAShake128",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.ec.SignatureSpi$ecDSAShake256",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.ec.SignatureSpi$ecNR",
       "methods": [
         {
@@ -4836,6 +4584,18 @@
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.ec.SignatureSpi$ecPlainDSARP160",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.ECGOST$Mappings",
       "methods": [
         {
           "name": "<init>",
@@ -4992,6 +4752,18 @@
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.ecgost12.KeyPairGeneratorSpi",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.EdEC$Mappings",
       "methods": [
         {
           "name": "<init>",
@@ -5526,6 +5298,18 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.ElGamal$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.elgamal.AlgorithmParameterGeneratorSpi",
       "methods": [
         {
@@ -5587,6 +5371,54 @@
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.elgamal.KeyPairGeneratorSpi",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.EXTERNAL$KeyFactory",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.EXTERNAL$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.Falcon$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.FrodoKEM$Mappings",
       "methods": [
         {
           "name": "<init>",
@@ -6144,6 +5976,30 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.GM$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.GOST$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.gost.AlgorithmParameterGeneratorSpi",
       "methods": [
         {
@@ -6204,7 +6060,31 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.IES$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.ies.AlgorithmParametersSpi",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.LMS$Mappings",
       "methods": [
         {
           "name": "<init>",
@@ -6241,6 +6121,18 @@
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.lms.LMSSignatureSpi$generic",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.MLDSA$Mappings",
       "methods": [
         {
           "name": "<init>",
@@ -6612,6 +6504,18 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.MLKEM$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.mlkem.MLKEMCipherSpi$Base",
       "methods": [
         {
@@ -6858,6 +6762,54 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.NoSig$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.NoSig$SigSpi",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.NTRU$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.RSA$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.rsa.AlgorithmParametersSpi$OAEP",
       "methods": [
         {
@@ -6979,6 +6931,18 @@
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.rsa.DigestSignatureSpi$MD5",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.rsa.DigestSignatureSpi$noneRSA",
       "methods": [
         {
           "name": "<init>",
@@ -7158,18 +7122,6 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.rsa.DigestSignatureSpi$noneRSA",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.rsa.ISOSignatureSpi$MD5WithRSAEncryption",
       "methods": [
         {
@@ -7242,18 +7194,6 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.rsa.ISOSignatureSpi$SHA512WithRSAEncryption",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.rsa.ISOSignatureSpi$SHA512_224WithRSAEncryption",
       "methods": [
         {
@@ -7267,6 +7207,18 @@
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.rsa.ISOSignatureSpi$SHA512_256WithRSAEncryption",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.rsa.ISOSignatureSpi$SHA512WithRSAEncryption",
       "methods": [
         {
           "name": "<init>",
@@ -7334,6 +7286,18 @@
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.rsa.KeyPairGeneratorSpi$PSS",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.rsa.PSSSignatureSpi$nonePSS",
       "methods": [
         {
           "name": "<init>",
@@ -7813,18 +7777,6 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.rsa.PSSSignatureSpi$nonePSS",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.rsa.RSAKEMCipherSpi",
       "methods": [
         {
@@ -7909,18 +7861,6 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.rsa.X931SignatureSpi$SHA512WithRSAEncryption",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.rsa.X931SignatureSpi$SHA512_224WithRSAEncryption",
       "methods": [
         {
@@ -7945,7 +7885,31 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.rsa.X931SignatureSpi$SHA512WithRSAEncryption",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.rsa.X931SignatureSpi$WhirlpoolWithRSAEncryption",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.SLHDSA$Mappings",
       "methods": [
         {
           "name": "<init>",
@@ -8102,6 +8066,162 @@
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.slhdsa.HashSignatureSpi$Shake_256s",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.slhdsa.SignatureSpi$Direct",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.slhdsa.SignatureSpi$Sha2_128f",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.slhdsa.SignatureSpi$Sha2_128s",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.slhdsa.SignatureSpi$Sha2_192f",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.slhdsa.SignatureSpi$Sha2_192s",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.slhdsa.SignatureSpi$Sha2_256f",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.slhdsa.SignatureSpi$Sha2_256s",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.slhdsa.SignatureSpi$Shake_128f",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.slhdsa.SignatureSpi$Shake_128s",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.slhdsa.SignatureSpi$Shake_192f",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.slhdsa.SignatureSpi$Shake_192s",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.slhdsa.SignatureSpi$Shake_256f",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.slhdsa.SignatureSpi$Shake_256s",
       "methods": [
         {
           "name": "<init>",
@@ -8737,162 +8857,6 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.slhdsa.SignatureSpi$Direct",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.slhdsa.SignatureSpi$Sha2_128f",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.slhdsa.SignatureSpi$Sha2_128s",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.slhdsa.SignatureSpi$Sha2_192f",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.slhdsa.SignatureSpi$Sha2_192s",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.slhdsa.SignatureSpi$Sha2_256f",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.slhdsa.SignatureSpi$Sha2_256s",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.slhdsa.SignatureSpi$Shake_128f",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.slhdsa.SignatureSpi$Shake_128s",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.slhdsa.SignatureSpi$Shake_192f",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.slhdsa.SignatureSpi$Shake_192s",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.slhdsa.SignatureSpi$Shake_256f",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.slhdsa.SignatureSpi$Shake_256s",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.sm9.CipherSpi",
       "methods": [
         {
@@ -8953,6 +8917,18 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.sm9.SignatureSpi",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.sm9.SM9KEMKeyGeneratorSpi",
       "methods": [
         {
@@ -8977,7 +8953,7 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
-      "type": "org.bouncycastle.jcajce.provider.asymmetric.sm9.SignatureSpi",
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.X509$Mappings",
       "methods": [
         {
           "name": "<init>",
@@ -9002,6 +8978,18 @@
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.x509.KeyFactory",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.XMSS$Mappings",
       "methods": [
         {
           "name": "<init>",
@@ -9314,6 +9302,18 @@
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
       "type": "org.bouncycastle.jcajce.provider.asymmetric.xmss.XMSSSignatureSpi$withShake256andPrehash",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.asymmetric.XWing$Mappings",
       "methods": [
         {
           "name": "<init>",
@@ -9865,54 +9865,6 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
-      "type": "org.bouncycastle.jcajce.provider.digest.KMACAlgorithmParameters$KMac128",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.digest.KMACAlgorithmParameters$KMac256",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.digest.KMacSpi$KMac128",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.digest.KMacSpi$KMac256",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
       "type": "org.bouncycastle.jcajce.provider.digest.Keccak$Digest224",
       "methods": [
         {
@@ -10094,6 +10046,54 @@
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
       "type": "org.bouncycastle.jcajce.provider.digest.Keccak$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.digest.KMACAlgorithmParameters$KMac128",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.digest.KMACAlgorithmParameters$KMac256",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.digest.KMacSpi$KMac128",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.digest.KMacSpi$KMac256",
       "methods": [
         {
           "name": "<init>",
@@ -11233,54 +11233,6 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
-      "type": "org.bouncycastle.jcajce.provider.digest.SM3$Digest",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.digest.SM3$HashMac",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.digest.SM3$KeyGenerator",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.digest.SM3$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
       "type": "org.bouncycastle.jcajce.provider.digest.Skein$Digest_1024_1024",
       "methods": [
         {
@@ -11426,162 +11378,6 @@
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
       "type": "org.bouncycastle.jcajce.provider.digest.Skein$Digest_512_512",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.digest.Skein$HMacKeyGenerator_1024_1024",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.digest.Skein$HMacKeyGenerator_1024_384",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.digest.Skein$HMacKeyGenerator_1024_512",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.digest.Skein$HMacKeyGenerator_256_128",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.digest.Skein$HMacKeyGenerator_256_160",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.digest.Skein$HMacKeyGenerator_256_224",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.digest.Skein$HMacKeyGenerator_256_256",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.digest.Skein$HMacKeyGenerator_512_128",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.digest.Skein$HMacKeyGenerator_512_160",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.digest.Skein$HMacKeyGenerator_512_224",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.digest.Skein$HMacKeyGenerator_512_256",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.digest.Skein$HMacKeyGenerator_512_384",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.digest.Skein$HMacKeyGenerator_512_512",
       "methods": [
         {
           "name": "<init>",
@@ -11749,7 +11545,319 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
+      "type": "org.bouncycastle.jcajce.provider.digest.Skein$HMacKeyGenerator_1024_1024",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.digest.Skein$HMacKeyGenerator_1024_384",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.digest.Skein$HMacKeyGenerator_1024_512",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.digest.Skein$HMacKeyGenerator_256_128",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.digest.Skein$HMacKeyGenerator_256_160",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.digest.Skein$HMacKeyGenerator_256_224",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.digest.Skein$HMacKeyGenerator_256_256",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.digest.Skein$HMacKeyGenerator_512_128",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.digest.Skein$HMacKeyGenerator_512_160",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.digest.Skein$HMacKeyGenerator_512_224",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.digest.Skein$HMacKeyGenerator_512_256",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.digest.Skein$HMacKeyGenerator_512_384",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.digest.Skein$HMacKeyGenerator_512_512",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
       "type": "org.bouncycastle.jcajce.provider.digest.Skein$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.digest.Skein$SkeinMac_1024_1024",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.digest.Skein$SkeinMac_1024_384",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.digest.Skein$SkeinMac_1024_512",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.digest.Skein$SkeinMac_256_128",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.digest.Skein$SkeinMac_256_160",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.digest.Skein$SkeinMac_256_224",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.digest.Skein$SkeinMac_256_256",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.digest.Skein$SkeinMac_512_128",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.digest.Skein$SkeinMac_512_160",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.digest.Skein$SkeinMac_512_224",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.digest.Skein$SkeinMac_512_256",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.digest.Skein$SkeinMac_512_384",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.digest.Skein$SkeinMac_512_512",
       "methods": [
         {
           "name": "<init>",
@@ -11917,7 +12025,7 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
-      "type": "org.bouncycastle.jcajce.provider.digest.Skein$SkeinMac_1024_1024",
+      "type": "org.bouncycastle.jcajce.provider.digest.SM3$Digest",
       "methods": [
         {
           "name": "<init>",
@@ -11929,7 +12037,7 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
-      "type": "org.bouncycastle.jcajce.provider.digest.Skein$SkeinMac_1024_384",
+      "type": "org.bouncycastle.jcajce.provider.digest.SM3$HashMac",
       "methods": [
         {
           "name": "<init>",
@@ -11941,7 +12049,7 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
-      "type": "org.bouncycastle.jcajce.provider.digest.Skein$SkeinMac_1024_512",
+      "type": "org.bouncycastle.jcajce.provider.digest.SM3$KeyGenerator",
       "methods": [
         {
           "name": "<init>",
@@ -11953,115 +12061,7 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
-      "type": "org.bouncycastle.jcajce.provider.digest.Skein$SkeinMac_256_128",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.digest.Skein$SkeinMac_256_160",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.digest.Skein$SkeinMac_256_224",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.digest.Skein$SkeinMac_256_256",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.digest.Skein$SkeinMac_512_128",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.digest.Skein$SkeinMac_512_160",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.digest.Skein$SkeinMac_512_224",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.digest.Skein$SkeinMac_512_256",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.digest.Skein$SkeinMac_512_384",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.digest.Skein$SkeinMac_512_512",
+      "type": "org.bouncycastle.jcajce.provider.digest.SM3$Mappings",
       "methods": [
         {
           "name": "<init>",
@@ -12265,66 +12265,6 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
-      "type": "org.bouncycastle.jcajce.provider.kdf.KBKDF$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.kdf.KMAC$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.kdf.ONESTEP$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.kdf.PBKDF2$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.kdf.SCRYPT$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
       "type": "org.bouncycastle.jcajce.provider.kdf.hkdf.HKDFSpi$HKDFwithSHA256",
       "methods": [
         {
@@ -12369,6 +12309,18 @@
             "javax.crypto.KDFParameters"
           ]
         },
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.kdf.KBKDF$Mappings",
+      "methods": [
         {
           "name": "<init>",
           "parameterTypes": []
@@ -12541,6 +12493,18 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
+      "type": "org.bouncycastle.jcajce.provider.kdf.KMAC$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
       "type": "org.bouncycastle.jcajce.provider.kdf.kmac.KMACKDFSpi$KMAC128",
       "methods": [
         {
@@ -12567,6 +12531,18 @@
             "javax.crypto.KDFParameters"
           ]
         },
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.kdf.ONESTEP$Mappings",
+      "methods": [
         {
           "name": "<init>",
           "parameterTypes": []
@@ -12711,6 +12687,18 @@
             "javax.crypto.KDFParameters"
           ]
         },
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.kdf.PBKDF2$Mappings",
+      "methods": [
         {
           "name": "<init>",
           "parameterTypes": []
@@ -12973,6 +12961,18 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
+      "type": "org.bouncycastle.jcajce.provider.kdf.SCRYPT$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
       "type": "org.bouncycastle.jcajce.provider.kdf.scrypt.ScryptSpi$ScryptWithUTF8",
       "methods": [
         {
@@ -13003,30 +13003,6 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
-      "type": "org.bouncycastle.jcajce.provider.keystore.BCFKS$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.keystore.PKCS12$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
       "type": "org.bouncycastle.jcajce.provider.keystore.bc.BcKeyStoreSpi$BouncyCastleStore",
       "methods": [
         {
@@ -13040,6 +13016,18 @@
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
       "type": "org.bouncycastle.jcajce.provider.keystore.bc.BcKeyStoreSpi$Std",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.keystore.BCFKS$Mappings",
       "methods": [
         {
           "name": "<init>",
@@ -13136,6 +13124,18 @@
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
       "type": "org.bouncycastle.jcajce.provider.keystore.bcfks.BcFKSKeyStoreSpi$StdSharedCompat",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.keystore.PKCS12$Mappings",
       "methods": [
         {
           "name": "<init>",
@@ -14587,162 +14587,6 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.CAST5$AlgParamGen",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.CAST5$AlgParams",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.CAST5$CBC",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.CAST5$ECB",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.CAST5$KeyGen",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.CAST5$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.CAST6$AlgParams",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.CAST6$ECB",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.CAST6$GMAC",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.CAST6$KeyGen",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.CAST6$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.CAST6$Poly1305",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.CAST6$Poly1305KeyGen",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
       "type": "org.bouncycastle.jcajce.provider.symmetric.Camellia$AlgParamGen",
       "methods": [
         {
@@ -14978,6 +14822,162 @@
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
       "type": "org.bouncycastle.jcajce.provider.symmetric.Camellia$Wrap256",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.CAST5$AlgParamGen",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.CAST5$AlgParams",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.CAST5$CBC",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.CAST5$ECB",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.CAST5$KeyGen",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.CAST5$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.CAST6$AlgParams",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.CAST6$ECB",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.CAST6$GMAC",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.CAST6$KeyGen",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.CAST6$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.CAST6$Poly1305",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.CAST6$Poly1305KeyGen",
       "methods": [
         {
           "name": "<init>",
@@ -17629,6 +17629,54 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.Salsa20$AlgParams",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.Salsa20$Base",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.Salsa20$KeyGen",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.Salsa20$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
       "type": "org.bouncycastle.jcajce.provider.symmetric.SCRYPT$Mappings",
       "methods": [
         {
@@ -17786,258 +17834,6 @@
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
       "type": "org.bouncycastle.jcajce.provider.symmetric.SEED$Wrap",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.SM4$AlgParamGen",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.SM4$AlgParamGenCCM",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.SM4$AlgParamGenGCM",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.SM4$AlgParams",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.SM4$AlgParamsCCM",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.SM4$AlgParamsGCM",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.SM4$CCM",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.SM4$CMAC",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.SM4$ECB",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.SM4$GCM",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.SM4$GMAC",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.SM4$KeyGen",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.SM4$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.SM4$Poly1305",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.SM4$Poly1305KeyGen",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.SM4$Wrap",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.SM4$WrapPad",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.Salsa20$AlgParams",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.Salsa20$Base",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.Salsa20$KeyGen",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.Salsa20$Mappings",
       "methods": [
         {
           "name": "<init>",
@@ -18565,6 +18361,210 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.SM4$AlgParamGen",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.SM4$AlgParamGenCCM",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.SM4$AlgParamGenGCM",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.SM4$AlgParams",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.SM4$AlgParamsCCM",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.SM4$AlgParamsGCM",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.SM4$CCM",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.SM4$CMAC",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.SM4$ECB",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.SM4$GCM",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.SM4$GMAC",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.SM4$KeyGen",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.SM4$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.SM4$Poly1305",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.SM4$Poly1305KeyGen",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.SM4$Wrap",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.SM4$WrapPad",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
       "type": "org.bouncycastle.jcajce.provider.symmetric.TEA$AlgParams",
       "methods": [
         {
@@ -18602,78 +18602,6 @@
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
       "type": "org.bouncycastle.jcajce.provider.symmetric.TEA$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.TLSKDF$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.TLSKDF$TLS10",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.TLSKDF$TLS11",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.TLSKDF$TLS12withSHA256",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.TLSKDF$TLS12withSHA384",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.TLSKDF$TLS12withSHA512",
       "methods": [
         {
           "name": "<init>",
@@ -18841,6 +18769,78 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.TLSKDF$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.TLSKDF$TLS10",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.TLSKDF$TLS11",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.TLSKDF$TLS12withSHA256",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.TLSKDF$TLS12withSHA384",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.TLSKDF$TLS12withSHA512",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
       "type": "org.bouncycastle.jcajce.provider.symmetric.Twofish$AlgParams",
       "methods": [
         {
@@ -18938,6 +18938,18 @@
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
       "type": "org.bouncycastle.jcajce.provider.symmetric.Twofish$Poly1305KeyGen",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jcajce.provider.symmetric.util.IvAlgorithmParameters",
       "methods": [
         {
           "name": "<init>",
@@ -19321,18 +19333,6 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
-      "type": "org.bouncycastle.jcajce.provider.symmetric.util.IvAlgorithmParameters",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
       "type": "org.bouncycastle.jce.provider.BouncyCastleProvider",
       "methods": [
         {
@@ -19451,18 +19451,6 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
-      "type": "org.bouncycastle.jce.provider.X509CRLParser",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
       "type": "org.bouncycastle.jce.provider.X509CertPairParser",
       "methods": [
         {
@@ -19476,6 +19464,18 @@
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
       "type": "org.bouncycastle.jce.provider.X509CertParser",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jce.provider.X509CRLParser",
       "methods": [
         {
           "name": "<init>",
@@ -19513,18 +19513,6 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
-      "type": "org.bouncycastle.jce.provider.X509StoreCRLCollection",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
       "type": "org.bouncycastle.jce.provider.X509StoreCertCollection",
       "methods": [
         {
@@ -19549,7 +19537,7 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
-      "type": "org.bouncycastle.jce.provider.X509StoreLDAPAttrCerts",
+      "type": "org.bouncycastle.jce.provider.X509StoreCRLCollection",
       "methods": [
         {
           "name": "<init>",
@@ -19561,7 +19549,7 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
-      "type": "org.bouncycastle.jce.provider.X509StoreLDAPCRLs",
+      "type": "org.bouncycastle.jce.provider.X509StoreLDAPAttrCerts",
       "methods": [
         {
           "name": "<init>",
@@ -19586,6 +19574,18 @@
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
       "type": "org.bouncycastle.jce.provider.X509StoreLDAPCerts",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.jce.provider.X509StoreLDAPCRLs",
       "methods": [
         {
           "name": "<init>",
@@ -19634,222 +19634,6 @@
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
       "type": "org.bouncycastle.pqc.jcajce.provider.Falcon$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.pqc.jcajce.provider.HQC$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.pqc.jcajce.provider.Haetae$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.pqc.jcajce.provider.LMS$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.pqc.jcajce.provider.MQOM$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.pqc.jcajce.provider.Mayo$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.pqc.jcajce.provider.NH$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.pqc.jcajce.provider.NTRU$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.pqc.jcajce.provider.NTRUPlus$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.pqc.jcajce.provider.NTRUPrime$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.pqc.jcajce.provider.QRUOV$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.pqc.jcajce.provider.SABER$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.pqc.jcajce.provider.SDitH$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.pqc.jcajce.provider.SPHINCS$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.pqc.jcajce.provider.SQIsign$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.pqc.jcajce.provider.SmaugT$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.pqc.jcajce.provider.Snova$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.pqc.jcajce.provider.UOV$Mappings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "condition": {
-        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
-      },
-      "type": "org.bouncycastle.pqc.jcajce.provider.XMSS$Mappings",
       "methods": [
         {
           "name": "<init>",
@@ -19975,6 +19759,90 @@
       "condition": {
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
+      "type": "org.bouncycastle.pqc.jcajce.provider.Haetae$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.pqc.jcajce.provider.HQC$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.pqc.jcajce.provider.LMS$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.pqc.jcajce.provider.Mayo$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.pqc.jcajce.provider.MQOM$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.pqc.jcajce.provider.NH$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.pqc.jcajce.provider.NTRU$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
       "type": "org.bouncycastle.pqc.jcajce.provider.ntru.NTRUCipherSpi$Base",
       "methods": [
         {
@@ -20012,6 +19880,138 @@
         "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
       },
       "type": "org.bouncycastle.pqc.jcajce.provider.ntru.NTRUKeyPairGeneratorSpi",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.pqc.jcajce.provider.NTRUPlus$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.pqc.jcajce.provider.NTRUPrime$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.pqc.jcajce.provider.QRUOV$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.pqc.jcajce.provider.SABER$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.pqc.jcajce.provider.SDitH$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.pqc.jcajce.provider.SmaugT$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.pqc.jcajce.provider.Snova$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.pqc.jcajce.provider.SPHINCS$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.pqc.jcajce.provider.SQIsign$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.pqc.jcajce.provider.UOV$Mappings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.bouncycastle.jce.provider.BouncyCastleProvider"
+      },
+      "type": "org.bouncycastle.pqc.jcajce.provider.XMSS$Mappings",
       "methods": [
         {
           "name": "<init>",

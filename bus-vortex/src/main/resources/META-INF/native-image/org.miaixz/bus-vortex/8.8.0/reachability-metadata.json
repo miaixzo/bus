@@ -207,13 +207,13 @@
       "type": "org.miaixz.bus.vortex.Context",
       "fields": [
         {
-          "name": "headers"
+          "name": "assets"
         },
         {
-          "name": "query"
+          "name": "bearer"
         },
         {
-          "name": "parameters"
+          "name": "channel"
         },
         {
           "name": "fileParts"
@@ -222,28 +222,94 @@
           "name": "format"
         },
         {
-          "name": "channel"
+          "name": "headers"
         },
         {
-          "name": "bearer"
+          "name": "httpMethod"
         },
         {
-          "name": "assets"
+          "name": "parameters"
+        },
+        {
+          "name": "query"
         },
         {
           "name": "remainingPath"
         },
         {
           "name": "timestamp"
-        },
-        {
-          "name": "httpMethod"
         }
       ],
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": []
+        },
+        {
+          "name": "getAssets",
+          "parameterTypes": []
+        },
+        {
+          "name": "getBearer",
+          "parameterTypes": []
+        },
+        {
+          "name": "getChannel",
+          "parameterTypes": []
+        },
+        {
+          "name": "getFileParts",
+          "parameterTypes": []
+        },
+        {
+          "name": "getFormat",
+          "parameterTypes": []
+        },
+        {
+          "name": "getHttpMethod",
+          "parameterTypes": []
+        },
+        {
+          "name": "getParameters",
+          "parameterTypes": []
+        },
+        {
+          "name": "getRemainingPath",
+          "parameterTypes": []
+        },
+        {
+          "name": "getTimestamp",
+          "parameterTypes": []
+        },
+        {
+          "name": "setAssets",
+          "parameterTypes": [
+            "org.miaixz.bus.cortex.Assets"
+          ]
+        },
+        {
+          "name": "setBearer",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "setChannel",
+          "parameterTypes": [
+            "org.miaixz.bus.vortex.Channel"
+          ]
+        },
+        {
+          "name": "setFileParts",
+          "parameterTypes": [
+            "java.util.Map"
+          ]
+        },
+        {
+          "name": "setFormat",
+          "parameterTypes": [
+            "org.miaixz.bus.vortex.Formats"
+          ]
         },
         {
           "name": "setHeader",
@@ -259,43 +325,15 @@
           ]
         },
         {
+          "name": "setHttpMethod",
+          "parameterTypes": [
+            "org.miaixz.bus.core.net.Http$Method"
+          ]
+        },
+        {
           "name": "setQuery",
           "parameterTypes": [
             "java.util.Map"
-          ]
-        },
-        {
-          "name": "getParameters",
-          "parameterTypes": []
-        },
-        {
-          "name": "setFileParts",
-          "parameterTypes": [
-            "java.util.Map"
-          ]
-        },
-        {
-          "name": "setFormat",
-          "parameterTypes": [
-            "org.miaixz.bus.vortex.Formats"
-          ]
-        },
-        {
-          "name": "setChannel",
-          "parameterTypes": [
-            "org.miaixz.bus.vortex.Channel"
-          ]
-        },
-        {
-          "name": "setBearer",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "setAssets",
-          "parameterTypes": [
-            "org.miaixz.bus.cortex.Assets"
           ]
         },
         {
@@ -309,44 +347,6 @@
           "parameterTypes": [
             "long"
           ]
-        },
-        {
-          "name": "setHttpMethod",
-          "parameterTypes": [
-            "org.miaixz.bus.core.net.Http$Method"
-          ]
-        },
-        {
-          "name": "getFileParts",
-          "parameterTypes": []
-        },
-        {
-          "name": "getFormat",
-          "parameterTypes": []
-        },
-        {
-          "name": "getChannel",
-          "parameterTypes": []
-        },
-        {
-          "name": "getBearer",
-          "parameterTypes": []
-        },
-        {
-          "name": "getAssets",
-          "parameterTypes": []
-        },
-        {
-          "name": "getRemainingPath",
-          "parameterTypes": []
-        },
-        {
-          "name": "getTimestamp",
-          "parameterTypes": []
-        },
-        {
-          "name": "getHttpMethod",
-          "parameterTypes": []
         }
       ]
     },

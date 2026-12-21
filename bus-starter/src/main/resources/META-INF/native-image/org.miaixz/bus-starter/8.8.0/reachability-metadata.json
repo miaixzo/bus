@@ -2,30 +2,6 @@
   "comment": "The optional JavaBeans editor type lookups are registered for Spring property binding.",
   "reflection": [
     {
-      "type": "org.miaixz.bus.starter.GeniusStarter",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.starter.GeniusStarter$Bindings",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "environmentResolver",
-          "parameterTypes": [
-            "org.springframework.core.env.ConfigurableEnvironment"
-          ]
-        }
-      ]
-    },
-    {
       "type": "org.miaixz.bus.starter.auth.AuthConfiguration",
       "methods": [
         {
@@ -849,6 +825,30 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.starter.GeniusStarter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.starter.GeniusStarter$Bindings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "environmentResolver",
+          "parameterTypes": [
+            "org.springframework.core.env.ConfigurableEnvironment"
+          ]
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.starter.health.HealthConfiguration",
       "methods": [
         {
@@ -900,6 +900,9 @@
       "type": "org.miaixz.bus.starter.health.HealthService$Health",
       "fields": [
         {
+          "name": "details"
+        },
+        {
           "name": "liveness"
         },
         {
@@ -909,13 +912,14 @@
           "name": "source"
         },
         {
-          "name": "details"
-        },
-        {
           "name": "status"
         }
       ],
       "methods": [
+        {
+          "name": "details",
+          "parameterTypes": []
+        },
         {
           "name": "liveness",
           "parameterTypes": []
@@ -926,10 +930,6 @@
         },
         {
           "name": "source",
-          "parameterTypes": []
-        },
-        {
-          "name": "details",
           "parameterTypes": []
         },
         {
@@ -2076,6 +2076,112 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.starter.wrapper.advice.ResponseAdviceConfiguration",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.starter.wrapper.advice.ResponseAdviceProperties"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.starter.wrapper.advice.ResponseAdviceProperties",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "boolean"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.starter.wrapper.binding.RequestBindingConfiguration",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "authorizeModelAttributeResolver",
+          "parameterTypes": [
+            "org.springframework.beans.factory.ObjectProvider"
+          ]
+        },
+        {
+          "name": "authorizeRequestBodyAdvice",
+          "parameterTypes": [
+            "org.miaixz.bus.spring.web.resolver.RequestObjectArgumentResolver"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.starter.wrapper.binding.RequestBindingProperties",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "boolean"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.starter.wrapper.body.BodyCacheConfiguration",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.starter.wrapper.body.BodyCacheProperties"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.starter.wrapper.body.BodyCacheProperties",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "boolean",
+            "java.lang.String",
+            "java.lang.String",
+            "boolean",
+            "boolean"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.starter.wrapper.converter.MessageConverterConfiguration",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.starter.wrapper.converter.MessageConverterProperties",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "boolean",
+            "org.miaixz.bus.starter.wrapper.converter.MessageConverterProperties$TypePolicy",
+            "java.lang.String",
+            "java.util.List"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.starter.wrapper.converter.MessageConverterProperties$TypePolicyEditor"
+    },
+    {
       "type": "org.miaixz.bus.starter.wrapper.ReactiveWebConfiguration",
       "methods": [
         {
@@ -2174,132 +2280,6 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.starter.wrapper.WrapperConfiguration",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.starter.wrapper.WrapperProperties",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "boolean"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.starter.wrapper.advice.ResponseAdviceConfiguration",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.starter.wrapper.advice.ResponseAdviceProperties"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.starter.wrapper.advice.ResponseAdviceProperties",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "boolean"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.starter.wrapper.binding.RequestBindingConfiguration",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "authorizeRequestBodyAdvice",
-          "parameterTypes": [
-            "org.miaixz.bus.spring.web.resolver.RequestObjectArgumentResolver"
-          ]
-        },
-        {
-          "name": "authorizeModelAttributeResolver",
-          "parameterTypes": [
-            "org.springframework.beans.factory.ObjectProvider"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.starter.wrapper.binding.RequestBindingProperties",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "boolean"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.starter.wrapper.body.BodyCacheConfiguration",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.starter.wrapper.body.BodyCacheProperties"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.starter.wrapper.body.BodyCacheProperties",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "boolean",
-            "java.lang.String",
-            "java.lang.String",
-            "boolean",
-            "boolean"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.starter.wrapper.converter.MessageConverterConfiguration",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.starter.wrapper.converter.MessageConverterProperties",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "boolean",
-            "org.miaixz.bus.starter.wrapper.converter.MessageConverterProperties$TypePolicy",
-            "java.lang.String",
-            "java.util.List"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.starter.wrapper.converter.MessageConverterProperties$TypePolicyEditor"
-    },
-    {
       "type": "org.miaixz.bus.starter.wrapper.routing.RoutePrefixConfiguration",
       "methods": [
         {
@@ -2319,6 +2299,26 @@
             "boolean",
             "java.lang.String",
             "java.util.List",
+            "boolean"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.starter.wrapper.WrapperConfiguration",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.starter.wrapper.WrapperProperties",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
             "boolean"
           ]
         }

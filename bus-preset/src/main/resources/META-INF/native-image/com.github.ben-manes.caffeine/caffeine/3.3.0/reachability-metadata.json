@@ -58,10 +58,10 @@
       "type": "com.github.benmanes.caffeine.cache.SSMSW",
       "fields": [
         {
-          "name": "FACTORY"
+          "name": "expiresAfterWriteNanos"
         },
         {
-          "name": "expiresAfterWriteNanos"
+          "name": "FACTORY"
         }
       ]
     }

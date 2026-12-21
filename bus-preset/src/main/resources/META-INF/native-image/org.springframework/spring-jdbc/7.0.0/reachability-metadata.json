@@ -27,15 +27,15 @@
           "parameterTypes": []
         },
         {
-          "name": "getDataIntegrityViolationCodes",
-          "parameterTypes": []
-        },
-        {
           "name": "getDatabaseProductName",
           "parameterTypes": []
         },
         {
           "name": "getDatabaseProductNames",
+          "parameterTypes": []
+        },
+        {
+          "name": "getDataIntegrityViolationCodes",
           "parameterTypes": []
         },
         {
@@ -87,12 +87,6 @@
           ]
         },
         {
-          "name": "setDataIntegrityViolationCodes",
-          "parameterTypes": [
-            "java.lang.String[]"
-          ]
-        },
-        {
           "name": "setDatabaseProductName",
           "parameterTypes": [
             "java.lang.String"
@@ -100,6 +94,12 @@
         },
         {
           "name": "setDatabaseProductNames",
+          "parameterTypes": [
+            "java.lang.String[]"
+          ]
+        },
+        {
+          "name": "setDataIntegrityViolationCodes",
           "parameterTypes": [
             "java.lang.String[]"
           ]

@@ -257,275 +257,682 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.validate.Provider",
+      "type": "org.miaixz.bus.validate.magic.annotation.Blank",
       "methods": [
         {
-          "name": "<init>",
+          "name": "code",
           "parameterTypes": []
         },
         {
-          "name": "getAnnotation",
-          "parameterTypes": [
-            "java.lang.Class"
-          ]
+          "name": "desc",
+          "parameterTypes": []
         },
         {
-          "name": "isAnnotation",
-          "parameterTypes": [
-            "java.lang.annotation.Annotation"
-          ]
+          "name": "field",
+          "parameterTypes": []
         },
         {
-          "name": "isArray",
-          "parameterTypes": [
-            "java.lang.Object"
-          ]
-        },
-        {
-          "name": "isCollection",
-          "parameterTypes": [
-            "java.lang.Object"
-          ]
-        },
-        {
-          "name": "isGroup",
-          "parameterTypes": [
-            "java.lang.String[]",
-            "java.util.List"
-          ]
-        },
-        {
-          "name": "isMap",
-          "parameterTypes": [
-            "java.lang.Object"
-          ]
-        },
-        {
-          "name": "on",
-          "parameterTypes": [
-            "java.lang.Object"
-          ]
-        },
-        {
-          "name": "on",
-          "parameterTypes": [
-            "java.lang.Object",
-            "java.lang.annotation.Annotation[]"
-          ]
-        },
-        {
-          "name": "on",
-          "parameterTypes": [
-            "java.lang.Object",
-            "java.lang.annotation.Annotation[]",
-            "org.miaixz.bus.validate.Context"
-          ]
-        },
-        {
-          "name": "on",
-          "parameterTypes": [
-            "java.lang.Object",
-            "java.lang.annotation.Annotation[]",
-            "org.miaixz.bus.validate.Context",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "on",
-          "parameterTypes": [
-            "java.lang.Object",
-            "org.miaixz.bus.validate.Context"
-          ]
-        },
-        {
-          "name": "resolve",
-          "parameterTypes": [
-            "org.miaixz.bus.validate.magic.Criterion"
-          ]
-        },
-        {
-          "name": "resolve",
-          "parameterTypes": [
-            "org.miaixz.bus.validate.magic.Criterion",
-            "org.miaixz.bus.validate.Context"
-          ]
+          "name": "group",
+          "parameterTypes": []
         }
       ]
     },
     {
-      "type": "org.miaixz.bus.validate.Registry",
+      "type": "org.miaixz.bus.validate.magic.annotation.Chinese",
       "methods": [
         {
-          "name": "<init>",
+          "name": "code",
           "parameterTypes": []
         },
         {
-          "name": "contains",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "getInstance",
+          "name": "desc",
           "parameterTypes": []
         },
         {
-          "name": "register",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.Object"
-          ]
+          "name": "field",
+          "parameterTypes": []
         },
         {
-          "name": "require",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "require",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.Class"
-          ]
+          "name": "group",
+          "parameterTypes": []
         }
       ]
     },
     {
-      "type": "org.miaixz.bus.validate.Verified",
-      "fields": [
-        {
-          "name": "context"
-        },
-        {
-          "name": "field"
-        },
-        {
-          "name": "list"
-        },
-        {
-          "name": "object"
-        }
-      ],
+      "type": "org.miaixz.bus.validate.magic.annotation.CitizenId",
       "methods": [
         {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.Object"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.Object",
-            "java.lang.annotation.Annotation[]"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.Object",
-            "java.lang.annotation.Annotation[]",
-            "org.miaixz.bus.validate.Context"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.Object",
-            "java.lang.annotation.Annotation[]",
-            "org.miaixz.bus.validate.Context",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.Object",
-            "org.miaixz.bus.validate.Context"
-          ]
-        },
-        {
-          "name": "access",
+          "name": "code",
           "parameterTypes": []
         },
         {
-          "name": "build",
-          "parameterTypes": [
-            "java.lang.annotation.Annotation",
-            "java.lang.Object"
-          ]
-        },
-        {
-          "name": "canEqual",
-          "parameterTypes": [
-            "java.lang.Object"
-          ]
-        },
-        {
-          "name": "equals",
-          "parameterTypes": [
-            "java.lang.Object"
-          ]
-        },
-        {
-          "name": "getContext",
+          "name": "desc",
           "parameterTypes": []
         },
         {
-          "name": "getField",
+          "name": "field",
           "parameterTypes": []
         },
         {
-          "name": "getList",
+          "name": "group",
           "parameterTypes": []
-        },
-        {
-          "name": "getObject",
-          "parameterTypes": []
-        },
-        {
-          "name": "hashCode",
-          "parameterTypes": []
-        },
-        {
-          "name": "resolve",
-          "parameterTypes": [
-            "java.lang.annotation.Annotation[]"
-          ]
-        },
-        {
-          "name": "resolve",
-          "parameterTypes": [
-            "org.miaixz.bus.validate.Context",
-            "java.lang.annotation.Annotation[]"
-          ]
-        },
-        {
-          "name": "setContext",
-          "parameterTypes": [
-            "org.miaixz.bus.validate.Context"
-          ]
-        },
-        {
-          "name": "setField",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "setList",
-          "parameterTypes": [
-            "java.util.List"
-          ]
-        },
-        {
-          "name": "setObject",
-          "parameterTypes": [
-            "java.lang.Object"
-          ]
         }
       ]
+    },
+    {
+      "type": "org.miaixz.bus.validate.magic.annotation.Compare",
+      "methods": [
+        {
+          "name": "code",
+          "parameterTypes": []
+        },
+        {
+          "name": "cond",
+          "parameterTypes": []
+        },
+        {
+          "name": "desc",
+          "parameterTypes": []
+        },
+        {
+          "name": "field",
+          "parameterTypes": []
+        },
+        {
+          "name": "group",
+          "parameterTypes": []
+        },
+        {
+          "name": "with",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.validate.magic.annotation.Date",
+      "methods": [
+        {
+          "name": "code",
+          "parameterTypes": []
+        },
+        {
+          "name": "desc",
+          "parameterTypes": []
+        },
+        {
+          "name": "field",
+          "parameterTypes": []
+        },
+        {
+          "name": "format",
+          "parameterTypes": []
+        },
+        {
+          "name": "group",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.validate.magic.annotation.Each",
+      "methods": [
+        {
+          "name": "classes",
+          "parameterTypes": []
+        },
+        {
+          "name": "code",
+          "parameterTypes": []
+        },
+        {
+          "name": "desc",
+          "parameterTypes": []
+        },
+        {
+          "name": "field",
+          "parameterTypes": []
+        },
+        {
+          "name": "group",
+          "parameterTypes": []
+        },
+        {
+          "name": "value",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.validate.magic.annotation.Email",
+      "methods": [
+        {
+          "name": "code",
+          "parameterTypes": []
+        },
+        {
+          "name": "desc",
+          "parameterTypes": []
+        },
+        {
+          "name": "field",
+          "parameterTypes": []
+        },
+        {
+          "name": "group",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.validate.magic.annotation.English",
+      "methods": [
+        {
+          "name": "code",
+          "parameterTypes": []
+        },
+        {
+          "name": "desc",
+          "parameterTypes": []
+        },
+        {
+          "name": "field",
+          "parameterTypes": []
+        },
+        {
+          "name": "group",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.validate.magic.annotation.Equals",
+      "methods": [
+        {
+          "name": "code",
+          "parameterTypes": []
+        },
+        {
+          "name": "desc",
+          "parameterTypes": []
+        },
+        {
+          "name": "field",
+          "parameterTypes": []
+        },
+        {
+          "name": "group",
+          "parameterTypes": []
+        },
+        {
+          "name": "value",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.validate.magic.annotation.False",
+      "methods": [
+        {
+          "name": "code",
+          "parameterTypes": []
+        },
+        {
+          "name": "desc",
+          "parameterTypes": []
+        },
+        {
+          "name": "field",
+          "parameterTypes": []
+        },
+        {
+          "name": "group",
+          "parameterTypes": []
+        },
+        {
+          "name": "nullable",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.validate.magic.annotation.In",
+      "methods": [
+        {
+          "name": "code",
+          "parameterTypes": []
+        },
+        {
+          "name": "desc",
+          "parameterTypes": []
+        },
+        {
+          "name": "field",
+          "parameterTypes": []
+        },
+        {
+          "name": "group",
+          "parameterTypes": []
+        },
+        {
+          "name": "value",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.validate.magic.annotation.InEnum",
+      "methods": [
+        {
+          "name": "code",
+          "parameterTypes": []
+        },
+        {
+          "name": "desc",
+          "parameterTypes": []
+        },
+        {
+          "name": "enumClass",
+          "parameterTypes": []
+        },
+        {
+          "name": "field",
+          "parameterTypes": []
+        },
+        {
+          "name": "group",
+          "parameterTypes": []
+        },
+        {
+          "name": "method",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.validate.magic.annotation.IntRange",
+      "methods": [
+        {
+          "name": "code",
+          "parameterTypes": []
+        },
+        {
+          "name": "desc",
+          "parameterTypes": []
+        },
+        {
+          "name": "field",
+          "parameterTypes": []
+        },
+        {
+          "name": "group",
+          "parameterTypes": []
+        },
+        {
+          "name": "max",
+          "parameterTypes": []
+        },
+        {
+          "name": "min",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.validate.magic.annotation.IPAddress",
+      "methods": [
+        {
+          "name": "code",
+          "parameterTypes": []
+        },
+        {
+          "name": "desc",
+          "parameterTypes": []
+        },
+        {
+          "name": "field",
+          "parameterTypes": []
+        },
+        {
+          "name": "group",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.validate.magic.annotation.Length",
+      "methods": [
+        {
+          "name": "code",
+          "parameterTypes": []
+        },
+        {
+          "name": "desc",
+          "parameterTypes": []
+        },
+        {
+          "name": "field",
+          "parameterTypes": []
+        },
+        {
+          "name": "group",
+          "parameterTypes": []
+        },
+        {
+          "name": "max",
+          "parameterTypes": []
+        },
+        {
+          "name": "min",
+          "parameterTypes": []
+        },
+        {
+          "name": "zeroAble",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.validate.magic.annotation.Mobile",
+      "methods": [
+        {
+          "name": "code",
+          "parameterTypes": []
+        },
+        {
+          "name": "desc",
+          "parameterTypes": []
+        },
+        {
+          "name": "field",
+          "parameterTypes": []
+        },
+        {
+          "name": "group",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.validate.magic.annotation.Multiple",
+      "methods": [
+        {
+          "name": "classes",
+          "parameterTypes": []
+        },
+        {
+          "name": "code",
+          "parameterTypes": []
+        },
+        {
+          "name": "desc",
+          "parameterTypes": []
+        },
+        {
+          "name": "field",
+          "parameterTypes": []
+        },
+        {
+          "name": "group",
+          "parameterTypes": []
+        },
+        {
+          "name": "value",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.validate.magic.annotation.NotBlank",
+      "methods": [
+        {
+          "name": "code",
+          "parameterTypes": []
+        },
+        {
+          "name": "desc",
+          "parameterTypes": []
+        },
+        {
+          "name": "field",
+          "parameterTypes": []
+        },
+        {
+          "name": "group",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.validate.magic.annotation.NotEmpty",
+      "methods": [
+        {
+          "name": "code",
+          "parameterTypes": []
+        },
+        {
+          "name": "desc",
+          "parameterTypes": []
+        },
+        {
+          "name": "field",
+          "parameterTypes": []
+        },
+        {
+          "name": "group",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.validate.magic.annotation.NotIn",
+      "methods": [
+        {
+          "name": "code",
+          "parameterTypes": []
+        },
+        {
+          "name": "desc",
+          "parameterTypes": []
+        },
+        {
+          "name": "field",
+          "parameterTypes": []
+        },
+        {
+          "name": "group",
+          "parameterTypes": []
+        },
+        {
+          "name": "value",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.validate.magic.annotation.NotNull",
+      "methods": [
+        {
+          "name": "code",
+          "parameterTypes": []
+        },
+        {
+          "name": "desc",
+          "parameterTypes": []
+        },
+        {
+          "name": "field",
+          "parameterTypes": []
+        },
+        {
+          "name": "group",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.validate.magic.annotation.Null",
+      "methods": [
+        {
+          "name": "code",
+          "parameterTypes": []
+        },
+        {
+          "name": "desc",
+          "parameterTypes": []
+        },
+        {
+          "name": "field",
+          "parameterTypes": []
+        },
+        {
+          "name": "group",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.validate.magic.annotation.Phone",
+      "methods": [
+        {
+          "name": "code",
+          "parameterTypes": []
+        },
+        {
+          "name": "desc",
+          "parameterTypes": []
+        },
+        {
+          "name": "field",
+          "parameterTypes": []
+        },
+        {
+          "name": "group",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.validate.magic.annotation.Reflect",
+      "methods": [
+        {
+          "name": "code",
+          "parameterTypes": []
+        },
+        {
+          "name": "desc",
+          "parameterTypes": []
+        },
+        {
+          "name": "field",
+          "parameterTypes": []
+        },
+        {
+          "name": "group",
+          "parameterTypes": []
+        },
+        {
+          "name": "method",
+          "parameterTypes": []
+        },
+        {
+          "name": "target",
+          "parameterTypes": []
+        },
+        {
+          "name": "validator",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.validate.magic.annotation.Regex",
+      "methods": [
+        {
+          "name": "code",
+          "parameterTypes": []
+        },
+        {
+          "name": "desc",
+          "parameterTypes": []
+        },
+        {
+          "name": "field",
+          "parameterTypes": []
+        },
+        {
+          "name": "group",
+          "parameterTypes": []
+        },
+        {
+          "name": "pattern",
+          "parameterTypes": []
+        },
+        {
+          "name": "zeroAble",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.validate.magic.annotation.Size",
+      "methods": [
+        {
+          "name": "code",
+          "parameterTypes": []
+        },
+        {
+          "name": "desc",
+          "parameterTypes": []
+        },
+        {
+          "name": "field",
+          "parameterTypes": []
+        },
+        {
+          "name": "group",
+          "parameterTypes": []
+        },
+        {
+          "name": "max",
+          "parameterTypes": []
+        },
+        {
+          "name": "min",
+          "parameterTypes": []
+        },
+        {
+          "name": "zeroAble",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.validate.magic.annotation.True",
+      "methods": [
+        {
+          "name": "code",
+          "parameterTypes": []
+        },
+        {
+          "name": "desc",
+          "parameterTypes": []
+        },
+        {
+          "name": "field",
+          "parameterTypes": []
+        },
+        {
+          "name": "group",
+          "parameterTypes": []
+        },
+        {
+          "name": "nullable",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.validate.magic.annotation.Valid"
     },
     {
       "type": "org.miaixz.bus.validate.magic.Checker",
@@ -803,684 +1210,6 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.validate.magic.annotation.Blank",
-      "methods": [
-        {
-          "name": "code",
-          "parameterTypes": []
-        },
-        {
-          "name": "desc",
-          "parameterTypes": []
-        },
-        {
-          "name": "group",
-          "parameterTypes": []
-        },
-        {
-          "name": "field",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.validate.magic.annotation.Chinese",
-      "methods": [
-        {
-          "name": "code",
-          "parameterTypes": []
-        },
-        {
-          "name": "desc",
-          "parameterTypes": []
-        },
-        {
-          "name": "group",
-          "parameterTypes": []
-        },
-        {
-          "name": "field",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.validate.magic.annotation.CitizenId",
-      "methods": [
-        {
-          "name": "code",
-          "parameterTypes": []
-        },
-        {
-          "name": "desc",
-          "parameterTypes": []
-        },
-        {
-          "name": "group",
-          "parameterTypes": []
-        },
-        {
-          "name": "field",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.validate.magic.annotation.Compare",
-      "methods": [
-        {
-          "name": "cond",
-          "parameterTypes": []
-        },
-        {
-          "name": "with",
-          "parameterTypes": []
-        },
-        {
-          "name": "code",
-          "parameterTypes": []
-        },
-        {
-          "name": "desc",
-          "parameterTypes": []
-        },
-        {
-          "name": "group",
-          "parameterTypes": []
-        },
-        {
-          "name": "field",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.validate.magic.annotation.Date",
-      "methods": [
-        {
-          "name": "format",
-          "parameterTypes": []
-        },
-        {
-          "name": "code",
-          "parameterTypes": []
-        },
-        {
-          "name": "desc",
-          "parameterTypes": []
-        },
-        {
-          "name": "group",
-          "parameterTypes": []
-        },
-        {
-          "name": "field",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.validate.magic.annotation.Each",
-      "methods": [
-        {
-          "name": "value",
-          "parameterTypes": []
-        },
-        {
-          "name": "classes",
-          "parameterTypes": []
-        },
-        {
-          "name": "code",
-          "parameterTypes": []
-        },
-        {
-          "name": "desc",
-          "parameterTypes": []
-        },
-        {
-          "name": "group",
-          "parameterTypes": []
-        },
-        {
-          "name": "field",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.validate.magic.annotation.Email",
-      "methods": [
-        {
-          "name": "code",
-          "parameterTypes": []
-        },
-        {
-          "name": "desc",
-          "parameterTypes": []
-        },
-        {
-          "name": "group",
-          "parameterTypes": []
-        },
-        {
-          "name": "field",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.validate.magic.annotation.English",
-      "methods": [
-        {
-          "name": "code",
-          "parameterTypes": []
-        },
-        {
-          "name": "desc",
-          "parameterTypes": []
-        },
-        {
-          "name": "group",
-          "parameterTypes": []
-        },
-        {
-          "name": "field",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.validate.magic.annotation.Equals",
-      "methods": [
-        {
-          "name": "value",
-          "parameterTypes": []
-        },
-        {
-          "name": "code",
-          "parameterTypes": []
-        },
-        {
-          "name": "desc",
-          "parameterTypes": []
-        },
-        {
-          "name": "group",
-          "parameterTypes": []
-        },
-        {
-          "name": "field",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.validate.magic.annotation.False",
-      "methods": [
-        {
-          "name": "nullable",
-          "parameterTypes": []
-        },
-        {
-          "name": "code",
-          "parameterTypes": []
-        },
-        {
-          "name": "desc",
-          "parameterTypes": []
-        },
-        {
-          "name": "group",
-          "parameterTypes": []
-        },
-        {
-          "name": "field",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.validate.magic.annotation.IPAddress",
-      "methods": [
-        {
-          "name": "code",
-          "parameterTypes": []
-        },
-        {
-          "name": "desc",
-          "parameterTypes": []
-        },
-        {
-          "name": "group",
-          "parameterTypes": []
-        },
-        {
-          "name": "field",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.validate.magic.annotation.In",
-      "methods": [
-        {
-          "name": "value",
-          "parameterTypes": []
-        },
-        {
-          "name": "code",
-          "parameterTypes": []
-        },
-        {
-          "name": "desc",
-          "parameterTypes": []
-        },
-        {
-          "name": "group",
-          "parameterTypes": []
-        },
-        {
-          "name": "field",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.validate.magic.annotation.InEnum",
-      "methods": [
-        {
-          "name": "enumClass",
-          "parameterTypes": []
-        },
-        {
-          "name": "method",
-          "parameterTypes": []
-        },
-        {
-          "name": "code",
-          "parameterTypes": []
-        },
-        {
-          "name": "desc",
-          "parameterTypes": []
-        },
-        {
-          "name": "group",
-          "parameterTypes": []
-        },
-        {
-          "name": "field",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.validate.magic.annotation.IntRange",
-      "methods": [
-        {
-          "name": "min",
-          "parameterTypes": []
-        },
-        {
-          "name": "max",
-          "parameterTypes": []
-        },
-        {
-          "name": "code",
-          "parameterTypes": []
-        },
-        {
-          "name": "desc",
-          "parameterTypes": []
-        },
-        {
-          "name": "group",
-          "parameterTypes": []
-        },
-        {
-          "name": "field",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.validate.magic.annotation.Length",
-      "methods": [
-        {
-          "name": "min",
-          "parameterTypes": []
-        },
-        {
-          "name": "max",
-          "parameterTypes": []
-        },
-        {
-          "name": "zeroAble",
-          "parameterTypes": []
-        },
-        {
-          "name": "code",
-          "parameterTypes": []
-        },
-        {
-          "name": "desc",
-          "parameterTypes": []
-        },
-        {
-          "name": "group",
-          "parameterTypes": []
-        },
-        {
-          "name": "field",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.validate.magic.annotation.Mobile",
-      "methods": [
-        {
-          "name": "code",
-          "parameterTypes": []
-        },
-        {
-          "name": "desc",
-          "parameterTypes": []
-        },
-        {
-          "name": "group",
-          "parameterTypes": []
-        },
-        {
-          "name": "field",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.validate.magic.annotation.Multiple",
-      "methods": [
-        {
-          "name": "value",
-          "parameterTypes": []
-        },
-        {
-          "name": "classes",
-          "parameterTypes": []
-        },
-        {
-          "name": "code",
-          "parameterTypes": []
-        },
-        {
-          "name": "desc",
-          "parameterTypes": []
-        },
-        {
-          "name": "group",
-          "parameterTypes": []
-        },
-        {
-          "name": "field",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.validate.magic.annotation.NotBlank",
-      "methods": [
-        {
-          "name": "code",
-          "parameterTypes": []
-        },
-        {
-          "name": "desc",
-          "parameterTypes": []
-        },
-        {
-          "name": "group",
-          "parameterTypes": []
-        },
-        {
-          "name": "field",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.validate.magic.annotation.NotEmpty",
-      "methods": [
-        {
-          "name": "code",
-          "parameterTypes": []
-        },
-        {
-          "name": "desc",
-          "parameterTypes": []
-        },
-        {
-          "name": "group",
-          "parameterTypes": []
-        },
-        {
-          "name": "field",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.validate.magic.annotation.NotIn",
-      "methods": [
-        {
-          "name": "value",
-          "parameterTypes": []
-        },
-        {
-          "name": "code",
-          "parameterTypes": []
-        },
-        {
-          "name": "desc",
-          "parameterTypes": []
-        },
-        {
-          "name": "group",
-          "parameterTypes": []
-        },
-        {
-          "name": "field",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.validate.magic.annotation.NotNull",
-      "methods": [
-        {
-          "name": "code",
-          "parameterTypes": []
-        },
-        {
-          "name": "desc",
-          "parameterTypes": []
-        },
-        {
-          "name": "group",
-          "parameterTypes": []
-        },
-        {
-          "name": "field",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.validate.magic.annotation.Null",
-      "methods": [
-        {
-          "name": "code",
-          "parameterTypes": []
-        },
-        {
-          "name": "desc",
-          "parameterTypes": []
-        },
-        {
-          "name": "group",
-          "parameterTypes": []
-        },
-        {
-          "name": "field",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.validate.magic.annotation.Phone",
-      "methods": [
-        {
-          "name": "code",
-          "parameterTypes": []
-        },
-        {
-          "name": "desc",
-          "parameterTypes": []
-        },
-        {
-          "name": "group",
-          "parameterTypes": []
-        },
-        {
-          "name": "field",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.validate.magic.annotation.Reflect",
-      "methods": [
-        {
-          "name": "target",
-          "parameterTypes": []
-        },
-        {
-          "name": "method",
-          "parameterTypes": []
-        },
-        {
-          "name": "validator",
-          "parameterTypes": []
-        },
-        {
-          "name": "code",
-          "parameterTypes": []
-        },
-        {
-          "name": "desc",
-          "parameterTypes": []
-        },
-        {
-          "name": "group",
-          "parameterTypes": []
-        },
-        {
-          "name": "field",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.validate.magic.annotation.Regex",
-      "methods": [
-        {
-          "name": "pattern",
-          "parameterTypes": []
-        },
-        {
-          "name": "zeroAble",
-          "parameterTypes": []
-        },
-        {
-          "name": "code",
-          "parameterTypes": []
-        },
-        {
-          "name": "desc",
-          "parameterTypes": []
-        },
-        {
-          "name": "group",
-          "parameterTypes": []
-        },
-        {
-          "name": "field",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.validate.magic.annotation.Size",
-      "methods": [
-        {
-          "name": "min",
-          "parameterTypes": []
-        },
-        {
-          "name": "max",
-          "parameterTypes": []
-        },
-        {
-          "name": "zeroAble",
-          "parameterTypes": []
-        },
-        {
-          "name": "code",
-          "parameterTypes": []
-        },
-        {
-          "name": "desc",
-          "parameterTypes": []
-        },
-        {
-          "name": "group",
-          "parameterTypes": []
-        },
-        {
-          "name": "field",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.validate.magic.annotation.True",
-      "methods": [
-        {
-          "name": "nullable",
-          "parameterTypes": []
-        },
-        {
-          "name": "code",
-          "parameterTypes": []
-        },
-        {
-          "name": "desc",
-          "parameterTypes": []
-        },
-        {
-          "name": "group",
-          "parameterTypes": []
-        },
-        {
-          "name": "field",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.validate.magic.annotation.Valid"
-    },
-    {
       "type": "org.miaixz.bus.validate.nimble.AlwaysMatcher",
       "methods": [
         {
@@ -1683,23 +1412,6 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.validate.nimble.IPAddressMatcher",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "on",
-          "parameterTypes": [
-            "java.lang.Object",
-            "org.miaixz.bus.validate.magic.annotation.IPAddress",
-            "org.miaixz.bus.validate.Context"
-          ]
-        }
-      ]
-    },
-    {
       "type": "org.miaixz.bus.validate.nimble.InEnumMatcher",
       "methods": [
         {
@@ -1745,6 +1457,23 @@
           "parameterTypes": [
             "java.lang.Object",
             "org.miaixz.bus.validate.magic.annotation.IntRange",
+            "org.miaixz.bus.validate.Context"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.validate.nimble.IPAddressMatcher",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "on",
+          "parameterTypes": [
+            "java.lang.Object",
+            "org.miaixz.bus.validate.magic.annotation.IPAddress",
             "org.miaixz.bus.validate.Context"
           ]
         }
@@ -1981,6 +1710,277 @@
             "java.lang.Boolean",
             "org.miaixz.bus.validate.magic.annotation.True",
             "org.miaixz.bus.validate.Context"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.validate.Provider",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "getAnnotation",
+          "parameterTypes": [
+            "java.lang.Class"
+          ]
+        },
+        {
+          "name": "isAnnotation",
+          "parameterTypes": [
+            "java.lang.annotation.Annotation"
+          ]
+        },
+        {
+          "name": "isArray",
+          "parameterTypes": [
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "isCollection",
+          "parameterTypes": [
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "isGroup",
+          "parameterTypes": [
+            "java.lang.String[]",
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "isMap",
+          "parameterTypes": [
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "on",
+          "parameterTypes": [
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "on",
+          "parameterTypes": [
+            "java.lang.Object",
+            "java.lang.annotation.Annotation[]"
+          ]
+        },
+        {
+          "name": "on",
+          "parameterTypes": [
+            "java.lang.Object",
+            "java.lang.annotation.Annotation[]",
+            "org.miaixz.bus.validate.Context"
+          ]
+        },
+        {
+          "name": "on",
+          "parameterTypes": [
+            "java.lang.Object",
+            "java.lang.annotation.Annotation[]",
+            "org.miaixz.bus.validate.Context",
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "on",
+          "parameterTypes": [
+            "java.lang.Object",
+            "org.miaixz.bus.validate.Context"
+          ]
+        },
+        {
+          "name": "resolve",
+          "parameterTypes": [
+            "org.miaixz.bus.validate.magic.Criterion"
+          ]
+        },
+        {
+          "name": "resolve",
+          "parameterTypes": [
+            "org.miaixz.bus.validate.magic.Criterion",
+            "org.miaixz.bus.validate.Context"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.validate.Registry",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "contains",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "getInstance",
+          "parameterTypes": []
+        },
+        {
+          "name": "register",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "require",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "require",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.Class"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.validate.Verified",
+      "fields": [
+        {
+          "name": "context"
+        },
+        {
+          "name": "field"
+        },
+        {
+          "name": "list"
+        },
+        {
+          "name": "object"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Object",
+            "java.lang.annotation.Annotation[]"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Object",
+            "java.lang.annotation.Annotation[]",
+            "org.miaixz.bus.validate.Context"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Object",
+            "java.lang.annotation.Annotation[]",
+            "org.miaixz.bus.validate.Context",
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Object",
+            "org.miaixz.bus.validate.Context"
+          ]
+        },
+        {
+          "name": "access",
+          "parameterTypes": []
+        },
+        {
+          "name": "build",
+          "parameterTypes": [
+            "java.lang.annotation.Annotation",
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "canEqual",
+          "parameterTypes": [
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "equals",
+          "parameterTypes": [
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "getContext",
+          "parameterTypes": []
+        },
+        {
+          "name": "getField",
+          "parameterTypes": []
+        },
+        {
+          "name": "getList",
+          "parameterTypes": []
+        },
+        {
+          "name": "getObject",
+          "parameterTypes": []
+        },
+        {
+          "name": "hashCode",
+          "parameterTypes": []
+        },
+        {
+          "name": "resolve",
+          "parameterTypes": [
+            "java.lang.annotation.Annotation[]"
+          ]
+        },
+        {
+          "name": "resolve",
+          "parameterTypes": [
+            "org.miaixz.bus.validate.Context",
+            "java.lang.annotation.Annotation[]"
+          ]
+        },
+        {
+          "name": "setContext",
+          "parameterTypes": [
+            "org.miaixz.bus.validate.Context"
+          ]
+        },
+        {
+          "name": "setField",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "setList",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "setObject",
+          "parameterTypes": [
+            "java.lang.Object"
           ]
         }
       ]

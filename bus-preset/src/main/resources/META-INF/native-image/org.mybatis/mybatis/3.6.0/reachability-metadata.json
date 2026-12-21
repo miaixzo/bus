@@ -352,10 +352,10 @@
           "name": "keyProperties"
         },
         {
-          "name": "sqlSource"
+          "name": "resultMaps"
         },
         {
-          "name": "resultMaps"
+          "name": "sqlSource"
         }
       ]
     },

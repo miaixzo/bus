@@ -2921,6 +2921,9 @@
   ],
   "resources": [
     {
+      "bundle": "org.apache.xmlbeans.impl.regex.message"
+    },
+    {
       "glob": "org/apache/xmlbeans/impl/regex/message*.properties"
     },
     {
@@ -2928,9 +2931,6 @@
     },
     {
       "glob": "org/apache/xmlbeans/metadata/**"
-    },
-    {
-      "bundle": "org.apache.xmlbeans.impl.regex.message"
     }
   ]
 }
