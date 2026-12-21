@@ -2330,8 +2330,6 @@ public class OktaRealmAdapter implements VendorAdapter {
 
     /**
      * Defines the complete finite Okta management snapshot phase order.
-     *
-     * @author Kimi Liu
      */
     private enum Phase {
 
@@ -2437,7 +2435,6 @@ public class OktaRealmAdapter implements VendorAdapter {
      * @param phase    exact finite phase
      * @param kinds    requested kinds in stable code order
      * @param position recoverable phase-specific position
-     * @author Kimi Liu
      */
     private record CursorState(Phase phase, List<Realm.Kind> kinds, Position position) {
 
@@ -2498,7 +2495,6 @@ public class OktaRealmAdapter implements VendorAdapter {
      * @param next           validated absolute Link continuation for paged phases
      * @param parentId       current stable user or group identifier for dependent phases
      * @param relationOffset next role-assignment index within the current parent projection
-     * @author Kimi Liu
      */
     private record Position(Optional<String> next, Optional<String> parentId, int relationOffset) {
 
@@ -2587,7 +2583,6 @@ public class OktaRealmAdapter implements VendorAdapter {
      * @param items minimal page items
      * @param next  validated official next URL or empty
      * @param <T>   minimal item type
-     * @author Kimi Liu
      */
     private record WirePage<T>(List<T> items, Optional<String> next) {
 
@@ -2611,7 +2606,6 @@ public class OktaRealmAdapter implements VendorAdapter {
      * @param login       exact profile login identifier
      * @param displayName profile display name or the login fallback
      * @param state       normalized lifecycle state
-     * @author Kimi Liu
      */
     private record User(String id, String login, String displayName, Realm.State state) {
 
@@ -2637,7 +2631,6 @@ public class OktaRealmAdapter implements VendorAdapter {
      *
      * @param id   stable group identifier
      * @param name exact group display name
-     * @author Kimi Liu
      */
     private record Group(String id, String name) {
 
@@ -2658,7 +2651,6 @@ public class OktaRealmAdapter implements VendorAdapter {
      * Minimal Okta group-member projection.
      *
      * @param id stable user identifier returned by the member collection
-     * @author Kimi Liu
      */
     private record Member(String id) {
 
@@ -2678,7 +2670,6 @@ public class OktaRealmAdapter implements VendorAdapter {
      *
      * @param id    stable standard role type or custom role identifier
      * @param label exact role display label
-     * @author Kimi Liu
      */
     private record Role(String id, String label) {
 
@@ -2700,7 +2691,6 @@ public class OktaRealmAdapter implements VendorAdapter {
      *
      * @param assignmentId stable assignment identifier retained as a relation attribute
      * @param role         normalized assigned role projection
-     * @author Kimi Liu
      */
     private record RoleAssignment(String assignmentId, Role role) {
 
@@ -2722,7 +2712,6 @@ public class OktaRealmAdapter implements VendorAdapter {
      *
      * @param token           non-blank upstream token
      * @param expiresAtMillis absolute expiration in Fabric clock milliseconds or zero when uncacheable
-     * @author Kimi Liu
      */
     private record Access(String token, long expiresAtMillis) {
 

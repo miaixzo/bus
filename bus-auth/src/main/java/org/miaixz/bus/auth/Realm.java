@@ -317,8 +317,6 @@ public class Realm {
 
     /**
      * Identifies the implementation-neutral category of a Realm resource.
-     *
-     * @author Kimi Liu
      */
     public enum Kind implements Enumers<Kind> {
 
@@ -380,8 +378,6 @@ public class Realm {
 
     /**
      * Identifies the implementation-neutral semantic of a Realm relation.
-     *
-     * @author Kimi Liu
      */
     public enum RelationKind implements Enumers<RelationKind> {
 
@@ -443,8 +439,6 @@ public class Realm {
 
     /**
      * Describes the normalized lifecycle state of a Realm resource.
-     *
-     * @author Kimi Liu
      */
     public enum State implements Enumers<State> {
 
@@ -491,8 +485,6 @@ public class Realm {
 
     /**
      * Declares how completely one Variant exposes its documented Realm surface.
-     *
-     * @author Kimi Liu
      */
     public enum Coverage implements Enumers<Coverage> {
 
@@ -539,8 +531,6 @@ public class Realm {
 
     /**
      * Identifies one operation in the Realm capability family.
-     *
-     * @author Kimi Liu
      */
     public enum Operation implements Enumers<Operation> {
 
@@ -592,8 +582,6 @@ public class Realm {
 
     /**
      * Marks one immutable resource or relation mutation in a Realm change feed.
-     *
-     * @author Kimi Liu
      */
     public sealed interface Change permits ResourceUpsert, ResourceDelete, RelationUpsert, RelationDelete {
     }
@@ -603,7 +591,6 @@ public class Realm {
      *
      * @param kind       normalized resource category
      * @param externalId stable upstream identifier within the resource category
-     * @author Kimi Liu
      */
     public record Key(Kind kind, String externalId) {
 
@@ -626,7 +613,6 @@ public class Realm {
      * @param kind normalized relation semantic
      * @param from relation source resource
      * @param to   relation target resource
-     * @author Kimi Liu
      */
     public record RelationKey(RelationKind kind, Key from, Key to) {
 
@@ -657,7 +643,6 @@ public class Realm {
      * @param state       normalized lifecycle state
      * @param attributes  allow-listed non-sensitive extension attributes
      * @param observedAt  time at which the invocation observed the upstream state
-     * @author Kimi Liu
      */
     public record Resource(Key key, Map<String, String> identifiers, String displayName, State state,
             JsonValue.ObjectValue attributes, Instant observedAt) {
@@ -689,7 +674,6 @@ public class Realm {
      * @param key        stable relation key
      * @param attributes allow-listed non-sensitive extension attributes
      * @param observedAt time at which the invocation observed the upstream relation
-     * @author Kimi Liu
      */
     public record Relation(RelationKey key, JsonValue.ObjectValue attributes, Instant observedAt) {
 
@@ -712,7 +696,6 @@ public class Realm {
      * Carries one opaque recoverable Realm pagination position.
      *
      * @param value canonical unpadded Base64 URL-safe cursor envelope
-     * @author Kimi Liu
      */
     public record Cursor(String value) {
 
@@ -749,7 +732,6 @@ public class Realm {
      * @param coverage        documented coverage level
      * @param maximumPageSize framework-wide maximum page size
      * @param limitations     ordered explicit coverage limitations
-     * @author Kimi Liu
      */
     public record Description(Set<Kind> kinds, Set<RelationKind> relations, Set<Operation> operations,
             Coverage coverage, int maximumPageSize, List<String> limitations) {
@@ -779,8 +761,6 @@ public class Realm {
 
     /**
      * Requests the local Realm description of a compiled Source.
-     *
-     * @author Kimi Liu
      */
     public record Describe() {
 
@@ -799,7 +779,6 @@ public class Realm {
      * @param kinds  non-empty requested resource categories
      * @param limit  separate maximum count for resources and relations
      * @param cursor opaque continuation position, or empty for the first page
-     * @author Kimi Liu
      */
     public record Snapshot(Set<Kind> kinds, int limit, Optional<Cursor> cursor) {
 
@@ -825,7 +804,6 @@ public class Realm {
      * @param limit            maximum number of returned changes
      * @param cursor           opaque continuation position, or empty for the first page
      * @param includeRelations whether to include supported relation changes in the requested feed
-     * @author Kimi Liu
      */
     public record Changes(Set<Kind> kinds, int limit, Optional<Cursor> cursor, boolean includeRelations) {
 
@@ -860,7 +838,6 @@ public class Realm {
      * Requests direct retrieval of one Realm resource.
      *
      * @param key stable resource key
-     * @author Kimi Liu
      */
     public record Retrieve(Key key) {
 
@@ -881,7 +858,6 @@ public class Realm {
      * @param resources resources in stable output order
      * @param relations relations in stable output order
      * @param next      opaque next position, or empty when complete
-     * @author Kimi Liu
      */
     public record Page(List<Resource> resources, List<Relation> relations, Optional<Cursor> next) {
 
@@ -910,7 +886,6 @@ public class Realm {
      * Returns the result of direct resource retrieval.
      *
      * @param resource retrieved resource, or empty when the upstream explicitly reports absence
-     * @author Kimi Liu
      */
     public record Retrieved(Optional<Resource> resource) {
 
@@ -929,7 +904,6 @@ public class Realm {
      * Upserts the complete normalized projection of one Realm resource.
      *
      * @param resource current resource observation
-     * @author Kimi Liu
      */
     public record ResourceUpsert(Resource resource) implements Change {
 
@@ -949,7 +923,6 @@ public class Realm {
      *
      * @param key        stable resource key
      * @param observedAt time at which the invocation observed the deletion
-     * @author Kimi Liu
      */
     public record ResourceDelete(Key key, Instant observedAt) implements Change {
 
@@ -970,7 +943,6 @@ public class Realm {
      * Upserts the complete normalized projection of one Realm relation.
      *
      * @param relation current relation observation
-     * @author Kimi Liu
      */
     public record RelationUpsert(Relation relation) implements Change {
 
@@ -990,7 +962,6 @@ public class Realm {
      *
      * @param key        stable relation key
      * @param observedAt time at which the invocation observed the deletion
-     * @author Kimi Liu
      */
     public record RelationDelete(RelationKey key, Instant observedAt) implements Change {
 
@@ -1013,7 +984,6 @@ public class Realm {
      * @param changes    changes in stable output order
      * @param next       opaque next position, or empty when complete
      * @param checkpoint optional completed-feed checkpoint for resuming a later change request
-     * @author Kimi Liu
      */
     public record ChangePage(List<Change> changes, Optional<Cursor> next, Optional<Cursor> checkpoint) {
 

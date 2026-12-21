@@ -700,8 +700,6 @@ public class TeambitionSourceAdapter implements VendorAdapter {
 
     /**
      * Identifies each private Teambition response document validated by this adapter.
-     *
-     * @author Kimi Liu
      */
     private enum WireKind {
 
@@ -725,7 +723,6 @@ public class TeambitionSourceAdapter implements VendorAdapter {
      * @param website   optional website URL
      * @param location  optional location text
      * @param email     optional email address
-     * @author Kimi Liu
      */
     private record ProfileWire(String name, String avatarUrl, String website, String location, String email) {
 
@@ -773,7 +770,6 @@ public class TeambitionSourceAdapter implements VendorAdapter {
      * Carries Teambition's private token values required by the immediate profile request.
      *
      * @param accessToken sensitive access token
-     * @author Kimi Liu
      */
     private record Access(String accessToken) {
 

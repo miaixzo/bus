@@ -137,8 +137,6 @@ final class RuntimeLifecycle {
 
     /**
      * Represents one operation admitted by the shared runtime lifecycle.
-     *
-     * @author Kimi Liu
      */
     public static class Lease implements AutoCloseable {
 

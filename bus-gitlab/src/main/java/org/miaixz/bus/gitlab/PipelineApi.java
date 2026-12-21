@@ -443,8 +443,6 @@ public class PipelineApi extends AbstractApi implements Constants {
 
         /**
          * The create pipeline form class.
-         *
-         * @author Kimi Liu
          */
         class CreatePipelineForm {
 

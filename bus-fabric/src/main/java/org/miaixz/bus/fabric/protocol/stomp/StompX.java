@@ -315,8 +315,6 @@ public class StompX {
 
     /**
      * STOMP exchange builder.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 

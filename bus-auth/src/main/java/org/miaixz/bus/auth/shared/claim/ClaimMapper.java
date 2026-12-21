@@ -139,8 +139,6 @@ public class ClaimMapper {
 
     /**
      * Enumerates deterministic mapping issue categories.
-     *
-     * @author Kimi Liu
      */
     public enum Kind {
         /**
@@ -164,7 +162,6 @@ public class ClaimMapper {
      * @param attributes complete verified Subject attribute object
      * @param evidence   verified authentication evidence
      * @param mappings   ordered explicit mapping rules
-     * @author Kimi Liu
      */
     public record Request(JsonValue.ObjectValue attributes, List<Evidence> evidence, List<ClaimMapping> mappings) {
 
@@ -207,7 +204,6 @@ public class ClaimMapper {
      *
      * @param claims successfully mapped unique claims
      * @param issues missing or conflict issues
-     * @author Kimi Liu
      */
     public record Result(ClaimSet claims, List<Issue> issues) {
 
@@ -230,7 +226,6 @@ public class ClaimMapper {
      * @param kind            deterministic issue category
      * @param targetName      affected target claim name
      * @param safeDescription non-sensitive description
-     * @author Kimi Liu
      */
     public record Issue(Kind kind, String targetName, String safeDescription) {
 
@@ -254,7 +249,6 @@ public class ClaimMapper {
      *
      * @param entry     resolved entry when present
      * @param ambiguous whether distinct evidence values conflicted
-     * @author Kimi Liu
      */
     private record Resolution(Optional<ClaimSet.Entry> entry, boolean ambiguous) {
 

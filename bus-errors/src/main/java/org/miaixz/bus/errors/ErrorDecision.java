@@ -38,8 +38,6 @@ public record ErrorDecision(Action action, Errors.Entry error, int status, Basis
 
     /**
      * Records the source of a classification without exposing the original exception.
-     *
-     * @author Kimi Liu
      */
     public enum Basis {
         /**
@@ -74,8 +72,6 @@ public record ErrorDecision(Action action, Errors.Entry error, int status, Basis
 
     /**
      * Selects the boundary action without performing transport or recovery I/O.
-     *
-     * @author Kimi Liu
      */
     public enum Action {
         /**

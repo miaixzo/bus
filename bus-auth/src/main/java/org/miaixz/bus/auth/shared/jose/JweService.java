@@ -826,8 +826,6 @@ public class JweService {
 
     /**
      * Selects an RFC 7516 JSON serialization form.
-     *
-     * @author Kimi Liu
      */
     public enum Serialization {
         /**
@@ -849,7 +847,6 @@ public class JweService {
      * @param unprotectedHeader shared unprotected Header members
      * @param aad               decoded external additional authenticated data
      * @param recipients        non-empty recipient inputs in requested wire order
-     * @author Kimi Liu
      */
     public record Encryption(byte[] plaintext, JsonValue.ObjectValue protectedHeader,
             JsonValue.ObjectValue unprotectedHeader, byte[] aad, List<EncryptionRecipient> recipients) {
@@ -908,7 +905,6 @@ public class JweService {
      *
      * @param header per-recipient unprotected Header members
      * @param key    explicit recipient public or symmetric key
-     * @author Kimi Liu
      */
     public record EncryptionRecipient(JsonValue.ObjectValue header, Key key) {
 
@@ -931,7 +927,6 @@ public class JweService {
      *
      * @param header       per-recipient unprotected Header members
      * @param encryptedKey decoded encrypted_key bytes, empty for direct key management
-     * @author Kimi Liu
      */
     public record Recipient(JsonValue.ObjectValue header, byte[] encryptedKey) {
 
@@ -971,7 +966,6 @@ public class JweService {
      * @param ciphertext           decoded ciphertext
      * @param tag                  decoded authentication tag
      * @param recipients           non-empty recipients in wire order
-     * @author Kimi Liu
      */
     public record Jwe(JsonValue.ObjectValue protectedHeader, String encodedProtected,
             JsonValue.ObjectValue unprotectedHeader, byte[] aad, byte[] initializationVector, byte[] ciphertext,

@@ -61,8 +61,6 @@ public class JsonProperties {
 
     /**
      * Supported JSON provider selections.
-     *
-     * @author Kimi Liu
      */
     public enum Provider {
 

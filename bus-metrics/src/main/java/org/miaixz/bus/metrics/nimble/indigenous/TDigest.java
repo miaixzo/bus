@@ -306,8 +306,6 @@ class TDigest {
 
     /**
      * A centroid is a cluster of values approximated by their weighted mean.
-     *
-     * @author Kimi Liu
      */
     private static final class Centroid {
 

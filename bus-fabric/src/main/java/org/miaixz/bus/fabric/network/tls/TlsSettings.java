@@ -396,8 +396,6 @@ public class TlsSettings {
 
     /**
      * Builder for TLS settings.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 

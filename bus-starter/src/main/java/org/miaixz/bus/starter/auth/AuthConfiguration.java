@@ -375,8 +375,6 @@ public class AuthConfiguration {
     /**
      * Activates the optional JWT bean whenever the secret property is present, including values such as {@code false}
      * or whitespace that generic boolean-oriented property conditions would misinterpret.
-     *
-     * @author Kimi Liu
      */
     static final class JwtSecretCondition implements Condition {
 

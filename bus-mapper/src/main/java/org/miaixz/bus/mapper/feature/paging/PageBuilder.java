@@ -291,8 +291,6 @@ public class PageBuilder {
 
     /**
      * Result object containing pagination SQL and related information.
-     *
-     * @author Kimi Liu
      */
     @Getter
     public static class PaginationResult {

@@ -930,8 +930,6 @@ public class HttpResponse implements AutoCloseable {
 
     /**
      * Builder for responses.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 

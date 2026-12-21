@@ -463,8 +463,6 @@ public class FastJsonProvider extends AbstractJsonProvider {
 
     /**
      * Applies field exclusions to Fastjson2's reader metadata after its native annotation processing.
-     *
-     * @author Kimi Liu
      */
     private static final class ReaderFieldExclusions extends ObjectReaderProvider {
 
@@ -684,8 +682,6 @@ public class FastJsonProvider extends AbstractJsonProvider {
     /**
      * Consumes the input without creating a typed reader for an excluded property. Fastjson2 retains the constructor
      * parameter slot and supplies its default value.
-     *
-     * @author Kimi Liu
      */
     private static final class DiscardingReader implements ObjectReader<Object> {
 
@@ -715,8 +711,6 @@ public class FastJsonProvider extends AbstractJsonProvider {
 
     /**
      * Applies field exclusions to Fastjson2's writer metadata after its native annotation processing.
-     *
-     * @author Kimi Liu
      */
     private static final class WriterFieldExclusions extends ObjectWriterProvider {
 

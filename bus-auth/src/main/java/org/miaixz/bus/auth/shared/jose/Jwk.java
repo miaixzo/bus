@@ -572,8 +572,6 @@ public class Jwk {
 
     /**
      * Defines the behavior shared by typed JWK key-material variants.
-     *
-     * @author Kimi Liu
      */
     public interface Material {
 
@@ -620,7 +618,6 @@ public class Jwk {
      * @param certificateThumbprint       optional SHA-1 certificate thumbprint
      * @param certificateThumbprintSha256 optional SHA-256 certificate thumbprint
      * @param extensions                  unregistered common extension parameters
-     * @author Kimi Liu
      */
     public record Common(Optional<String> publicKeyUse, List<String> keyOperations, Optional<JwaAlgorithm> algorithm,
             Optional<String> keyId, Optional<URI> certificateUrl, List<String> certificateChain,
@@ -749,7 +746,6 @@ public class Jwk {
      * @param secondExponent  optional second CRT exponent
      * @param coefficient     optional first CRT coefficient
      * @param otherPrimes     optional additional-prime information
-     * @author Kimi Liu
      */
     public record Rsa(String modulus, String exponent, Optional<String> privateExponent, Optional<String> firstPrime,
             Optional<String> secondPrime, Optional<String> firstExponent, Optional<String> secondExponent,
@@ -862,7 +858,6 @@ public class Jwk {
      * @param prime       additional prime factor
      * @param exponent    CRT exponent for the factor
      * @param coefficient CRT coefficient for the factor
-     * @author Kimi Liu
      */
     public record OtherPrime(String prime, String exponent, String coefficient) {
 
@@ -898,7 +893,6 @@ public class Jwk {
      * @param x            x coordinate
      * @param y            y coordinate
      * @param privateValue optional private scalar
-     * @author Kimi Liu
      */
     public record Ec(String curve, String x, String y, Optional<String> privateValue) implements Material {
 
@@ -969,7 +963,6 @@ public class Jwk {
      * Holds RFC 7518 symmetric key material.
      *
      * @param value encoded symmetric key bytes
-     * @author Kimi Liu
      */
     public record Oct(String value) implements Material {
 
@@ -1031,7 +1024,6 @@ public class Jwk {
      * @param curve        registered curve name
      * @param x            encoded public key
      * @param privateValue optional encoded private key
-     * @author Kimi Liu
      */
     public record Okp(String curve, String x, Optional<String> privateValue) implements Material {
 
@@ -1100,7 +1092,6 @@ public class Jwk {
      *
      * @param keyType    registered or collision-resistant extension key type
      * @param parameters extension-defined key parameters
-     * @author Kimi Liu
      */
     public record Extension(String keyType, JsonValue.ObjectValue parameters) implements Material {
 
@@ -1144,7 +1135,6 @@ public class Jwk {
      *
      * @param common   decoded common parameters
      * @param material decoded key-type material
-     * @author Kimi Liu
      */
     private record Decoded(Common common, Material material) {
 

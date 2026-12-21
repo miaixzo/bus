@@ -524,8 +524,6 @@ public class Cookie {
 
     /**
      * Cookie builder.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 

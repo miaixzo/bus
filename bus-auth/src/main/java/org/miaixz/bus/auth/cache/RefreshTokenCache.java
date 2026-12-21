@@ -121,8 +121,6 @@ public class RefreshTokenCache extends AuthCache<RefreshTokenCache.Entry> {
 
     /**
      * Enumerates the lifecycle state of one refresh-token entry.
-     *
-     * @author Kimi Liu
      */
     public enum Status {
 
@@ -161,7 +159,6 @@ public class RefreshTokenCache extends AuthCache<RefreshTokenCache.Entry> {
      * @param confirmation  optional safe sender-constraining confirmation identifier
      * @param openIdBinding optional OpenID Connect authorization context retained across family rotation
      * @param status        current token lifecycle status
-     * @author Kimi Liu
      */
     public record Entry(String sourceId, String clientId, String subjectId, String familyId, long sequence,
             List<String> scope, List<String> audience, Optional<String> confirmation,

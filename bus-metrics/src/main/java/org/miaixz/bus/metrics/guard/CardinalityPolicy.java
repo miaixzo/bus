@@ -75,8 +75,6 @@ public interface CardinalityPolicy {
 
     /**
      * Accept the first N distinct values; replace subsequent novel values with "__overflow__".
-     *
-     * @author Kimi Liu
      */
     class FirstN implements CardinalityPolicy {
 
@@ -129,8 +127,6 @@ public interface CardinalityPolicy {
      * Retains a bounded set of directly exported values and maps every value outside that admitted set to
      * {@code "__other__"}. Frequencies are tracked only for admitted values, so the policy never creates more than
      * {@code N + 1} exported values over its lifetime.
-     *
-     * @author Kimi Liu
      */
     class TopN implements CardinalityPolicy {
 
@@ -183,8 +179,6 @@ public interface CardinalityPolicy {
 
     /**
      * Deny this tag key entirely; it is stripped from all metrics.
-     *
-     * @author Kimi Liu
      */
     class Deny implements CardinalityPolicy {
 

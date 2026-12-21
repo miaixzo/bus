@@ -203,8 +203,6 @@ public record User(Resource.Common common, String userName, Optional<Name> name,
 
     /**
      * Defines standard User group membership types.
-     *
-     * @author Kimi Liu
      */
     public enum MembershipType {
 
@@ -252,7 +250,6 @@ public record User(Resource.Common common, String userName, Optional<Name> name,
      * @param middleName      middle name
      * @param honorificPrefix honorific prefix
      * @param honorificSuffix honorific suffix
-     * @author Kimi Liu
      */
     public record Name(Optional<String> formatted, Optional<String> familyName, Optional<String> givenName,
             Optional<String> middleName, Optional<String> honorificPrefix, Optional<String> honorificSuffix) {
@@ -285,7 +282,6 @@ public record User(Resource.Common common, String userName, Optional<Name> name,
      * @param display optional display value
      * @param type    optional client-defined type token
      * @param primary optional primary marker
-     * @author Kimi Liu
      */
     public record MultiValue(String value, Optional<String> display, Optional<String> type, Optional<Boolean> primary) {
 
@@ -317,7 +313,6 @@ public record User(Resource.Common common, String userName, Optional<Name> name,
      * @param country       country name
      * @param type          optional address type
      * @param primary       optional primary marker
-     * @author Kimi Liu
      */
     public record Address(Optional<String> formatted, Optional<String> streetAddress, Optional<String> locality,
             Optional<String> region, Optional<String> postalCode, Optional<String> country, Optional<String> type,
@@ -355,7 +350,6 @@ public record User(Resource.Common common, String userName, Optional<Name> name,
      * @param reference optional absolute Group URI
      * @param display   optional display value
      * @param type      optional direct or indirect membership type
-     * @author Kimi Liu
      */
     public record Membership(String value, Optional<URI> reference, Optional<String> display,
             Optional<MembershipType> type) {

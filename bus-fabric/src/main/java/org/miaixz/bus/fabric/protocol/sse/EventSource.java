@@ -42,8 +42,6 @@ public interface EventSource {
 
     /**
      * Factory contract for event source instances.
-     *
-     * @author Kimi Liu
      */
     interface Factory {
 

@@ -1004,8 +1004,6 @@ public class JschSftp extends AbstractFtp {
 
     /**
      * Enumeration of file transfer modes supported by JSch.
-     *
-     * @author Kimi Liu
      */
     public enum Mode {
         /**

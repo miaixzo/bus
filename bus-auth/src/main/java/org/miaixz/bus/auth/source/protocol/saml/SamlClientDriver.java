@@ -347,8 +347,6 @@ public class SamlClientDriver implements ProtocolDriver<SamlClientOptions> {
 
     /**
      * Routes exact declared SAML Source capabilities to the compiled service-provider facade.
-     *
-     * @author Kimi Liu
      */
     private static final class CompiledClient implements SourceWorker {
 
@@ -507,8 +505,6 @@ public class SamlClientDriver implements ProtocolDriver<SamlClientOptions> {
      * correlation value, allowing the callback to recover the exact expected {@code InResponseTo} without storing a
      * protocol message or extending the shared callback contract.
      * </p>
-     *
-     * @author Kimi Liu
      */
     private static final class SourceAdapter {
 

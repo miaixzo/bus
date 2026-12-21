@@ -75,7 +75,6 @@ public interface SessionWorker {
      *
      * @param sourceId exact Source identifier
      * @param session  immutable framework Session state
-     * @author Kimi Liu
      */
     record Binding(String sourceId, Session session) {
 

@@ -158,8 +158,6 @@ public class LdapClientDriver implements ProtocolDriver<LdapClientOptions> {
 
     /**
      * Executes the single direct LDAP Source capability.
-     *
-     * @author Kimi Liu
      */
     private static final class CompiledClient implements SourceWorker {
 

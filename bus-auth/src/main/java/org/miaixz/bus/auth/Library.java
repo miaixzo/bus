@@ -142,8 +142,6 @@ public class Library extends Tenant {
 
     /**
      * Defines the browser browsing context used for application launch links.
-     *
-     * @author Kimi Liu
      */
     public enum Target implements Enumers<Target> {
 

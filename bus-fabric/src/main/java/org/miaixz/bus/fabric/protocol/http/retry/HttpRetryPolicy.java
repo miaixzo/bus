@@ -324,8 +324,6 @@ public class HttpRetryPolicy implements Policy {
 
     /**
      * Builder for retry policies.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 

@@ -1057,8 +1057,6 @@ public class UnoUrl {
 
     /**
      * URL builder.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 

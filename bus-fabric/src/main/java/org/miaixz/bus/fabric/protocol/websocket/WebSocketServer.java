@@ -1031,8 +1031,6 @@ public class WebSocketServer implements Lifecycle {
 
     /**
      * Builder for WebSocket servers.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 

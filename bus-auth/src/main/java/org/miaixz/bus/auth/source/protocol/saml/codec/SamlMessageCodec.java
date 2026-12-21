@@ -417,7 +417,6 @@ public class SamlMessageCodec {
      * @param xml     complete original XML bytes
      * @param ids     immutable document-wide XML ID values
      * @param <T>     typed message type
-     * @author Kimi Liu
      */
     public record Document<T>(T message, byte[] xml, Set<String> ids) {
 
@@ -459,8 +458,6 @@ public class SamlMessageCodec {
 
     /**
      * Writes immutable SAML models into namespace-correct DOM trees in schema order.
-     *
-     * @author Kimi Liu
      */
     private static final class SamlXmlWriter {
 
@@ -1207,8 +1204,6 @@ public class SamlMessageCodec {
 
     /**
      * Converts validated namespace-aware DOM trees into immutable SAML models without normalizing retained XML.
-     *
-     * @author Kimi Liu
      */
     private static final class SamlXmlReader {
 

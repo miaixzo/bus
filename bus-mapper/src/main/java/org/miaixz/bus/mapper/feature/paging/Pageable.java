@@ -201,8 +201,6 @@ public interface Pageable extends Serializable {
 
     /**
      * Implementation of Pageable interface.
-     *
-     * @author Kimi Liu
      */
     @Getter
     class PageRequest implements Pageable {

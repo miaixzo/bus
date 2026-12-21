@@ -28,6 +28,8 @@ import org.miaixz.bus.core.xyz.StringKit;
 
 /**
  * Selects client credentials and applies caller constraints to verified service identities.
+ *
+ * @author Kimi Liu
  */
 public final class CallerValidator {
 

@@ -177,8 +177,6 @@ public class BatchResult {
 
     /**
      * One failed batch entry.
-     *
-     * @author Kimi Liu
      */
     @Getter
     @Setter

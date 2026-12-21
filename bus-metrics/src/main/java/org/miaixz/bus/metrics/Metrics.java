@@ -319,8 +319,6 @@ public class Metrics {
 
     /**
      * Provider facade ownership modes.
-     *
-     * @author Kimi Liu
      */
     private enum Mode {
         /**
@@ -348,7 +346,6 @@ public class Metrics {
      * @param provider   active provider, or {@code null}
      * @param owner      lease owner, or {@code null}
      * @param leaseToken unique lease token, or {@code null}
-     * @author Kimi Liu
      */
     private record State(Mode mode, Provider provider, Object owner, Object leaseToken) {
     }

@@ -157,9 +157,7 @@ public class ExternalStatusCheckStatus implements Serializable {
     }
 
     /**
-     * The status enum.
-     *
-     * @author Kimi Liu
+     * Represents the outcome or pending state of an external merge request check.
      */
     public enum Status {
 

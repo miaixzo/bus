@@ -598,8 +598,6 @@ public class JacksonProvider extends AbstractJsonProvider {
 
     /**
      * Applies Bus field exclusions while Jackson discovers accessors and creator properties.
-     *
-     * @author Kimi Liu
      */
     private static final class FieldExclusions extends NopAnnotationIntrospector {
 

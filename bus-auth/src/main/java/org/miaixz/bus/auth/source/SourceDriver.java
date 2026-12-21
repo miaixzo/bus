@@ -161,7 +161,6 @@ public interface SourceDriver<O extends Options<?>> {
      * @param slots        exact project integration requirements
      * @param dependencies exact framework infrastructure and state requirements
      * @param <O>          options type
-     * @author Kimi Liu
      */
     record Prepared<O extends Options<?>>(Blueprint.SourceEntry entry, Provider provider, Library library, O options,
             WorkerSlots slots, Dependencies dependencies) {
@@ -191,7 +190,6 @@ public interface SourceDriver<O extends Options<?>> {
      * Declares the exact framework-owned services visible to one compiled Source.
      *
      * @param values required framework services
-     * @author Kimi Liu
      */
     record Dependencies(Set<Service> values) {
 
@@ -241,8 +239,6 @@ public interface SourceDriver<O extends Options<?>> {
          * Application-wide {@link FabricX} and {@link JsonKit} facilities are static boundaries and therefore are not
          * declared as scoped Source services.
          * </p>
-         *
-         * @author Kimi Liu
          */
         public enum Service {
             /**

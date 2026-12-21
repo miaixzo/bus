@@ -1219,8 +1219,6 @@ public class DnsDnssecChainValidator {
 
     /**
      * Parsed RRSIG RDATA fields used for cryptographic validation.
-     *
-     * @author Kimi Liu
      */
     private static final class SignatureFields {
 

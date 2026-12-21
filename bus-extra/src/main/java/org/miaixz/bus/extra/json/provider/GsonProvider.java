@@ -115,8 +115,6 @@ public class GsonProvider extends AbstractJsonProvider {
 
     /**
      * Supplies a Builder for each model when Gson first resolves its adapter.
-     *
-     * @author Kimi Liu
      */
     private static final class BuilderAdapters implements TypeAdapterFactory {
 
@@ -630,8 +628,6 @@ public class GsonProvider extends AbstractJsonProvider {
 
     /**
      * Applies Bus field exclusions while Gson discovers read and write adapters.
-     *
-     * @author Kimi Liu
      */
     private static final class FieldExclusions implements ExclusionStrategy {
 

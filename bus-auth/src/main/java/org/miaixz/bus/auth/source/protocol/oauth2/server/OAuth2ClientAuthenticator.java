@@ -455,7 +455,6 @@ public class OAuth2ClientAuthenticator implements ClientAuthenticator<Request> {
      * @param assertion submitted compact client assertion, or {@code null} for non-JWT methods
      * @param method    selected endpoint authentication method
      * @param grantType requested token grant type
-     * @author Kimi Liu
      */
     private record Evidence(String clientId, char[] secret, String assertion, Endpoint.Authentication method,
             GrantType grantType) implements AutoCloseable {

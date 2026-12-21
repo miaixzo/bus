@@ -357,8 +357,6 @@ public class EpicFilter implements Serializable {
 
     /**
      * The epic field enum.
-     *
-     * @author Kimi Liu
      */
     public enum EpicField {
 

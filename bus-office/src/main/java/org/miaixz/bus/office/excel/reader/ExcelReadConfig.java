@@ -362,8 +362,6 @@ public class ExcelReadConfig extends ExcelConfig {
 
     /**
      * Read mode enum.
-     *
-     * @author Kimi Liu
      */
     public enum ReadMode {
         /**

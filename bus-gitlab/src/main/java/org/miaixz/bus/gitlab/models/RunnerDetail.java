@@ -397,8 +397,6 @@ public class RunnerDetail extends Runner {
      * can execute jobs for. Access levels control security and resource usage by restricting runner availability based
      * on reference protection.
      * </p>
-     *
-     * @author Kimi Liu
      */
     public enum RunnerAccessLevel {
 

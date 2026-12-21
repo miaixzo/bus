@@ -287,8 +287,6 @@ public class DnsPolicyIndex {
 
     /**
      * Compiled suffix trie.
-     *
-     * @author Kimi Liu
      */
     private static final class SuffixTrie {
 
@@ -383,8 +381,6 @@ public class DnsPolicyIndex {
 
     /**
      * Suffix trie node.
-     *
-     * @author Kimi Liu
      */
     private static final class SuffixNode {
 

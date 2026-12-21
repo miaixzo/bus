@@ -968,8 +968,6 @@ public class SlackSourceAdapter implements VendorAdapter {
 
     /**
      * Identifies each private Slack Web API response document validated by this adapter.
-     *
-     * @author Kimi Liu
      */
     private enum WireKind {
 

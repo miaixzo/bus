@@ -52,7 +52,6 @@ public interface BindingResolver {
      * @param name stable binding name
      * @param type exact binding contract
      * @param <T>  binding type
-     * @author Kimi Liu
      */
     record Key<T>(String name, Class<T> type) {
 

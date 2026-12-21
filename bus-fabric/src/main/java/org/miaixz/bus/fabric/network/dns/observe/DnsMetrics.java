@@ -332,8 +332,6 @@ public class DnsMetrics {
 
     /**
      * DNSSEC validation result categories.
-     *
-     * @author Kimi Liu
      */
     public enum DnssecResult {
 

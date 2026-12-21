@@ -158,8 +158,6 @@ public class Artifact implements Serializable {
 
     /**
      * The file type enum.
-     *
-     * @author Kimi Liu
      */
     public enum FileType {
 

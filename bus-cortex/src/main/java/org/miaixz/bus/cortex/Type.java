@@ -366,8 +366,6 @@ public enum Type {
 
     /**
      * Internal type-domain classifier used to keep registry, setting and version boundaries explicit.
-     *
-     * @author Kimi Liu
      */
     private enum Domain {
         /**

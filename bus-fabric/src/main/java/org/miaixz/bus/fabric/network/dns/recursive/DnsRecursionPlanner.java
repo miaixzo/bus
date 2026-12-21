@@ -147,8 +147,6 @@ public class DnsRecursionPlanner {
 
     /**
      * Immutable recursion plan for one original client question and one active target.
-     *
-     * @author Kimi Liu
      */
     public static class DnsRecursionPlan {
 
@@ -344,8 +342,6 @@ public class DnsRecursionPlanner {
 
     /**
      * Immutable QNAME-minimized delegation-discovery step.
-     *
-     * @author Kimi Liu
      */
     public static class DnsRecursionStep {
 
@@ -444,8 +440,6 @@ public class DnsRecursionPlanner {
 
     /**
      * Immutable alias transition followed while retaining the original client question.
-     *
-     * @author Kimi Liu
      */
     public static class DnsAliasStep {
 

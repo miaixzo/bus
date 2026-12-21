@@ -448,8 +448,6 @@ public record VendorTargets(Optional<Target> authorization, Optional<Target> tok
 
     /**
      * Defines the constrained target-template variables understood by deterministic resolution.
-     *
-     * @author Kimi Liu
      */
     private enum Variable {
 
@@ -486,8 +484,6 @@ public record VendorTargets(Optional<Target> authorization, Optional<Target> tok
 
     /**
      * Represents one fixed or constrained-template endpoint target.
-     *
-     * @author Kimi Liu
      */
     public interface Target {
 
@@ -505,7 +501,6 @@ public record VendorTargets(Optional<Target> authorization, Optional<Target> tok
      * Holds a complete immutable official endpoint that accepts no deployment address override.
      *
      * @param endpoint complete endpoint
-     * @author Kimi Liu
      */
     public record Fixed(Endpoint endpoint) implements Target {
 
@@ -541,7 +536,6 @@ public record VendorTargets(Optional<Target> authorization, Optional<Target> tok
      * @param authentication    supported endpoint authentication methods
      * @param minimumTlsVersion optional minimum TLS version
      * @param clientAuth        TLS client authentication requirement
-     * @author Kimi Liu
      */
     public record Template(String value, Http.Method method, Set<Endpoint.Authentication> authentication,
             Optional<TlsVersion> minimumTlsVersion, TlsClientAuth clientAuth) implements Target {
@@ -610,7 +604,6 @@ public record VendorTargets(Optional<Target> authorization, Optional<Target> tok
      * @param jwks                JWK Set endpoint
      * @param endSession          end-session endpoint
      * @param management          ordered named enterprise management endpoints
-     * @author Kimi Liu
      */
     public record Resolved(Optional<Endpoint> authorization, Optional<Endpoint> token, Optional<Endpoint> userInfo,
             Optional<Endpoint> refresh, Optional<Endpoint> introspection, Optional<Endpoint> revocation,

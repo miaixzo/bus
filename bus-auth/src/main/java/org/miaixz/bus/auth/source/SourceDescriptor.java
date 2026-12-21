@@ -103,8 +103,6 @@ public interface SourceDescriptor {
 
     /**
      * Classifies an exact Source selection without relying on package names or identifier prefixes.
-     *
-     * @author Kimi Liu
      */
     enum Kind {
 

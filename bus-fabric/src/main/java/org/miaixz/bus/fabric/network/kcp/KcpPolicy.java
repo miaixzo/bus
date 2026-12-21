@@ -382,8 +382,6 @@ public class KcpPolicy implements Policy {
 
     /**
      * Builder for immutable KCP policies.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 

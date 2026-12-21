@@ -41,8 +41,6 @@ public interface GenId<T> {
 
     /**
      * Default null implementation, throws an {@link UnsupportedOperationException}.
-     *
-     * @author Kimi Liu
      */
     class NULL implements GenId<Object> {
 

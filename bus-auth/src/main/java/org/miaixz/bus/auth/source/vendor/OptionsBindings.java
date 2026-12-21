@@ -111,7 +111,6 @@ final class OptionsBindings {
      *
      * @param vendor  exact platform identifier
      * @param variant exact platform variant identifier
-     * @author Kimi Liu
      */
     record Key(Vendor.Id vendor, Vendor.Variant variant) {
 
@@ -134,7 +133,6 @@ final class OptionsBindings {
      * @param manifest immutable owning platform manifest
      * @param variant  exact immutable platform variant
      * @param factory  exact immutable Options factory
-     * @author Kimi Liu
      */
     record Binding(VendorManifest<?> manifest, VendorManifest.Variant variant, VendorOptions.Factory<?> factory) {
 

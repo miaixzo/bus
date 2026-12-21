@@ -247,8 +247,6 @@ public class DnsUpstreamHealth {
 
     /**
      * Immutable upstream health snapshot.
-     *
-     * @author Kimi Liu
      */
     public static class Snapshot {
 
@@ -344,8 +342,6 @@ public class DnsUpstreamHealth {
 
     /**
      * Internal mutable health state snapshot replaced atomically in the map.
-     *
-     * @author Kimi Liu
      */
     private static final class HealthState {
 

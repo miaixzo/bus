@@ -111,8 +111,6 @@ public record ClientAuthentication(ConsumerMetadata consumer, Kind kind, Optiona
 
     /**
      * Authentication result profile.
-     *
-     * @author Kimi Liu
      */
     public enum Kind {
 
@@ -135,7 +133,6 @@ public record ClientAuthentication(ConsumerMetadata consumer, Kind kind, Optiona
      * @param externalSubject verified external assertion subject
      * @param subject         project Subject selected by the federation relation
      * @param claims          detached verified assertion claims
-     * @author Kimi Liu
      */
     public record Federation(String issuer, String externalSubject, Subject.Key subject, JsonValue.ObjectValue claims) {
 

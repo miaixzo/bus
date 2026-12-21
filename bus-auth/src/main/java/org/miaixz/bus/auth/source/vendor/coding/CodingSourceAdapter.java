@@ -731,7 +731,6 @@ public class CodingSourceAdapter implements VendorAdapter {
      * @param team  team binding on success
      * @param scope comma-delimited scope binding on success
      * @param error OAuth error on rejection
-     * @author Kimi Liu
      */
     private record CallbackWire(String code, String state, String team, String scope, String error) {
 
@@ -762,7 +761,6 @@ public class CodingSourceAdapter implements VendorAdapter {
      *
      * @param subject    positive CODING user identifier
      * @param attributes validated scalar profile attributes
-     * @author Kimi Liu
      */
     private record Profile(String subject, JsonValue.ObjectValue attributes) {
 
@@ -831,7 +829,6 @@ public class CodingSourceAdapter implements VendorAdapter {
      *
      * @param accessToken sensitive bearer access token
      * @param expiresIn   positive token lifetime in seconds
-     * @author Kimi Liu
      */
     private record Access(String accessToken, long expiresIn) {
 

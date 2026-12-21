@@ -316,8 +316,6 @@ public class JacksonJson implements ContextResolver<ObjectMapper> {
 
     /**
      * JsonSerializer for serializing dates s yyyy-mm-dd in UTC timezone.
-     *
-     * @author Kimi Liu
      */
     public static class DateOnlySerializer extends ValueSerializer<Date> {
 
@@ -347,8 +345,6 @@ public class JacksonJson implements ContextResolver<ObjectMapper> {
 
     /**
      * JsonSerializer for serializing ISO8601 formatted dates.
-     *
-     * @author Kimi Liu
      */
     public static class JsonDateSerializer extends ValueSerializer<Date> {
 
@@ -378,8 +374,6 @@ public class JacksonJson implements ContextResolver<ObjectMapper> {
 
     /**
      * JsonDeserializer for deserializing ISO8601 formatted dates.
-     *
-     * @author Kimi Liu
      */
     public static class JsonDateDeserializer extends ValueDeserializer<Date> {
 
@@ -420,8 +414,6 @@ public class JacksonJson implements ContextResolver<ObjectMapper> {
 
     /**
      * Serializer for the odd User instances in the "approved_by" array in the merge_request JSON.
-     *
-     * @author Kimi Liu
      */
     public static class UserListSerializer extends ValueSerializer<List<User>> {
 
@@ -459,8 +451,6 @@ public class JacksonJson implements ContextResolver<ObjectMapper> {
 
     /**
      * Deserializer for the odd User instances in the "approved_by" array in the merge_request JSON.
-     *
-     * @author Kimi Liu
      */
     public static class UserListDeserializer extends ValueDeserializer<List<User>> {
 
@@ -500,8 +490,6 @@ public class JacksonJson implements ContextResolver<ObjectMapper> {
 
     /**
      * Holds the lazily initialized, thread-safe JacksonJson singleton.
-     *
-     * @author Kimi Liu
      */
     private static class JacksonJsonInstanceHolder {
 

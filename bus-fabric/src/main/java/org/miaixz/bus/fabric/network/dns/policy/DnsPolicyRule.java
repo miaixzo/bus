@@ -653,8 +653,6 @@ public class DnsPolicyRule {
 
     /**
      * Rule match mode.
-     *
-     * @author Kimi Liu
      */
     public enum Mode {
 
@@ -682,8 +680,6 @@ public class DnsPolicyRule {
 
     /**
      * Policy action.
-     *
-     * @author Kimi Liu
      */
     public enum Action {
 

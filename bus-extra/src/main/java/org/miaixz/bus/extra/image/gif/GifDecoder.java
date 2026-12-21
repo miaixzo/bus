@@ -918,8 +918,6 @@ public class GifDecoder {
 
     /**
      * A frame as part of a GIF animation.
-     *
-     * @author Kimi Liu
      */
     static class GifFrame {
 

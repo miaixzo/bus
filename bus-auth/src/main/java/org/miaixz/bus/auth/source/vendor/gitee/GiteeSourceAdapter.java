@@ -730,7 +730,6 @@ public class GiteeSourceAdapter implements VendorAdapter {
      * @param state            mandatory browser correlation value
      * @param error            OAuth error for failure
      * @param errorDescription optional OAuth error description
-     * @author Kimi Liu
      */
     private record CallbackWire(String code, String state, String error, String errorDescription) {
 
@@ -769,7 +768,6 @@ public class GiteeSourceAdapter implements VendorAdapter {
      *
      * @param accessToken sensitive access token
      * @param expiresIn   positive access-token lifetime in seconds
-     * @author Kimi Liu
      */
     private record Access(String accessToken, long expiresIn) {
 

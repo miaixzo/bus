@@ -438,8 +438,6 @@ public class WsExecutor extends Coordinator<ServerRequest, ServerResponse> {
 
     /**
      * Metadata for a WebSocket session.
-     *
-     * @author Kimi Liu
      */
     public static class SessionMetadata {
 

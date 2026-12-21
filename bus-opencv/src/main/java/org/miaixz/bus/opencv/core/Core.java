@@ -1254,8 +1254,8 @@ public class Core {
      * work with multi-channel arrays. If you need to find non-zero elements across all the channels, use Mat.reshape
      * first to reinterpret the array as single-channel. Or you may extract the particular channel using either
      * extractImageCOI, mixChannels, or split. The source cannot use CV_16F, CV_16BF, CV_Bool, CV_64U, CV_64S, or
-     * CV_32U. Use {@link #countNonZero(Mat)} to count nonzero elements or {@link #hasNonZero(Mat)} to test whether
-     * any are present.
+     * CV_32U. Use {@link #countNonZero(Mat)} to count nonzero elements or {@link #hasNonZero(Mat)} to test whether any
+     * are present.
      *
      * @param src single-channel array
      * @param idx the output array, type of Mat or vector&lt;Point&gt;, corresponding to non-zero indices in the input
@@ -4141,8 +4141,6 @@ public class Core {
      * <p>
      * Populated by minMaxLoc(). Point x coordinates identify columns and y coordinates identify rows. This result
      * contains Java values and does not retain the input matrix's native storage.
-     *
-     * @author Kimi Liu
      */
     public static class MinMaxLocResult {
 

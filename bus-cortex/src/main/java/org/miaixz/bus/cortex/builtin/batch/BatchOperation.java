@@ -96,8 +96,6 @@ public class BatchOperation {
 
     /**
      * Type of operation to apply to each entry in the batch.
-     *
-     * @author Kimi Liu
      */
     public enum OperationType {
         /**
@@ -121,8 +119,6 @@ public class BatchOperation {
 
     /**
      * Conflict handling policy for batch writes.
-     *
-     * @author Kimi Liu
      */
     public enum ConflictPolicy {
         /**

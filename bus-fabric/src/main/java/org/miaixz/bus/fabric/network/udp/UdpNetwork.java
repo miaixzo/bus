@@ -515,8 +515,6 @@ public class UdpNetwork implements AutoCloseable {
 
     /**
      * Handles one validated UDP datagram and optionally produces one atomic response to its original peer.
-     *
-     * @author Kimi Liu
      */
     @FunctionalInterface
     public interface DatagramHandler {
@@ -533,8 +531,6 @@ public class UdpNetwork implements AutoCloseable {
 
     /**
      * Managed UDP server binding with idempotent asynchronous shutdown and handler drain.
-     *
-     * @author Kimi Liu
      */
     public static class ServerBinding {
 
@@ -581,8 +577,6 @@ public class UdpNetwork implements AutoCloseable {
 
     /**
      * Completion-driven server receive loop that owns peer validation, handler admission, response send, and drain.
-     *
-     * @author Kimi Liu
      */
     private static final class ReceiveLoop {
 

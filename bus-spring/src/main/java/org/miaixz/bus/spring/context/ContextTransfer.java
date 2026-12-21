@@ -161,8 +161,6 @@ public final class ContextTransfer {
 
     /**
      * Selects which parts of a captured context may cross an execution boundary.
-     *
-     * @author Kimi Liu
      */
     public enum Mode {
 

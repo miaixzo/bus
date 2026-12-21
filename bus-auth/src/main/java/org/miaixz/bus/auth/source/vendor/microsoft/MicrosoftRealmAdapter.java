@@ -2729,8 +2729,6 @@ public class MicrosoftRealmAdapter implements VendorAdapter {
 
     /**
      * Defines the complete finite Microsoft snapshot and delta phase codes.
-     *
-     * @author Kimi Liu
      */
     private enum Phase {
 
@@ -2908,7 +2906,6 @@ public class MicrosoftRealmAdapter implements VendorAdapter {
      * @param phase     exact finite phase
      * @param kinds     requested kinds in stable code order
      * @param position  recoverable pagination position
-     * @author Kimi Liu
      */
     private record CursorState(Realm.Operation operation, Phase phase, List<Realm.Kind> kinds, Position position) {
 
@@ -3026,7 +3023,6 @@ public class MicrosoftRealmAdapter implements VendorAdapter {
      * @param offset         next resource index within a replayed top-level Graph page
      * @param parentId       current dependent-phase parent identifier
      * @param relationOffset next flattened change index within a replayed delta page
-     * @author Kimi Liu
      */
     private record Position(Optional<String> next, int offset, Optional<String> parentId, int relationOffset) {
 
@@ -3118,7 +3114,6 @@ public class MicrosoftRealmAdapter implements VendorAdapter {
      * @param items minimal page items
      * @param next  official nextLink or empty
      * @param <T>   minimal item type
-     * @author Kimi Liu
      */
     private record WirePage<T>(List<T> items, Optional<String> next) {
 
@@ -3140,7 +3135,6 @@ public class MicrosoftRealmAdapter implements VendorAdapter {
      *
      * @param id   stable organization identifier
      * @param name exact display name
-     * @author Kimi Liu
      */
     private record Organization(String id, String name) {
 
@@ -3165,7 +3159,6 @@ public class MicrosoftRealmAdapter implements VendorAdapter {
      * @param principalName optional user principal name
      * @param mail          optional mail identifier
      * @param active        official account-enabled state
-     * @author Kimi Liu
      */
     private record User(String id, String name, Optional<String> principalName, Optional<String> mail, boolean active) {
 
@@ -3195,7 +3188,6 @@ public class MicrosoftRealmAdapter implements VendorAdapter {
      * @param mail            optional mail identifier
      * @param mailEnabled     official mail-enabled flag retained for projection validation
      * @param securityEnabled official security-enabled flag retained for projection validation
-     * @author Kimi Liu
      */
     private record Group(String id, String name, Optional<String> mail, boolean mailEnabled, boolean securityEnabled) {
 
@@ -3221,7 +3213,6 @@ public class MicrosoftRealmAdapter implements VendorAdapter {
      *
      * @param id   stable role identifier
      * @param name exact role display name
-     * @author Kimi Liu
      */
     private record Role(String id, String name) {
 
@@ -3245,7 +3236,6 @@ public class MicrosoftRealmAdapter implements VendorAdapter {
      * @param appId   stable application identifier
      * @param name    exact display name
      * @param enabled official account-enabled flag retained for projection validation
-     * @author Kimi Liu
      */
     private record ServiceAccount(String id, String appId, String name, boolean enabled) {
 
@@ -3270,7 +3260,6 @@ public class MicrosoftRealmAdapter implements VendorAdapter {
      *
      * @param id   stable directory-object identifier
      * @param type Graph directory-object type discriminator, or empty when absent
-     * @author Kimi Liu
      */
     private record Member(String id, String type) {
 
@@ -3293,7 +3282,6 @@ public class MicrosoftRealmAdapter implements VendorAdapter {
      * @param principalId assigning service-principal identifier
      * @param resourceId  assigned resource service-principal identifier
      * @param appRoleId   official application-role identifier retained for projection validation
-     * @author Kimi Liu
      */
     private record Assignment(String id, String principalId, String resourceId, String appRoleId) {
 
@@ -3319,7 +3307,6 @@ public class MicrosoftRealmAdapter implements VendorAdapter {
      *
      * @param token           non-blank upstream token
      * @param expiresAtMillis absolute expiration in Fabric clock milliseconds or zero when uncacheable
-     * @author Kimi Liu
      */
     private record Access(String token, long expiresAtMillis) {
 

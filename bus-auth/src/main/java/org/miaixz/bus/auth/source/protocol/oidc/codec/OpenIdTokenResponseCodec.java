@@ -171,8 +171,6 @@ public class OpenIdTokenResponseCodec {
 
     /**
      * Discriminates OpenID Connect token success from standard OAuth token error.
-     *
-     * @author Kimi Liu
      */
     public interface Decoded {
 
@@ -182,7 +180,6 @@ public class OpenIdTokenResponseCodec {
      * Carries a decoded OpenID Connect token success.
      *
      * @param response OpenID Connect token response
-     * @author Kimi Liu
      */
     public record Success(OpenIdTokenResponse response) implements Decoded {
 
@@ -202,7 +199,6 @@ public class OpenIdTokenResponseCodec {
      *
      * @param response standard token error response
      * @param status   original HTTP error status
-     * @author Kimi Liu
      */
     public record Error(TokenErrorResponse response, int status) implements Decoded {
 

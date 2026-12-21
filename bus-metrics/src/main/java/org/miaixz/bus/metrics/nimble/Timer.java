@@ -129,8 +129,6 @@ public interface Timer {
 
     /**
      * Rolling time window used for multi-window percentile queries.
-     *
-     * @author Kimi Liu
      */
     enum Window {
         /**
@@ -157,7 +155,6 @@ public interface Timer {
      * @param actualNanos    observed percentile value in nanoseconds
      * @param thresholdNanos configured threshold in nanoseconds
      * @param violatedAt     wall-clock instant of detection
-     * @author Kimi Liu
      */
     record ViolationEvent(String metricName, Tag[] tags, double percentile, long actualNanos, long thresholdNanos,
             Instant violatedAt) {

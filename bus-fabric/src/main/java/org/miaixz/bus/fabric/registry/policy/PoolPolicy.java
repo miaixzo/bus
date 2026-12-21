@@ -205,8 +205,6 @@ public record PoolPolicy(int maxIdle, Duration keepAlive, int maxConnections, in
 
     /**
      * Builder for pool policies.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 

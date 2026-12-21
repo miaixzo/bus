@@ -362,8 +362,6 @@ public class Iteration implements Serializable {
 
     /**
      * The iteration state enum.
-     *
-     * @author Kimi Liu
      */
     public enum IterationState {
 

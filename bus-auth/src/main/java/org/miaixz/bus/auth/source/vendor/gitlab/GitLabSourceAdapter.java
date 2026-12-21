@@ -1065,7 +1065,6 @@ public class GitLabSourceAdapter implements VendorAdapter {
      * @param error            OAuth error
      * @param errorDescription optional OAuth error description
      * @param errorUri         optional OAuth error URI
-     * @author Kimi Liu
      */
     private record CallbackWire(String code, String state, String error, String errorDescription, String errorUri) {
 

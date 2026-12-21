@@ -68,8 +68,6 @@ public final class ErrorLogPolicy {
 
     /**
      * Severity chosen by the Bus error policy.
-     *
-     * @author Kimi Liu
      */
     public enum Level {
 

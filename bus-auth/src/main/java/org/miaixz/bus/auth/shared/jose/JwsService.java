@@ -819,8 +819,6 @@ public class JwsService {
 
     /**
      * Selects an RFC 7515 JSON serialization form.
-     *
-     * @author Kimi Liu
      */
     public enum Serialization {
         /**
@@ -839,7 +837,6 @@ public class JwsService {
      *
      * @param payload    decoded JWS payload octets
      * @param signatures non-empty signatures in JSON wire order
-     * @author Kimi Liu
      */
     public record Jws(byte[] payload, List<Signature> signatures) {
 
@@ -879,7 +876,6 @@ public class JwsService {
      * @param header           validated combined JOSE Header
      * @param encodedProtected original unpadded Base64URL protected-header segment, possibly empty for JSON form
      * @param value            decoded signature or MAC bytes
-     * @author Kimi Liu
      */
     public record Signature(JoseHeader header, String encodedProtected, byte[] value) {
 

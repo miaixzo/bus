@@ -37,8 +37,6 @@ public interface Filter {
 
     /**
      * Downstream filter chain contract.
-     *
-     * @author Kimi Liu
      */
     interface Chain {
 

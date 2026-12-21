@@ -187,7 +187,6 @@ public class CortexProperties {
      * Watch integration options.
      *
      * @param loggingEnabled logging enabled
-     * @author Kimi Liu
      */
     public record Watch(boolean loggingEnabled) {
 
@@ -207,7 +206,6 @@ public class CortexProperties {
      * @param url        service endpoint URL
      * @param maxRetries max retries
      * @param source     source schema settings
-     * @author Kimi Liu
      */
     public record Bridge(@DefaultValue("pull-only") String mode, @DefaultValue(Normal.EMPTY) String url,
             @DefaultValue("3") int maxRetries, @DefaultValue(Normal.EMPTY) String source) {
@@ -274,7 +272,6 @@ public class CortexProperties {
      * Audit integration options.
      *
      * @param enabled whether the feature is enabled
-     * @author Kimi Liu
      */
     public record Audit(boolean enabled) {
 
@@ -291,7 +288,6 @@ public class CortexProperties {
      * Release registry options.
      *
      * @param enabled whether the feature is enabled
-     * @author Kimi Liu
      */
     public record Release(boolean enabled) {
 

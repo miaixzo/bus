@@ -363,8 +363,6 @@ public class ImpersonationToken implements Serializable {
 
     /**
      * Enum to specify the scope of an ImpersonationToken.
-     *
-     * @author Kimi Liu
      */
     public enum Scope {
 

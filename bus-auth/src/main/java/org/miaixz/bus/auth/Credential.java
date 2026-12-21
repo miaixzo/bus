@@ -44,8 +44,6 @@ public class Credential {
 
     /**
      * Classifies the material addressed by a credential reference.
-     *
-     * @author Kimi Liu
      */
     public enum Type implements Enumers<Type> {
 
@@ -105,7 +103,6 @@ public class Credential {
      *
      * @param id   opaque external credential record identifier
      * @param type expected material type used to prevent type confusion
-     * @author Kimi Liu
      */
     public record Reference(String id, Type type) {
 

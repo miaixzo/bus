@@ -258,8 +258,6 @@ public class WebSocketX {
 
     /**
      * WebSocket exchange builder.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 

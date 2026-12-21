@@ -829,8 +829,6 @@ public abstract class NotificationService implements Serializable {
 
     /**
      * The branches to be notified enum.
-     *
-     * @author Kimi Liu
      */
     public enum BranchesToBeNotified {
 

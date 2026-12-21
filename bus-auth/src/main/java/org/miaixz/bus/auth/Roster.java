@@ -76,7 +76,6 @@ public interface Roster {
      * Identifies the monotonically increasing version of a complete committed Roster snapshot.
      *
      * @param value non-negative snapshot revision
-     * @author Kimi Liu
      */
     record Revision(long value) {
 
@@ -97,7 +96,6 @@ public interface Roster {
      *
      * @param kind invocable Blueprint kind, restricted to Source
      * @param id   managed resource identifier
-     * @author Kimi Liu
      */
     record Reference(Blueprint.Kind kind, String id) {
 
@@ -131,7 +129,6 @@ public interface Roster {
      *
      * @param revision version assigned to the complete snapshot
      * @param entries  all Library, Provider, and Source Blueprint entries in loading order
-     * @author Kimi Liu
      */
     record Snapshot(Revision revision, List<Blueprint.Entry> entries) {
 
@@ -168,7 +165,6 @@ public interface Roster {
      * @param field           optional safe Blueprint or standard field name
      * @param error           shared Bus error code
      * @param safeDescription non-sensitive diagnostic description
-     * @author Kimi Liu
      */
     record Fault(Optional<Blueprint.Kind> kind, Optional<String> id, Stage stage, Optional<String> standard,
             Optional<String> field, Errors error, String safeDescription) {
@@ -248,8 +244,6 @@ public interface Roster {
 
         /**
          * Identifies the atomic snapshot processing stage that detected an issue.
-         *
-         * @author Kimi Liu
          */
         public enum Stage {
 
@@ -285,7 +279,6 @@ public interface Roster {
      *
      * @param revision attempted snapshot revision
      * @param faults   ordered safe faults that identify their resource and processing stage
-     * @author Kimi Liu
      */
     record Report(Revision revision, List<Fault> faults) {
 

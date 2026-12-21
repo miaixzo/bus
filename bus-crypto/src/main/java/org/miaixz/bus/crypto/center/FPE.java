@@ -177,8 +177,6 @@ public class FPE implements Serializable {
 
     /**
      * FPE Mode. FPE includes two modes: FF1 and FF3 (FF2 is deprecated). Both are based on a Feistel network structure.
-     *
-     * @author Kimi Liu
      */
     public enum FPEMode {
 

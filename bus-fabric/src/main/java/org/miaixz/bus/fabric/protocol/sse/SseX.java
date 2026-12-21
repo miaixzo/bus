@@ -284,8 +284,6 @@ public class SseX {
 
     /**
      * SSE exchange builder.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 

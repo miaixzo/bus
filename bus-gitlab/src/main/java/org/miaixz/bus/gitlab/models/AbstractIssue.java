@@ -330,8 +330,6 @@ public abstract class AbstractIssue implements Serializable {
 
     /**
      * The task completion status class.
-     *
-     * @author Kimi Liu
      */
     @Getter
     @Setter

@@ -580,7 +580,6 @@ public class DnsDotEndpoint implements AutoCloseable, Lifecycle {
 
     /**
      * DNS-over-TLS request handler.
-     *
      */
     @FunctionalInterface
     public interface QueryHandler {
@@ -598,8 +597,6 @@ public class DnsDotEndpoint implements AutoCloseable, Lifecycle {
 
     /**
      * TLS-backed input with a small unread buffer for PROXY protocol probing.
-     *
-     * @author Kimi Liu
      */
     private final class PrefetchedInput {
 

@@ -122,7 +122,6 @@ public class IdTokenCache extends AuthCache<IdTokenCache.Entry> {
      * @param consumerId relying-party consumer identifier
      * @param subject    issued wire subject
      * @param sessionId  optional issued Session identifier
-     * @author Kimi Liu
      */
     public record Entry(String sourceId, String consumerId, String subject, Optional<String> sessionId)
             implements Serializable {

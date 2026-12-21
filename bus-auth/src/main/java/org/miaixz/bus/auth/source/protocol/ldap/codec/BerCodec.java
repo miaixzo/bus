@@ -252,8 +252,6 @@ public class BerCodec implements FabricX.Framer {
 
     /**
      * Reads definite-length BER elements from one bounded immutable byte region.
-     *
-     * @author Kimi Liu
      */
     static final class Reader {
 
@@ -409,8 +407,6 @@ public class BerCodec implements FabricX.Framer {
 
     /**
      * Represents one fully bounded BER TLV after its header has been validated.
-     *
-     * @author Kimi Liu
      */
     static final class Element {
 
@@ -549,8 +545,6 @@ public class BerCodec implements FabricX.Framer {
 
     /**
      * Produces definite-length BER elements using minimal generated length and integer forms.
-     *
-     * @author Kimi Liu
      */
     static final class Writer {
 

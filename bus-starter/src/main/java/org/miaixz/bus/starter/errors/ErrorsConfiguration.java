@@ -117,8 +117,6 @@ public class ErrorsConfiguration {
 
     /**
      * Isolates the Servlet resolver from applications without Spring MVC.
-     *
-     * @author Kimi Liu
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)

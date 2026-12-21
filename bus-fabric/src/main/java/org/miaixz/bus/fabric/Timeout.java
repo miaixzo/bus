@@ -229,8 +229,6 @@ public record Timeout(Duration connect, Duration read, Duration write, Duration 
 
     /**
      * Builder for immutable time policies.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 

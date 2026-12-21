@@ -339,7 +339,6 @@ public class CortexContributor implements EnvironmentContributor {
      * @param token    application reader credential
      * @param ca       optional Vortex trust root file
      * @param wire     deployment request and response fields
-     * @author Kimi Liu
      */
     private record Options(URI endpoint, String app, String token, Path ca, CortexFetcher.Wire wire) {
 
@@ -507,8 +506,6 @@ public class CortexContributor implements EnvironmentContributor {
 
     /**
      * Contains the validated published startup configuration.
-     *
-     * @author Kimi Liu
      */
     private static final class Source extends EnvironmentSnapshotPropertySource {
 

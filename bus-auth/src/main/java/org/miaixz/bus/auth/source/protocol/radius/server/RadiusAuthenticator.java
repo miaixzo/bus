@@ -337,7 +337,6 @@ public class RadiusAuthenticator {
      *
      * @param count number of Type 80 Attributes
      * @param value copied first Type 80 value or an empty array
-     * @author Kimi Liu
      */
     private record MessageAttribute(int count, byte[] value) {
 

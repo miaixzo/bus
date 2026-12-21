@@ -90,8 +90,6 @@ public interface Strategy {
      * An instance of this interface is passed to each {@link Strategy#apply(ServerWebExchange, Chain)} method, allowing
      * a strategy to delegate control to the next strategy in the chain. The final link in the chain, delegates control
      * back to the main Spring WebFlux {@code WebFilterChain}.
-     *
-     * @author Kimi Liu
      */
     interface Chain {
 

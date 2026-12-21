@@ -71,8 +71,6 @@ public record KeyDescriptor(Optional<Use> use, KeyInfo keyInfo, List<EncryptionM
 
     /**
      * Defines the two standard Metadata {@code KeyTypes} lexical values.
-     *
-     * @author Kimi Liu
      */
     public enum Use {
 
@@ -115,7 +113,6 @@ public record KeyDescriptor(Optional<Use> use, KeyInfo keyInfo, List<EncryptionM
      * Carries one complete securely parsed XML Signature {@code KeyInfo} element.
      *
      * @param xml detached complete element bytes
-     * @author Kimi Liu
      */
     public record KeyInfo(byte[] xml) {
 
@@ -146,7 +143,6 @@ public record KeyDescriptor(Optional<Use> use, KeyInfo keyInfo, List<EncryptionM
      * Carries one complete securely parsed Metadata {@code EncryptionMethod} element.
      *
      * @param xml detached complete element bytes
-     * @author Kimi Liu
      */
     public record EncryptionMethod(byte[] xml) {
 

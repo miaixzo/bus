@@ -242,8 +242,6 @@ public class Callout {
 
     /**
      * Local replacement for the previous HTTP result state categories used by Callout.
-     *
-     * @author Kimi Liu
      */
     private enum ResultState {
 
@@ -266,8 +264,6 @@ public class Callout {
 
     /**
      * Shared current-fabric HTTP execution context for one timeout bucket.
-     *
-     * @author Kimi Liu
      */
     private static final class Client {
 
@@ -382,7 +378,6 @@ public class Callout {
      * @param status response status, or 0 when no status was available
      * @param body   decoded response body
      * @param error  failure cause
-     * @author Kimi Liu
      */
     private record Result(ResultState state, int status, String body, Throwable error) {
 
@@ -395,7 +390,6 @@ public class Callout {
      * @param body         response body snapshot
      * @param errorMessage transport or timeout failure message
      * @param timeout      whether the request timed out before receiving a response
-     * @author Kimi Liu
      */
     public record Response(int statusCode, String body, String errorMessage, boolean timeout) {
 

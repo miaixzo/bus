@@ -31,6 +31,8 @@ import reactor.core.publisher.Mono;
 
 /**
  * Dispatches an authorized native RPC from the normal Vortex handler to its streaming executor.
+ *
+ * @author Kimi Liu
  */
 public final class GrpcRouter implements Router<ServerRequest, ServerResponse> {
 

@@ -72,8 +72,6 @@ public record Subject(Optional<Identifier> identifier, List<SubjectConfirmation>
 
     /**
      * Seals the assertion-schema subject identifier choice.
-     *
-     * @author Kimi Liu
      */
     public interface Identifier {
 
@@ -83,7 +81,6 @@ public record Subject(Optional<Identifier> identifier, List<SubjectConfirmation>
      * Wraps a typed {@code NameID} identifier.
      *
      * @param value NameID value
-     * @author Kimi Liu
      */
     public record NamedIdentifier(NameID value) implements Identifier {
 
@@ -102,7 +99,6 @@ public record Subject(Optional<Identifier> identifier, List<SubjectConfirmation>
      * Preserves a derived {@code BaseID} element whose concrete extension type is not known statically.
      *
      * @param xml complete secure namespace-aware BaseID element bytes
-     * @author Kimi Liu
      */
     public record BaseIdentifier(byte[] xml) implements Identifier {
 
@@ -131,7 +127,6 @@ public record Subject(Optional<Identifier> identifier, List<SubjectConfirmation>
      * Preserves one complete {@code EncryptedID} element for explicit decryption.
      *
      * @param xml complete secure namespace-aware EncryptedID element bytes
-     * @author Kimi Liu
      */
     public record EncryptedIdentifier(byte[] xml) implements Identifier {
 

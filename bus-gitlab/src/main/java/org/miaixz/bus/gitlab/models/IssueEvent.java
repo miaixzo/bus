@@ -208,8 +208,6 @@ public class IssueEvent implements Serializable {
 
     /**
      * Enum to use for specifying the state events resource type.
-     *
-     * @author Kimi Liu
      */
     public enum ResourceType {
 

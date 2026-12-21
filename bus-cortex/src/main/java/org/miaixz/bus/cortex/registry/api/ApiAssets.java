@@ -175,8 +175,6 @@ public class ApiAssets extends Assets {
 
     /**
      * API-specific metadata payload stored directly in the raw asset metadata JSON payload.
-     *
-     * @author Kimi Liu
      */
     @Getter
     @Setter

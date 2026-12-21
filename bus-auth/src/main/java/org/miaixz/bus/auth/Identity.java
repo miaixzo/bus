@@ -77,7 +77,6 @@ public record Identity(String sourceId, String subject, JsonValue.ObjectValue at
      * @param type     verified evidence category
      * @param strength achieved authentication strength
      * @param claim    verified derived claim and provenance
-     * @author Kimi Liu
      */
     public record Evidence(Type type, Strength strength, Claim claim) {
 
@@ -97,8 +96,6 @@ public record Identity(String sourceId, String subject, JsonValue.ObjectValue at
 
         /**
          * Enumerates verified authentication evidence categories.
-         *
-         * @author Kimi Liu
          */
         public enum Type {
 
@@ -131,8 +128,6 @@ public record Identity(String sourceId, String subject, JsonValue.ObjectValue at
 
         /**
          * Enumerates the assurance strength established by verified authentication evidence.
-         *
-         * @author Kimi Liu
          */
         public enum Strength {
 
@@ -160,7 +155,6 @@ public record Identity(String sourceId, String subject, JsonValue.ObjectValue at
          * @param value      immutable implementation-neutral verified value
          * @param issuer     trusted issuer or verifier identifier
          * @param verifiedAt instant at which the value was verified
-         * @author Kimi Liu
          */
         public record Claim(String name, JsonValue value, String issuer, Instant verifiedAt) {
 

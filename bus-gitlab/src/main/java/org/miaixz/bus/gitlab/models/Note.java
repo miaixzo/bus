@@ -609,8 +609,6 @@ public class Note implements Serializable {
 
     /**
      * Enum to use for ordering the results.
-     *
-     * @author Kimi Liu
      */
     public static enum OrderBy {
 
@@ -666,8 +664,6 @@ public class Note implements Serializable {
 
     /**
      * The noteable type enum.
-     *
-     * @author Kimi Liu
      */
     public static enum NoteableType {
 
@@ -735,9 +731,7 @@ public class Note implements Serializable {
     }
 
     /**
-     * The type enum.
-     *
-     * @author Kimi Liu
+     * Distinguishes discussion notes from notes attached to a code diff.
      */
     public static enum Type {
 

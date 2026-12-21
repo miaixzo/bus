@@ -193,8 +193,6 @@ final class AdapterBindings {
 
     /**
      * Erased, package-private invocation boundary retained inside one checked binding.
-     *
-     * @author Kimi Liu
      */
     @FunctionalInterface
     interface Invoker {
@@ -224,7 +222,6 @@ final class AdapterBindings {
      * Stores one checked erased factory invocation.
      *
      * @param invoker factory invocation boundary
-     * @author Kimi Liu
      */
     record Binding(Invoker invoker) {
 
@@ -244,7 +241,6 @@ final class AdapterBindings {
      *
      * @param vendor  Vendor platform identifier
      * @param variant platform-specific variant identifier
-     * @author Kimi Liu
      */
     record Key(Vendor.Id vendor, Vendor.Variant variant) {
 

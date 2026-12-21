@@ -239,8 +239,6 @@ public class WorkItemEvent extends AbstractEvent {
 
     /**
      * The object attributes class.
-     *
-     * @author Kimi Liu
      */
     public static class ObjectAttributes extends EventWorkItem {
 

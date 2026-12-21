@@ -933,7 +933,6 @@ public class AliyunSourceAdapter implements VendorAdapter {
      * @param userPrincipalName platform user principal name
      * @param accountId         platform account identifier
      * @param userId            platform user identifier
-     * @author Kimi Liu
      */
     private record ProfileClaims(String loginName, String name, String type, String userPrincipalName, String accountId,
             String userId) {

@@ -136,8 +136,6 @@ public interface Collector {
      * <p>
      * It stores the number of hits, total requests, and the calculated hit rate percentage.
      * </p>
-     *
-     * @author Kimi Liu
      */
     class Snapshot {
 

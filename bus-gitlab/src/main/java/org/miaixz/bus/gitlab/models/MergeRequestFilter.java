@@ -1095,8 +1095,6 @@ public class MergeRequestFilter implements Serializable {
 
     /**
      * The merge request field enum.
-     *
-     * @author Kimi Liu
      */
     public enum MergeRequestField {
 

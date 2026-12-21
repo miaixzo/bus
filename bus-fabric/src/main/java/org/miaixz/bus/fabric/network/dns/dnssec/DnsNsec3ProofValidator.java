@@ -813,7 +813,6 @@ public class DnsNsec3ProofValidator {
      * @param salt          NSEC3 salt bytes
      * @param nextHash      next hashed owner label
      * @param types         present type codes
-     * @author Kimi Liu
      */
     private record Nsec3Data(String owner, int hashAlgorithm, int flags, int iterations, byte[] salt, String nextHash,
             Set<Integer> types) {
@@ -898,7 +897,6 @@ public class DnsNsec3ProofValidator {
      * @param hashAlgorithm NSEC3 hash algorithm
      * @param iterations    NSEC3 hash iterations
      * @param salt          NSEC3 salt bytes
-     * @author Kimi Liu
      */
     private record Nsec3Param(String owner, int hashAlgorithm, int iterations, byte[] salt) {
 

@@ -398,7 +398,6 @@ public final class ItemQueryService implements Curator {
      * @param document    verified graph
      * @param snapshots   exact snapshots
      * @param definitions parsed protected definitions
-     * @author Kimi Liu
      */
     private record Loaded(ReleaseCodec.Document document, Map<String, Revision> snapshots,
             Map<String, ItemCodec.Document> definitions) {

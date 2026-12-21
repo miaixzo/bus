@@ -60,8 +60,6 @@ public record ErrorContext(String listener, String protocol, Phase phase, long p
 
     /**
      * Transmission state observed by the component that owns the response.
-     *
-     * @author Kimi Liu
      */
     public enum Phase {
         /**

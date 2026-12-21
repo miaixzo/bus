@@ -680,7 +680,6 @@ public class RefreshTokenRotator {
      *
      * @param value   returned refresh state
      * @param failure completion failure, or {@code null}
-     * @author Kimi Liu
      */
     private record CacheResult(ExpiringValue<RefreshTokenCache.Entry> value, Throwable failure) {
 
@@ -691,7 +690,6 @@ public class RefreshTokenRotator {
      *
      * @param family  returned authorization-family state
      * @param failure completion failure, or {@code null}
-     * @author Kimi Liu
      */
     private record FamilyResult(ExpiringValue<AuthorizationCache.Entry> family, Throwable failure) {
 
@@ -702,7 +700,6 @@ public class RefreshTokenRotator {
      *
      * @param created whether the atomic operation succeeded
      * @param failure completion failure, or {@code null}
-     * @author Kimi Liu
      */
     private record CreateResult(boolean created, Throwable failure) {
 

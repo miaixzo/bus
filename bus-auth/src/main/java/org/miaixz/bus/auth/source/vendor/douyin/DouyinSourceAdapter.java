@@ -924,8 +924,6 @@ public class DouyinSourceAdapter implements VendorAdapter {
 
     /**
      * Identifies one private Douyin response data shape.
-     *
-     * @author Kimi Liu
      */
     private enum Shape {
 
@@ -951,7 +949,6 @@ public class DouyinSourceAdapter implements VendorAdapter {
      *
      * @param code  authorization code
      * @param state mandatory browser correlation value
-     * @author Kimi Liu
      */
     private record CallbackWire(String code, String state) {
 
@@ -974,7 +971,6 @@ public class DouyinSourceAdapter implements VendorAdapter {
      *
      * @param accessToken sensitive access token
      * @param openId      application-scoped open identifier required by the profile endpoint
-     * @author Kimi Liu
      */
     private record Access(String accessToken, String openId) {
 

@@ -668,7 +668,6 @@ public class BaiduSourceAdapter implements VendorAdapter {
      * @param code  authorization code on the success branch
      * @param state mandatory browser correlation value
      * @param error access-denied value on the rejection branch
-     * @author Kimi Liu
      */
     private record CallbackWire(String code, String state, String error) {
 
@@ -695,7 +694,6 @@ public class BaiduSourceAdapter implements VendorAdapter {
      *
      * @param openId     stable Baidu subject
      * @param attributes validated optional Baidu profile attributes
-     * @author Kimi Liu
      */
     private record Profile(String openId, JsonValue.ObjectValue attributes) {
 
@@ -759,7 +757,6 @@ public class BaiduSourceAdapter implements VendorAdapter {
      *
      * @param accessToken sensitive access token
      * @param expiresIn   positive access-token lifetime
-     * @author Kimi Liu
      */
     private record Access(String accessToken, long expiresIn) {
 

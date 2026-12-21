@@ -393,8 +393,6 @@ public interface DnsRecordData {
 
     /**
      * Immutable wire-format record-data implementation.
-     *
-     * @author Kimi Liu
      */
     class Wire implements DnsRecordData {
 

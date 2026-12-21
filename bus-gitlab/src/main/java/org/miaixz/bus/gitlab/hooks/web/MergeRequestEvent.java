@@ -290,8 +290,6 @@ public class MergeRequestEvent extends AbstractEvent {
 
     /**
      * The object attributes class.
-     *
-     * @author Kimi Liu
      */
     public static class ObjectAttributes extends EventMergeRequest {
 

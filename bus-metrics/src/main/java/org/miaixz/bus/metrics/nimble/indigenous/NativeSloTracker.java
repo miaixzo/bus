@@ -258,7 +258,6 @@ public class NativeSloTracker implements SloTracker {
      * @param tags             optional tag filters
      * @param budget           the error budget tracking instance
      * @param exhausted        edge-trigger state
-     * @author Kimi Liu
      */
     private record SloDefinition(String timerOrMeterName, boolean isLatency, long thresholdMs, double maxErrorRatio,
             double target, Tag[] tags, ErrorBudget budget, AtomicBoolean exhausted) {

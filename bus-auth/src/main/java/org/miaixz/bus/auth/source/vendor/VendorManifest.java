@@ -134,8 +134,6 @@ public interface VendorManifest<O extends VendorOptions<?>> {
      * This is a platform protocol fact. Project options participate only when the manifest explicitly declares
      * {@link #OPTIONAL}; they can never disable {@link #REQUIRED} or enable {@link #DISABLED}.
      * </p>
-     *
-     * @author Kimi Liu
      */
     enum Pkce {
 
@@ -177,8 +175,6 @@ public interface VendorManifest<O extends VendorOptions<?>> {
 
     /**
      * Holds the immutable common Vendor options form.
-     *
-     * @author Kimi Liu
      */
     class Forms {
 
@@ -313,7 +309,6 @@ public interface VendorManifest<O extends VendorOptions<?>> {
      * @param targets            official fixed or constrained-template platform targets
      * @param capabilityManifest fully implemented capability manifest
      * @param deviations         documented platform deviations from the selected protocol
-     * @author Kimi Liu
      */
     record Variant(Vendor.Id platform, Vendor.Variant variant, Protocol protocol, Pkce pkce,
             Credential.Type credentialType, List<String> defaultScopes, VendorTargets targets,

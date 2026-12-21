@@ -1671,8 +1671,6 @@ public class GitHubRealmAdapter implements VendorAdapter {
 
     /**
      * Defines the finite GitHub snapshot phase order.
-     *
-     * @author Kimi Liu
      */
     private enum Phase {
 
@@ -1748,7 +1746,6 @@ public class GitHubRealmAdapter implements VendorAdapter {
      * @param phase    snapshot phase represented by this cursor
      * @param kinds    requested kinds
      * @param position recoverable position
-     * @author Kimi Liu
      */
     private record CursorState(Phase phase, List<Realm.Kind> kinds, Position position) {
 
@@ -1790,7 +1787,6 @@ public class GitHubRealmAdapter implements VendorAdapter {
      * @param start          one-based official Team page
      * @param parentId       current replay Team identifier
      * @param relationOffset one-based dependent collection page or zero
-     * @author Kimi Liu
      */
     private record Position(int start, Optional<String> parentId, int relationOffset) {
 
@@ -1862,7 +1858,6 @@ public class GitHubRealmAdapter implements VendorAdapter {
      * @param items minimal items
      * @param next  next page or zero
      * @param <T>   item type
-     * @author Kimi Liu
      */
     private record WirePage<T>(List<T> items, int next) {
 
@@ -1888,7 +1883,6 @@ public class GitHubRealmAdapter implements VendorAdapter {
      * @param index  selected Team index or negative at natural exhaustion
      * @param next   following outer page or zero
      * @param parent selected Team or empty at natural exhaustion
-     * @author Kimi Liu
      */
     private record ParentPage(List<Group> items, int index, int next, Optional<Group> parent) {
 
@@ -1917,7 +1911,6 @@ public class GitHubRealmAdapter implements VendorAdapter {
      * @param id          stable identifier
      * @param login       login identifier
      * @param displayName display name
-     * @author Kimi Liu
      */
     private record User(String id, String login, String displayName) {
 
@@ -1942,7 +1935,6 @@ public class GitHubRealmAdapter implements VendorAdapter {
      * @param id   stable identifier
      * @param slug stable Team slug
      * @param name display name
-     * @author Kimi Liu
      */
     private record Group(String id, String slug, String name) {
 
@@ -1966,7 +1958,6 @@ public class GitHubRealmAdapter implements VendorAdapter {
      *
      * @param id    stable numeric identifier
      * @param login stable organization login
-     * @author Kimi Liu
      */
     private record Organization(String id, String login) {
 

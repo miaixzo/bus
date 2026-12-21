@@ -298,8 +298,6 @@ public class IterationFilter implements Serializable {
 
     /**
      * The iteration filter state enum.
-     *
-     * @author Kimi Liu
      */
     public enum IterationFilterState {
 
@@ -368,8 +366,6 @@ public class IterationFilter implements Serializable {
 
     /**
      * The iteration filter in enum.
-     *
-     * @author Kimi Liu
      */
     public enum IterationFilterIn {
 

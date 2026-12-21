@@ -950,8 +950,6 @@ public class QqSourceAdapter implements VendorAdapter {
 
     /**
      * Identifies each private QQ wire document admitted by the adapter.
-     *
-     * @author Kimi Liu
      */
     private enum WireKind {
 
@@ -985,7 +983,6 @@ public class QqSourceAdapter implements VendorAdapter {
      * @param refreshToken optional sensitive refresh token
      * @param errorCode    failed platform error code
      * @param errorMessage failed platform error message
-     * @author Kimi Liu
      */
     private record TextTokenWire(String accessToken, String expiresIn, String refreshToken, String errorCode,
             String errorMessage) {
@@ -1077,7 +1074,6 @@ public class QqSourceAdapter implements VendorAdapter {
      * @param year        optional birth year text
      * @param smallAvatar optional small QQ avatar URL
      * @param largeAvatar optional large QQ avatar URL
-     * @author Kimi Liu
      */
     private record ProfileWire(String nickname, String gender, String province, String city, String year,
             String smallAvatar, String largeAvatar) {
@@ -1128,7 +1124,6 @@ public class QqSourceAdapter implements VendorAdapter {
      * Holds private QQ token fields whose response lacks the standard token type.
      *
      * @param accessToken sensitive access token
-     * @author Kimi Liu
      */
     private record Access(String accessToken) {
 
@@ -1149,7 +1144,6 @@ public class QqSourceAdapter implements VendorAdapter {
      *
      * @param openId  required OpenID
      * @param unionId optional UnionID or {@code null}
-     * @author Kimi Liu
      */
     private record OpenIdentity(String openId, String unionId) {
 

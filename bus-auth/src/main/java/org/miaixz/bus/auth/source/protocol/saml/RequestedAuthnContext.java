@@ -85,8 +85,6 @@ public record RequestedAuthnContext(List<ClassReference> classReferences,
 
     /**
      * Defines the standard {@code AuthnContextComparisonType} values.
-     *
-     * @author Kimi Liu
      */
     public enum Comparison {
 
@@ -139,7 +137,6 @@ public record RequestedAuthnContext(List<ClassReference> classReferences,
      * Represents one absolute Authentication Context Class reference URI.
      *
      * @param value absolute reference URI
-     * @author Kimi Liu
      */
     public record ClassReference(URI value) {
 
@@ -160,7 +157,6 @@ public record RequestedAuthnContext(List<ClassReference> classReferences,
      * Represents one absolute Authentication Context Declaration reference URI.
      *
      * @param value absolute reference URI
-     * @author Kimi Liu
      */
     public record DeclarationReference(URI value) {
 

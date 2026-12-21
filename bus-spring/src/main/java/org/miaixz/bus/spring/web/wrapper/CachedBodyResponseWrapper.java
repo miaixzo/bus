@@ -305,8 +305,6 @@ public class CachedBodyResponseWrapper extends HttpServletResponseWrapper {
 
     /**
      * Pass-through Servlet stream that mirrors writes into the bounded cache.
-     *
-     * @author Kimi Liu
      */
     private final class CachingServletOutputStream extends ServletOutputStream {
 
@@ -394,8 +392,6 @@ public class CachedBodyResponseWrapper extends HttpServletResponseWrapper {
 
     /**
      * Bounded byte sink used by the character encoder.
-     *
-     * @author Kimi Liu
      */
     private final class CacheOutputStream extends OutputStream {
 
@@ -432,8 +428,6 @@ public class CachedBodyResponseWrapper extends HttpServletResponseWrapper {
 
     /**
      * Pass-through character writer that mirrors complete writes into the encoder cache.
-     *
-     * @author Kimi Liu
      */
     private final class CachingWriter extends Writer {
 

@@ -176,8 +176,6 @@ public class VendorModule implements SourceModule {
 
     /**
      * Collects visible SPI connectors and explicit bindings through the same build-scoped Vendor registry.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 

@@ -343,8 +343,6 @@ public record OAuth2ClientOptions(Optional<Endpoint> authorizationEndpoint, Opti
 
     /**
      * Collects OAuth 2.x client deployment values before immutable canonical validation.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 

@@ -82,8 +82,6 @@ public interface Constants {
 
     /**
      * Used to specify the type of authentication token.
-     *
-     * @author Kimi Liu
      */
     public enum TokenType {
         /**
@@ -107,8 +105,6 @@ public interface Constants {
 
     /**
      * Enum to specify encoding of file contents.
-     *
-     * @author Kimi Liu
      */
     public enum Encoding {
 
@@ -164,8 +160,6 @@ public interface Constants {
 
     /**
      * Enum to use for ordering the results of various API calls.
-     *
-     * @author Kimi Liu
      */
     public enum SortOrder {
 
@@ -221,8 +215,6 @@ public interface Constants {
 
     /**
      * Enum to use for ordering the results of getEpics().
-     *
-     * @author Kimi Liu
      */
     public enum EpicOrderBy {
 
@@ -278,8 +270,6 @@ public interface Constants {
 
     /**
      * Enum to use for ordering the results of getIssues().
-     *
-     * @author Kimi Liu
      */
     public enum IssueOrderBy {
 
@@ -335,8 +325,6 @@ public interface Constants {
 
     /**
      * Enum to use for ordering the results of getPackages().
-     *
-     * @author Kimi Liu
      */
     public enum PackageOrderBy {
 
@@ -405,8 +393,6 @@ public interface Constants {
 
     /**
      * Enum to use for filtering the results of getPackages().
-     *
-     * @author Kimi Liu
      */
     public enum PackageStatus {
 
@@ -466,8 +452,6 @@ public interface Constants {
 
     /**
      * Enum to use for ordering the results of getProjects().
-     *
-     * @author Kimi Liu
      */
     public enum ProjectOrderBy {
 
@@ -540,8 +524,6 @@ public interface Constants {
 
     /**
      * Enum to use for ordering the results of getPipelines().
-     *
-     * @author Kimi Liu
      */
     public enum PipelineOrderBy {
 
@@ -610,8 +592,6 @@ public interface Constants {
 
     /**
      * Enum to use for ordering the results of getMergeRequests().
-     *
-     * @author Kimi Liu
      */
     public enum MergeRequestOrderBy {
 
@@ -668,8 +648,6 @@ public interface Constants {
 
     /**
      * Enum to use for ordering the results of getGroups() and getSubGroups().
-     *
-     * @author Kimi Liu
      */
     public enum GroupOrderBy {
 
@@ -733,8 +711,6 @@ public interface Constants {
 
     /**
      * Enum to use for ordering the results of getTags().
-     *
-     * @author Kimi Liu
      */
     public enum TagOrderBy {
 
@@ -790,8 +766,6 @@ public interface Constants {
 
     /**
      * Enum to use for ordering the results of getDeployments.
-     *
-     * @author Kimi Liu
      */
     public static enum DeploymentOrderBy {
 
@@ -860,8 +834,6 @@ public interface Constants {
 
     /**
      * Enum to use for ordering the results of getContibutors().
-     *
-     * @author Kimi Liu
      */
     public enum ContributorOrderBy {
 
@@ -922,8 +894,6 @@ public interface Constants {
 
     /**
      * Enum to use for specifying the scope when calling getPipelines().
-     *
-     * @author Kimi Liu
      */
     public enum PipelineScope {
 
@@ -991,8 +961,6 @@ public interface Constants {
 
     /**
      * Enum to use for specifying the source when calling getPipelines().
-     *
-     * @author Kimi Liu
      */
     public enum PipelineSource {
 
@@ -1085,8 +1053,6 @@ public interface Constants {
 
     /**
      * Enum to use for specifying the scope when calling getJobs().
-     *
-     * @author Kimi Liu
      */
     public enum JobScope {
 
@@ -1170,8 +1136,6 @@ public interface Constants {
 
     /**
      * Enum to use for specifying the scope when calling the various get issue methods.
-     *
-     * @author Kimi Liu
      */
     public enum IssueScope {
 
@@ -1231,8 +1195,6 @@ public interface Constants {
 
     /**
      * Enum to use for specifying the scope for getMergeRequests methods.
-     *
-     * @author Kimi Liu
      */
     public enum MergeRequestScope {
 
@@ -1293,8 +1255,6 @@ public interface Constants {
 
     /**
      * Enum to use for querying the state of a MergeRequest
-     *
-     * @author Kimi Liu
      */
     public enum MergeRequestState {
 
@@ -1363,8 +1323,6 @@ public interface Constants {
 
     /**
      * Enum to use for specifying the scope of the search attribute when calling getMergeRequests().
-     *
-     * @author Kimi Liu
      */
     public enum MergeRequestSearchIn {
 
@@ -1421,8 +1379,6 @@ public interface Constants {
 
     /**
      * Enum to use for specifying the state of a merge request or issue update.
-     *
-     * @author Kimi Liu
      */
     public enum StateEvent {
 
@@ -1478,8 +1434,6 @@ public interface Constants {
 
     /**
      * Enum to used to store the state of an issue.
-     *
-     * @author Kimi Liu
      */
     public enum IssueState {
 
@@ -1539,8 +1493,6 @@ public interface Constants {
 
     /**
      * The milestone state enum.
-     *
-     * @author Kimi Liu
      */
     public enum MilestoneState {
 
@@ -1605,8 +1557,6 @@ public interface Constants {
 
     /**
      * Enum to use for specifying the event action_type.
-     *
-     * @author Kimi Liu
      */
     public enum ActionType {
 
@@ -1722,8 +1672,6 @@ public interface Constants {
 
     /**
      * Enum to use for specifying the event target_type.
-     *
-     * @author Kimi Liu
      */
     public enum TargetType {
 
@@ -1800,8 +1748,6 @@ public interface Constants {
 
     /**
      * Enum to use for specifying the line type for a commit comment.
-     *
-     * @author Kimi Liu
      */
     public enum LineType {
 
@@ -1857,8 +1803,6 @@ public interface Constants {
 
     /**
      * Enum to specify the state of an ImpersonationToken.
-     *
-     * @author Kimi Liu
      */
     public enum ImpersonationState {
 
@@ -1919,8 +1863,6 @@ public interface Constants {
 
     /**
      * Enum to specify the format of a downloaded archive.
-     *
-     * @author Kimi Liu
      */
     public enum ArchiveFormat {
 
@@ -2016,8 +1958,6 @@ public interface Constants {
 
     /**
      * Enum for the various Commit build status values.
-     *
-     * @author Kimi Liu
      */
     public enum CommitBuildState {
 
@@ -2090,8 +2030,6 @@ public interface Constants {
 
     /**
      * Enum for the various Application scope values.
-     *
-     * @author Kimi Liu
      */
     public enum ApplicationScope {
 
@@ -2228,8 +2166,6 @@ public interface Constants {
 
     /**
      * Enum to use for specifying the state when doing a getTodos() with the TodosApi.
-     *
-     * @author Kimi Liu
      */
     public enum TodoState {
 
@@ -2285,8 +2221,6 @@ public interface Constants {
 
     /**
      * Enum to use for specifying the type when doing a getTodos() with the TodosApi.
-     *
-     * @author Kimi Liu
      */
     public enum TodoType {
 
@@ -2343,8 +2277,6 @@ public interface Constants {
 
     /**
      * Enum to use for specifying the deploy token scope.
-     *
-     * @author Kimi Liu
      */
     public enum DeployTokenScope {
 
@@ -2418,8 +2350,6 @@ public interface Constants {
 
     /**
      * Enum to use for specifying the action when doing a getTodos() with the TodosApi.
-     *
-     * @author Kimi Liu
      */
     public enum TodoAction {
 
@@ -2495,8 +2425,6 @@ public interface Constants {
 
     /**
      * Enum for the build_git_strategy of the project instance.
-     *
-     * @author Kimi Liu
      */
     enum SquashOption {
 
@@ -2560,8 +2488,6 @@ public interface Constants {
 
     /**
      * The project feature visibility access level enum.
-     *
-     * @author Kimi Liu
      */
     public enum ProjectFeatureVisibilityAccessLevel {
 
@@ -2626,8 +2552,6 @@ public interface Constants {
 
     /**
      * Enum to use for specifying the status of a deployment.
-     *
-     * @author Kimi Liu
      */
     public enum DeploymentStatus {
 
@@ -2696,8 +2620,6 @@ public interface Constants {
 
     /**
      * The auto cancel pending pipelines enum.
-     *
-     * @author Kimi Liu
      */
     public enum AutoCancelPendingPipelines {
 
@@ -2754,8 +2676,6 @@ public interface Constants {
 
     /**
      * Enum to use for specifying the project token scope.
-     *
-     * @author Kimi Liu
      */
     public enum ProjectAccessTokenScope {
 
@@ -2845,8 +2765,6 @@ public interface Constants {
 
     /**
      * Enum for the build_git_strategy of the project instance.
-     *
-     * @author Kimi Liu
      */
     enum BuildGitStrategy {
 
@@ -2903,8 +2821,6 @@ public interface Constants {
 
     /**
      * The auto devops deploy strategy enum.
-     *
-     * @author Kimi Liu
      */
     enum AutoDevopsDeployStrategy {
 
@@ -2965,8 +2881,6 @@ public interface Constants {
 
     /**
      * Enum to use for specifying the Event scope.
-     *
-     * @author Kimi Liu
      */
     public enum EventScope {
 
@@ -3018,8 +2932,6 @@ public interface Constants {
 
     /**
      * Constant to specify the project_creation_level for the group.
-     *
-     * @author Kimi Liu
      */
     public enum ProjectCreationLevel {
 
@@ -3080,8 +2992,6 @@ public interface Constants {
 
     /**
      * Constant to specify the subgroup_creation_level for the group.
-     *
-     * @author Kimi Liu
      */
     public enum SubgroupCreationLevel {
 
@@ -3138,8 +3048,6 @@ public interface Constants {
 
     /**
      * The default branch protection level enum.
-     *
-     * @author Kimi Liu
      */
     public enum DefaultBranchProtectionLevel {
 
@@ -3196,7 +3104,6 @@ public interface Constants {
      * Enum for the search scope when doing a globalSearch() with the SearchApi.
      *
      * @param <T> the value type
-     * @author Kimi Liu
      */
     public static class SearchScope<T> {
 
@@ -3342,7 +3249,6 @@ public interface Constants {
      * Enum for the search scope when doing a groupSearch() with the SearchApi.
      *
      * @param <T> the value type
-     * @author Kimi Liu
      */
     public static class GroupSearchScope<T> {
 
@@ -3486,7 +3392,6 @@ public interface Constants {
      * Enum for the search scope when doing a projectSearch() with the SearchApi.
      *
      * @param <T> the value type
-     * @author Kimi Liu
      */
     public static class ProjectSearchScope<T> {
 

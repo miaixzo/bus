@@ -672,8 +672,6 @@ public class LifecycleScope {
 
     /**
      * Internal no-operation listener.
-     *
-     * @author Kimi Liu
      */
     private enum NoopListener implements Listener<Object> {
 

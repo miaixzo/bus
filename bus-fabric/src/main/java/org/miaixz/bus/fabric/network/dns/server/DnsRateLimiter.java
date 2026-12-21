@@ -88,8 +88,6 @@ final class DnsRateLimiter {
 
     /**
      * Per-client fixed-window counter.
-     *
-     * @author Kimi Liu
      */
     private static final class Counter {
 

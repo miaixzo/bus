@@ -336,8 +336,6 @@ public class AuthProperties {
 
     /**
      * Controls whether Spring configuration accepts short JWT String key material.
-     *
-     * @author Kimi Liu
      */
     public enum SecretPolicy {
         /**
@@ -355,7 +353,6 @@ public class AuthProperties {
      *
      * @param secret       exact non-empty String key material
      * @param secretPolicy compatibility or strict input-length policy
-     * @author Kimi Liu
      */
     public record Jwt(String secret, SecretPolicy secretPolicy) {
 
@@ -448,7 +445,6 @@ public class AuthProperties {
      * @param clientSecret client secret supplied by the protected configuration source
      * @param redirectUri  exact callback URI registered with the external platform
      * @param scopes       ordered explicit scopes, or an empty list for manifest defaults
-     * @author Kimi Liu
      */
     public record Client(boolean enabled, String clientId, String clientSecret, String redirectUri,
             List<String> scopes) {

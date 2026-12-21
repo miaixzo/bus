@@ -599,8 +599,6 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
 
     /**
      * Writes the existing gateway DTO in the negotiated format.
-     *
-     * @author Kimi Liu
      */
     @FunctionalInterface
     public interface Writer {

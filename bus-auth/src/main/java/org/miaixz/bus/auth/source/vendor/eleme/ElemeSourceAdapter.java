@@ -972,7 +972,6 @@ public class ElemeSourceAdapter implements VendorAdapter {
      *
      * @param subject    positive merchant user identifier
      * @param attributes validated merchant attributes
-     * @author Kimi Liu
      */
     private record Merchant(String subject, JsonValue.ObjectValue attributes) {
 

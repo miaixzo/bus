@@ -93,8 +93,6 @@ public interface ClassMetaResolver extends Order {
 
     /**
      * Represents a combination of a Mapper interface and a method, used as a cache key.
-     *
-     * @author Kimi Liu
      */
     class MapperTypeMethod {
 
@@ -160,8 +158,6 @@ public interface ClassMetaResolver extends Order {
 
     /**
      * Manages instances of entity class finders.
-     *
-     * @author Kimi Liu
      */
     class ClassFinderInstance {
 
@@ -183,8 +179,6 @@ public interface ClassMetaResolver extends Order {
 
         /**
          * Initialization-on-demand holder idiom.
-         *
-         * @author Kimi Liu
          */
         private static class ClassMetaResolverHolder {
 

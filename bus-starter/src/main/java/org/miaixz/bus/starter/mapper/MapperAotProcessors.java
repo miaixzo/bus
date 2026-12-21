@@ -75,8 +75,6 @@ public class MapperAotProcessors {
 
     /**
      * AOT processor that discovers {@link MapperFactoryBean} beans and registers runtime hints for native compilation.
-     *
-     * @author Kimi Liu
      */
     public static class MyBatisBeanFactoryInitializationAotProcessor
             implements BeanFactoryInitializationAotProcessor, BeanRegistrationExcludeFilter {
@@ -322,8 +320,6 @@ public class MapperAotProcessors {
      * Converts String-based mapperInterface properties to Class objects in MapperFactoryBean definitions.
      * <p>
      * This adapter is necessary because AOT-generated bean definitions can store {@code mapperInterface} as a string.
-     *
-     * @author Kimi Liu
      */
     public static class MapperInterfaceStringToClassConverter implements BeanFactoryPostProcessor {
 

@@ -438,8 +438,6 @@ public record OAuth2ServerOptions(String issuer, Optional<Endpoint> authorizatio
 
     /**
      * Collects server configuration without moving validation out of the immutable record.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 

@@ -103,7 +103,6 @@ public class NonceCache extends AuthCache<NonceCache.Nonce> {
      *
      * @param sourceId registered OpenID Connect Source identifier
      * @param nonce    opaque nonce value expected in the ID Token
-     * @author Kimi Liu
      */
     public record Nonce(String sourceId, String nonce) implements Serializable {
 

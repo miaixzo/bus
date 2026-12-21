@@ -238,8 +238,6 @@ public final class Plan {
 
     /**
      * Publication track choice.
-     *
-     * @author Kimi Liu
      */
     public enum Mode {
         /**
@@ -261,7 +259,6 @@ public final class Plan {
      * @param policy       registered flow policy
      * @param rule         gray selector
      * @param notifyOwners owner notification option
-     * @author Kimi Liu
      */
     public record Selection(Set<String> applications, Mode mode, String policy, GrayRule rule, boolean notifyOwners) {
 
@@ -312,7 +309,6 @@ public final class Plan {
      * @param extension   protected metadata
      * @param checksum    definition digest
      * @param description source description
-     * @author Kimi Liu
      */
     public record Definition(String item_id, Integer type, String code, String content, String format, String schema,
             Integer encrypted, String extension, String checksum, String description) {
@@ -386,7 +382,6 @@ public final class Plan {
      * @param source         opaque definition key
      * @param options        typed usage options
      * @param pinnedRevision original fixed published pin, if any
-     * @author Kimi Liu
      */
     public record Binding(String source, ReferenceCodec.Options options, String pinnedRevision) {
 
@@ -411,7 +406,6 @@ public final class Plan {
      * @param selection    selected app input
      * @param definitions  exact protected content
      * @param applications full post-publication graph
-     * @author Kimi Liu
      */
     public record Frozen(String baseline, Selection selection, Map<String, Definition> definitions,
             Map<String, List<Binding>> applications) {
@@ -471,7 +465,6 @@ public final class Plan {
      * @param apps        application state digests
      * @param memberships complete relation membership digests
      * @param baseline    stable Release ID
-     * @author Kimi Liu
      */
     public record ReadSet(Map<String, Long> items, Map<String, Long> references, Map<String, String> apps,
             Map<String, String> memberships, String baseline) {

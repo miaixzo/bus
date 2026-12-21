@@ -83,8 +83,6 @@ public class ProjectFetches implements Serializable {
 
     /**
      * The date count class.
-     *
-     * @author Kimi Liu
      */
     public static class DateCount implements Serializable {
 
@@ -152,9 +150,7 @@ public class ProjectFetches implements Serializable {
     }
 
     /**
-     * The fetches class.
-     *
-     * @author Kimi Liu
+     * Contains the total number of repository fetches and the counts grouped by day.
      */
     public static class Fetches implements Serializable {
 

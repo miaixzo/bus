@@ -325,8 +325,6 @@ public class SocketX {
 
     /**
      * Socket exchange builder.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 

@@ -215,8 +215,6 @@ public interface Order extends org.miaixz.bus.core.Order {
 
     /**
      * Simple implementation of the Order interface that provides complete sorting capabilities.
-     *
-     * @author Kimi Liu
      */
     @Getter
     class SimpleOrder implements Order, Serializable {

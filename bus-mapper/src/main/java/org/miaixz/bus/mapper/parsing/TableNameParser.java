@@ -460,8 +460,6 @@ public class TableNameParser {
 
     /**
      * Visitor interface for table names.
-     *
-     * @author Kimi Liu
      */
     public interface TableNameVisitor {
 
@@ -476,8 +474,6 @@ public class TableNameParser {
 
     /**
      * Represents an SQL token.
-     *
-     * @author Kimi Liu
      */
     @Getter
     public static class SqlToken implements Comparable<SqlToken> {

@@ -155,9 +155,7 @@ public class Metadata implements Serializable {
     }
 
     /**
-     * The kas class.
-     *
-     * @author Kimi Liu
+     * Describes the availability and external endpoints of the GitLab Kubernetes Agent Server.
      */
     public static class Kas {
 

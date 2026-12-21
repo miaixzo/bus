@@ -517,8 +517,6 @@ public class Headers {
 
     /**
      * Builder for immutable headers.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 

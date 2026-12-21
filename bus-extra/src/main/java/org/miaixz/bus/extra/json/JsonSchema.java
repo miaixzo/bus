@@ -111,7 +111,6 @@ public final class JsonSchema {
      *
      * @param path    canonical instance JSON Pointer; empty means the root
      * @param keyword fixed constraint name
-     * @author Kimi Liu
      */
     public record Violation(String path, String keyword) {
     }
@@ -259,8 +258,6 @@ public final class JsonSchema {
 
     /**
      * Holds invocation-local bounds and recursion state; no caller data or findings are cached between evaluations.
-     *
-     * @author Kimi Liu
      */
     private static final class Evaluation {
 

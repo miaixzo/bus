@@ -509,8 +509,6 @@ public class IntrospectionCodec {
 
     /**
      * Discriminates an RFC 7662 success from a standard OAuth endpoint error.
-     *
-     * @author Kimi Liu
      */
     public interface Decoded {
 
@@ -520,7 +518,6 @@ public class IntrospectionCodec {
      * Carries a decoded standard introspection response.
      *
      * @param response RFC 7662 introspection response
-     * @author Kimi Liu
      */
     public record Success(IntrospectionResponse response) implements Decoded {
 
@@ -541,7 +538,6 @@ public class IntrospectionCodec {
      *
      * @param response standard OAuth error response
      * @param status   original HTTP 4xx or 5xx status
-     * @author Kimi Liu
      */
     public record Error(OAuth2ErrorResponse response, int status) implements Decoded {
 

@@ -233,8 +233,6 @@ public class Badge implements Serializable {
 
     /**
      * The badge kind enum.
-     *
-     * @author Kimi Liu
      */
     public enum BadgeKind {
 

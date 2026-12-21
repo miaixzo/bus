@@ -150,8 +150,6 @@ public class RadiusServerDriver implements ProtocolDriver<RadiusServerOptions> {
 
     /**
      * Routes the exact RADIUS capability manifest to its two immutable services.
-     *
-     * @author Kimi Liu
      */
     private static final class CompiledServer implements SourceWorker {
 

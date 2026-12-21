@@ -245,8 +245,6 @@ public class WorkerSet {
 
     /**
      * Collects explicit project ports without deciding which protocols are enabled.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 

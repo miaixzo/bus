@@ -255,8 +255,6 @@ public class ISO8601 {
 
     /**
      * The safe date formatter class.
-     *
-     * @author Kimi Liu
      */
     private static final class SafeDateFormatter {
 

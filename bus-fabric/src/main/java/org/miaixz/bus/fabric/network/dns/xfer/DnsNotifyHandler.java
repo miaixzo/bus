@@ -145,7 +145,6 @@ public class DnsNotifyHandler {
 
     /**
      * Snapshot refresh operation invoked after NOTIFY validation succeeds.
-     *
      */
     @FunctionalInterface
     public interface RefreshAction {

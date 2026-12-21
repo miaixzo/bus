@@ -209,8 +209,6 @@ public class MetricsConfiguration {
      * @param status         host integration status
      * @param missingClasses required classes that could not be linked
      * @param reason         stable diagnostic explanation
-     *
-     * @author Kimi Liu
      */
     static record HostMetricsAvailability(Status status, List<String> missingClasses, String reason) {
 
@@ -277,8 +275,6 @@ public class MetricsConfiguration {
 
         /**
          * Host integration state.
-         *
-         * @author Kimi Liu
          */
         enum Status {
             /**
@@ -300,8 +296,6 @@ public class MetricsConfiguration {
 
     /**
      * Always contributes the lazy native candidate.
-     *
-     * @author Kimi Liu
      */
     @Configuration(proxyBeanMethods = false)
     static class NativeBackendConfiguration {
@@ -321,8 +315,6 @@ public class MetricsConfiguration {
 
     /**
      * Isolates Micrometer linkage in one nested configuration class.
-     *
-     * @author Kimi Liu
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = MICROMETER_REGISTRY_TYPE)
@@ -356,8 +348,6 @@ public class MetricsConfiguration {
 
     /**
      * Isolates OpenTelemetry API linkage and keeps SDK ownership external.
-     *
-     * @author Kimi Liu
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = OPEN_TELEMETRY_TYPE)
@@ -391,8 +381,6 @@ public class MetricsConfiguration {
 
     /**
      * Isolates Prometheus core linkage and registry ownership.
-     *
-     * @author Kimi Liu
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = PROMETHEUS_REGISTRY_TYPE)
@@ -438,8 +426,6 @@ public class MetricsConfiguration {
 
     /**
      * Independently binds JVM metrics.
-     *
-     * @author Kimi Liu
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnProperty(prefix = GeniusBuilder.METRICS, name = "jvm", havingValue = "true", matchIfMissing = true)
@@ -462,8 +448,6 @@ public class MetricsConfiguration {
 
     /**
      * Isolates bus-health and JNA linkage from the root configuration.
-     *
-     * @author Kimi Liu
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = { "org.miaixz.bus.health.Collector", "com.sun.jna.Native",
@@ -535,8 +519,6 @@ public class MetricsConfiguration {
 
     /**
      * Independently exposes the servlet scrape endpoint.
-     *
-     * @author Kimi Liu
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
@@ -562,8 +544,6 @@ public class MetricsConfiguration {
 
     /**
      * Independently starts and closes the Cortex snapshot exporter.
-     *
-     * @author Kimi Liu
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = "org.miaixz.bus.cache.CacheX")

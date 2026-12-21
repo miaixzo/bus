@@ -653,8 +653,6 @@ public class HttpRunner {
 
     /**
      * Immutable context-scoped HTTP execution pipeline.
-     *
-     * @author Kimi Liu
      */
     private static final class Pipeline {
 

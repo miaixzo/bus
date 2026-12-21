@@ -421,8 +421,6 @@ public class Polardb extends AbstractDialect {
 
     /**
      * Internal Polardb engine families currently supported by the framework.
-     *
-     * @author Kimi Liu
      */
     private enum Engine {
 

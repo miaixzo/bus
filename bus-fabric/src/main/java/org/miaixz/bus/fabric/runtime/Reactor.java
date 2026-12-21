@@ -251,8 +251,6 @@ public class Reactor implements AutoCloseable {
 
     /**
      * Builder for reactors.
-     *
-     * @author Kimi Liu
      */
     public static class Builder implements org.miaixz.bus.core.Builder<Reactor> {
 

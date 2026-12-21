@@ -255,8 +255,6 @@ public class Context extends org.miaixz.bus.core.Context {
 
     /**
      * Unified mapper configuration holder.
-     *
-     * @author Kimi Liu
      */
     @Getter
     @Setter
@@ -305,8 +303,6 @@ public class Context extends org.miaixz.bus.core.Context {
 
         /**
          * Fluent builder for MapperConfig.
-         *
-         * @author Kimi Liu
          */
         public static class Builder {
 

@@ -348,8 +348,6 @@ public class DnsValidationCache {
 
     /**
      * Validation cache kind.
-     *
-     * @author Kimi Liu
      */
     public enum Kind {
 
@@ -387,7 +385,6 @@ public class DnsValidationCache {
      * @param owner       owner name
      * @param type        record type code
      * @param recordsHash records hash
-     * @author Kimi Liu
      */
     private record Key(Kind kind, String owner, int type, int recordsHash) {
 
@@ -412,7 +409,6 @@ public class DnsValidationCache {
      * Immutable validation cache entry.
      *
      * @param expiresAt expiration time
-     * @author Kimi Liu
      */
     private record Entry(Instant expiresAt) {
 

@@ -1667,8 +1667,6 @@ public class GitLabRealmAdapter implements VendorAdapter {
 
     /**
      * Defines the finite GitLab snapshot phase order.
-     *
-     * @author Kimi Liu
      */
     private enum Phase {
 
@@ -1750,7 +1748,6 @@ public class GitLabRealmAdapter implements VendorAdapter {
      * @param phase    snapshot phase represented by this cursor
      * @param kinds    requested kinds
      * @param position recoverable position
-     * @author Kimi Liu
      */
     private record CursorState(Phase phase, List<Realm.Kind> kinds, Position position) {
 
@@ -1791,7 +1788,6 @@ public class GitLabRealmAdapter implements VendorAdapter {
      * @param start          one-based descendant page
      * @param parentId       current replay group identifier
      * @param relationOffset one-based member page or zero
-     * @author Kimi Liu
      */
     private record Position(int start, Optional<String> parentId, int relationOffset) {
 
@@ -1864,7 +1860,6 @@ public class GitLabRealmAdapter implements VendorAdapter {
      * @param items minimal items
      * @param next  next page or zero
      * @param <T>   item type
-     * @author Kimi Liu
      */
     private record WirePage<T>(List<T> items, int next) {
 
@@ -1890,7 +1885,6 @@ public class GitLabRealmAdapter implements VendorAdapter {
      * @param index  selected group index or negative at natural exhaustion
      * @param next   following outer page or zero
      * @param parent selected group or empty at natural exhaustion
-     * @author Kimi Liu
      */
     private record ParentPage(List<Group> items, int index, int next, Optional<Group> parent) {
 
@@ -1920,7 +1914,6 @@ public class GitLabRealmAdapter implements VendorAdapter {
      * @param username login identifier
      * @param name     display name
      * @param state    normalized state
-     * @author Kimi Liu
      */
     private record User(String id, String username, String name, Realm.State state) {
 
@@ -1948,7 +1941,6 @@ public class GitLabRealmAdapter implements VendorAdapter {
      * @param fullPath stable full path
      * @param name     display name
      * @param parentId optional stable parent identifier
-     * @author Kimi Liu
      */
     private record Group(String id, String fullPath, String name, Optional<String> parentId) {
 
@@ -1974,7 +1966,6 @@ public class GitLabRealmAdapter implements VendorAdapter {
      *
      * @param user        stable user projection
      * @param accessLevel official access level
-     * @author Kimi Liu
      */
     private record Member(User user, int accessLevel) {
 

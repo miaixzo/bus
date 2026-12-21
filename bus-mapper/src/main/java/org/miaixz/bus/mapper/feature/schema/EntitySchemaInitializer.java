@@ -1234,8 +1234,6 @@ public class EntitySchemaInitializer {
 
     /**
      * Schema execution phase.
-     *
-     * @author Kimi Liu
      */
     private enum SchemaPhase {
 

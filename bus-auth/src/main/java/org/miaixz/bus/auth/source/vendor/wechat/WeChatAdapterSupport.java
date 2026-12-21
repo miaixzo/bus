@@ -1610,8 +1610,6 @@ public abstract class WeChatAdapterSupport implements VendorAdapter {
 
     /**
      * Identifies each private WeChat or WeCom JSON document with a distinct member contract.
-     *
-     * @author Kimi Liu
      */
     private enum WireKind {
 
@@ -1679,7 +1677,6 @@ public abstract class WeChatAdapterSupport implements VendorAdapter {
      * @param state            mandatory browser correlation value
      * @param error            platform error for failure
      * @param errorDescription optional platform error description
-     * @author Kimi Liu
      */
     private record CallbackWire(String code, String state, String error, String errorDescription) {
 
@@ -1722,7 +1719,6 @@ public abstract class WeChatAdapterSupport implements VendorAdapter {
      * @param scope    optional granted WeChat scope, otherwise {@code null}
      * @param unionId  optional token-bound UnionID, otherwise {@code null}
      * @param snapshot Official Account snapshot-user marker
-     * @author Kimi Liu
      */
     private record PrivateAccess(String token, String subject, String code, String scope, String unionId,
             boolean snapshot) {

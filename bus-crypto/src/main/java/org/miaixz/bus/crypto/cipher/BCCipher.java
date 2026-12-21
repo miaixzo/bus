@@ -300,8 +300,6 @@ public class BCCipher implements Cipher, Wrapper<Object> {
 
     /**
      * A wrapper for BouncyCastle's {@link CipherParameters}.
-     *
-     * @author Kimi Liu
      */
     public static class BCParameters implements Parameters {
 

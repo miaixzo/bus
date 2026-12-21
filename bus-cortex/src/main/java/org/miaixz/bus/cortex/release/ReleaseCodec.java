@@ -204,7 +204,6 @@ public final class ReleaseCodec {
      *
      * @param source  exact committed Revision ID
      * @param options frozen relationship options
-     * @author Kimi Liu
      */
     public record Binding(String source, ReferenceCodec.Options options) {
 
@@ -229,7 +228,6 @@ public final class ReleaseCodec {
      * @param rule         frozen selector
      * @param applications full graph
      * @param checksum     graph and snapshot digest
-     * @author Kimi Liu
      */
     public record Document(Plan.Mode mode, GrayRule rule, Map<String, List<Binding>> applications, String checksum) {
 

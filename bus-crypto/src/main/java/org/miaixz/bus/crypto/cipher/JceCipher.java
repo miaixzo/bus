@@ -319,8 +319,6 @@ public class JceCipher extends SimpleWrapper<javax.crypto.Cipher> implements Cip
     /**
      * A wrapper class for JCE's {@link AlgorithmParameterSpec} and related parameters. This class holds the key,
      * algorithm parameter specification, and secure random generator required for initializing a JCE cipher.
-     *
-     * @author Kimi Liu
      */
     public static class JceParameters implements Parameters {
 

@@ -271,8 +271,6 @@ public class Fabric {
 
     /**
      * Holder managed by {@link Instances} for the default runtime Context.
-     *
-     * @author Kimi Liu
      */
     private static final class DefaultRuntime {
 

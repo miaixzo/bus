@@ -667,8 +667,6 @@ public final class SecretManager implements AutoCloseable {
     /**
      * Mandatory authorization boundary for Secret operations. The trusted identity context is independent of persisted
      * references. Policy evaluation precedes connection lookup and occurs even when a backend value is already cached.
-     *
-     * @author Kimi Liu
      */
     @FunctionalInterface
     public interface AccessPolicy {
@@ -696,7 +694,6 @@ public final class SecretManager implements AutoCloseable {
      *
      * @param tenantId authenticated tenant identifier
      * @param id       connection identifier scoped to the tenant
-     * @author Kimi Liu
      */
     private record ConnectionKey(String tenantId, String id) {
 
@@ -707,7 +704,6 @@ public final class SecretManager implements AutoCloseable {
      *
      * @param connection immutable routing configuration and prefix restrictions
      * @param provider   provider instance whose type must match the connection
-     * @author Kimi Liu
      */
     private record Binding(SecretConnection connection, SecretProvider provider) {
 

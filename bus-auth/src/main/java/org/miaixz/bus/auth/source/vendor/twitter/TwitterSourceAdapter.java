@@ -747,7 +747,6 @@ public class TwitterSourceAdapter implements VendorAdapter {
      * @param error            OAuth error
      * @param errorDescription OAuth error description
      * @param errorUri         OAuth error documentation URI
-     * @author Kimi Liu
      */
     private record CallbackWire(String code, String state, String error, String errorDescription, String errorUri) {
 
@@ -784,7 +783,6 @@ public class TwitterSourceAdapter implements VendorAdapter {
      * Carries the private access token used by the immediate REST request.
      *
      * @param accessToken sensitive bearer token
-     * @author Kimi Liu
      */
     private record Access(String accessToken) {
 

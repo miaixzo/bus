@@ -103,7 +103,6 @@ public record IntrospectionResponse(boolean active, Optional<TokenMetadata> meta
      * @param audience  ordered token audience StringOrURI values
      * @param issuer    optional token issuer StringOrURI
      * @param jwtId     optional token JWT identifier
-     * @author Kimi Liu
      */
     public record TokenMetadata(Optional<Scope> scope, Optional<String> clientId, Optional<String> username,
             Optional<TokenType> tokenType, Optional<Long> exp, Optional<Long> iat, Optional<Long> nbf,

@@ -202,8 +202,6 @@ public record Response(String id, Optional<String> inResponseTo, String version,
 
     /**
      * Seals the repeated assertion-schema CHOICE accepted by {@code ResponseType}.
-     *
-     * @author Kimi Liu
      */
     public interface AssertionContent {
 
@@ -213,7 +211,6 @@ public record Response(String id, Optional<String> inResponseTo, String version,
      * Preserves one decoded {@code saml:Assertion} child.
      *
      * @param assertion typed assertion
-     * @author Kimi Liu
      */
     public record PlainAssertion(Assertion assertion) implements AssertionContent {
 
@@ -233,7 +230,6 @@ public record Response(String id, Optional<String> inResponseTo, String version,
      * Preserves one complete {@code saml:EncryptedAssertion} element for explicit decryption.
      *
      * @param xml secure namespace-aware XML serialization
-     * @author Kimi Liu
      */
     public record EncryptedAssertion(byte[] xml) implements AssertionContent {
 

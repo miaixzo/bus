@@ -82,8 +82,6 @@ public record Endpoint(Url url, Transport transport, Optional<Http.Method> metho
 
     /**
      * Enumerates the actual transport families used by authentication endpoints.
-     *
-     * @author Kimi Liu
      */
     public enum Transport {
 
@@ -127,7 +125,6 @@ public record Endpoint(Url url, Transport transport, Optional<Http.Method> metho
      * </p>
      *
      * @param value registered authentication method value
-     * @author Kimi Liu
      */
     public record Authentication(String value) {
 

@@ -1229,8 +1229,6 @@ public class AccessTokenIssuer {
 
     /**
      * Implements the pure OAuth profile without anonymous or reflective extension behavior.
-     *
-     * @author Kimi Liu
      */
     private enum PassThroughAugmenter implements Augmenter {
 
@@ -1270,8 +1268,6 @@ public class AccessTokenIssuer {
      * failure causes the issuer to remove every access or refresh token created for the response before returning the
      * failure to the token endpoint.
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FunctionalInterface
     public interface Augmenter {
@@ -1316,7 +1312,6 @@ public class AccessTokenIssuer {
      * @param confirmation    optional safe sender-constraining confirmation identifier
      * @param openIdBinding   optional OpenID Connect authorization context inherited from the original code
      * @param authorizationId optional existing authorization identifier; initial grants allocate one before issuance
-     * @author Kimi Liu
      */
     public record Grant(ConsumerMetadata consumer, String subjectId, List<String> scope, List<String> audience,
             GrantType grantType, boolean refreshToken, Optional<String> issuedTokenType,
@@ -1430,7 +1425,6 @@ public class AccessTokenIssuer {
      *
      * @param created whether the value was created
      * @param failure completion failure, or {@code null}
-     * @author Kimi Liu
      */
     private record CreateResult(boolean created, Throwable failure) {
 
@@ -1442,7 +1436,6 @@ public class AccessTokenIssuer {
      * @param value   returned cache value
      * @param failure completion failure, or {@code null}
      * @param <T>     cache value type
-     * @author Kimi Liu
      */
     private record CacheResult<T>(T value, Throwable failure) {
 

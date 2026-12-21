@@ -152,7 +152,6 @@ public class Policies {
      * @param maximumMessageBytes     maximum accepted encoded message bytes
      * @param addressPolicy           immutable Fabric network address policy
      * @param secureTransportRequired whether Fabric secure-TLS guard is mandatory
-     * @author Kimi Liu
      */
     public record Rule(Set<String> algorithms, int minimumEntropyBits, Duration maximumClockSkew,
             Duration minimumReplayWindow, long maximumMessageBytes, AddressPolicy addressPolicy,

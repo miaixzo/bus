@@ -188,7 +188,6 @@ public interface Outcome<T> {
      *
      * @param value success value; {@code null} is permitted for {@link Void} operations
      * @param <T>   success value type
-     * @author Kimi Liu
      */
     record Succeeded<T>(T value) implements Outcome<T> {
 
@@ -199,7 +198,6 @@ public interface Outcome<T> {
      *
      * @param failure safe structured rejection detail
      * @param <T>     success value type that would have been returned
-     * @author Kimi Liu
      */
     record Rejected<T>(Failure failure) implements Outcome<T> {
 
@@ -220,7 +218,6 @@ public interface Outcome<T> {
      *
      * @param failure safe structured operational failure detail
      * @param <T>     success value type that would have been returned
-     * @author Kimi Liu
      */
     record Failed<T>(Failure failure) implements Outcome<T> {
 
@@ -242,7 +239,6 @@ public interface Outcome<T> {
      * @param error           existing Bus error definition
      * @param safeDescription non-sensitive description suitable for framework diagnostics
      * @param details         implementation-neutral non-sensitive structured details
-     * @author Kimi Liu
      */
     record Failure(Errors error, String safeDescription, JsonValue.ObjectValue details) {
 

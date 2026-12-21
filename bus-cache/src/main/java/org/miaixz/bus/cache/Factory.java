@@ -378,7 +378,6 @@ public class Factory {
      * @param mirror      whether an in-memory mirror is required
      * @param maximumSize mirror capacity
      * @param expireMs    mirror TTL
-     * @author Kimi Liu
      */
     private record Backend(CacheX<String, Object> cache, boolean scan, boolean counter, boolean mirror,
             long maximumSize, long expireMs) {

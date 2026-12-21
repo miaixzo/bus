@@ -336,7 +336,6 @@ public class DeviceAuthorizationService {
      *
      * @param created whether pending state was created
      * @param failure completion failure, or {@code null}
-     * @author Kimi Liu
      */
     private record CreateResult(boolean created, Throwable failure) {
 

@@ -135,8 +135,6 @@ public class ResourceManager {
     /**
      * Represents the protection state for a single resource, including its limiting configuration and current access
      * allowance.
-     *
-     * @author Kimi Liu
      */
     static class Protection {
 

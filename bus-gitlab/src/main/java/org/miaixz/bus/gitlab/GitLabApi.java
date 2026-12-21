@@ -748,8 +748,6 @@ public class GitLabApi implements AutoCloseable {
 
         /**
          * The OAuth 2 API class.
-         *
-         * @author Kimi Liu
          */
         class Oauth2Api extends AbstractApi {
 
@@ -1217,8 +1215,6 @@ public class GitLabApi implements AutoCloseable {
 
         /**
          * The version API class.
-         *
-         * @author Kimi Liu
          */
         class VersionApi extends AbstractApi {
 
@@ -2288,8 +2284,6 @@ public class GitLabApi implements AutoCloseable {
 
     /**
      * Specifies the version of the GitLab API to communicate with.
-     *
-     * @author Kimi Liu
      */
     public enum ApiVersion {
 

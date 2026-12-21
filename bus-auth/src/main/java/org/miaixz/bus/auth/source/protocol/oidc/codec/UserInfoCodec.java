@@ -597,8 +597,6 @@ public class UserInfoCodec {
 
     /**
      * Discriminates standard UserInfo success from OAuth Bearer error responses.
-     *
-     * @author Kimi Liu
      */
     public interface Decoded {
 
@@ -608,7 +606,6 @@ public class UserInfoCodec {
      * Carries one decoded successful UserInfo response.
      *
      * @param response standard UserInfo response
-     * @author Kimi Liu
      */
     public record Success(UserInfoResponse response) implements Decoded {
 
@@ -628,7 +625,6 @@ public class UserInfoCodec {
      *
      * @param response standard OAuth error response
      * @param status   original HTTP 4xx or 5xx status
-     * @author Kimi Liu
      */
     public record Error(OAuth2ErrorResponse response, int status) implements Decoded {
 

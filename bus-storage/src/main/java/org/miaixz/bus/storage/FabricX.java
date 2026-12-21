@@ -379,8 +379,6 @@ public abstract class FabricX {
 
     /**
      * Storage response facade that keeps Fabric HTTP details inside {@link FabricX}.
-     *
-     * @author Kimi Liu
      */
     protected static class Response implements AutoCloseable {
 

@@ -758,8 +758,6 @@ public class Group extends AbstractGroup<Group> {
      * information about resource usage across the group's projects. Statistics include storage sizes for repositories,
      * LFS objects, and job artifacts.
      * </p>
-     *
-     * @author Kimi Liu
      */
     public class Statistics {
 

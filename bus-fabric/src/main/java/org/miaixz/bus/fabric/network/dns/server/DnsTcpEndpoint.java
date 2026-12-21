@@ -485,7 +485,6 @@ public class DnsTcpEndpoint implements AutoCloseable, Lifecycle {
 
     /**
      * DNS TCP request handler.
-     *
      */
     @FunctionalInterface
     public interface QueryHandler {
@@ -503,8 +502,6 @@ public class DnsTcpEndpoint implements AutoCloseable, Lifecycle {
 
     /**
      * AIO-backed input with a small unread buffer for PROXY protocol probing.
-     *
-     * @author Kimi Liu
      */
     private final class PrefetchedInput {
 

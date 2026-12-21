@@ -178,8 +178,6 @@ public class MetricsProperties {
      *
      * @param enabled whether the scrape endpoint is enabled
      * @param path    absolute servlet mapping path
-     *
-     * @author Kimi Liu
      */
     public record Endpoint(@DefaultValue("false") boolean enabled, @DefaultValue("/metricz") String path) {
 
@@ -217,8 +215,6 @@ public class MetricsProperties {
      * Spring Boot startup metric options.
      *
      * @param enabled whether startup metrics are enabled
-     *
-     * @author Kimi Liu
      */
     public record Startup(@DefaultValue("false") boolean enabled) {
 
@@ -247,8 +243,6 @@ public class MetricsProperties {
      * @param defaultMax default maximum distinct values per guarded key
      * @param denyList   attribute keys that must always be denied
      * @param rules      explicit per-key cardinality rules
-     *
-     * @author Kimi Liu
      */
     public record Cardinality(@DefaultValue("100") int defaultMax, @DefaultValue({
             "user_id", "trace_id", "request_id" }) List<String> denyList, @DefaultValue List<CardinalityRule> rules) {
@@ -311,8 +305,6 @@ public class MetricsProperties {
      * @param tag    guarded attribute key
      * @param policy cardinality policy name
      * @param max    maximum distinct values
-     *
-     * @author Kimi Liu
      */
     public record CardinalityRule(String tag, String policy, int max) {
 
@@ -370,8 +362,6 @@ public class MetricsProperties {
      * @param percentile    requested percentile as a ratio
      * @param target        target success ratio
      * @param windowMinutes evaluation window in minutes
-     *
-     * @author Kimi Liu
      */
     public record SloDefinition(String name, String metric, String type, long thresholdMs, double percentile,
             double target, int windowMinutes) {
@@ -400,8 +390,6 @@ public class MetricsProperties {
      *
      * @param enabled      whether periodic rate updates are enabled
      * @param tickInterval update interval
-     *
-     * @author Kimi Liu
      */
     public record RateWindow(@DefaultValue("true") boolean enabled, @DefaultValue("5s") Duration tickInterval) {
 
@@ -433,8 +421,6 @@ public class MetricsProperties {
      * @param interval  export interval
      * @param space     CacheX space name
      * @param serviceId service identifier, or blank to use the runtime default
-     *
-     * @author Kimi Liu
      */
     public record Cortex(@DefaultValue("false") boolean enabled, @DefaultValue("15s") Duration interval,
             @DefaultValue("default") String space, @DefaultValue(Normal.EMPTY) String serviceId) {
@@ -475,8 +461,6 @@ public class MetricsProperties {
      * @param disk       disk options
      * @param filesystem filesystem options
      * @param network    network options
-     *
-     * @author Kimi Liu
      */
     public record Host(@DefaultValue("true") boolean enabled, @DefaultValue("false") boolean required,
             @DefaultValue("otel-1.44.0") String convention, @DefaultValue("1s") Duration cacheTtl,
@@ -534,8 +518,6 @@ public class MetricsProperties {
      * @param network    whether network metrics are enabled
      * @param process    whether process metrics are enabled
      * @param container  whether container metrics are enabled
-     *
-     * @author Kimi Liu
      */
     public record Categories(@DefaultValue("true") boolean general, @DefaultValue("true") boolean cpu,
             @DefaultValue("true") boolean memory, @DefaultValue("true") boolean paging,
@@ -574,8 +556,6 @@ public class MetricsProperties {
      * CPU resource limits.
      *
      * @param maxLogicalCpus maximum logical CPUs exported as distinct series
-     *
-     * @author Kimi Liu
      */
     public record Cpu(@DefaultValue("1024") int maxLogicalCpus) {
 
@@ -606,8 +586,6 @@ public class MetricsProperties {
      * @param currentOnly         whether collection is restricted to the current process
      * @param stateCounts         whether aggregate process state counts are enabled
      * @param stateCountsCacheTtl process state-count cache lifetime
-     *
-     * @author Kimi Liu
      */
     public record Process(@DefaultValue("true") boolean currentOnly, @DefaultValue("false") boolean stateCounts,
             @DefaultValue("10s") Duration stateCountsCacheTtl) {
@@ -643,8 +621,6 @@ public class MetricsProperties {
      *
      * @param includeVirtual whether virtual disks are included
      * @param maxDevices     maximum devices exported as distinct series
-     *
-     * @author Kimi Liu
      */
     public record Disk(@DefaultValue("false") boolean includeVirtual, @DefaultValue("128") int maxDevices) {
 
@@ -676,8 +652,6 @@ public class MetricsProperties {
      * @param localOnly      whether only local filesystems are included
      * @param mountpointMode mountpoint label privacy mode
      * @param maxFilesystems maximum filesystems exported as distinct series
-     *
-     * @author Kimi Liu
      */
     public record FileSystem(@DefaultValue("false") boolean localOnly, @DefaultValue("keep") String mountpointMode,
             @DefaultValue("256") int maxFilesystems) {
@@ -716,8 +690,6 @@ public class MetricsProperties {
      * @param includeVirtual  whether virtual interfaces are included
      * @param connections     whether connection metrics are enabled
      * @param maxInterfaces   maximum interfaces exported as distinct series
-     *
-     * @author Kimi Liu
      */
     public record Network(@DefaultValue("false") boolean includeLoopback, @DefaultValue("true") boolean includeVirtual,
             @DefaultValue("true") boolean connections, @DefaultValue("128") int maxInterfaces) {

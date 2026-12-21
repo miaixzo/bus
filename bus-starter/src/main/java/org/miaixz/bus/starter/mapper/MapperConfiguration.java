@@ -401,8 +401,6 @@ public class MapperConfiguration implements InitializingBean {
      * with executable jars.
      * <p>
      * This class remains in the starter because it relies on Spring's resource pattern resolver.
-     *
-     * @author Kimi Liu
      */
     class SpringBootVFS extends VFS {
 

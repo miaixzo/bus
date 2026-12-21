@@ -672,7 +672,6 @@ public class SamlDecryptionService {
      * @param contentAlgorithm AES-GCM algorithm URI
      * @param encryptedKey     RSA-wrapped AES key bytes
      * @param ciphertext       XML Encryption AES-GCM IV, ciphertext, and tag bytes
-     * @author Kimi Liu
      */
     private record EncryptedPayload(String keyName, String keyAlgorithm, String contentAlgorithm, byte[] encryptedKey,
             byte[] ciphertext) {

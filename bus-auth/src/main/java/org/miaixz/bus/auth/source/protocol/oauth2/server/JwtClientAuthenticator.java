@@ -394,7 +394,6 @@ public class JwtClientAuthenticator {
      * @param subject   verified assertion subject
      * @param jwtId     verified unique assertion identifier
      * @param expiresAt verified assertion expiration instant
-     * @author Kimi Liu
      */
     private record Assertion(JwsService.Jws jws, String algorithm, String keyId, JwtClaims claims, String issuer,
             String subject, String jwtId, Instant expiresAt) {

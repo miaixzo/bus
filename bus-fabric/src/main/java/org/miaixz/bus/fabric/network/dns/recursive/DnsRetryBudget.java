@@ -291,8 +291,6 @@ public class DnsRetryBudget {
 
     /**
      * Immutable reserved upstream request attempt.
-     *
-     * @author Kimi Liu
      */
     public static class Attempt {
 

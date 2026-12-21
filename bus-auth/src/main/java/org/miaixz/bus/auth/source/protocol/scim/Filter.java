@@ -36,8 +36,6 @@ public interface Filter {
 
     /**
      * Represents one of the registered lowercase RFC 7644 comparison operators.
-     *
-     * @author Kimi Liu
      */
     enum Operator {
 
@@ -105,8 +103,6 @@ public interface Filter {
 
     /**
      * Seals filter comparison values to RFC 7644 JSON primitive values.
-     *
-     * @author Kimi Liu
      */
     interface ComparisonValue {
 
@@ -116,7 +112,6 @@ public interface Filter {
      * Tests whether an attribute has a non-empty value.
      *
      * @param attributePath standard SCIM attribute path
-     * @author Kimi Liu
      */
     record Present(AttributePath attributePath) implements Filter {
 
@@ -139,7 +134,6 @@ public interface Filter {
      * @param attributePath   standard SCIM attribute path
      * @param operator        standard comparison operator
      * @param comparisonValue JSON primitive comparison value
-     * @author Kimi Liu
      */
     record Compare(AttributePath attributePath, Operator operator, ComparisonValue comparisonValue) implements Filter {
 
@@ -164,7 +158,6 @@ public interface Filter {
      * Negates one filter operand.
      *
      * @param operand filter being negated
-     * @author Kimi Liu
      */
     record Not(Filter operand) implements Filter {
 
@@ -184,7 +177,6 @@ public interface Filter {
      *
      * @param left  left filter operand
      * @param right right filter operand
-     * @author Kimi Liu
      */
     record And(Filter left, Filter right) implements Filter {
 
@@ -206,7 +198,6 @@ public interface Filter {
      *
      * @param left  left filter operand
      * @param right right filter operand
-     * @author Kimi Liu
      */
     record Or(Filter left, Filter right) implements Filter {
 
@@ -228,7 +219,6 @@ public interface Filter {
      *
      * @param attributePath standard path of the multi-valued complex attribute
      * @param valueFilter   nested filter evaluated against one complex value
-     * @author Kimi Liu
      */
     record ValuePath(AttributePath attributePath, Filter valueFilter) implements Filter {
 
@@ -253,7 +243,6 @@ public interface Filter {
      * @param schemaUri    optional schema URI prefix
      * @param attribute    primary attribute name
      * @param subAttribute optional sub-attribute name
-     * @author Kimi Liu
      */
     record AttributePath(Optional<String> schemaUri, String attribute, Optional<String> subAttribute) {
 
@@ -374,7 +363,6 @@ public interface Filter {
      * Carries a decoded JSON string comparison value.
      *
      * @param value decoded Unicode string
-     * @author Kimi Liu
      */
     record StringValue(String value) implements ComparisonValue {
 
@@ -393,7 +381,6 @@ public interface Filter {
      * Carries a JSON boolean comparison value.
      *
      * @param value boolean comparison value
-     * @author Kimi Liu
      */
     record BooleanValue(boolean value) implements ComparisonValue {
 
@@ -403,7 +390,6 @@ public interface Filter {
      * Carries an exact JSON number comparison value.
      *
      * @param value arbitrary-precision decimal number
-     * @author Kimi Liu
      */
     record NumberValue(BigDecimal value) implements ComparisonValue {
 
@@ -420,8 +406,6 @@ public interface Filter {
 
     /**
      * Represents the JSON {@code null} comparison value.
-     *
-     * @author Kimi Liu
      */
     record NullValue() implements ComparisonValue {
 

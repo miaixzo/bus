@@ -318,8 +318,6 @@ public final class ErrorBoundary {
 
     /**
      * Lifecycle of a standard error observer.
-     *
-     * @author Kimi Liu
      */
     public interface Subscription extends AutoCloseable {
 
@@ -333,8 +331,6 @@ public final class ErrorBoundary {
 
     /**
      * Represents one observer registration and removes it by identity on close.
-     *
-     * @author Kimi Liu
      */
     private static final class Registration implements Subscription {
 
@@ -366,15 +362,12 @@ public final class ErrorBoundary {
      * Stores one independent log backend subscription.
      *
      * @param sink registered log backend
-     * @author Kimi Liu
      */
     private record LogRegistration(ErrorLogSink sink) {
     }
 
     /**
      * Writes diagnostics even if the configured logging backend is unavailable.
-     *
-     * @author Kimi Liu
      */
     private static final class SystemErrorLogSink implements ErrorLogSink {
 
@@ -455,7 +448,6 @@ public final class ErrorBoundary {
      *
      * @param <T> transport result
      * @param <X> checked exception preserved for the caller
-     * @author Kimi Liu
      */
     @FunctionalInterface
     public interface Effect<T, X extends Exception> {
@@ -481,8 +473,6 @@ public final class ErrorBoundary {
 
     /**
      * Operation-local processing state. Keep one instance per request, message, or task.
-     *
-     * @author Kimi Liu
      */
     public final class Operation {
 

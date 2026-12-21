@@ -179,9 +179,7 @@ public class TreeItem implements Serializable {
     }
 
     /**
-     * The type enum.
-     *
-     * @author Kimi Liu
+     * Identifies whether a Git tree entry is a directory, a file, or a commit reference.
      */
     public enum Type {
 

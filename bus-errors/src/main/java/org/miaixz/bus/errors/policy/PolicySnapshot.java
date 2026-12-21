@@ -78,8 +78,6 @@ public record PolicySnapshot(List<Rule> rules, long version) {
 
     /**
      * Response contract selected by a matching rule.
-     *
-     * @author Kimi Liu
      */
     public enum Mode {
         /**
@@ -98,7 +96,6 @@ public record PolicySnapshot(List<Rule> rules, long version) {
      * @param prefix literal prefix segments, empty for the listener root
      * @param types  applicable failure types
      * @param mode   selected response contract
-     * @author Kimi Liu
      */
     public record Rule(List<String> prefix, Set<Errors.Type> types, Mode mode) {
 

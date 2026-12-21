@@ -38,7 +38,6 @@ public interface AttributeLoader extends Loader<AttributeLoader.Request, Attribu
      *
      * @param source  exact Source Blueprint entry requesting the data
      * @param subject exact external subject key
-     * @author Kimi Liu
      */
     record Request(Blueprint.SourceEntry source, Subject.Key subject) {
 
@@ -61,7 +60,6 @@ public interface AttributeLoader extends Loader<AttributeLoader.Request, Attribu
      * @param sourceId exact Source identifier that owns the returned data
      * @param subject  exact subject key resolved by the project
      * @param values   project-provided attribute object
-     * @author Kimi Liu
      */
     record Record(String sourceId, Subject.Key subject, JsonValue.ObjectValue values) {
 

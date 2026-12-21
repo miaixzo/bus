@@ -730,7 +730,6 @@ public class VortexBridge
      * @param success   whether the delivery completed successfully
      * @param retryable whether the failure may be retried
      * @param error     delivery error message
-     * @author Kimi Liu
      */
     private record DeliveryResult(boolean success, boolean retryable, String error) {
 

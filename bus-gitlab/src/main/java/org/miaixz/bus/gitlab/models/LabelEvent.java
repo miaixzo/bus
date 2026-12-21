@@ -233,8 +233,6 @@ public class LabelEvent implements Serializable {
 
     /**
      * Enum to use for specifying the label event resource type.
-     *
-     * @author Kimi Liu
      */
     public enum ResourceType {
 

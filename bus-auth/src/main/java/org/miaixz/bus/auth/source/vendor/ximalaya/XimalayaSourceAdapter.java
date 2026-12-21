@@ -922,8 +922,6 @@ public class XimalayaSourceAdapter implements VendorAdapter {
 
     /**
      * Identifies each private Ximalaya JSON document with a distinct member contract.
-     *
-     * @author Kimi Liu
      */
     private enum WireKind {
 
@@ -949,7 +947,6 @@ public class XimalayaSourceAdapter implements VendorAdapter {
      *
      * @param nickname  optional display name
      * @param avatarUrl optional avatar URL
-     * @author Kimi Liu
      */
     private record ProfileWire(String nickname, String avatarUrl) {
 
@@ -993,7 +990,6 @@ public class XimalayaSourceAdapter implements VendorAdapter {
      *
      * @param accessToken sensitive access token
      * @param userId      token-bound Ximalaya user identifier
-     * @author Kimi Liu
      */
     private record Access(String accessToken, String userId) {
 

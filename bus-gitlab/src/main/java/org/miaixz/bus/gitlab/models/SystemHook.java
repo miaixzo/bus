@@ -451,8 +451,6 @@ public class SystemHook implements Serializable {
 
     /**
      * The URL variable class.
-     *
-     * @author Kimi Liu
      */
     public static class UrlVariable implements Serializable {
 

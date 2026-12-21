@@ -601,7 +601,6 @@ public class JoseHeader {
      * @param encryption                  optional JWE content-encryption algorithm
      * @param compression                 optional JWE compression algorithm
      * @param extensions                  unregistered extension parameters
-     * @author Kimi Liu
      */
     public record Parameters(Optional<JwaAlgorithm> algorithm, Optional<URI> jwkSetUrl, Optional<Jwk> jsonWebKey,
             Optional<String> keyId, Optional<URI> certificateUrl, List<String> certificateChain,

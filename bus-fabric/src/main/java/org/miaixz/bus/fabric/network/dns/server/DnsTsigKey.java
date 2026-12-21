@@ -294,7 +294,6 @@ public class DnsTsigKey {
      * @param name           canonical TSIG algorithm DNS name
      * @param macAlgorithm   Java Cryptography Architecture MAC algorithm name
      * @param macLengthBytes maximum MAC bytes carried on the wire
-     * @author Kimi Liu
      */
     private record Algorithm(String name, String macAlgorithm, int macLengthBytes) {
     }

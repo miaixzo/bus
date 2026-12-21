@@ -153,9 +153,7 @@ public class WikiAttachment implements Serializable {
     }
 
     /**
-     * The link class.
-     *
-     * @author Kimi Liu
+     * Contains the attachment URL and the Markdown that can be used to embed or link it.
      */
     public static class Link implements Serializable {
 

@@ -125,7 +125,6 @@ public class JwkSelector {
      * @param publicKeyUse optional expected JWK use value
      * @param keyOperation optional expected JWK key_ops value
      * @param keyType      optional exact JWK key type restriction
-     * @author Kimi Liu
      */
     public record Selection(Optional<String> keyId, String algorithm, JwaAlgorithm.Kind kind,
             Optional<String> publicKeyUse, Optional<String> keyOperation, Optional<String> keyType) {

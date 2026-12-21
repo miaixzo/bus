@@ -114,8 +114,6 @@ public final class TransactionScope {
 
     /**
      * A savepoint belongs only to its creating transaction and thread.
-     *
-     * @author Kimi Liu
      */
     public final class Savepoint implements AutoCloseable {
 

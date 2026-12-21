@@ -91,9 +91,7 @@ public class IssuesStatistics implements Serializable {
     }
 
     /**
-     * The statistics class.
-     *
-     * @author Kimi Liu
+     * Contains the issue counts returned by the GitLab issue statistics endpoint.
      */
     public static class Statistics implements Serializable {
 
@@ -135,9 +133,7 @@ public class IssuesStatistics implements Serializable {
     }
 
     /**
-     * The counts class.
-     *
-     * @author Kimi Liu
+     * Reports the total, closed, and opened issue counts.
      */
     public static class Counts implements Serializable {
 

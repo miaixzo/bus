@@ -186,7 +186,6 @@ public class DpopIssuer {
      * @param nonce               optional authorization server nonce
      * @param protectedExtensions non-conflicting protected JOSE extension members
      * @param claimExtensions     non-conflicting DPoP claim extensions
-     * @author Kimi Liu
      */
     public record Request(Http.Method method, Url uri, JwaAlgorithm algorithm, Jwk publicKey,
             Optional<String> accessToken, Optional<String> nonce, JsonValue.ObjectValue protectedExtensions,
@@ -251,7 +250,6 @@ public class DpopIssuer {
      * @param accessTokenHash  optional access-token hash
      * @param nonce            optional authorization server nonce
      * @param additionalClaims non-conflicting DPoP extension claims
-     * @author Kimi Liu
      */
     private record ProofClaims(Http.Method method, String uri, Optional<String> accessTokenHash, Optional<String> nonce,
             JsonValue.ObjectValue additionalClaims) {

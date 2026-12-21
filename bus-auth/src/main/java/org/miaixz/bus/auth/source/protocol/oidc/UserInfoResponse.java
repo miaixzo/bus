@@ -271,7 +271,6 @@ public record UserInfoResponse(Subject subject, Optional<Name> name, Optional<Ad
      * Represents the required UserInfo subject claim.
      *
      * @param value subject StringOrURI
-     * @author Kimi Liu
      */
     public record Subject(String value) {
 
@@ -305,7 +304,6 @@ public record UserInfoResponse(Subject subject, Optional<Name> name, Optional<Ad
      * @param middleName        middle name
      * @param nickname          casual name
      * @param preferredUsername preferred username
-     * @author Kimi Liu
      */
     public record Name(Optional<String> formatted, Optional<String> givenName, Optional<String> familyName,
             Optional<String> middleName, Optional<String> nickname, Optional<String> preferredUsername) {
@@ -340,7 +338,6 @@ public record UserInfoResponse(Subject subject, Optional<Name> name, Optional<Ad
      * @param region        state, province, or region
      * @param postalCode    postal code
      * @param country       country name
-     * @author Kimi Liu
      */
     public record Address(Optional<String> formatted, Optional<String> streetAddress, Optional<String> locality,
             Optional<String> region, Optional<String> postalCode, Optional<String> country) {
@@ -371,7 +368,6 @@ public record UserInfoResponse(Subject subject, Optional<Name> name, Optional<Ad
      *
      * @param number   telephone number
      * @param verified whether control of the number was verified
-     * @author Kimi Liu
      */
     public record Phone(Optional<String> number, Optional<Boolean> verified) {
 
@@ -394,7 +390,6 @@ public record UserInfoResponse(Subject subject, Optional<Name> name, Optional<Ad
      *
      * @param address  email address
      * @param verified whether control of the address was verified
-     * @author Kimi Liu
      */
     public record Email(Optional<String> address, Optional<Boolean> verified) {
 

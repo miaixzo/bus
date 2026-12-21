@@ -405,8 +405,6 @@ public class Runner implements Serializable {
 
     /**
      * Enum to use for RunnersApi filtering on status.
-     *
-     * @author Kimi Liu
      */
     public enum RunnerStatus {
 
@@ -470,8 +468,6 @@ public class Runner implements Serializable {
 
     /**
      * Enum to use for RunnersApi filtering on type.
-     *
-     * @author Kimi Liu
      */
     public enum RunnerType {
 

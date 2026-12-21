@@ -1268,7 +1268,6 @@ public class HuaweiSourceAdapter implements VendorAdapter {
      * @param refreshToken optional sensitive refresh token
      * @param idToken      compact signed ID Token
      * @param scope        exact effective standard scope
-     * @author Kimi Liu
      */
     private record PrivateToken(String accessToken, long expiresIn, String refreshToken, String idToken, Scope scope) {
 
@@ -1314,7 +1313,6 @@ public class HuaweiSourceAdapter implements VendorAdapter {
      * @param errorDescription optional provider error description
      * @param state            mandatory browser correlation value
      * @param issuer           optional authorization-response issuer
-     * @author Kimi Liu
      */
     private record CallbackWire(String code, String error, String errorDescription, String state, String issuer) {
 

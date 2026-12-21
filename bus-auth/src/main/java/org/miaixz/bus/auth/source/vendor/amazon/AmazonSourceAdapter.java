@@ -719,7 +719,6 @@ public class AmazonSourceAdapter implements VendorAdapter {
      *
      * @param audience client identifier returned in the {@code aud} member
      * @param error    whether the response used Amazon's private error envelope
-     * @author Kimi Liu
      */
     private record TokenInformation(String audience, boolean error) {
 
@@ -747,7 +746,6 @@ public class AmazonSourceAdapter implements VendorAdapter {
      * @param email      optional email address
      * @param postalCode optional postal code
      * @param error      whether the response used Amazon's private error envelope
-     * @author Kimi Liu
      */
     private record CustomerProfile(String userId, String name, String email, String postalCode, boolean error) {
 

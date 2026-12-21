@@ -603,8 +603,6 @@ public class Loader {
     /**
      * A functional interface for editing a property value during the loading process. This can be used for tasks like
      * decrypting encrypted values.
-     *
-     * @author Kimi Liu
      */
     @FunctionalInterface
     public interface ValueEditor {

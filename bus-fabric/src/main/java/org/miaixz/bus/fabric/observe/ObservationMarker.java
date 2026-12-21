@@ -371,8 +371,6 @@ public enum ObservationMarker {
 
     /**
      * Observation timer role.
-     *
-     * @author Kimi Liu
      */
     public enum Timing {
 

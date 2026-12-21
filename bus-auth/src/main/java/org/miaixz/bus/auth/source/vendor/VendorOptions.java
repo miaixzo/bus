@@ -149,7 +149,6 @@ public interface VendorOptions<O extends VendorOptions<O>> extends Options<O> {
      * </p>
      *
      * @param <O> exact immutable Vendor Options type produced by this factory
-     * @author Kimi Liu
      */
     @FunctionalInterface
     interface Factory<O extends VendorOptions<?>> {

@@ -186,9 +186,7 @@ public class WikiPageEvent extends AbstractEvent {
     }
 
     /**
-     * The wiki class.
-     *
-     * @author Kimi Liu
+     * Describes the affected wiki page, including its browser URL and the wiki repository's HTTP URL.
      */
     public static class Wiki {
 
@@ -328,8 +326,6 @@ public class WikiPageEvent extends AbstractEvent {
 
     /**
      * The object attributes class.
-     *
-     * @author Kimi Liu
      */
     public static class ObjectAttributes {
 

@@ -113,8 +113,6 @@ public class GrayRule {
 
     /**
      * Supported configuration-instance selectors.
-     *
-     * @author Kimi Liu
      */
     public enum Type {
         /**

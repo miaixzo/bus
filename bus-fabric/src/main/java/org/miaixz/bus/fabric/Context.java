@@ -184,8 +184,6 @@ public class Context implements AutoCloseable {
 
     /**
      * Builder for immutable contexts.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 

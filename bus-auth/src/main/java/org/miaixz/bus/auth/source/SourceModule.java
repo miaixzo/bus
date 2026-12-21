@@ -70,7 +70,6 @@ public interface SourceModule {
      *
      * @param drivers     immutable driver list
      * @param descriptors immutable descriptor list
-     * @author Kimi Liu
      */
     record Fixed(List<SourceDriver<?>> drivers, List<SourceDescriptor> descriptors) implements SourceModule {
 

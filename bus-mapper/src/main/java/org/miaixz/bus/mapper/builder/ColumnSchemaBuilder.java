@@ -55,8 +55,6 @@ public interface ColumnSchemaBuilder extends Order {
 
     /**
      * A factory chain interface for invoking column information creation logic in a chained manner.
-     *
-     * @author Kimi Liu
      */
     interface Chain {
 

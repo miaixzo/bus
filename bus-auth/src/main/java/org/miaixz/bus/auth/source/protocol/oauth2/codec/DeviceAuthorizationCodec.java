@@ -390,8 +390,6 @@ public class DeviceAuthorizationCodec {
 
     /**
      * Discriminates the standard RFC 8628 success and OAuth error response models.
-     *
-     * @author Kimi Liu
      */
     public interface Decoded {
 
@@ -401,7 +399,6 @@ public class DeviceAuthorizationCodec {
      * Carries a decoded successful device authorization response.
      *
      * @param response standard RFC 8628 success response
-     * @author Kimi Liu
      */
     public record Success(DeviceAuthorizationResponse response) implements Decoded {
 
@@ -422,7 +419,6 @@ public class DeviceAuthorizationCodec {
      *
      * @param response standard OAuth error response
      * @param status   original HTTP 4xx or 5xx status
-     * @author Kimi Liu
      */
     public record Error(OAuth2ErrorResponse response, int status) implements Decoded {
 

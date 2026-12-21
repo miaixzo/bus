@@ -2199,8 +2199,6 @@ public class AliyunRealmAdapter implements VendorAdapter {
 
     /**
      * Defines the finite Alibaba Cloud snapshot phase order.
-     *
-     * @author Kimi Liu
      */
     private enum Phase {
 
@@ -2284,8 +2282,6 @@ public class AliyunRealmAdapter implements VendorAdapter {
 
     /**
      * Exposes the stable identifier shared by dependent Group and Role projections.
-     *
-     * @author Kimi Liu
      */
     private interface Parent {
 
@@ -2304,7 +2300,6 @@ public class AliyunRealmAdapter implements VendorAdapter {
      * @param phase    snapshot phase represented by this cursor
      * @param kinds    requested kinds
      * @param position recoverable position
-     * @author Kimi Liu
      */
     private record CursorState(Phase phase, List<Realm.Kind> kinds, Position position) {
 
@@ -2346,7 +2341,6 @@ public class AliyunRealmAdapter implements VendorAdapter {
      * @param next           optional official page marker
      * @param parentId       current replay group identifier
      * @param relationOffset emitted relation offset for one Role
-     * @author Kimi Liu
      */
     private record Position(Optional<String> next, Optional<String> parentId, int relationOffset) {
 
@@ -2445,7 +2439,6 @@ public class AliyunRealmAdapter implements VendorAdapter {
      * @param items minimal items
      * @param next  optional official continuation marker
      * @param <T>   item type
-     * @author Kimi Liu
      */
     private record WirePage<T>(List<T> items, Optional<String> next) {
 
@@ -2471,7 +2464,6 @@ public class AliyunRealmAdapter implements VendorAdapter {
      * @param index  selected index or negative at natural exhaustion
      * @param parent selected projection or empty at natural exhaustion
      * @param <T>    parent projection type
-     * @author Kimi Liu
      */
     private record ParentPage<T extends Parent>(List<T> items, int index, Optional<T> parent) {
 
@@ -2499,7 +2491,6 @@ public class AliyunRealmAdapter implements VendorAdapter {
      * @param id          stable UserId
      * @param name        exact UserName
      * @param displayName DisplayName with UserName fallback
-     * @author Kimi Liu
      */
     private record User(String id, String name, String displayName) {
 
@@ -2523,7 +2514,6 @@ public class AliyunRealmAdapter implements VendorAdapter {
      *
      * @param id   stable GroupId
      * @param name exact GroupName
-     * @author Kimi Liu
      */
     private record Group(String id, String name) implements Parent {
 
@@ -2545,7 +2535,6 @@ public class AliyunRealmAdapter implements VendorAdapter {
      *
      * @param id   stable RoleId
      * @param name exact RoleName
-     * @author Kimi Liu
      */
     private record Role(String id, String name) implements Parent {
 
@@ -2567,7 +2556,6 @@ public class AliyunRealmAdapter implements VendorAdapter {
      *
      * @param role       Role projection or empty when retrieval reports EntityNotExist
      * @param principals ordered unique Principal values
-     * @author Kimi Liu
      */
     private record RoleTrust(Optional<Role> role, List<String> principals) {
 

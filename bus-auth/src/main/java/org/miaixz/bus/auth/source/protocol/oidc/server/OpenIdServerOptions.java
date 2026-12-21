@@ -332,7 +332,6 @@ public record OpenIdServerOptions(OAuth2ServerOptions oauth2Options, Optional<En
      * Stable key identifier for the pairwise subject derivation secret.
      *
      * @param keyId external key identifier used for pairwise subject derivation
-     * @author Kimi Liu
      */
     public record PairwisePolicy(String keyId) {
 
@@ -349,8 +348,6 @@ public record OpenIdServerOptions(OAuth2ServerOptions oauth2Options, Optional<En
 
     /**
      * Collects OpenID Provider configuration while retaining canonical-constructor validation.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 

@@ -46,8 +46,6 @@ public final class TransactionAnnotationSource extends AnnotationTransactionAttr
 
     /**
      * Converts a merged Bus transaction declaration to the engine's transaction attributes.
-     *
-     * @author Kimi Liu
      */
     private static final class Parser implements TransactionAnnotationParser {
 

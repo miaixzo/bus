@@ -558,8 +558,6 @@ public class Cortex {
 
     /**
      * Lifecycle handle for a specific facade runtime.
-     *
-     * @author Kimi Liu
      */
     public static class RuntimeHandle implements AutoCloseable {
 
@@ -609,8 +607,6 @@ public class Cortex {
 
     /**
      * Immutable runtime bundle exposed by the static facade.
-     *
-     * @author Kimi Liu
      */
     public static class Runtime {
 

@@ -301,8 +301,6 @@ public class SoapBody implements RequestBody {
 
     /**
      * SOAP envelope builder.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 

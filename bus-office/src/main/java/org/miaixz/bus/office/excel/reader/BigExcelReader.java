@@ -777,8 +777,6 @@ public class BigExcelReader implements AutoCloseable {
 
     /**
      * Batch row callback.
-     *
-     * @author Kimi Liu
      */
     @FunctionalInterface
     public interface BatchRowHandler {
@@ -794,8 +792,6 @@ public class BigExcelReader implements AutoCloseable {
 
     /**
      * Context-aware batch callback.
-     *
-     * @author Kimi Liu
      */
     @FunctionalInterface
     public interface ContextBatchRowHandler {
@@ -816,7 +812,6 @@ public class BigExcelReader implements AutoCloseable {
      * @param startRowIndex first row index in this batch
      * @param endRowIndex   last row index in this batch
      * @param rows          row batch data
-     * @author Kimi Liu
      */
     public record RowBatch(ExcelReadState.SheetContext sheet, long startRowIndex, long endRowIndex,
             List<List<Object>> rows) {

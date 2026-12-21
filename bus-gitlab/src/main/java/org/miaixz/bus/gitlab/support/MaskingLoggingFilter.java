@@ -457,8 +457,6 @@ public class MaskingLoggingFilter implements ClientRequestFilter, ClientResponse
     /**
      * This class is responsible for logging the request entities, it will truncate at maxEntitySize and add
      * "...more..." to the end of the entity log string.
-     *
-     * @author Kimi Liu
      */
     protected class LoggingStream extends FilterOutputStream {
 

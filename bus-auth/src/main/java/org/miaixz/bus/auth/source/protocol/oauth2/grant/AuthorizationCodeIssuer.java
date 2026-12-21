@@ -991,8 +991,6 @@ public class AuthorizationCodeIssuer {
 
     /**
      * Enumerates the closed synchronous validation result without introducing protocol-specific exceptions.
-     *
-     * @author Kimi Liu
      */
     private enum Validation {
         /**
@@ -1016,8 +1014,6 @@ public class AuthorizationCodeIssuer {
 
     /**
      * Completes an OpenID authorization binding with its final wire subject.
-     *
-     * @author Kimi Liu
      */
     @FunctionalInterface
     public interface OpenIdBinder {
@@ -1051,7 +1047,6 @@ public class AuthorizationCodeIssuer {
      *
      * @param authorizationRequest standard OAuth authorization request
      * @param openIdBinding        optional OpenID Connect context to bind to the issued code
-     * @author Kimi Liu
      */
     public record Request(AuthorizationRequest authorizationRequest,
             Optional<AuthorizationCodeCache.OpenIdBinding> openIdBinding) {
@@ -1100,7 +1095,6 @@ public class AuthorizationCodeIssuer {
      *
      * @param response    standard successful authorization response
      * @param redirectUri exact validated redirect URI
-     * @author Kimi Liu
      */
     public record Result(AuthorizationResponse response, String redirectUri) {
 
@@ -1133,7 +1127,6 @@ public class AuthorizationCodeIssuer {
      *
      * @param created whether the authorization-code value was created
      * @param failure backend completion failure, or {@code null}
-     * @author Kimi Liu
      */
     private record CreateResult(boolean created, Throwable failure) {
 

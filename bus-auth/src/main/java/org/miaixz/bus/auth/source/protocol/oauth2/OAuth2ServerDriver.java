@@ -262,8 +262,6 @@ public class OAuth2ServerDriver implements ProtocolDriver<OAuth2ServerOptions> {
 
     /**
      * Adapts one compiled HTTP endpoint to the common Source-worker invocation shape.
-     *
-     * @author Kimi Liu
      */
     @FunctionalInterface
     private interface EndpointHandler {
@@ -282,8 +280,6 @@ public class OAuth2ServerDriver implements ProtocolDriver<OAuth2ServerOptions> {
 
     /**
      * Routes the exact enabled OAuth 2.x authorization server capabilities to compiled HTTP endpoints.
-     *
-     * @author Kimi Liu
      */
     private static final class CompiledServer implements SourceWorker {
 

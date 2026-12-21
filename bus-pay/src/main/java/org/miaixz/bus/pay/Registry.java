@@ -255,8 +255,6 @@ public enum Registry implements Complex {
 
         /**
          * Wechat Pay API URLs for different regions.
-         *
-         * @author Kimi Liu
          */
         enum R {
 

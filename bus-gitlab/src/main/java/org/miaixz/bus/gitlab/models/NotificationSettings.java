@@ -133,8 +133,6 @@ public class NotificationSettings implements Serializable {
 
     /**
      * Notification level
-     *
-     * @author Kimi Liu
      */
     public static enum Level {
 
@@ -205,9 +203,7 @@ public class NotificationSettings implements Serializable {
     }
 
     /**
-     * The events class.
-     *
-     * @author Kimi Liu
+     * Controls which events trigger notifications when the custom notification level is selected.
      */
     public static class Events implements Serializable {
 

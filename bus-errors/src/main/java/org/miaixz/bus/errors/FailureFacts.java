@@ -71,8 +71,6 @@ public record FailureFacts(Source source, Errors.Entry entry, int status, boolea
 
     /**
      * Determines which boundary owns a failure response.
-     *
-     * @author Kimi Liu
      */
     public enum Source {
         /**

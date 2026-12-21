@@ -1126,8 +1126,6 @@ public class DnsCodec {
 
     /**
      * Decoded question state with the next parser offset.
-     *
-     * @author Kimi Liu
      */
     private static final class QuestionState {
 
@@ -1156,8 +1154,6 @@ public class DnsCodec {
 
     /**
      * Decoded record section state with the next parser offset.
-     *
-     * @author Kimi Liu
      */
     private static final class RecordSectionState {
 
@@ -1186,8 +1182,6 @@ public class DnsCodec {
 
     /**
      * Decoded resource-record state with the next parser offset.
-     *
-     * @author Kimi Liu
      */
     private static final class ResourceRecordState {
 
@@ -1216,8 +1210,6 @@ public class DnsCodec {
 
     /**
      * Decoded character-string state with the next parser offset.
-     *
-     * @author Kimi Liu
      */
     private static final class CharacterStringState {
 
@@ -1246,8 +1238,6 @@ public class DnsCodec {
 
     /**
      * Decoded EDNS state extracted from a query.
-     *
-     * @author Kimi Liu
      */
     private static final class EdnsState {
 
@@ -1314,8 +1304,6 @@ public class DnsCodec {
 
     /**
      * Decoded Dynamic Update command state.
-     *
-     * @author Kimi Liu
      */
     private static final class UpdateCommandState {
 
@@ -1344,8 +1332,6 @@ public class DnsCodec {
 
     /**
      * Decoded IXFR authority state extracted from a query.
-     *
-     * @author Kimi Liu
      */
     private static final class IxfrState {
 

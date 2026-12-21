@@ -230,8 +230,6 @@ public class AbstractEpic<E extends AbstractEpic<E>> extends AbstractMinimalEpic
 
     /**
      * The epic state enum.
-     *
-     * @author Kimi Liu
      */
     public enum EpicState {
 

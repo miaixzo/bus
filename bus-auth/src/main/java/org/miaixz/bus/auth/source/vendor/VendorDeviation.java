@@ -71,8 +71,6 @@ public record VendorDeviation(String operation, Location location, String vendor
 
     /**
      * Enumerates the exact wire locations in which a platform deviation can occur.
-     *
-     * @author Kimi Liu
      */
     public enum Location {
 

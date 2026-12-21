@@ -103,7 +103,6 @@ public record RadiusAttribute(Type type, byte[] value) {
      * </p>
      *
      * @param value unsigned one-octet Type value
-     * @author Kimi Liu
      */
     public record Type(int value) {
 

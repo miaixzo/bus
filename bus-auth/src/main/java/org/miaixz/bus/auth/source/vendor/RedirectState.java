@@ -435,7 +435,6 @@ final class RedirectState {
      *
      * @param correlation consumed one-time callback correlation
      * @param verifier    optional caller-owned PKCE verifier lease
-     * @author Kimi Liu
      */
     record Consumed(Callback.Correlation correlation, Optional<SecretLease> verifier) {
 

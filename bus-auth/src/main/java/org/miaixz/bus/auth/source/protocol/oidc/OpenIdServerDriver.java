@@ -359,8 +359,6 @@ public class OpenIdServerDriver implements ProtocolDriver<OpenIdServerOptions> {
 
     /**
      * Adapts one compiled HTTP endpoint to the common Source-worker invocation shape.
-     *
-     * @author Kimi Liu
      */
     @FunctionalInterface
     private interface EndpointHandler {
@@ -379,8 +377,6 @@ public class OpenIdServerDriver implements ProtocolDriver<OpenIdServerOptions> {
 
     /**
      * Routes the exact enabled OpenID Provider capabilities to their compiled HTTP endpoints.
-     *
-     * @author Kimi Liu
      */
     private static final class CompiledServer implements SourceWorker {
 

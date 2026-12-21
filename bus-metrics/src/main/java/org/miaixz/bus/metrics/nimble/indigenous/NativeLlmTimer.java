@@ -132,8 +132,6 @@ public class NativeLlmTimer implements LlmTimer {
 
     /**
      * The native llm sample class.
-     *
-     * @author Kimi Liu
      */
     private class NativeLlmSample implements LlmSample {
 

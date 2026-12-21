@@ -371,8 +371,6 @@ public abstract class ConditionHandler<T, C> extends AbstractSqlHandler implemen
 
     /**
      * Cache key for database-specific feature configuration.
-     *
-     * @author Kimi Liu
      */
     private static final class DerivedConfigKey {
 

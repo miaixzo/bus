@@ -105,8 +105,6 @@ public class ProtectedTag implements Serializable {
 
     /**
      * The create access level class.
-     *
-     * @author Kimi Liu
      */
     public static class CreateAccessLevel implements Serializable {
 

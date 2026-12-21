@@ -58,7 +58,6 @@ public record LdapResult(LdapResultCode resultCode, DistinguishedName matchedDn,
      * Represents the context-specific RFC 4511 {@code Referral} sequence.
      *
      * @param uris one or more absolute referral URIs in original wire order
-     * @author Kimi Liu
      */
     public record Referral(List<String> uris) {
 

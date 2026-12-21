@@ -155,9 +155,7 @@ public class Assets implements Serializable {
     }
 
     /**
-     * The source class.
-     *
-     * @author Kimi Liu
+     * Identifies a downloadable source archive and its format.
      */
     public static class Source implements Serializable {
 
@@ -235,9 +233,7 @@ public class Assets implements Serializable {
     }
 
     /**
-     * The link class.
-     *
-     * @author Kimi Liu
+     * Describes a link attached to a GitLab release asset.
      */
     public static class Link implements Serializable {
 

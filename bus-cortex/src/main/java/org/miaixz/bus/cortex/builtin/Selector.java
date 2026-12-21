@@ -141,8 +141,6 @@ public class Selector {
 
     /**
      * Comparison operator for label selector expressions.
-     *
-     * @author Kimi Liu
      */
     public enum Op {
         /**

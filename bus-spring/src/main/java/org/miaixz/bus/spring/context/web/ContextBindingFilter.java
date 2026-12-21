@@ -272,8 +272,6 @@ public final class ContextBindingFilter implements Filter {
 
     /**
      * Retains immutable state across asynchronous restarts and clears it at terminal events.
-     *
-     * @author Kimi Liu
      */
     private static final class ContextAsyncListener implements AsyncListener {
 

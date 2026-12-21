@@ -249,7 +249,6 @@ public class IdTokenCodec {
      *
      * @param jwt    verified shared JWT
      * @param claims typed OpenID Connect ID Token claims
-     * @author Kimi Liu
      */
     public record Decoded(JWT jwt, IdTokenClaims claims) {
 

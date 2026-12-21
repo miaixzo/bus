@@ -439,7 +439,6 @@ public class UserInfoService {
      *
      * @param value   stored access-token state or {@code null}
      * @param failure asynchronous cache failure or {@code null}
-     * @author Kimi Liu
      */
     private record CacheResult(ExpiringValue<AccessTokenCache.Entry> value, Throwable failure) {
 
@@ -450,7 +449,6 @@ public class UserInfoService {
      *
      * @param value   stored authorization state or {@code null}
      * @param failure asynchronous failure or {@code null}
-     * @author Kimi Liu
      */
     private record AuthorizationResult(ExpiringValue<AuthorizationCache.Entry> value, Throwable failure) {
 

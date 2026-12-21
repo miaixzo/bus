@@ -523,8 +523,6 @@ public class JwaAlgorithm {
 
     /**
      * Identifies the semantic operation family assigned by the JOSE algorithm registry.
-     *
-     * @author Kimi Liu
      */
     public enum Kind {
         /**
@@ -554,7 +552,6 @@ public class JwaAlgorithm {
      * @param keyTypes       compatible case-sensitive JWK {@code kty} values
      * @param coreAlgorithm  exact bus-core Algorithm mapping when available
      * @param minimumKeyBits minimum permitted key strength in bits
-     * @author Kimi Liu
      */
     public record Registration(String name, Kind kind, Set<String> keyTypes, Optional<Algorithm> coreAlgorithm,
             int minimumKeyBits) {

@@ -200,8 +200,6 @@ public class SamlServerDriver implements ProtocolDriver<SamlServerOptions> {
 
     /**
      * Routes exact declared SAML identity-provider capabilities to the compiled facade.
-     *
-     * @author Kimi Liu
      */
     private static final class CompiledServer implements SourceWorker {
 
@@ -380,8 +378,6 @@ public class SamlServerDriver implements ProtocolDriver<SamlServerOptions> {
      * canonicalization, digesting, reference construction, and signature generation against a secure DOM. Only the
      * complete generated {@code ds:Signature} element is retained in the returned standard model.
      * </p>
-     *
-     * @author Kimi Liu
      */
     private static final class XmlSigner {
 

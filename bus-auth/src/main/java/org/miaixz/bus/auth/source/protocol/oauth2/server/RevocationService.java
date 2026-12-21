@@ -285,7 +285,6 @@ public class RevocationService {
      *
      * @param access  optional access-token state
      * @param refresh optional refresh-token state
-     * @author Kimi Liu
      */
     private record TokenState(ExpiringValue<AccessTokenCache.Entry> access,
             ExpiringValue<RefreshTokenCache.Entry> refresh) {

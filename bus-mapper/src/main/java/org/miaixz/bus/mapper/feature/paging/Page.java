@@ -391,7 +391,6 @@ public class Page<T> extends ArrayList<T> {
      * ==================== Builder ====================.
      *
      * @param <T> the type of content
-     * @author Kimi Liu
      */
     public static class Builder<T> {
 

@@ -54,7 +54,6 @@ public interface SettingProvider {
      * @param tenant  data partition
      * @param actor   optional audit actor
      * @param request optional idempotency coordinate
-     * @author Kimi Liu
      */
     record Context(String tenant, String actor, String request) {
 

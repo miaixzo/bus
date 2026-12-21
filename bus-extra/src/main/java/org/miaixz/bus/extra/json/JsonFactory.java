@@ -267,7 +267,6 @@ public class JsonFactory {
      *
      * @param provider active provider
      * @param bound    whether the provider has been explicitly installed by an application context
-     * @author Kimi Liu
      */
     private record ProviderState(JsonProvider provider, boolean bound) {
 

@@ -920,7 +920,6 @@ public class FeishuSourceAdapter implements VendorAdapter {
      * @param code  authorization code for a successful callback
      * @param state mandatory browser correlation value
      * @param error OAuth error for a denied callback
-     * @author Kimi Liu
      */
     private record CallbackWire(String code, String state, String error) {
 
@@ -958,7 +957,6 @@ public class FeishuSourceAdapter implements VendorAdapter {
      *
      * @param accessToken sensitive access token
      * @param expiresIn   positive access-token lifetime in seconds
-     * @author Kimi Liu
      */
     private record Access(String accessToken, long expiresIn) {
 

@@ -212,8 +212,6 @@ public record OpenIdClientOptions(OAuth2ClientOptions oauth2Options, Optional<En
 
     /**
      * Collects OpenID relying-party endpoints and algorithms before immutable canonical validation.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 

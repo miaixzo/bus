@@ -243,8 +243,6 @@ public final class CloudCredentials implements AutoCloseable {
      * Supplies externally bootstrapped credentials without implicit discovery or fallback accounts. Each acquire must
      * honor the absolute deadline and transfer a fresh instance to the provider. Implementations shared by providers
      * must support concurrent calls.
-     *
-     * @author Kimi Liu
      */
     @FunctionalInterface
     public interface Source {

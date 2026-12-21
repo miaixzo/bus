@@ -309,8 +309,6 @@ public class EventLabel implements Serializable {
 
     /**
      * The label type enum.
-     *
-     * @author Kimi Liu
      */
     public enum LabelType {
 

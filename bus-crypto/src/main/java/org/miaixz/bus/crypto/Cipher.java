@@ -158,8 +158,6 @@ public interface Cipher {
     /**
      * A marker interface for cipher parameters, such as keys, initialization vectors (IVs), and other cryptographic
      * settings.
-     *
-     * @author Kimi Liu
      */
     interface Parameters {
 

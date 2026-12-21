@@ -145,8 +145,6 @@ public class LdapServerDriver implements ProtocolDriver<LdapServerOptions> {
 
     /**
      * Routes exact LDAP capabilities to immutable operation services.
-     *
-     * @author Kimi Liu
      */
     private static final class CompiledServer implements SourceWorker {
 

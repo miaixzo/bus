@@ -75,7 +75,6 @@ public interface Keying<S> {
      * @param version  registered service version
      * @param verb     HTTP verb discriminator
      * @param checksum stable runtime instance checksum
-     * @author Kimi Liu
      */
     record RegistrySpec(int mode, String tenantId, Type type, String appId, String id, String method, String version,
             Integer verb, String checksum) {
@@ -272,7 +271,6 @@ public interface Keying<S> {
      * @param app_id      application identity
      * @param code        application-local configuration alias
      * @param revision_id exact immutable Revision ID
-     * @author Kimi Liu
      */
     record SettingSpec(int mode, String tenant_id, String item_id, String app_id, String code, String revision_id) {
 

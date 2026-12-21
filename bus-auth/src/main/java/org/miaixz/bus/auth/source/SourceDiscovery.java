@@ -91,8 +91,6 @@ public final class SourceDiscovery {
 
     /**
      * Collects visitor callbacks before producing a deterministic immutable discovery snapshot.
-     *
-     * @author Kimi Liu
      */
     private static final class Collector implements SourceConnector.Visitor {
 
@@ -147,7 +145,6 @@ public final class SourceDiscovery {
      *
      * @param protocols protocol connectors in stable protocol order
      * @param vendors   Vendor connectors in stable platform order
-     * @author Kimi Liu
      */
     public record Discovered(List<ProtocolConnector> protocols, List<VendorConnector> vendors) {
 

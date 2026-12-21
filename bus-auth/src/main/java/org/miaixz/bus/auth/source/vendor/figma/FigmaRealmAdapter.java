@@ -1351,8 +1351,6 @@ public class FigmaRealmAdapter implements VendorAdapter {
 
     /**
      * Defines the finite Figma snapshot phase order.
-     *
-     * @author Kimi Liu
      */
     private enum Phase {
 
@@ -1410,7 +1408,6 @@ public class FigmaRealmAdapter implements VendorAdapter {
      * @param phase    snapshot phase represented by this cursor
      * @param kinds    requested kinds
      * @param position recoverable position
-     * @author Kimi Liu
      */
     private record CursorState(Phase phase, List<Realm.Kind> kinds, Position position) {
 
@@ -1451,7 +1448,6 @@ public class FigmaRealmAdapter implements VendorAdapter {
      * @param start          one-based official start index
      * @param parentId       current replay group identifier
      * @param relationOffset next embedded member index
-     * @author Kimi Liu
      */
     private record Position(int start, Optional<String> parentId, int relationOffset) {
 
@@ -1523,7 +1519,6 @@ public class FigmaRealmAdapter implements VendorAdapter {
      * @param items minimal items
      * @param next  next start index or zero
      * @param <T>   item type
-     * @author Kimi Liu
      */
     private record ScimPage<T>(List<T> items, int next) {
 
@@ -1550,7 +1545,6 @@ public class FigmaRealmAdapter implements VendorAdapter {
      * @param displayName display name
      * @param active      active flag
      * @param title       optional organization title
-     * @author Kimi Liu
      */
     private record User(String id, String userName, String displayName, boolean active, Optional<String> title) {
 
@@ -1578,7 +1572,6 @@ public class FigmaRealmAdapter implements VendorAdapter {
      * @param id          stable identifier
      * @param displayName display name
      * @param members     embedded stable user identifiers
-     * @author Kimi Liu
      */
     private record Group(String id, String displayName, List<String> members) {
 

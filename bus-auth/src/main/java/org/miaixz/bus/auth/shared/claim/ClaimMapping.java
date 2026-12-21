@@ -67,8 +67,6 @@ public record ClaimMapping(Source source, String sourceName, String targetName, 
 
     /**
      * Enumerates the verified data categories accepted by the mapper.
-     *
-     * @author Kimi Liu
      */
     public enum Source {
         /**

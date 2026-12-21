@@ -248,8 +248,6 @@ public class HandlerRegistry {
 
     /**
      * Immutable runtime view of registered handlers.
-     *
-     * @author Kimi Liu
      */
     private static final class HandlerSnapshot {
 

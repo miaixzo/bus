@@ -226,8 +226,6 @@ public class Sort implements Serializable, Iterable<Order> {
 
     /**
      * Builder for creating Sort instances with a fluent API.
-     *
-     * @author Kimi Liu
      */
     public static class SortBuilder {
 

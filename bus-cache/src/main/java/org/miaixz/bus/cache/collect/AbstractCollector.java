@@ -404,8 +404,6 @@ public abstract class AbstractCollector implements Collector, AutoCloseable {
      * Each {@code Tally} maps one cache pattern to its cumulative hit and request counts, plus an optimistic-locking
      * {@code version} field used by the CAS update loop.
      * </p>
-     *
-     * @author Kimi Liu
      */
     protected static class Tally {
 

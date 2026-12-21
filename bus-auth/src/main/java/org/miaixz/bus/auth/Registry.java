@@ -87,7 +87,6 @@ public interface Registry<K, C extends Registry.Connector<K, ?>> {
      *
      * @param <K> stable registration key type
      * @param <R> exact build-scoped registry accepted by the connector
-     * @author Kimi Liu
      */
     interface Connector<K, R extends Registry<K, ?>> {
 

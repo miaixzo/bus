@@ -108,7 +108,6 @@ public interface RadiusRequestHandler {
      * @param id           stable external RADIUS client identifier
      * @param sharedSecret optional historic RADIUS shared-secret reference; absent for RADIUS/1.1
      * @param allowedCodes non-empty allowed request Codes
-     * @author Kimi Liu
      */
     record Client(String id, Optional<Credential.Reference> sharedSecret, Set<RadiusCode> allowedCodes) {
 

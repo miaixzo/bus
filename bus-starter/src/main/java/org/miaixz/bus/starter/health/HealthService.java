@@ -237,7 +237,6 @@ public class HealthService {
      * @param source    selected measurement source
      * @param details   optional measurements indexed by requested detail identifier
      * @param status    aggregate health status
-     * @author Kimi Liu
      */
     public record Health(String liveness, String readiness, String source, Map<String, Object> details, String status) {
 
@@ -248,7 +247,6 @@ public class HealthService {
      *
      * @param state     selected transition state
      * @param timestamp transition timestamp
-     * @author Kimi Liu
      */
     public record Transition(String state, long timestamp) {
 

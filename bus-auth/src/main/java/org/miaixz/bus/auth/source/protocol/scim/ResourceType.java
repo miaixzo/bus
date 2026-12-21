@@ -145,7 +145,6 @@ public record ResourceType(List<String> schemas, Optional<String> id, String nam
      *
      * @param schema   absolute extension schema URI
      * @param required whether every resource of this type must include the extension
-     * @author Kimi Liu
      */
     public record SchemaExtension(String schema, boolean required) {
 

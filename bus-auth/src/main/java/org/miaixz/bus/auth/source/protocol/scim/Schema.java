@@ -146,8 +146,6 @@ public record Schema(List<String> schemas, String id, Optional<String> name, Opt
 
     /**
      * Enumerates RFC 7643 attribute data types.
-     *
-     * @author Kimi Liu
      */
     public enum Type {
 
@@ -211,8 +209,6 @@ public record Schema(List<String> schemas, String id, Optional<String> name, Opt
 
     /**
      * Enumerates RFC 7643 attribute mutability values.
-     *
-     * @author Kimi Liu
      */
     public enum Mutability {
 
@@ -260,8 +256,6 @@ public record Schema(List<String> schemas, String id, Optional<String> name, Opt
 
     /**
      * Enumerates RFC 7643 attribute return behaviors.
-     *
-     * @author Kimi Liu
      */
     public enum Returned {
 
@@ -309,8 +303,6 @@ public record Schema(List<String> schemas, String id, Optional<String> name, Opt
 
     /**
      * Enumerates RFC 7643 attribute uniqueness constraints.
-     *
-     * @author Kimi Liu
      */
     public enum Uniqueness {
 
@@ -367,7 +359,6 @@ public record Schema(List<String> schemas, String id, Optional<String> name, Opt
      * @param canonicalValues permitted canonical string values
      * @param referenceTypes  permitted reference resource types or {@code external}/{@code uri}
      * @param subAttributes   recursive definitions for a complex attribute
-     * @author Kimi Liu
      */
     public record AttributeDefinition(String name, Type type, boolean multiValued, Optional<String> description,
             boolean required, boolean caseExact, Mutability mutability, Returned returned, Uniqueness uniqueness,

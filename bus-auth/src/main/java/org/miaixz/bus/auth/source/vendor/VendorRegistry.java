@@ -212,7 +212,6 @@ public interface VendorRegistry extends Registry<Vendor.Id, VendorConnector> {
      * Represents one concrete immutable Options constructor with the common six components.
      *
      * @param <O> concrete immutable Vendor options type
-     * @author Kimi Liu
      */
     @FunctionalInterface
     interface OptionsConstructor<O extends VendorOptions<?>> {
@@ -243,7 +242,6 @@ public interface VendorRegistry extends Registry<Vendor.Id, VendorConnector> {
      *
      * @param <M> concrete platform manifest type
      * @param <O> concrete immutable Vendor options type
-     * @author Kimi Liu
      */
     @FunctionalInterface
     interface AdapterConstructor<M extends VendorManifest<O>, O extends VendorOptions<?>> {
@@ -275,7 +273,6 @@ public interface VendorRegistry extends Registry<Vendor.Id, VendorConnector> {
      * @param variants exact non-empty variant list
      * @param factory  typed adapter factory
      * @param <O>      concrete immutable Vendor options type
-     * @author Kimi Liu
      */
     record Adapter<O extends VendorOptions<?>>(List<Vendor.Variant> variants, VendorAdapter.Factory<O> factory) {
 

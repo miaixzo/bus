@@ -42,7 +42,6 @@ public interface CertificateLoader extends Loader<CertificateLoader.Request, Cer
      * @param issuer expected certificate issuer
      * @param use    expected protocol use
      * @param at     required validity instant
-     * @author Kimi Liu
      */
     record Request(Blueprint.SourceEntry source, String issuer, String use, Instant at) {
 
@@ -73,7 +72,6 @@ public interface CertificateLoader extends Loader<CertificateLoader.Request, Cer
      * @param trustRoots project trust boundary used to validate the chain
      * @param notBefore  inclusive validity start
      * @param notAfter   exclusive validity end
-     * @author Kimi Liu
      */
     record Record(String sourceId, String issuer, String use, CertificateChain chain, TrustRootIndex trustRoots,
             Instant notBefore, Instant notAfter) {

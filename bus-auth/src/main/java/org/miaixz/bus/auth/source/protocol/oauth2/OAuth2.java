@@ -91,8 +91,6 @@ public class OAuth2 {
 
     /**
      * Defines portable framework configuration keys, separate from protocol wire and discovery member names.
-     *
-     * @author Kimi Liu
      */
     public static class Options {
 
@@ -137,8 +135,6 @@ public class OAuth2 {
 
     /**
      * Defines standard OAuth request and response member names used on the wire.
-     *
-     * @author Kimi Liu
      */
     public static class Parameters {
 
@@ -348,8 +344,6 @@ public class OAuth2 {
 
     /**
      * Defines OAuth authorization response-mode values published by authorization-server metadata.
-     *
-     * @author Kimi Liu
      */
     public static class ResponseModes {
 
@@ -369,8 +363,6 @@ public class OAuth2 {
 
     /**
      * Defines client registration metadata member names from RFC 7591.
-     *
-     * @author Kimi Liu
      */
     public static class ClientMetadata {
 
@@ -395,8 +387,6 @@ public class OAuth2 {
 
     /**
      * Defines standard RFC 8414 authorization-server metadata member names.
-     *
-     * @author Kimi Liu
      */
     public static class Metadata {
 

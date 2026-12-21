@@ -234,8 +234,6 @@ public class AwardEmoji implements Serializable {
 
     /**
      * The awardable type enum.
-     *
-     * @author Kimi Liu
      */
     public enum AwardableType {
 

@@ -1204,7 +1204,6 @@ public class AppleSourceAdapter implements VendorAdapter {
      * @param idToken optional front-channel ID Token
      * @param user    optional first-authorization user JSON
      * @param error   registered OAuth error on the rejection branch
-     * @author Kimi Liu
      */
     private record CallbackWire(String code, String state, String idToken, String user, String error) {
 

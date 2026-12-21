@@ -162,8 +162,6 @@ public class AuthorizationResponseDecoder implements Decoder<Callback.Inbound, A
 
     /**
      * Discriminates the two mutually exclusive standard authorization response models.
-     *
-     * @author Kimi Liu
      */
     public interface Decoded {
 
@@ -173,7 +171,6 @@ public class AuthorizationResponseDecoder implements Decoder<Callback.Inbound, A
      * Carries a decoded standard authorization success response.
      *
      * @param response standard success response
-     * @author Kimi Liu
      */
     public record Success(AuthorizationCodeResponse response) implements Decoded {
 
@@ -193,7 +190,6 @@ public class AuthorizationResponseDecoder implements Decoder<Callback.Inbound, A
      * Carries a decoded standard OAuth authorization error response.
      *
      * @param response standard error response
-     * @author Kimi Liu
      */
     public record Error(AuthorizationErrorResponse response) implements Decoded {
 

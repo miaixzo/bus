@@ -93,8 +93,6 @@ public class Rollout extends Tenant {
 
     /**
      * Review and publication states of a rollout.
-     *
-     * @author Kimi Liu
      */
     public enum State {
 

@@ -137,7 +137,6 @@ public class DnsDynamicUpdateHandler {
 
     /**
      * Snapshot installation operation invoked after an update sink accepts a replacement snapshot.
-     *
      */
     @FunctionalInterface
     public interface SnapshotInstaller {

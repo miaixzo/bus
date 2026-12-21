@@ -304,8 +304,6 @@ public class ExportStatus implements Serializable {
 
     /**
      * Enum representing the status of the export.
-     *
-     * @author Kimi Liu
      */
     public enum Status {
 

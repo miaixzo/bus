@@ -121,8 +121,6 @@ public record PatchOperation(Op op, Optional<Path> path, Optional<Value> value) 
 
     /**
      * Enumerates the case-insensitive PATCH operation names with their canonical lowercase wire values.
-     *
-     * @author Kimi Liu
      */
     public enum Op {
 
@@ -168,8 +166,6 @@ public record PatchOperation(Op op, Optional<Path> path, Optional<Value> value) 
 
     /**
      * Seals patch values to ordinary immutable JSON or an erasable password lease.
-     *
-     * @author Kimi Liu
      */
     public interface Value extends AutoCloseable {
 
@@ -185,7 +181,6 @@ public record PatchOperation(Op op, Optional<Path> path, Optional<Value> value) 
      * Retains one RFC 7644 PATCH path, including an optional valuePath filter and trailing sub-attribute.
      *
      * @param value exact path lexical value
-     * @author Kimi Liu
      */
     public record Path(String value) {
 
@@ -223,7 +218,6 @@ public record PatchOperation(Op op, Optional<Path> path, Optional<Value> value) 
      * Carries one non-password JSON patch value.
      *
      * @param value immutable implementation-neutral JSON value
-     * @author Kimi Liu
      */
     public record JsonData(JsonValue value) implements Value {
 
@@ -250,7 +244,6 @@ public record PatchOperation(Op op, Optional<Path> path, Optional<Value> value) 
      * Owns one write-only password value for the lifetime of a patch operation.
      *
      * @param secret erasable password lease
-     * @author Kimi Liu
      */
     public record SecretData(SecretLease secret) implements Value {
 

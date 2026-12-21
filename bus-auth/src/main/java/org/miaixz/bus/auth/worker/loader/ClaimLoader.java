@@ -40,7 +40,6 @@ public interface ClaimLoader extends Loader<ClaimLoader.Request, ClaimLoader.Rec
      *
      * @param subject  stable framework subject
      * @param identity verified completed external identity
-     * @author Kimi Liu
      */
     record Request(Subject subject, Identity identity) {
 
@@ -61,7 +60,6 @@ public interface ClaimLoader extends Loader<ClaimLoader.Request, ClaimLoader.Rec
      * Project-loaded claim entries awaiting framework parsing.
      *
      * @param entries ordered claim entries disclosed by the project
-     * @author Kimi Liu
      */
     record Record(List<ClaimSet.Entry> entries) {
 

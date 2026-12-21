@@ -34,6 +34,8 @@ import org.miaixz.bus.extra.json.JsonValue.ObjectValue;
 
 /**
  * Reads packaged registration documents into the same Registry model used by the service endpoint.
+ *
+ * @author Kimi Liu
  */
 public final class RegistryManifest {
 

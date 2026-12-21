@@ -107,7 +107,6 @@ public interface Scheme<O extends Scheme.Options<?>> {
      * </p>
      *
      * @param <O> exact immutable implementation type
-     * @author Kimi Liu
      */
     interface Options<O extends Options<O>> {
 
@@ -143,7 +142,6 @@ public interface Scheme<O extends Scheme.Options<?>> {
      * @param version   formal protocol version
      * @param citations non-empty set of normative standard locations
      * @param profile   exact formal standard profile name
-     * @author Kimi Liu
      */
     record Conformance(Protocol protocol, Version version, Set<Citation> citations, String profile) {
 
@@ -177,7 +175,6 @@ public interface Scheme<O extends Scheme.Options<?>> {
          *
          * @param standardUrl absolute stable HTTP(S) specification URL without query or fragment
          * @param section     exact normative section identifier
-         * @author Kimi Liu
          */
         public record Citation(String standardUrl, String section) {
 
@@ -217,7 +214,6 @@ public interface Scheme<O extends Scheme.Options<?>> {
      * @param name        non-blank display name
      * @param description non-null human-readable description, which may be empty
      * @param icon        non-null stable icon reference, which may be empty
-     * @author Kimi Liu
      */
     record Metadata(String name, String description, String icon) {
 
@@ -240,7 +236,6 @@ public interface Scheme<O extends Scheme.Options<?>> {
      * Describes immutable management input fields for a scheme without rendering, binding, decoding or executing them.
      *
      * @param sections ordered management form sections
-     * @author Kimi Liu
      */
     record Form(List<Section> sections) {
 
@@ -260,8 +255,6 @@ public interface Scheme<O extends Scheme.Options<?>> {
 
         /**
          * Enumerates management presentation types without redefining protocol data types.
-         *
-         * @author Kimi Liu
          */
         public enum Type {
 
@@ -302,7 +295,6 @@ public interface Scheme<O extends Scheme.Options<?>> {
          * @param key    stable section key
          * @param title  section title
          * @param fields ordered fields
-         * @author Kimi Liu
          */
         public record Section(String key, String title, List<Field> fields) {
 
@@ -335,7 +327,6 @@ public interface Scheme<O extends Scheme.Options<?>> {
          * @param required     whether input is required
          * @param defaultValue optional non-sensitive default value
          * @param constraints  ordered validation declarations
-         * @author Kimi Liu
          */
         public record Field(String key, String label, Type type, boolean required, Optional<JsonValue> defaultValue,
                 List<Constraint> constraints) {
@@ -371,7 +362,6 @@ public interface Scheme<O extends Scheme.Options<?>> {
          *
          * @param validator stable external validator identifier
          * @param arguments immutable validator arguments
-         * @author Kimi Liu
          */
         public record Constraint(String validator, JsonValue.ObjectValue arguments) {
 

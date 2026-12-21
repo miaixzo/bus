@@ -390,8 +390,6 @@ public class HttpRequest {
 
     /**
      * Builder for HTTP requests.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 

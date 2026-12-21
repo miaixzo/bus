@@ -87,7 +87,6 @@ public interface Broker<T> {
      * File-backed {@link Broker} implementation.
      *
      * @param <T> item type
-     * @author Kimi Liu
      */
     class FileBroker<T> implements Broker<T> {
 
@@ -623,7 +622,6 @@ public interface Broker<T> {
          * Streaming archive session.
          *
          * @param <T> item type
-         * @author Kimi Liu
          */
         public static class Session<T> {
 
@@ -802,8 +800,6 @@ public interface Broker<T> {
 
         /**
          * Mutable session segment state.
-         *
-         * @author Kimi Liu
          */
         private static final class SessionSegmentState {
 

@@ -108,7 +108,6 @@ public interface CredentialStore {
      * @param purpose       stable protocol-specific use label
      * @param bindingDigest lowercase SHA-256 hexadecimal digest of the opaque protocol binding
      * @param type          exact stored credential material type
-     * @author Kimi Liu
      */
     record Key(String tenantId, String ownerId, String purpose, String bindingDigest, Credential.Type type) {
 

@@ -44,7 +44,6 @@ public class Bundle {
      * Generic codec used to convert items to and from archive payloads.
      *
      * @param <T> item type
-     * @author Kimi Liu
      */
     public interface Codec<T> {
 
@@ -76,7 +75,6 @@ public class Bundle {
      * @param segmentName  segment name
      * @param attributes   optional segment attributes
      * @param items        ordered items
-     * @author Kimi Liu
      */
     public record Segment<T>(int segmentIndex, String segmentName, Map<String, String> attributes, List<T> items) {
 
@@ -86,7 +84,6 @@ public class Bundle {
      * Generic paged bundle payload.
      *
      * @param <T> item type
-     * @author Kimi Liu
      */
     @Getter
     @Setter

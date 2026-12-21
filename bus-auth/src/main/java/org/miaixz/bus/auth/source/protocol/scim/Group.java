@@ -95,8 +95,6 @@ public record Group(Resource.Common common, String displayName, List<Member> mem
 
     /**
      * Defines the standard resource types referenced by Group members.
-     *
-     * @author Kimi Liu
      */
     public enum Type {
 
@@ -142,7 +140,6 @@ public record Group(Resource.Common common, String displayName, List<Member> mem
      * @param reference absolute URI of the referenced member resource when available
      * @param type      constrained referenced resource type when present
      * @param display   human-readable member display value when available
-     * @author Kimi Liu
      */
     public record Member(String value, Optional<URI> reference, Optional<Type> type, Optional<String> display) {
 

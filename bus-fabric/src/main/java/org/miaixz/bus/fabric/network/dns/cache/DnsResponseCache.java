@@ -568,8 +568,6 @@ public class DnsResponseCache {
 
     /**
      * Cached response metadata returned to the DNS server hot path.
-     *
-     * @author Kimi Liu
      */
     public static class CachedResponse {
 
@@ -650,8 +648,6 @@ public class DnsResponseCache {
 
     /**
      * Cached response entry.
-     *
-     * @author Kimi Liu
      */
     private static final class Entry {
 
@@ -719,7 +715,6 @@ public class DnsResponseCache {
      * @param shard owning shard
      * @param key   cache key
      * @param entry cache entry
-     * @author Kimi Liu
      */
     private record EvictionCandidate(Shard shard, DnsCacheKey key, Entry entry) {
 
@@ -740,8 +735,6 @@ public class DnsResponseCache {
 
     /**
      * One response-cache shard with access-order LRU and a lazy timing wheel.
-     *
-     * @author Kimi Liu
      */
     private final class Shard {
 

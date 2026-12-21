@@ -75,6 +75,8 @@ import reactor.netty.resources.ConnectionProvider;
 /**
  * Relays native gRPC through {@link Egress.Grpc} during the common WebFlux response write. The writer confirms the
  * target selected during qualification, issues next-hop identity and preserves the upstream terminal status.
+ *
+ * @author Kimi Liu
  */
 public final class GrpcExecutor extends Coordinator<ServerRequest, ServerResponse> {
 

@@ -38,7 +38,6 @@ public interface SecretLoader extends Loader<SecretLoader.Request, SecretLoader.
      *
      * @param source    exact Source Blueprint entry requesting the secret
      * @param reference exact project credential reference
-     * @author Kimi Liu
      */
     record Request(Blueprint.SourceEntry source, Credential.Reference reference) {
 
@@ -61,7 +60,6 @@ public interface SecretLoader extends Loader<SecretLoader.Request, SecretLoader.
      * @param sourceId  exact Source identifier that owns the returned data
      * @param reference exact credential reference resolved by the project
      * @param lease     fresh closeable secret lease
-     * @author Kimi Liu
      */
     record Record(String sourceId, Credential.Reference reference, SecretLease lease) {
 

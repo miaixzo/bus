@@ -960,7 +960,6 @@ public class JdSourceAdapter implements VendorAdapter {
      * @param expiresIn    positive lifetime in seconds
      * @param scope        effective standard scope
      * @param openId       canonical stable JD identity key
-     * @author Kimi Liu
      */
     private record PrivateToken(String accessToken, String refreshToken, long expiresIn, Scope scope, String openId) {
 
@@ -1003,7 +1002,6 @@ public class JdSourceAdapter implements VendorAdapter {
      * @param error            standard OAuth error on the error branch
      * @param errorDescription optional provider error description
      * @param state            mandatory browser correlation state
-     * @author Kimi Liu
      */
     private record CallbackWire(String code, String error, String errorDescription, String state) {
 

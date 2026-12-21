@@ -219,8 +219,6 @@ public class FabricX {
      * <p>
      * Protocol packages implement this contract without depending on Fabric frame or socket APIs. FabricX adapts each
      * implementation to the transport-specific codec internally when opening the connection.
-     *
-     * @author Kimi Liu
      */
     public interface Framer {
 
@@ -261,8 +259,6 @@ public class FabricX {
      * Fabric session, message model, payload ownership, call lifecycle, and TLS policy never cross the FabricX
      * boundary.
      * </p>
-     *
-     * @author Kimi Liu
      */
     public static class Socket implements AutoCloseable {
 
@@ -324,8 +320,6 @@ public class FabricX {
 
     /**
      * Adapts the authentication-owned framer contract to Fabric internally.
-     *
-     * @author Kimi Liu
      */
     private static final class FrameCodecAdapter implements FrameCodec {
 
@@ -390,8 +384,6 @@ public class FabricX {
 
     /**
      * Authentication-owned time source backed internally by the Fabric Runtime clock.
-     *
-     * @author Kimi Liu
      */
     public static class Clock {
 
@@ -459,8 +451,6 @@ public class FabricX {
 
     /**
      * Authentication-owned immutable URL value.
-     *
-     * @author Kimi Liu
      */
     public static class Url {
 
@@ -771,8 +761,6 @@ public class FabricX {
 
     /**
      * Mutable authentication URL builder.
-     *
-     * @author Kimi Liu
      */
     public static class UrlBuilder {
 
@@ -870,8 +858,6 @@ public class FabricX {
 
     /**
      * Authentication-owned immutable HTTP headers.
-     *
-     * @author Kimi Liu
      */
     public static class Headers {
 
@@ -1047,8 +1033,6 @@ public class FabricX {
 
     /**
      * Mutable authentication HTTP-header builder.
-     *
-     * @author Kimi Liu
      */
     public static class HeadersBuilder {
 
@@ -1114,8 +1098,6 @@ public class FabricX {
 
     /**
      * Authentication-owned closeable HTTP payload body.
-     *
-     * @author Kimi Liu
      */
     public static class Body implements AutoCloseable {
 
@@ -1284,8 +1266,6 @@ public class FabricX {
 
     /**
      * Authentication-owned outbound HTTP builder and execution boundary.
-     *
-     * @author Kimi Liu
      */
     public static class Http {
 
@@ -1573,8 +1553,6 @@ public class FabricX {
 
     /**
      * Authentication-owned immutable HTTP request.
-     *
-     * @author Kimi Liu
      */
     public static class Request {
 
@@ -1743,8 +1721,6 @@ public class FabricX {
 
     /**
      * Mutable authentication HTTP-request builder.
-     *
-     * @author Kimi Liu
      */
     public static class RequestBuilder {
 
@@ -1864,8 +1840,6 @@ public class FabricX {
 
     /**
      * Authentication-owned closeable HTTP response.
-     *
-     * @author Kimi Liu
      */
     public static class Response implements AutoCloseable {
 
@@ -2023,8 +1997,6 @@ public class FabricX {
 
     /**
      * Authentication-owned HTTP cache-control view.
-     *
-     * @author Kimi Liu
      */
     public static class CacheControl {
 
@@ -2077,7 +2049,6 @@ public class FabricX {
      * @param scheme     authentication scheme
      * @param realm      optional realm
      * @param parameters immutable authentication parameters
-     * @author Kimi Liu
      */
     public record Challenge(String scheme, String realm, Map<String, String> parameters) {
 
@@ -2097,8 +2068,6 @@ public class FabricX {
 
     /**
      * Authentication-owned immutable outbound network address policy.
-     *
-     * @author Kimi Liu
      */
     public static class AddressPolicy {
 
@@ -2170,8 +2139,6 @@ public class FabricX {
 
     /**
      * Mutable authentication HTTP-response builder.
-     *
-     * @author Kimi Liu
      */
     public static class ResponseBuilder {
 

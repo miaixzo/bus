@@ -287,7 +287,6 @@ public class IdTokenVerifier {
      * @param accessToken       optional access token used when at_hash is present
      * @param authorizationCode optional authorization code used when c_hash is present
      * @param state             optional state value used when s_hash is present
-     * @author Kimi Liu
      */
     public record Request(IdToken idToken, JwtVerifier.Verification verification, String expectedIssuer,
             String clientId, String expectedNonce, Optional<Long> maxAge, Optional<String> accessToken,

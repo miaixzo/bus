@@ -127,8 +127,6 @@ public class CacheProperties extends Options {
      * @param url      service endpoint URL
      * @param username authentication username
      * @param password authentication password
-     *
-     * @author Kimi Liu
      */
     public record Collector(String key, String url, String username, String password) {
 

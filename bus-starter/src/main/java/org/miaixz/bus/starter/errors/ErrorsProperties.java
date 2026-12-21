@@ -56,15 +56,12 @@ public record ErrorsProperties(@DefaultValue Logging logging, @DefaultValue Rout
      * Controls the standard Bus error logging subscription without changing public response handling.
      *
      * @param enabled whether the application installs the standard subscription
-     * @author Kimi Liu
      */
     public record Logging(@DefaultValue("true") boolean enabled) {
     }
 
     /**
      * Listener eligible for the shared HTTP route error policy.
-     *
-     * @author Kimi Liu
      */
     public enum Target {
 
@@ -90,7 +87,6 @@ public record ErrorsProperties(@DefaultValue Logging logging, @DefaultValue Rout
      *                     listener
      * @param statuses     explicit numeric HTTP error statuses from 400 through 599
      * @param cacheControl optional Cache-Control override, or blank to preserve an approved header if present
-     * @author Kimi Liu
      */
     public record Routing(@DefaultValue("false") boolean enabled, @DefaultValue Set<Target> targets,
             @DefaultValue List<String> pathPrefixes, @DefaultValue Set<Integer> statuses,

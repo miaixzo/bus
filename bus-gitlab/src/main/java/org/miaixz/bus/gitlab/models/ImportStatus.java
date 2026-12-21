@@ -284,8 +284,6 @@ public class ImportStatus implements Serializable {
 
     /**
      * Enum representing the status of the import.
-     *
-     * @author Kimi Liu
      */
     public enum Status {
 

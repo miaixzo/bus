@@ -447,7 +447,6 @@ public class NativeTimer implements Timer {
      * @param thresholdNanos the threshold in nanoseconds above which a violation is fired
      * @param checkEvery     fire the check once every N recordings
      * @param callback       the callback to invoke on violation
-     * @author Kimi Liu
      */
     private record ViolationSpec(double percentile, long thresholdNanos, int checkEvery,
             ConsumerX<ViolationEvent> callback) {
@@ -456,8 +455,6 @@ public class NativeTimer implements Timer {
 
     /**
      * One generation-stamped rolling digest bucket.
-     *
-     * @author Kimi Liu
      */
     private static final class DigestBucket {
 

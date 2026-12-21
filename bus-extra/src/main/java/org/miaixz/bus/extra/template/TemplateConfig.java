@@ -258,8 +258,6 @@ public class TemplateConfig implements Serializable {
 
     /**
      * Enumeration defining different modes for loading template resources.
-     *
-     * @author Kimi Liu
      */
     public enum ResourceMode {
         /**

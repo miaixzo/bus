@@ -156,8 +156,6 @@ public class AfterCommitListenerProcessor
 
     /**
      * Adapts one Core listener to Spring event matching and transaction completion callbacks.
-     *
-     * @author Kimi Liu
      */
     private static final class Listener extends ApplicationListenerMethodAdapter {
 

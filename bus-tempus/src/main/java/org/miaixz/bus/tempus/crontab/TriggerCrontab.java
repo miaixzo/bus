@@ -256,7 +256,6 @@ public class TriggerCrontab extends Repertoire {
      *
      * @param id        ID.
      * @param timestamp Trigger time.
-     * @author Kimi Liu
      */
     private record TriggerTime(String id, long timestamp) implements Comparable<TriggerTime> {
 

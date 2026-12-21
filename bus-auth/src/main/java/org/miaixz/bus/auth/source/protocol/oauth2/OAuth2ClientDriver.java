@@ -190,8 +190,6 @@ public class OAuth2ClientDriver implements ProtocolDriver<OAuth2ClientOptions> {
 
     /**
      * Routes only Source capabilities whose endpoints were configured.
-     *
-     * @author Kimi Liu
      */
     private static final class CompiledClient implements SourceWorker {
 

@@ -890,8 +890,6 @@ public class IssueFilter implements Serializable {
 
     /**
      * The issue field enum.
-     *
-     * @author Kimi Liu
      */
     public enum IssueField {
 

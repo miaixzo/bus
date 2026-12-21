@@ -778,8 +778,6 @@ public class ToutiaoSourceAdapter implements VendorAdapter {
 
     /**
      * Identifies each private Toutiao response document validated by this adapter.
-     *
-     * @author Kimi Liu
      */
     private enum WireKind {
 
@@ -809,7 +807,6 @@ public class ToutiaoSourceAdapter implements VendorAdapter {
      * @param avatarUrl   optional avatar URL
      * @param description optional profile description
      * @param gender      optional gender text
-     * @author Kimi Liu
      */
     private record ProfileWire(String uid, String uidType, String screenName, String avatarUrl, String description,
             String gender) {
@@ -857,7 +854,6 @@ public class ToutiaoSourceAdapter implements VendorAdapter {
      *
      * @param accessToken sensitive access token
      * @param expiresIn   positive access-token lifetime in seconds
-     * @author Kimi Liu
      */
     private record Access(String accessToken, long expiresIn) {
 

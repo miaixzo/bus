@@ -132,8 +132,6 @@ public record BulkRequest(List<String> schemas, Optional<Integer> failOnErrors, 
 
     /**
      * Seals bulk operation data to typed standard Resource or PatchOp payloads.
-     *
-     * @author Kimi Liu
      */
     public interface Data extends AutoCloseable {
 
@@ -153,7 +151,6 @@ public record BulkRequest(List<String> schemas, Optional<Integer> failOnErrors, 
      * @param target  typed SCIM resource collection or individual-resource target
      * @param version complete HTTP entity-tag used as the operation If-Match value
      * @param data    typed resource or PatchOp data required by body-bearing methods
-     * @author Kimi Liu
      */
     public record Operation(Http.Method method, Optional<String> bulkId, ResourceTarget target,
             Optional<String> version, Optional<Data> data) {
@@ -220,7 +217,6 @@ public record BulkRequest(List<String> schemas, Optional<Integer> failOnErrors, 
      * Carries typed User or Group data for a bulk POST or PUT operation.
      *
      * @param resource standard User or Group resource
-     * @author Kimi Liu
      */
     public record ResourceData(Resource resource) implements Data {
 
@@ -254,7 +250,6 @@ public record BulkRequest(List<String> schemas, Optional<Integer> failOnErrors, 
      * Carries a typed PatchOp for a bulk PATCH operation.
      *
      * @param patch standard PatchOp
-     * @author Kimi Liu
      */
     public record PatchData(PatchOp patch) implements Data {
 

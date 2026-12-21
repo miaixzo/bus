@@ -983,8 +983,6 @@ public class DingTalkSourceAdapter implements VendorAdapter {
 
     /**
      * Identifies one private DingTalk response shape for local member validation.
-     *
-     * @author Kimi Liu
      */
     private enum Shape {
 
@@ -1016,7 +1014,6 @@ public class DingTalkSourceAdapter implements VendorAdapter {
      * @param code  authorization code on success
      * @param state mandatory browser correlation value
      * @param error platform error on rejection
-     * @author Kimi Liu
      */
     private record CallbackWire(String code, String state, String error) {
 
@@ -1044,7 +1041,6 @@ public class DingTalkSourceAdapter implements VendorAdapter {
      * @param accessToken sensitive delegated access token
      * @param expireIn    positive token lifetime in seconds
      * @param corpId      optional selected organization identifier
-     * @author Kimi Liu
      */
     private record Access(String accessToken, long expireIn, Optional<String> corpId) {
 

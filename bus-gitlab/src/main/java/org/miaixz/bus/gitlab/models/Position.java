@@ -502,8 +502,6 @@ public class Position implements Serializable {
 
     /**
      * The position type enum.
-     *
-     * @author Kimi Liu
      */
     public static enum PositionType {
 

@@ -29,8 +29,8 @@ import org.miaixz.bus.opencv.core.Range;
 import org.miaixz.bus.opencv.utils.Converters;
 
 /**
- * Encodes and decodes images and DICOM pixel frames and reads and writes image metadata. DICOM entry points retain
- * the accepted 5.0 compatibility behavior.
+ * Encodes and decodes images and DICOM pixel frames and reads and writes image metadata. DICOM entry points retain the
+ * accepted 5.0 compatibility behavior.
  * <p>
  * Static bindings read and write encoded images, animations, metadata and DICOM pixel frames. Available formats depend
  * on the packaged native build; allocating a Java wrapper does not add an encoder or decoder to that build. Callers

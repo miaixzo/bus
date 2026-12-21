@@ -244,8 +244,6 @@ public class Variable implements Serializable {
 
     /**
      * Enum for the various Commit build status values.
-     *
-     * @author Kimi Liu
      */
     public enum Type {
 

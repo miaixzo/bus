@@ -266,8 +266,6 @@ public class Args {
     /**
      * A configuration properties model for rate limiting settings, typically bound from application properties under a
      * prefix like {@code bus.vortex.limit}.
-     *
-     * @author Kimi Liu
      */
     @Getter
     @Setter

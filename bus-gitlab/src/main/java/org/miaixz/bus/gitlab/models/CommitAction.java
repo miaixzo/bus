@@ -387,9 +387,7 @@ public class CommitAction implements Serializable {
     }
 
     /**
-     * The action enum.
-     *
-     * @author Kimi Liu
+     * Specifies the file operation to perform as part of a GitLab commit.
      */
     public enum Action {
 

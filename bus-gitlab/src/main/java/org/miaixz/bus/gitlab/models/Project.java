@@ -4415,8 +4415,6 @@ public class Project implements Serializable {
 
     /**
      * The merge method enum.
-     *
-     * @author Kimi Liu
      */
     public enum MergeMethod {
 

@@ -1321,7 +1321,6 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
      *
      * @param assets        matched route asset
      * @param remainingPath remaining path after the matched route prefix, or an empty string for an exact match
-     * @author Kimi Liu
      */
     public record RouteMatch(Assets assets, String remainingPath) {
 

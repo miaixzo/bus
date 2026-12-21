@@ -360,7 +360,6 @@ public class PageContext {
      * Functional interface for select operations.
      *
      * @param <T> the type of result expected from the selection
-     * @author Kimi Liu
      */
     @FunctionalInterface
     public interface PageSelector<T> {

@@ -688,8 +688,6 @@ public class JsonRecordVerifier<T extends Record> {
 
     /**
      * Associates a record component with an exact JSON member that is not a legal or suitable Java identifier.
-     *
-     * @author Kimi Liu
      */
     @Retention(RetentionPolicy.RUNTIME)
     @Target(ElementType.RECORD_COMPONENT)

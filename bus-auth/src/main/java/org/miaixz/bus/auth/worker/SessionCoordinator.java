@@ -472,8 +472,6 @@ public class SessionCoordinator {
 
     /**
      * Reports the framework transition observed by a logout protocol.
-     *
-     * @author Kimi Liu
      */
     public enum End {
         /**

@@ -171,8 +171,6 @@ public class ScimServerDriver implements ProtocolDriver<ScimServerOptions> {
 
     /**
      * Routes exact SCIM capabilities to the compiled resource-type, Bulk, and discovery services.
-     *
-     * @author Kimi Liu
      */
     private static final class CompiledServer implements SourceWorker {
 
@@ -568,8 +566,6 @@ public class ScimServerDriver implements ProtocolDriver<ScimServerOptions> {
 
         /**
          * Enumerates the two resource operations sharing the typed resource router.
-         *
-         * @author Kimi Liu
          */
         private enum Operation {
             /**

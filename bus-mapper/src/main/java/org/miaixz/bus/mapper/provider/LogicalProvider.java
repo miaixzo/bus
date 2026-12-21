@@ -655,8 +655,6 @@ public class LogicalProvider extends BasicProvider {
 
     /**
      * An SQL script interface that adds logical deletion conditions.
-     *
-     * @author Kimi Liu
      */
     private interface LogicalSqlScript extends SqlScript {
 

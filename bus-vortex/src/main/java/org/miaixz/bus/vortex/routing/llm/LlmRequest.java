@@ -99,8 +99,6 @@ public class LlmRequest {
 
     /**
      * Represents a single message in the conversation.
-     *
-     * @author Kimi Liu
      */
     @Getter
     @Setter

@@ -840,7 +840,6 @@ public class OsChinaSourceAdapter implements VendorAdapter {
      * @param avatar   optional avatar URL
      * @param location optional location text
      * @param url      optional profile URL
-     * @author Kimi Liu
      */
     private record ProfileWire(String id, String email, String name, String gender, String avatar, String location,
             String url) {

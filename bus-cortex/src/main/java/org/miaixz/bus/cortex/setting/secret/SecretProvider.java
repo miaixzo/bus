@@ -62,8 +62,6 @@ public interface SecretProvider {
 
     /**
      * Capabilities advertised and enforced by each backend.
-     *
-     * @author Kimi Liu
      */
     public enum Capability {
         /**

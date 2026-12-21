@@ -510,8 +510,6 @@ public class RuntimeIndex {
 
     /**
      * Compiled DNS view index.
-     *
-     * @author Kimi Liu
      */
     private static final class ViewIndex {
 

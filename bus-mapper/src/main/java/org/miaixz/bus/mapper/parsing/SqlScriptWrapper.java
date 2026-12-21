@@ -60,8 +60,6 @@ public interface SqlScriptWrapper extends Order {
 
     /**
      * A holder class that manages {@link SqlScriptWrapper} SPI implementations.
-     *
-     * @author Kimi Liu
      */
     class Holder {
 

@@ -532,7 +532,6 @@ public class JwtClaims {
      * @param notBefore     optional not-before NumericDate
      * @param issuedAt      optional issued-at NumericDate
      * @param jwtId         optional JWT identifier
-     * @author Kimi Liu
      */
     public record Registered(Optional<String> issuer, Optional<String> subject, List<String> audiences,
             boolean audienceArray, Optional<Instant> expiration, Optional<Instant> notBefore,
@@ -590,7 +589,6 @@ public class JwtClaims {
      *
      * @param values ordered audience values
      * @param array  whether the original claim used an array
-     * @author Kimi Liu
      */
     private record Audience(List<String> values, boolean array) {
 
@@ -612,7 +610,6 @@ public class JwtClaims {
      *
      * @param registered decoded RFC 7519 claims
      * @param extensions decoded unregistered claims
-     * @author Kimi Liu
      */
     private record Decoded(Registered registered, JsonValue.ObjectValue extensions) {
 

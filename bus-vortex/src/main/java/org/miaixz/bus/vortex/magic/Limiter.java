@@ -115,8 +115,6 @@ public class Limiter {
      * The limiter stores up to one second of permits, matching the previous smooth-burst behavior closely while
      * avoiding a direct Guava dependency. The implementation is synchronized because each limiter instance is shared by
      * concurrent requests and the critical section contains only a few arithmetic operations.
-     *
-     * @author Kimi Liu
      */
     public static class RateLimiter {
 

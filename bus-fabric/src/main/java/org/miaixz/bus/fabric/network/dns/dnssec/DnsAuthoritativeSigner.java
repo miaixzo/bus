@@ -671,7 +671,6 @@ public class DnsAuthoritativeSigner {
      * @param owner       owner name
      * @param typeCode    DNS type code
      * @param recordClass DNS record class
-     * @author Kimi Liu
      */
     private record RrsetKey(String owner, int typeCode, int recordClass) {
 
@@ -699,7 +698,6 @@ public class DnsAuthoritativeSigner {
      * @param inception   signature inception epoch seconds
      * @param keyTag      DNSKEY key tag
      * @param signerName  signer name
-     * @author Kimi Liu
      */
     private record SignatureFields(int typeCovered, int algorithm, int labels, long originalTtl, long expiration,
             long inception, int keyTag, String signerName) {

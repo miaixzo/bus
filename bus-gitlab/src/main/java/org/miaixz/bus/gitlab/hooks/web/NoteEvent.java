@@ -319,8 +319,6 @@ public class NoteEvent extends AbstractEvent {
 
     /**
      * The noteable type enum.
-     *
-     * @author Kimi Liu
      */
     public static enum NoteableType {
 
@@ -385,8 +383,6 @@ public class NoteEvent extends AbstractEvent {
 
     /**
      * The object attributes class.
-     *
-     * @author Kimi Liu
      */
     public static class ObjectAttributes {
 

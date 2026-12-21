@@ -24,6 +24,8 @@ import java.util.regex.Pattern;
 
 /**
  * Validates the configured service registration and configuration endpoint.
+ *
+ * @author Kimi Liu
  */
 public final class RegistryEndpoint {
 

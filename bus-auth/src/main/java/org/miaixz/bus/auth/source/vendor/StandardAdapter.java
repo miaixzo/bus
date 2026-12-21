@@ -210,7 +210,6 @@ public class StandardAdapter implements VendorAdapter {
      *
      * @param <Q> request type
      * @param <S> success type
-     * @author Kimi Liu
      */
     @FunctionalInterface
     public interface Operation<Q, S> {
@@ -234,7 +233,6 @@ public class StandardAdapter implements VendorAdapter {
      * @param operation  operation implemented by a protocol client and codec
      * @param <Q>        request type
      * @param <S>        success type
-     * @author Kimi Liu
      */
     public record Binding<Q, S>(Capability<Q, S> capability, Operation<Q, ? extends S> operation) {
 

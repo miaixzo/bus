@@ -839,8 +839,6 @@ public final class ItemEditor {
 
     /**
      * Explicit protected-member intent.
-     *
-     * @author Kimi Liu
      */
     public enum SecretAction {
         /**
@@ -863,7 +861,6 @@ public final class ItemEditor {
      *
      * @param candidate plaintext current edit
      * @param actions   exact protected-member commands
-     * @author Kimi Liu
      */
     public record Restoration(Item candidate, Map<String, SecretAction> actions) {
 

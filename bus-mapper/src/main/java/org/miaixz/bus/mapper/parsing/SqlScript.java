@@ -397,8 +397,6 @@ public interface SqlScript {
 
     /**
      * A functional interface for supplying a string, ensuring it starts with a newline character.
-     *
-     * @author Kimi Liu
      */
     interface LRSupplier extends SupplierX<String> {
 

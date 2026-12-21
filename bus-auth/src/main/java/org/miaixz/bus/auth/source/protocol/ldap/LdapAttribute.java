@@ -104,7 +104,6 @@ public record LdapAttribute(String type, Set<AttributeValue> values) {
      * </p>
      *
      * @param value exact attribute-value octets
-     * @author Kimi Liu
      */
     public record AttributeValue(byte[] value) {
 

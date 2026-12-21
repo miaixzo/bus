@@ -233,8 +233,6 @@ public class PrimaryFilter extends AbstractFilter {
      * {@code PrimaryChain} instance (with an incremented index) to it. This process continues until the end of the
      * strategy list is reached, at which point it delegates control back to the main Spring WebFlux
      * {@link WebFilterChain}.
-     *
-     * @author Kimi Liu
      */
     public class Chain implements Strategy.Chain {
 

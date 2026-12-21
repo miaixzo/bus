@@ -115,7 +115,6 @@ public record Timeout(Clock clock, Instant deadline, Settings timeout) {
      * @param call    complete transport-call timeout
      * @param ping    keepalive probe timeout
      * @param close   graceful-close timeout
-     * @author Kimi Liu
      */
     public record Settings(Duration connect, Duration read, Duration write, Duration call, Duration ping,
             Duration close) {

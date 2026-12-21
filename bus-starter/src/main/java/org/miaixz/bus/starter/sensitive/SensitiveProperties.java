@@ -86,8 +86,6 @@ public class SensitiveProperties {
 
     /**
      * Supported symmetric algorithms.
-     *
-     * @author Kimi Liu
      */
     public enum Type {
         /**
@@ -110,8 +108,6 @@ public class SensitiveProperties {
      *
      * @param key  lookup key
      * @param type allowlisted encryption algorithm
-     *
-     * @author Kimi Liu
      */
     public record Encrypt(String key, Type type) {
 
@@ -150,8 +146,6 @@ public class SensitiveProperties {
      *
      * @param key  lookup key
      * @param type allowlisted decryption algorithm
-     *
-     * @author Kimi Liu
      */
     public record Decrypt(String key, Type type) {
 

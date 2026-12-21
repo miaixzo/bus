@@ -1037,8 +1037,6 @@ public class RegistryControlService {
 
     /**
      * Control-service backed operations exposed to registry batch executors.
-     *
-     * @author Kimi Liu
      */
     private class ControlRegistryBatchOperations implements RegistryBatchOperations {
 

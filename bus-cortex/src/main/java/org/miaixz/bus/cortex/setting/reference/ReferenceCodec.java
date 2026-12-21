@@ -151,8 +151,6 @@ public final class ReferenceCodec {
 
     /**
      * Allowed overlay behavior.
-     *
-     * @author Kimi Liu
      */
     public enum Override {
         /**
@@ -179,7 +177,6 @@ public final class ReferenceCodec {
      * @param override replacement policy
      * @param keys     exact allowed paths
      * @param overlay  optional protected relationship overlay
-     * @author Kimi Liu
      */
     public record Options(Reference.Type type, String alias, String prefix, Override override, Set<String> keys,
             JsonValue.ObjectValue overlay) {

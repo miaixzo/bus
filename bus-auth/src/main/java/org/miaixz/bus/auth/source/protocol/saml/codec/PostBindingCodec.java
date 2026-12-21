@@ -290,7 +290,6 @@ public class PostBindingCodec {
      *
      * @param action trusted absolute HTTPS form destination
      * @param fields immutable standard {@code SAMLResponse} and optional {@code RelayState} controls
-     * @author Kimi Liu
      */
     public record PostForm(String action, Map<String, String> fields) {
 
@@ -345,7 +344,6 @@ public class PostBindingCodec {
      * @param document   typed secure document retaining the original XML bytes
      * @param relayState optional opaque RelayState
      * @param <T>        decoded standard SAML message type
-     * @author Kimi Liu
      */
     public record Decoded<T>(SamlMessageCodec.Document<T> document, Optional<String> relayState) {
 

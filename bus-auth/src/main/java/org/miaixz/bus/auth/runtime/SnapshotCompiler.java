@@ -282,8 +282,6 @@ final class SnapshotCompiler {
 
     /**
      * Carries safe entry coordinates from local compilation to the reload report boundary.
-     *
-     * @author Kimi Liu
      */
     static final class CompilationFailure extends RuntimeException {
 

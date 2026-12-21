@@ -317,8 +317,6 @@ public class PptShape {
 
     /**
      * Shape type enumeration.
-     *
-     * @author Kimi Liu
      */
     public enum Type {
         /**
@@ -351,8 +349,6 @@ public class PptShape {
     /**
      * Structured data extracted from a single shape, including type, position, text content, table data, and picture
      * metadata.
-     *
-     * @author Kimi Liu
      */
     public static class Data {
 

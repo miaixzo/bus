@@ -113,8 +113,6 @@ public class CardinalityGuard {
 
     /**
      * Isolated, thread-safe cardinality policy state for one provider or application context.
-     *
-     * @author Kimi Liu
      */
     public static final class Scope {
 

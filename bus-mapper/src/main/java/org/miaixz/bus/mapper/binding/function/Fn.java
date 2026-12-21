@@ -187,7 +187,6 @@ public interface Fn<T, R> extends FunctionX<T, R>, Serializable {
      *
      * @param <T> The entity type.
      * @param <R> The return type.
-     * @author Kimi Liu
      */
     class FnType<T, R> implements Fn<T, R> {
 
@@ -259,7 +258,6 @@ public interface Fn<T, R> extends FunctionX<T, R>, Serializable {
      *
      * @param <T> The entity type.
      * @param <R> The return type.
-     * @author Kimi Liu
      */
     class FnName<T, R> implements Fn<T, R> {
 
@@ -359,7 +357,6 @@ public interface Fn<T, R> extends FunctionX<T, R>, Serializable {
      * Represents a virtual table with a subset of fields, defined by an array of method references.
      *
      * @param <E> The entity type.
-     * @author Kimi Liu
      */
     class FnArray<E> extends TableMeta {
 

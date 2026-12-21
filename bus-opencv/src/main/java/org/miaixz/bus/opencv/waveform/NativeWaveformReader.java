@@ -201,8 +201,6 @@ public final class NativeWaveformReader implements WaveformReader {
 
     /**
      * Byte-addressable storage backing an uncompressed waveform recording.
-     *
-     * @author Kimi Liu
      */
     private interface ByteSource extends AutoCloseable {
 
@@ -233,8 +231,6 @@ public final class NativeWaveformReader implements WaveformReader {
 
     /**
      * Read-only file channel restricted to a validated waveform region.
-     *
-     * @author Kimi Liu
      */
     private static final class FileByteSource implements ByteSource {
 

@@ -284,8 +284,6 @@ public abstract class AbstractJsonProvider implements JsonProvider {
      * This guard recognizes RFC 8259 strings, containers, and value boundaries only. The selected JSON engine remains
      * the authority for complete number, literal, whitespace, and trailing-content syntax.
      * </p>
-     *
-     * @author Kimi Liu
      */
     private static final class DocumentGuard {
 

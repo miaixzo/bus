@@ -268,8 +268,6 @@ public class TokenResponseDecoder implements Decoder<Response, TokenResponseDeco
 
     /**
      * Discriminates the mutually exclusive standard token success and OAuth error response models.
-     *
-     * @author Kimi Liu
      */
     public interface Decoded {
 
@@ -279,7 +277,6 @@ public class TokenResponseDecoder implements Decoder<Response, TokenResponseDeco
      * Carries a decoded standard token endpoint success response.
      *
      * @param response standard successful token response
-     * @author Kimi Liu
      */
     public record Success(TokenEndpointResponse response) implements Decoded {
 
@@ -300,7 +297,6 @@ public class TokenResponseDecoder implements Decoder<Response, TokenResponseDeco
      *
      * @param response standard OAuth error response
      * @param status   original HTTP 4xx or 5xx status
-     * @author Kimi Liu
      */
     public record Error(TokenErrorResponse response, int status) implements Decoded {
 

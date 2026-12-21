@@ -367,7 +367,6 @@ public final class MvcErrorAdvice {
      *
      * @param <T> response body type
      * @param <X> checked write exception
-     * @author Kimi Liu
      */
     @FunctionalInterface
     public interface ResponseWriter<T, X extends Exception> {

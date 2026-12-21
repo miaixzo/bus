@@ -86,8 +86,6 @@ public class RequestWebMvcConfigurer implements WebMvcConfigurer {
 
     /**
      * Installs native identity-bearing model-attribute binding without eagerly initializing the shared binder.
-     *
-     * @author Kimi Liu
      */
     public static final class ModelAttributeResolver implements HandlerMethodArgumentResolver, BeanPostProcessor {
 
@@ -181,8 +179,6 @@ public class RequestWebMvcConfigurer implements WebMvcConfigurer {
 
     /**
      * Performs one native model-attribute resolution with identity applied before annotated validation.
-     *
-     * @author Kimi Liu
      */
     private static final class ModelAttributeProcessor extends ServletModelAttributeMethodProcessor {
 

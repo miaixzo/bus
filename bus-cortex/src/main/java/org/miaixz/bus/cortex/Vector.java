@@ -168,8 +168,6 @@ public class Vector extends Nature {
 
     /**
      * Fluent builder for {@link Vector}.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 

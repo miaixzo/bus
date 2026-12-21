@@ -178,8 +178,6 @@ public class JwtVerifier {
 
     /**
      * Seals the two cryptographic verification shapes accepted by this service.
-     *
-     * @author Kimi Liu
      */
     public interface Verification {
 
@@ -190,7 +188,6 @@ public class JwtVerifier {
      *
      * @param key      public or symmetric JWS verification key
      * @param critical critical extension names processed by the caller
-     * @author Kimi Liu
      */
     public record Signed(Key key, Set<String> critical) implements Verification {
 
@@ -215,7 +212,6 @@ public class JwtVerifier {
      * @param nestedSignatureKey explicit nested JWS key when cty identifies JWT
      * @param outerCritical      processed outer JWE critical extensions
      * @param innerCritical      processed nested JWS critical extensions
-     * @author Kimi Liu
      */
     public record Encrypted(Key decryptionKey, Optional<Key> nestedSignatureKey, Set<String> outerCritical,
             Set<String> innerCritical) implements Verification {

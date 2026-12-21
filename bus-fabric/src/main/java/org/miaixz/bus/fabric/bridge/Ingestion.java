@@ -226,8 +226,6 @@ public class Ingestion {
 
     /**
      * Builder for bridge ingestions.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 

@@ -220,8 +220,6 @@ class JdbcRunner {
      * <p>
      * The connection is wrapped via a dynamic proxy that turns {@code close()} into a no-op, so that try-with-resources
      * blocks do not terminate the underlying connection and thereby destroy the in-memory database state (H2, SQLite).
-     *
-     * @author Kimi Liu
      */
     private static final class SingleConnectionSource implements DataSource {
 

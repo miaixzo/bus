@@ -289,8 +289,6 @@ public class IssueEvent extends AbstractEvent {
 
     /**
      * The object attributes class.
-     *
-     * @author Kimi Liu
      */
     public static class ObjectAttributes extends EventIssue {
 

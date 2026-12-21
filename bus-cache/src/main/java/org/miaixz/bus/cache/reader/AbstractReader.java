@@ -136,7 +136,6 @@ public abstract class AbstractReader {
      * A functional interface for a supplier that can throw a {@link Throwable}.
      *
      * @param <T> The type of the result.
-     * @author Kimi Liu
      */
     @FunctionalInterface
     protected interface ThrowableSupplier<T> {

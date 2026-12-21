@@ -128,8 +128,6 @@ public class Blueprint {
 
     /**
      * Identifies the managed resource represented by a Blueprint entry.
-     *
-     * @author Kimi Liu
      */
     public enum Kind implements Enumers<Kind> {
 
@@ -181,8 +179,6 @@ public class Blueprint {
      * framework base type. This prevents a project subtype from being advertised after its project-owned fields have
      * intentionally been discarded.
      * </p>
-     *
-     * @author Kimi Liu
      */
     public interface Entry {
 
@@ -214,7 +210,6 @@ public class Blueprint {
      *
      * @param enabled  whether the Library participates in the compiled view
      * @param resource project-supplied Library or subclass
-     * @author Kimi Liu
      */
     public record LibraryEntry(boolean enabled, Library resource) implements Entry {
 
@@ -255,7 +250,6 @@ public class Blueprint {
      *
      * @param enabled  whether the Provider participates in the compiled view
      * @param resource project-supplied Provider or subclass
-     * @author Kimi Liu
      */
     public record ProviderEntry(boolean enabled, Provider resource) implements Entry {
 
@@ -296,7 +290,6 @@ public class Blueprint {
      *
      * @param enabled  whether the Source participates in the compiled view
      * @param resource project-supplied Source or subclass
-     * @author Kimi Liu
      */
     public record SourceEntry(boolean enabled, Source resource) implements Entry {
 

@@ -184,8 +184,6 @@ public class SensitiveRequestBodyAdvice extends BaseAdvice implements RequestBod
 
     /**
      * A custom {@link HttpInputMessage} that wraps the original message and provides a decrypted body stream.
-     *
-     * @author Kimi Liu
      */
     class InputMessage implements HttpInputMessage {
 

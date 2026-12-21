@@ -301,8 +301,6 @@ public class DnsUdpEndpoint implements AutoCloseable, Lifecycle {
 
     /**
      * DNS UDP query handler.
-     *
-     * @author Kimi Liu
      */
     public interface QueryHandler {
 

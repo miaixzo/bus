@@ -131,8 +131,6 @@ public class AuthorizationCache extends AuthCache<AuthorizationCache.Entry> {
 
     /**
      * Represents the security state shared by all credentials derived from one authorization.
-     *
-     * @author Kimi Liu
      */
     public enum Status {
 
@@ -159,7 +157,6 @@ public class AuthorizationCache extends AuthCache<AuthorizationCache.Entry> {
      * @param sourceId owning authorization-server Source
      * @param clientId authorized OAuth client
      * @param status   current authorization lifecycle state
-     * @author Kimi Liu
      */
     public record Entry(String sourceId, String clientId, Status status) implements Serializable {
 

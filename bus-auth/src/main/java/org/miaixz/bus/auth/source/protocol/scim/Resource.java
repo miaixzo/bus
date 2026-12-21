@@ -115,7 +115,6 @@ public interface Resource {
      * @param externalId provisioning-client correlation identifier when present
      * @param meta       service-provider-maintained resource metadata when assigned
      * @param extensions extension objects keyed by their declared schema URIs
-     * @author Kimi Liu
      */
     record Common(List<String> schemas, Optional<String> id, Optional<String> externalId, Optional<Meta> meta,
             JsonValue.ObjectValue extensions) {
@@ -176,7 +175,6 @@ public interface Resource {
      * @param lastModified most recent modification time when known
      * @param version      complete HTTP entity-tag lexical value when versioning is enabled
      * @param location     absolute resource URI when assigned
-     * @author Kimi Liu
      */
     record Meta(String resourceType, Optional<Instant> created, Optional<Instant> lastModified,
             Optional<String> version, Optional<String> location) {
@@ -220,7 +218,6 @@ public interface Resource {
      * @param resourceType exact resource type name
      * @param id           service-provider-issued resource identifier
      * @param version      complete If-Match entity-tag when conditional mutation is requested
-     * @author Kimi Liu
      */
     record Reference(String resourceType, String id, Optional<String> version) {
 

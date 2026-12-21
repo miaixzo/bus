@@ -47,7 +47,6 @@ public class Archive {
      * @param expiresAt   expiration timestamp in milliseconds
      * @param previewRows preview row limit stored with the handle
      * @param segments    archived segments
-     * @author Kimi Liu
      */
     public record Manifest(String handleId, long createdAt, long expiresAt, int previewRows, List<Segment> segments)
             implements Serializable {
@@ -63,7 +62,6 @@ public class Archive {
      * @param dataFileName  segment data file name
      * @param indexFileName segment index file name
      * @param attributes    optional segment attributes
-     * @author Kimi Liu
      */
     public record Segment(int segmentIndex, String segmentName, long totalRecords, String dataFileName,
             String indexFileName, Map<String, String> attributes) implements Serializable {
@@ -110,7 +108,6 @@ public class Archive {
      * @param pageSize     page size
      * @param attributes   optional segment attributes
      * @param items        page items
-     * @author Kimi Liu
      */
     public record Slice(int segmentIndex, String segmentName, long totalRecords, int pageNo, int pageSize,
             Map<String, String> attributes, List<Record> items) {
@@ -122,7 +119,6 @@ public class Archive {
      *
      * @param recordIndex logical record index
      * @param payload     serialized payload
-     * @author Kimi Liu
      */
     public record Record(long recordIndex, byte[] payload) {
 
@@ -130,8 +126,6 @@ public class Archive {
 
     /**
      * Binary archive writer used to persist segment data and the manifest.
-     *
-     * @author Kimi Liu
      */
     public static class Writer implements AutoCloseable {
 
@@ -446,8 +440,6 @@ public class Archive {
 
         /**
          * Mutable state for a segment being written.
-         *
-         * @author Kimi Liu
          */
         private static final class SegmentState {
 
@@ -529,8 +521,6 @@ public class Archive {
 
     /**
      * Binary archive reader used to load the manifest and slices from disk.
-     *
-     * @author Kimi Liu
      */
     public static class Reader {
 

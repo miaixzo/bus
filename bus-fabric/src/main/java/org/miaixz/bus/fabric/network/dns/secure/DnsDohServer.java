@@ -1007,8 +1007,6 @@ public class DnsDohServer implements AutoCloseable, Lifecycle {
 
     /**
      * DNS resolver callback used by the DoH transport.
-     *
-     * @author Kimi Liu
      */
     @FunctionalInterface
     public interface Resolver {
@@ -1026,8 +1024,6 @@ public class DnsDohServer implements AutoCloseable, Lifecycle {
 
     /**
      * Parsed HTTP/1.1 request line.
-     *
-     * @author Kimi Liu
      */
     private static final class Http1RequestLine {
 
@@ -1070,8 +1066,6 @@ public class DnsDohServer implements AutoCloseable, Lifecycle {
 
     /**
      * HTTP/2 frame header.
-     *
-     * @author Kimi Liu
      */
     private static final class Http2FrameHeader {
 
@@ -1138,8 +1132,6 @@ public class DnsDohServer implements AutoCloseable, Lifecycle {
 
     /**
      * Mutable HTTP/2 request state.
-     *
-     * @author Kimi Liu
      */
     private static final class Http2RequestState {
 

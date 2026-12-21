@@ -632,7 +632,6 @@ public class MicrosoftSourceAdapter implements VendorAdapter {
      * @param preferredLanguage optional preferred language
      * @param jobTitle          optional job title
      * @param mobilePhone       optional mobile telephone number
-     * @author Kimi Liu
      */
     private record GraphProfile(String id, String userPrincipalName, String displayName, String officeLocation,
             String mail, String givenName, String surname, String preferredLanguage, String jobTitle,

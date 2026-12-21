@@ -98,8 +98,6 @@ public record SearchParameters(List<String> attributes, List<String> excludedAtt
 
     /**
      * Defines the standard RFC 7644 sorting directions.
-     *
-     * @author Kimi Liu
      */
     public enum SortOrder {
 

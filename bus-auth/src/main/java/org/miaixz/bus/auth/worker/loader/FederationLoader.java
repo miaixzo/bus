@@ -39,7 +39,6 @@ public interface FederationLoader extends Loader<FederationLoader.Request, Feder
      * @param consumerId      public consumer identifier
      * @param assertedIssuer  verified external assertion issuer
      * @param assertedSubject verified external assertion subject
-     * @author Kimi Liu
      */
     record Request(Blueprint.SourceEntry source, String consumerId, String assertedIssuer, String assertedSubject) {
 
@@ -68,7 +67,6 @@ public interface FederationLoader extends Loader<FederationLoader.Request, Feder
      * @param issuer          trusted external assertion issuer
      * @param externalSubject trusted external assertion subject
      * @param subject         project subject selected by the relation
-     * @author Kimi Liu
      */
     record Record(String sourceId, String consumerId, String issuer, String externalSubject, Subject.Key subject) {
 

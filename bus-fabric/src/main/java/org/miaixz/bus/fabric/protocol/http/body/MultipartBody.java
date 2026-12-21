@@ -271,8 +271,6 @@ public class MultipartBody implements RequestBody {
 
     /**
      * Multipart body part.
-     *
-     * @author Kimi Liu
      */
     public static class Part {
 
@@ -429,8 +427,6 @@ public class MultipartBody implements RequestBody {
 
     /**
      * Builder for multipart bodies.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 

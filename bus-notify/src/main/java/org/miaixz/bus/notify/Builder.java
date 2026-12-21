@@ -41,8 +41,6 @@ public class Builder {
 
     /**
      * Defines the type of cache to be used for notification services.
-     *
-     * @author Kimi Liu
      */
     @Getter
     @ToString

@@ -77,8 +77,6 @@ public class LlmResponse {
 
     /**
      * Represents a single completion choice.
-     *
-     * @author Kimi Liu
      */
     @Getter
     @Setter
@@ -110,8 +108,6 @@ public class LlmResponse {
 
     /**
      * Represents a message in the response.
-     *
-     * @author Kimi Liu
      */
     @Getter
     @Setter
@@ -138,8 +134,6 @@ public class LlmResponse {
 
     /**
      * Token usage stastics.
-     *
-     * @author Kimi Liu
      */
     @Getter
     @Setter

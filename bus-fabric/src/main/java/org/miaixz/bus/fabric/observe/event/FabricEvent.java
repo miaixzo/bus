@@ -122,8 +122,6 @@ public record FabricEvent(ObservationMarker marker, Instant time, Tags tags, Thr
 
     /**
      * Builder for fabric events.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 

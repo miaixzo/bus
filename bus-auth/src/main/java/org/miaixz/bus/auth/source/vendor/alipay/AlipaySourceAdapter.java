@@ -664,7 +664,6 @@ public class AlipaySourceAdapter implements VendorAdapter {
      *
      * @param authorizationCode Alipay auth_code value
      * @param state             correlated state value
-     * @author Kimi Liu
      */
     private record CallbackWire(String authorizationCode, String state) {
 

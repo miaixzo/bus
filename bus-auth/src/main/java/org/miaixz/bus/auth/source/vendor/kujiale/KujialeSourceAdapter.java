@@ -963,7 +963,6 @@ public class KujialeSourceAdapter implements VendorAdapter {
      * @param accessToken  sensitive access token
      * @param refreshToken sensitive refresh token retained only for token-success validation
      * @param expiresIn    positive access-token lifetime in seconds
-     * @author Kimi Liu
      */
     private record Access(String accessToken, String refreshToken, long expiresIn) {
 
@@ -1007,7 +1006,6 @@ public class KujialeSourceAdapter implements VendorAdapter {
      * @param memberCount      exact number of received parameters
      * @param knownMembers     whether every received name belongs to the callback contract
      * @param blank            whether any received value is blank
-     * @author Kimi Liu
      */
     private record CallbackWire(String code, String error, String errorDescription, String state, int memberCount,
             boolean knownMembers, boolean blank) {

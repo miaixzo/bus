@@ -438,8 +438,6 @@ public class DnsNameServerRacer {
 
     /**
      * Immutable public health snapshot for one name server.
-     *
-     * @author Kimi Liu
      */
     public static class DnsNameServerHealth {
 
@@ -502,8 +500,6 @@ public class DnsNameServerRacer {
 
     /**
      * Mutable internal health state stored in the shared map.
-     *
-     * @author Kimi Liu
      */
     private static final class HealthState {
 
@@ -539,8 +535,6 @@ public class DnsNameServerRacer {
 
     /**
      * Immutable race result exposed to recursive callers that need the remaining retry budget.
-     *
-     * @author Kimi Liu
      */
     public static class DnsNameServerRace {
 
@@ -593,8 +587,6 @@ public class DnsNameServerRacer {
 
     /**
      * Immutable internal group result.
-     *
-     * @author Kimi Liu
      */
     private static final class RaceGroup {
 
@@ -647,8 +639,6 @@ public class DnsNameServerRacer {
 
     /**
      * Immutable result from one race task or group.
-     *
-     * @author Kimi Liu
      */
     private static final class RaceResult {
 

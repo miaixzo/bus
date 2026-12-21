@@ -860,8 +860,6 @@ public class OGNL {
 
     /**
      * Cache statistics class.
-     *
-     * @author Kimi Liu
      */
     @Getter
     public static class CacheStats {

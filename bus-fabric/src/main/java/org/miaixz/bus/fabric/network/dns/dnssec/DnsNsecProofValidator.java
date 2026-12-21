@@ -509,7 +509,6 @@ public class DnsNsecProofValidator {
      * @param owner owner name
      * @param next  next owner name
      * @param types present type codes
-     * @author Kimi Liu
      */
     private record NsecData(String owner, String next, Set<Integer> types) {
 

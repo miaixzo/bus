@@ -347,8 +347,6 @@ public class DnsUpdateCommand {
 
     /**
      * RFC 2136 prerequisite categories.
-     *
-     * @author Kimi Liu
      */
     public enum PrerequisiteKind {
 
@@ -376,8 +374,6 @@ public class DnsUpdateCommand {
 
     /**
      * RFC 2136 update operation categories.
-     *
-     * @author Kimi Liu
      */
     public enum UpdateKind {
 
@@ -405,8 +401,6 @@ public class DnsUpdateCommand {
 
     /**
      * Structured RFC 2136 prerequisite entry.
-     *
-     * @author Kimi Liu
      */
     public static class Prerequisite {
 
@@ -495,8 +489,6 @@ public class DnsUpdateCommand {
 
     /**
      * Structured RFC 2136 update section entry.
-     *
-     * @author Kimi Liu
      */
     public static class Update {
 

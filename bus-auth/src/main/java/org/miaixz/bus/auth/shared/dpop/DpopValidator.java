@@ -175,7 +175,6 @@ public class DpopValidator {
      * @param protocol               formal protocol owning the DPoP operation
      * @param authority              stable Provider or Source authority
      * @param confirmationThumbprint optional access-token {@code cnf.jkt} value
-     * @author Kimi Liu
      */
     public record Requirements(String tenantId, Protocol protocol, String authority,
             Optional<String> confirmationThumbprint) {

@@ -230,8 +230,6 @@ public class Demuxer implements Handler {
 
     /**
      * Builder for demuxers.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 
@@ -324,8 +322,6 @@ public class Demuxer implements Handler {
 
     /**
      * No-op handler.
-     *
-     * @author Kimi Liu
      */
     private static final class NoopHandler implements Handler {
 

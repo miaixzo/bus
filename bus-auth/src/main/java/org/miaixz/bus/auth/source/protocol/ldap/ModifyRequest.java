@@ -51,7 +51,6 @@ public record ModifyRequest(DistinguishedName object, List<Change> changes) impl
      *
      * @param operation    extensible modification operation
      * @param modification partial attribute carrying the affected description and values
-     * @author Kimi Liu
      */
     public record Change(Operation operation, LdapAttribute modification) {
 
@@ -76,7 +75,6 @@ public record ModifyRequest(DistinguishedName object, List<Change> changes) impl
      * Represents the extensible RFC 4511 modification-operation ENUMERATED value.
      *
      * @param value non-negative enumerated value
-     * @author Kimi Liu
      */
     public record Operation(int value) {
 

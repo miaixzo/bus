@@ -680,7 +680,6 @@ public class CortexConfiguration {
      * Type-safe view over the optional durable registry store provided by the host application.
      *
      * @param <T> target asset subtype
-     * @author Kimi Liu
      */
     private static final class TypedRegistryStore<T extends Assets> implements RegistryStore<T> {
 

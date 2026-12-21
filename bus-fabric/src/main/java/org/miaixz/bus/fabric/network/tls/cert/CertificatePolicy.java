@@ -538,8 +538,6 @@ public class CertificatePolicy implements Policy {
 
     /**
      * Builder for certificate policies.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 

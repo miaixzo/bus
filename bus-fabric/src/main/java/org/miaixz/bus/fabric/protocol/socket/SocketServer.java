@@ -1616,8 +1616,6 @@ public class SocketServer implements Lifecycle {
 
     /**
      * Builder for socket servers.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 

@@ -103,8 +103,6 @@ public record SearchRequest(DistinguishedName baseObject, Scope scope, DerefAlia
 
     /**
      * Defines the RFC 4511 {@code Filter} CHOICE as an immutable recursive hierarchy.
-     *
-     * @author Kimi Liu
      */
     public interface Filter {
 
@@ -112,8 +110,6 @@ public record SearchRequest(DistinguishedName baseObject, Scope scope, DerefAlia
 
     /**
      * Defines the three RFC 4511 substring component alternatives.
-     *
-     * @author Kimi Liu
      */
     public interface Substring {
 
@@ -130,7 +126,6 @@ public record SearchRequest(DistinguishedName baseObject, Scope scope, DerefAlia
      * Represents the ordered RFC 4511 {@code AttributeSelection} sequence independently of request field layout.
      *
      * @param values attribute descriptions or standard selector values in wire order
-     * @author Kimi Liu
      */
     public record AttributeSelection(List<String> values) {
 
@@ -156,7 +151,6 @@ public record SearchRequest(DistinguishedName baseObject, Scope scope, DerefAlia
      * Represents the extensible RFC 4511 search {@code scope} ENUMERATED value.
      *
      * @param value non-negative enumerated value
-     * @author Kimi Liu
      */
     public record Scope(int value) {
 
@@ -191,7 +185,6 @@ public record SearchRequest(DistinguishedName baseObject, Scope scope, DerefAlia
      * Represents the extensible RFC 4511 {@code derefAliases} ENUMERATED value.
      *
      * @param value non-negative enumerated value
-     * @author Kimi Liu
      */
     public record DerefAliases(int value) {
 
@@ -231,7 +224,6 @@ public record SearchRequest(DistinguishedName baseObject, Scope scope, DerefAlia
      * Represents a conjunction of one or more filters.
      *
      * @param filters unordered non-empty filter set
-     * @author Kimi Liu
      */
     public record And(Set<Filter> filters) implements Filter {
 
@@ -251,7 +243,6 @@ public record SearchRequest(DistinguishedName baseObject, Scope scope, DerefAlia
      * Represents a disjunction of one or more filters.
      *
      * @param filters unordered non-empty filter set
-     * @author Kimi Liu
      */
     public record Or(Set<Filter> filters) implements Filter {
 
@@ -271,7 +262,6 @@ public record SearchRequest(DistinguishedName baseObject, Scope scope, DerefAlia
      * Represents the negation of exactly one filter.
      *
      * @param filter negated operand
-     * @author Kimi Liu
      */
     public record Not(Filter filter) implements Filter {
 
@@ -291,7 +281,6 @@ public record SearchRequest(DistinguishedName baseObject, Scope scope, DerefAlia
      * Represents an equalityMatch filter alternative.
      *
      * @param assertion attribute-value assertion
-     * @author Kimi Liu
      */
     public record EqualityMatch(AttributeValueAssertion assertion) implements Filter {
 
@@ -311,7 +300,6 @@ public record SearchRequest(DistinguishedName baseObject, Scope scope, DerefAlia
      * Represents a substrings filter alternative.
      *
      * @param substring substring assertion
-     * @author Kimi Liu
      */
     public record Substrings(SubstringFilter substring) implements Filter {
 
@@ -331,7 +319,6 @@ public record SearchRequest(DistinguishedName baseObject, Scope scope, DerefAlia
      * Represents a greaterOrEqual filter alternative.
      *
      * @param assertion attribute-value assertion
-     * @author Kimi Liu
      */
     public record GreaterOrEqual(AttributeValueAssertion assertion) implements Filter {
 
@@ -351,7 +338,6 @@ public record SearchRequest(DistinguishedName baseObject, Scope scope, DerefAlia
      * Represents a lessOrEqual filter alternative.
      *
      * @param assertion attribute-value assertion
-     * @author Kimi Liu
      */
     public record LessOrEqual(AttributeValueAssertion assertion) implements Filter {
 
@@ -371,7 +357,6 @@ public record SearchRequest(DistinguishedName baseObject, Scope scope, DerefAlia
      * Represents a present filter containing one attribute description.
      *
      * @param attributeDescription tested attribute description
-     * @author Kimi Liu
      */
     public record Present(String attributeDescription) implements Filter {
 
@@ -391,7 +376,6 @@ public record SearchRequest(DistinguishedName baseObject, Scope scope, DerefAlia
      * Represents an approxMatch filter alternative.
      *
      * @param assertion attribute-value assertion
-     * @author Kimi Liu
      */
     public record ApproxMatch(AttributeValueAssertion assertion) implements Filter {
 
@@ -411,7 +395,6 @@ public record SearchRequest(DistinguishedName baseObject, Scope scope, DerefAlia
      * Represents an extensibleMatch filter alternative.
      *
      * @param assertion matching-rule assertion
-     * @author Kimi Liu
      */
     public record ExtensibleMatch(MatchingRuleAssertion assertion) implements Filter {
 
@@ -432,7 +415,6 @@ public record SearchRequest(DistinguishedName baseObject, Scope scope, DerefAlia
      *
      * @param attributeDescription asserted attribute description
      * @param assertionValue       opaque assertion value
-     * @author Kimi Liu
      */
     public record AttributeValueAssertion(String attributeDescription, AssertionValue assertionValue) {
 
@@ -454,7 +436,6 @@ public record SearchRequest(DistinguishedName baseObject, Scope scope, DerefAlia
      * Represents an opaque RFC 4511 {@code AssertionValue} OCTET STRING with content equality.
      *
      * @param value exact assertion octets
-     * @author Kimi Liu
      */
     public record AssertionValue(byte[] value) {
 
@@ -516,7 +497,6 @@ public record SearchRequest(DistinguishedName baseObject, Scope scope, DerefAlia
      *
      * @param type       asserted attribute description
      * @param substrings ordered, non-empty substring components
-     * @author Kimi Liu
      */
     public record SubstringFilter(String type, List<Substring> substrings) {
 
@@ -555,7 +535,6 @@ public record SearchRequest(DistinguishedName baseObject, Scope scope, DerefAlia
      * Represents the optional leading substring component.
      *
      * @param value initial assertion value
-     * @author Kimi Liu
      */
     public record Initial(AssertionValue value) implements Substring {
 
@@ -575,7 +554,6 @@ public record SearchRequest(DistinguishedName baseObject, Scope scope, DerefAlia
      * Represents one repeatable middle substring component.
      *
      * @param value middle assertion value
-     * @author Kimi Liu
      */
     public record Any(AssertionValue value) implements Substring {
 
@@ -595,7 +573,6 @@ public record SearchRequest(DistinguishedName baseObject, Scope scope, DerefAlia
      * Represents the optional trailing substring component.
      *
      * @param value final assertion value
-     * @author Kimi Liu
      */
     public record Final(AssertionValue value) implements Substring {
 
@@ -618,7 +595,6 @@ public record SearchRequest(DistinguishedName baseObject, Scope scope, DerefAlia
      * @param type         optional attribute description
      * @param matchValue   opaque assertion value
      * @param dnAttributes effective ASN.1 default indicating whether DN attributes participate
-     * @author Kimi Liu
      */
     public record MatchingRuleAssertion(Optional<String> matchingRule, Optional<String> type, AssertionValue matchValue,
             boolean dnAttributes) {

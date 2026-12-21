@@ -142,8 +142,6 @@ public record Assertion(String version, String id, Instant issueInstant, Issuer 
 
     /**
      * Seals the standard assertion statement variants represented by this assertion model.
-     *
-     * @author Kimi Liu
      */
     public interface StatementContent {
 
@@ -153,7 +151,6 @@ public record Assertion(String version, String id, Instant issueInstant, Issuer 
      * Wraps one typed {@code AuthnStatement}.
      *
      * @param statement authentication statement
-     * @author Kimi Liu
      */
     public record AuthenticationStatement(AuthnStatement statement) implements StatementContent {
 
@@ -172,7 +169,6 @@ public record Assertion(String version, String id, Instant issueInstant, Issuer 
      * Wraps one typed {@code AttributeStatement}.
      *
      * @param statement attribute statement
-     * @author Kimi Liu
      */
     public record AttributesStatement(AttributeStatement statement) implements StatementContent {
 
@@ -191,7 +187,6 @@ public record Assertion(String version, String id, Instant issueInstant, Issuer 
      * Preserves a standard generic or authorization-decision statement without assigning runtime processing semantics.
      *
      * @param xml complete secure namespace-aware statement element bytes
-     * @author Kimi Liu
      */
     public record OtherStatement(byte[] xml) implements StatementContent {
 

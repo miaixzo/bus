@@ -166,8 +166,6 @@ public class AnnoHolder {
 
     /**
      * A builder for creating {@link AnnoHolder} instances using a fluent API.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 

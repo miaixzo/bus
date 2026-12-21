@@ -686,8 +686,6 @@ public class JWT {
      * exact UTF-8 bytes of a legacy String secret can explicitly select {@link #RAW}. The mode is never inferred from
      * secret length and verification never falls back to another mode.
      * </p>
-     *
-     * @author Kimi Liu
      */
     public enum Mode {
         /**
@@ -702,8 +700,6 @@ public class JWT {
 
     /**
      * Identifies the outer JOSE compact serialization used by a JWT.
-     *
-     * @author Kimi Liu
      */
     public enum Kind {
         /**
@@ -727,7 +723,6 @@ public class JWT {
      * @param expirationRequired whether {@code exp} must be present
      * @param issuedAtRequired   whether {@code iat} must be present
      * @param maximumAge         optional positive maximum age measured from {@code iat}
-     * @author Kimi Liu
      */
     public record Requirements(String issuer, Set<String> audiences, Duration clockSkew, boolean subjectRequired,
             boolean expirationRequired, boolean issuedAtRequired, Optional<Duration> maximumAge) {

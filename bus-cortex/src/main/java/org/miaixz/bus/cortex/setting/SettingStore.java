@@ -85,7 +85,6 @@ public interface SettingStore {
      * @param actions         sensitive intent
      * @param validation      requested validation
      * @param relations       explicit relation edit or null to preserve
-     * @author Kimi Liu
      */
     record Change(String item, Item next, Long expectedEdition, Map<String, ItemEditor.SecretAction> actions,
             ItemCodec.ValidationLevel validation, RelationChange relations) {
@@ -114,7 +113,6 @@ public interface SettingStore {
      *
      * @param next     desired relations
      * @param expected exact existing ID to edition map
-     * @author Kimi Liu
      */
     record RelationChange(List<Reference> next, Map<String, Long> expected) {
 
@@ -136,7 +134,6 @@ public interface SettingStore {
      *
      * @param item       committed definition
      * @param references committed relationships
-     * @author Kimi Liu
      */
     record Result(Item item, List<Reference> references) {
 
@@ -159,7 +156,6 @@ public interface SettingStore {
      * @param items      current definitions
      * @param references current relations
      * @param readSet    exact concurrency proof
-     * @author Kimi Liu
      */
     record View(List<App> apps, List<Item> items, List<Reference> references, Plan.ReadSet readSet) {
 

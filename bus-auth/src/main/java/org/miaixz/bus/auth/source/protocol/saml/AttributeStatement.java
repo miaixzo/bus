@@ -52,8 +52,6 @@ public record AttributeStatement(List<AttributeContent> attributes) {
 
     /**
      * Seals the plain/encrypted attribute choice.
-     *
-     * @author Kimi Liu
      */
     public interface AttributeContent {
 
@@ -63,7 +61,6 @@ public record AttributeStatement(List<AttributeContent> attributes) {
      * Wraps one typed SAML Attribute.
      *
      * @param attribute typed attribute
-     * @author Kimi Liu
      */
     public record PlainAttribute(Attribute attribute) implements AttributeContent {
 
@@ -82,7 +79,6 @@ public record AttributeStatement(List<AttributeContent> attributes) {
      * Preserves one complete EncryptedAttribute element.
      *
      * @param xml secure namespace-aware EncryptedAttribute element bytes
-     * @author Kimi Liu
      */
     public record EncryptedAttribute(byte[] xml) implements AttributeContent {
 

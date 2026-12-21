@@ -73,7 +73,6 @@ public class PkceGenerator {
      *
      * @param verifier  sensitive generated verifier
      * @param challenge S256 challenge bound to the verifier
-     * @author Kimi Liu
      */
     public record Pair(CodeVerifier verifier, CodeChallenge challenge) {
 

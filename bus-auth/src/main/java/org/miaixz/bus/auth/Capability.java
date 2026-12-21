@@ -77,8 +77,6 @@ public record Capability<Q, S>(Key key, Class<Q> requestType, Class<S> responseT
      * These values describe protocol roles and do not identify the persistence {@link Provider} or {@link Source}
      * entity category. Both directions are selected and configured by a Source configuration.
      * </p>
-     *
-     * @author Kimi Liu
      */
     public enum Direction {
 
@@ -96,8 +94,6 @@ public record Capability<Q, S>(Key key, Class<Q> requestType, Class<S> responseT
 
     /**
      * Describes the user or device interaction required to complete an operation.
-     *
-     * @author Kimi Liu
      */
     public enum Interaction {
 
@@ -120,8 +116,6 @@ public record Capability<Q, S>(Key key, Class<Q> requestType, Class<S> responseT
 
     /**
      * Describes the authentication boundary required before invoking a capability.
-     *
-     * @author Kimi Liu
      */
     public enum Security {
 
@@ -152,7 +146,6 @@ public record Capability<Q, S>(Key key, Class<Q> requestType, Class<S> responseT
      *
      * @param protocol  protocol that formally defines the operation, or empty for an application-level capability
      * @param operation stable operation name used only for internal routing
-     * @author Kimi Liu
      */
     public record Key(Optional<Protocol> protocol, String operation) {
 
@@ -201,7 +194,6 @@ public record Capability<Q, S>(Key key, Class<Q> requestType, Class<S> responseT
      * </p>
      *
      * @param capabilities implemented capabilities in stable declaration order
-     * @author Kimi Liu
      */
     public record Manifest(List<Capability<?, ?>> capabilities) {
 

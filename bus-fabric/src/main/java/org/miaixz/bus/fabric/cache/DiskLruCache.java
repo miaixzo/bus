@@ -981,8 +981,6 @@ public class DiskLruCache implements Closeable, Flushable {
      * This interface is less ambitious than {@link FileSystem} introduced in Java 7. It lacks important features like
      * file watching, metadata, permissions, and disk space information. In exchange for these limitations, this
      * interface is easier to implement and works on all versions of Java and Android.
-     *
-     * @author Kimi Liu
      */
     public interface DiskFile {
 
@@ -1499,8 +1497,6 @@ public class DiskLruCache implements Closeable, Flushable {
 
     /**
      * A snapshot of the values for an entry.
-     *
-     * @author Kimi Liu
      */
     public class Snapshot implements Closeable {
 
@@ -1592,8 +1588,6 @@ public class DiskLruCache implements Closeable, Flushable {
 
     /**
      * Edits the values for an entry.
-     *
-     * @author Kimi Liu
      */
     public class Editor {
 
@@ -1796,8 +1790,6 @@ public class DiskLruCache implements Closeable, Flushable {
 
     /**
      * Live cache entry bound to the outer cache directory and journal lifecycle.
-     *
-     * @author Kimi Liu
      */
     private class Entry extends State {
 

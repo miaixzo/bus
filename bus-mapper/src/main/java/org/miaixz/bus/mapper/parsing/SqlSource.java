@@ -237,8 +237,6 @@ public class SqlSource implements org.apache.ibatis.mapping.SqlSource {
 
     /**
      * Cache key for parsed dynamic MyBatis SQL sources.
-     *
-     * @author Kimi Liu
      */
     private static final class DynamicSqlSourceKey {
 

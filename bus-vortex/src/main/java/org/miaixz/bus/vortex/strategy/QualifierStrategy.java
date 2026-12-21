@@ -589,7 +589,6 @@ public class QualifierStrategy extends AbstractStrategy {
      * @param type  credential type
      * @param value credential value
      * @param name  credential display name
-     * @author Kimi Liu
      */
     protected record Credential(Integer type, String value, String name) {
 

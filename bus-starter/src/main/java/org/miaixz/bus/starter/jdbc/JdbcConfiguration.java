@@ -268,8 +268,6 @@ public class JdbcConfiguration {
 
     /**
      * Registers the standard proxy infrastructure while preserving the host's proxy preference.
-     *
-     * @author Kimi Liu
      */
     static class ProxyRegistrar implements ImportBeanDefinitionRegistrar {
 

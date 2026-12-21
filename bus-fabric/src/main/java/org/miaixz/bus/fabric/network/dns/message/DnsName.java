@@ -308,8 +308,6 @@ public class DnsName {
 
     /**
      * Immutable result produced by DNS name decoding.
-     *
-     * @author Kimi Liu
      */
     public static class ReadResult {
 

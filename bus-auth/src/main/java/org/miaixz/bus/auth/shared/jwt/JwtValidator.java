@@ -291,7 +291,6 @@ public class JwtValidator {
      * @param maximumAge         optional positive age measured from iat
      * @param replay             optional atomic jti replay registration context
      * @param requiredClaims     exact additional JsonValue claim requirements
-     * @author Kimi Liu
      */
     public record Requirements(String issuer, Set<String> audiences, boolean subjectRequired,
             boolean expirationRequired, boolean issuedAtRequired, boolean jwtIdRequired, Optional<Duration> maximumAge,
@@ -343,7 +342,6 @@ public class JwtValidator {
      * @param tenantId  owning tenant identifier
      * @param protocol  formal protocol that owns the JWT
      * @param authority stable Provider or Source authority
-     * @author Kimi Liu
      */
     public record Replay(String tenantId, Protocol protocol, String authority) {
 

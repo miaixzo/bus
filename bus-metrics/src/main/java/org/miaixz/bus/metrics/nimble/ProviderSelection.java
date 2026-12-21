@@ -128,8 +128,6 @@ public final class ProviderSelection {
 
     /**
      * Supported provider selections.
-     *
-     * @author Kimi Liu
      */
     public enum Type {
 
@@ -183,7 +181,6 @@ public final class ProviderSelection {
      * @param available whether the candidate can be selected
      * @param reason    stable explanation when the candidate is unavailable
      * @param factory   lazy provider factory when the candidate is available
-     * @author Kimi Liu
      */
     public record Candidate(Type type, boolean external, boolean available, String reason,
             Optional<SupplierX<Provider>> factory) {

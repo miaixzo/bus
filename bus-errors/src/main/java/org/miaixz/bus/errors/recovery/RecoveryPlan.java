@@ -49,8 +49,6 @@ public record RecoveryPlan(String owner, int attempts, Duration budget) {
 
     /**
      * What the execution owner knows about the request's delivery.
-     *
-     * @author Kimi Liu
      */
     public enum Delivery {
         /**

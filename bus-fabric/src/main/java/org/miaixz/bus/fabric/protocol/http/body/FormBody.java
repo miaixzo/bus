@@ -295,8 +295,6 @@ public class FormBody implements RequestBody {
 
     /**
      * Form body builder.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 

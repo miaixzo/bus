@@ -353,8 +353,6 @@ public class PopulateBuilder {
 
     /**
      * Entity metadata holder.
-     *
-     * @author Kimi Liu
      */
     private static class EntityMetadata {
 

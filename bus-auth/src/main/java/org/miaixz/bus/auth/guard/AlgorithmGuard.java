@@ -132,8 +132,6 @@ public class AlgorithmGuard {
 
     /**
      * Classifies internal cryptographic operation direction without becoming a protocol field or algorithm identifier.
-     *
-     * @author Kimi Liu
      */
     public enum Usage {
 

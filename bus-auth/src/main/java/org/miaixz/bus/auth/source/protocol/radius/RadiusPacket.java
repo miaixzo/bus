@@ -60,8 +60,6 @@ public interface RadiusPacket {
 
     /**
      * Marks the mutually exclusive historic and RADIUS/1.1 header representations.
-     *
-     * @author Kimi Liu
      */
     interface Header {
 
@@ -79,7 +77,6 @@ public interface RadiusPacket {
      *
      * @param identifier    unsigned one-octet request correlation identifier
      * @param authenticator exact 16-octet Request or Response Authenticator
-     * @author Kimi Liu
      */
     record LegacyHeader(int identifier, byte[] authenticator) implements Header {
 
@@ -156,7 +153,6 @@ public interface RadiusPacket {
      * Carries the RFC 9765 four-octet opaque request/response correlation Token.
      *
      * @param token exact four-octet opaque Token
-     * @author Kimi Liu
      */
     record Radius11Header(byte[] token) implements Header {
 

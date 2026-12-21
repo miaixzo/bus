@@ -328,8 +328,6 @@ public class OpenIdClientDriver implements ProtocolDriver<OpenIdClientOptions> {
 
     /**
      * Owns the single remote JWK Set retrieval operation for a compiled Source.
-     *
-     * @author Kimi Liu
      */
     private static final class JwkSetOperation {
 
@@ -405,8 +403,6 @@ public class OpenIdClientDriver implements ProtocolDriver<OpenIdClientOptions> {
 
     /**
      * Routes exact Source capabilities to the compiled OpenID Connect and composed OAuth clients.
-     *
-     * @author Kimi Liu
      */
     private static final class CompiledClient implements SourceWorker {
 

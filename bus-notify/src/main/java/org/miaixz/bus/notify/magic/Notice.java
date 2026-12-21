@@ -99,8 +99,6 @@ public class Notice {
 
     /**
      * Enumerates the types of content that can be sent.
-     *
-     * @author Kimi Liu
      */
     public enum Type {
         /**
@@ -128,8 +126,6 @@ public class Notice {
 
     /**
      * Enumerates the sending modes for messages.
-     *
-     * @author Kimi Liu
      */
     public enum Mode {
         /**

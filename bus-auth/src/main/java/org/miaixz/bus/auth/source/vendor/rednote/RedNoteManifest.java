@@ -277,7 +277,6 @@ public class RedNoteManifest implements VendorManifest<RedNoteOptions> {
      * @param redirectUri registered callback URI that must equal the selected Source setting
      * @param scopes      ordered official marketing scopes, or empty to use manifest defaults
      * @param state       non-blank application correlation value
-     * @author Kimi Liu
      */
     public record MarketingAuthorizationRequest(String redirectUri, List<String> scopes, String state) {
 
@@ -310,7 +309,6 @@ public class RedNoteManifest implements VendorManifest<RedNoteOptions> {
      *
      * @param code         initial authorization code, empty for refresh
      * @param refreshToken refresh token, empty for initial exchange
-     * @author Kimi Liu
      */
     public record MarketingTokenRequest(Optional<String> code, Optional<String> refreshToken) {
 
@@ -357,7 +355,6 @@ public class RedNoteManifest implements VendorManifest<RedNoteOptions> {
      * @param refreshToken optional sensitive marketing refresh token
      * @param scope        optional platform-returned scope text
      * @param expiresIn    optional positive lifetime selected from the active response branch
-     * @author Kimi Liu
      */
     public record MarketingTokenResponse(String accessToken, Optional<String> refreshToken, Optional<String> scope,
             Optional<Long> expiresIn) {

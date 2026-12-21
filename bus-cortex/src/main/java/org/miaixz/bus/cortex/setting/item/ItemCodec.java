@@ -767,8 +767,6 @@ public final class ItemCodec {
 
     /**
      * Storage protection, not authorization or release state.
-     *
-     * @author Kimi Liu
      */
     public enum Protection {
         /**
@@ -792,8 +790,6 @@ public final class ItemCodec {
 
     /**
      * Requested definition validation.
-     *
-     * @author Kimi Liu
      */
     public enum ValidationLevel {
         /**
@@ -817,7 +813,6 @@ public final class ItemCodec {
      * @param segments  decoded tokens
      * @param sensitive storage protection
      * @param schema    optional constraint
-     * @author Kimi Liu
      */
     public record Rule(List<String> segments, boolean sensitive, JsonValue schema) {
 
@@ -842,7 +837,6 @@ public final class ItemCodec {
      * @param schema     whole Schema
      * @param management supported management constraints
      * @param protection storage mode
-     * @author Kimi Liu
      */
     public record Document(Map<String, Property> properties, Map<String, Rule> rules, JsonValue schema,
             JsonValue.ObjectValue management, Protection protection) {

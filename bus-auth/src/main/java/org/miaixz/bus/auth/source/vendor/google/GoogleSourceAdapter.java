@@ -1479,7 +1479,6 @@ public class GoogleSourceAdapter implements VendorAdapter {
      * @param issuer           authorization response issuer
      * @param error            OAuth error
      * @param errorDescription optional OAuth error description
-     * @author Kimi Liu
      */
     private record CallbackWire(String code, String state, String issuer, String error, String errorDescription) {
 

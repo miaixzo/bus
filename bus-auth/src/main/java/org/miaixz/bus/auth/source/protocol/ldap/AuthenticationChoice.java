@@ -39,7 +39,6 @@ public interface AuthenticationChoice {
      * Represents the context-specific simple password authentication alternative.
      *
      * @param password exact password OCTET STRING, which may be empty for an unauthenticated bind
-     * @author Kimi Liu
      */
     record Simple(byte[] password) implements AuthenticationChoice {
 
@@ -100,7 +99,6 @@ public interface AuthenticationChoice {
      * Represents the context-specific SASL authentication alternative.
      *
      * @param credentials SASL mechanism and optional mechanism credentials
-     * @author Kimi Liu
      */
     record Sasl(SaslCredentials credentials) implements AuthenticationChoice {
 

@@ -60,8 +60,6 @@ public record Session(Key key, State state, Instant issuedAt, Instant expiresAt)
 
     /**
      * Enumerates the lifecycle states of a framework authentication session.
-     *
-     * @author Kimi Liu
      */
     public enum State implements Enumers<State> {
 
@@ -116,7 +114,6 @@ public record Session(Key key, State state, Instant issuedAt, Instant expiresAt)
      * Wraps the stable opaque identifier of one authenticated session.
      *
      * @param value stable opaque session identifier
-     * @author Kimi Liu
      */
     public record Key(String value) implements Serializable {
 

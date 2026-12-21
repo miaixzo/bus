@@ -147,7 +147,6 @@ public class AuthorizationResponseValidator {
      * @param response       decoded successful OIDC authentication response
      * @param expectedIssuer trusted OpenID Provider issuer
      * @param expectedState  optional state stored for the originating request
-     * @author Kimi Liu
      */
     public record Request(AuthorizationResponse response, String expectedIssuer, Optional<String> expectedState) {
 

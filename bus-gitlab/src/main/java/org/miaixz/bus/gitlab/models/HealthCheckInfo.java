@@ -244,8 +244,6 @@ public class HealthCheckInfo implements Serializable {
     /**
      * This desrializer can deserialize on object containing a HealthCheckItem or an array containing a single
      * HealthCheckItem.
-     *
-     * @author Kimi Liu
      */
     private static class HealthCheckItemDeserializer extends ValueDeserializer<HealthCheckItem> {
 

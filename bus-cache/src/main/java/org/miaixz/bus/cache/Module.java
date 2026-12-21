@@ -250,8 +250,6 @@ public class Module {
      * <p>
      * This pattern ensures lazy and thread-safe initialization without using explicit synchronization.
      * </p>
-     *
-     * @author Kimi Liu
      */
     private static class ModuleHolder {
 

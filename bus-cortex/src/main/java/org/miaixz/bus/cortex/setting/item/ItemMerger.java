@@ -66,7 +66,6 @@ public final class ItemMerger {
      *
      * @param key      opaque source identity
      * @param document parsed definition
-     * @author Kimi Liu
      */
     public record Source(String key, ItemCodec.Document document) {
 
@@ -90,7 +89,6 @@ public final class ItemMerger {
      * @param value   business values
      * @param sources path to source identity
      * @param schema  composed constraints
-     * @author Kimi Liu
      */
     public record Result(JsonValue value, Map<String, String> sources, JsonValue schema) {
 
@@ -109,8 +107,6 @@ public final class ItemMerger {
 
     /**
      * Invocation-local bounded merge state.
-     *
-     * @author Kimi Liu
      */
     private static final class Merge {
 

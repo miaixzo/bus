@@ -257,7 +257,6 @@ public class SourceLookup {
      * @param driversByScheme driver type index
      * @param descriptors     ordered descriptors
      * @param descriptorsById descriptor identifier index
-     * @author Kimi Liu
      */
     private record State(List<SourceDriver<?>> drivers, Map<String, SourceDriver<?>> driversByScheme,
             List<SourceDescriptor> descriptors, Map<String, SourceDescriptor> descriptorsById) {

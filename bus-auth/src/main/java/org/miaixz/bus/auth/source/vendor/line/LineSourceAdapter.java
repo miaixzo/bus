@@ -1570,7 +1570,6 @@ public class LineSourceAdapter implements VendorAdapter {
      * @param memberCount      exact number of received parameters
      * @param knownMembers     whether every received name belongs to the callback contract
      * @param blank            whether any received value is blank
-     * @author Kimi Liu
      */
     private record CallbackWire(String code, String error, String errorDescription, String state, int memberCount,
             boolean knownMembers, boolean blank) {

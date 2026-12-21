@@ -994,8 +994,6 @@ public class WatchManager implements AutoCloseable, CortexLifecycle, CortexDiagn
 
     /**
      * Backpressure policy applied when one watch subscription is slower than the emitted event rate.
-     *
-     * @author Kimi Liu
      */
     public enum OverflowStrategy {
         /**

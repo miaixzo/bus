@@ -2397,8 +2397,6 @@ public class WeChatEeRealmAdapter implements VendorAdapter {
 
     /**
      * Defines the complete finite WeChat snapshot phase order.
-     *
-     * @author Kimi Liu
      */
     private enum Phase {
 
@@ -2468,7 +2466,6 @@ public class WeChatEeRealmAdapter implements VendorAdapter {
      * @param phase    exact finite phase
      * @param kinds    exact requested kinds in stable code order
      * @param position phase-specific recoverable position
-     * @author Kimi Liu
      */
     private record CursorState(Phase phase, List<Realm.Kind> kinds, Position position) {
 
@@ -2527,7 +2524,6 @@ public class WeChatEeRealmAdapter implements VendorAdapter {
      * @param relationOffset next relation index within the current user projection
      * @param parentId       current stable department or group identifier
      * @param fingerprint    complete lowercase SHA-256 projection fingerprint
-     * @author Kimi Liu
      */
     private record Position(int offset, int relationOffset, Optional<String> parentId, Optional<String> fingerprint) {
 
@@ -2645,7 +2641,6 @@ public class WeChatEeRealmAdapter implements VendorAdapter {
      * @param departments complete stable sorted department projection
      * @param users       complete stable sorted users indexed by department identifier
      * @param fingerprint complete lowercase SHA-256 phase fingerprint
-     * @author Kimi Liu
      */
     private record UserReplay(List<Department> departments, Map<String, List<User>> users, String fingerprint) {
 
@@ -2685,7 +2680,6 @@ public class WeChatEeRealmAdapter implements VendorAdapter {
      * @param groups      complete stable sorted group projection
      * @param members     complete stable sorted members indexed by group identifier
      * @param fingerprint complete lowercase SHA-256 phase fingerprint
-     * @author Kimi Liu
      */
     private record GroupMemberReplay(List<Group> groups, Map<String, List<Member>> members, String fingerprint) {
 
@@ -2726,7 +2720,6 @@ public class WeChatEeRealmAdapter implements VendorAdapter {
      * @param name     exact department display name
      * @param parentId stable parent department identifier
      * @param order    official non-negative department display order
-     * @author Kimi Liu
      */
     private record Department(String id, String name, String parentId, long order) {
 
@@ -2760,7 +2753,6 @@ public class WeChatEeRealmAdapter implements VendorAdapter {
      * @param status        official positive user status code
      * @param departmentIds stable department identifiers in canonical order
      * @param managerIds    stable manager user identifiers in canonical order
-     * @author Kimi Liu
      */
     private record User(String id, String name, long status, List<String> departmentIds, List<String> managerIds) {
 
@@ -2811,7 +2803,6 @@ public class WeChatEeRealmAdapter implements VendorAdapter {
      *
      * @param id   stable group identifier
      * @param name exact group display name
-     * @author Kimi Liu
      */
     private record Group(String id, String name) {
 
@@ -2832,7 +2823,6 @@ public class WeChatEeRealmAdapter implements VendorAdapter {
      * Minimal non-sensitive WeChat group-member projection.
      *
      * @param id stable user identifier returned as the member identifier
-     * @author Kimi Liu
      */
     private record Member(String id) {
 
@@ -2852,7 +2842,6 @@ public class WeChatEeRealmAdapter implements VendorAdapter {
      *
      * @param token           non-blank upstream application token
      * @param expiresAtMillis upstream absolute expiration in Fabric clock milliseconds, or zero when uncacheable
-     * @author Kimi Liu
      */
     private record Access(String token, long expiresAtMillis) {
 

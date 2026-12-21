@@ -521,8 +521,6 @@ public class VisibleBuilder {
 
     /**
      * Table information holder.
-     *
-     * @author Kimi Liu
      */
     private static class TableInfo {
 

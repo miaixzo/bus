@@ -112,7 +112,6 @@ public class AuthorizationCodeCache extends AuthCache<AuthorizationCodeCache.Ent
      * @param codeChallenge       optional PKCE code challenge
      * @param codeChallengeMethod optional PKCE method; it may be absent when the challenge uses the protocol default
      * @param openIdBinding       optional OpenID Connect authorization context atomically bound to this code
-     * @author Kimi Liu
      */
     public record Entry(String sourceId, String clientId, String subjectId, String redirectUri,
             boolean redirectUriRequired, List<String> scope, List<String> resource, Optional<String> codeChallenge,
@@ -188,7 +187,6 @@ public class AuthorizationCodeCache extends AuthCache<AuthorizationCodeCache.Ent
      * @param sessionKey                 stable root Session key represented by the eventual {@code sid} claim
      * @param requestedClaims            optional OIDC claims request object
      * @param subject                    optional final public or pairwise wire subject
-     * @author Kimi Liu
      */
     public record OpenIdBinding(Optional<String> nonce, Instant authenticatedAt,
             Optional<String> authenticationContextClass, List<String> authenticationMethods, Session.Key sessionKey,

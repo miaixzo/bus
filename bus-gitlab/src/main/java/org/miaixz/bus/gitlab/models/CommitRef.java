@@ -112,8 +112,6 @@ public class CommitRef implements Serializable {
      * This enum defines the possible types of references that can be associated with a commit, allowing for
      * categorization and filtering of references based on their nature.
      * </p>
-     *
-     * @author Kimi Liu
      */
     public enum RefType {
 

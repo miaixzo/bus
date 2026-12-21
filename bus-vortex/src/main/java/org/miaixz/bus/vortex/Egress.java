@@ -801,8 +801,6 @@ public class Egress {
          * The holder uses double-checked locking so the connection provider is not touched during class loading. This
          * avoids creating HTTP resources before {@link Holder#of(Performance)} has applied the runtime performance
          * configuration.
-         *
-         * @author Kimi Liu
          */
         private static final class ClientHolder {
 

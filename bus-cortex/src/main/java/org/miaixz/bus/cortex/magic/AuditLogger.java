@@ -47,7 +47,6 @@ public class AuditLogger {
      * @param operator verified operator
      * @param ts       event timestamp
      * @param details  optional event-specific attributes
-     * @author Kimi Liu
      */
     public record Entry(String op, String id, String operator, long ts, Map<String, Object> details) {
         // No initialization required.

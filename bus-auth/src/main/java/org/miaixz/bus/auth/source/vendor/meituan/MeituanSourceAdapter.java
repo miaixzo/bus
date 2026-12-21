@@ -908,7 +908,6 @@ public class MeituanSourceAdapter implements VendorAdapter {
      * @param memberCount      exact number of received parameters
      * @param knownMembers     whether every received name belongs to the callback contract
      * @param blank            whether any received value is blank
-     * @author Kimi Liu
      */
     private record CallbackWire(String code, String error, String errorDescription, String state, int memberCount,
             boolean knownMembers, boolean blank) {
@@ -936,7 +935,6 @@ public class MeituanSourceAdapter implements VendorAdapter {
      * @param accessToken  sensitive access token
      * @param refreshToken sensitive refresh token
      * @param expiresIn    positive access-token lifetime in seconds
-     * @author Kimi Liu
      */
     private record TokenEnvelope(String accessToken, String refreshToken, long expiresIn) {
 
@@ -976,7 +974,6 @@ public class MeituanSourceAdapter implements VendorAdapter {
      * @param openId   stable Meituan account identifier
      * @param nickname display name
      * @param avatar   optional avatar string
-     * @author Kimi Liu
      */
     private record ProfileEnvelope(String openId, String nickname, Optional<String> avatar) {
 
@@ -1012,7 +1009,6 @@ public class MeituanSourceAdapter implements VendorAdapter {
      *
      * @param code    exact decimal-string platform code
      * @param message non-blank platform diagnostic retained only during immediate classification
-     * @author Kimi Liu
      */
     private record ErrorEnvelope(String code, String message) {
 

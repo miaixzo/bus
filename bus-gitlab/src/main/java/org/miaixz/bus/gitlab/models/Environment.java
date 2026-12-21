@@ -259,8 +259,6 @@ public class Environment implements Serializable {
 
     /**
      * The environment state enum.
-     *
-     * @author Kimi Liu
      */
     public enum EnvironmentState {
 

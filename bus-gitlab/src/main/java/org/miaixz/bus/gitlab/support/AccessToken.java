@@ -929,8 +929,6 @@ public class AccessToken {
 
     /**
      * This enum defines the available scopes for a personal access token.
-     *
-     * @author Kimi Liu
      */
     public enum Scope {
 

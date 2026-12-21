@@ -120,8 +120,6 @@ public class MongoProperties {
      * @param readTimeout       read timeout
      * @param receiveBufferSize receive buffer size
      * @param sendBufferSize    send buffer size
-     *
-     * @author Kimi Liu
      */
     public record Socket(@DefaultValue("10s") Duration connectTimeout, @DefaultValue("10s") Duration readTimeout,
             @DefaultValue(Symbol.ZERO) int receiveBufferSize, @DefaultValue(Symbol.ZERO) int sendBufferSize) {
@@ -188,8 +186,6 @@ public class MongoProperties {
      * @param requiredReplicaSetName required replica set name
      * @param localThreshold         local threshold
      * @param serverSelectionTimeout server selection timeout
-     *
-     * @author Kimi Liu
      */
     public record Cluster(ClusterConnectionMode mode, @DefaultValue("UNKNOWN") ClusterType requiredClusterType,
             String requiredReplicaSetName, @DefaultValue("15ms") Duration localThreshold,
@@ -261,8 +257,6 @@ public class MongoProperties {
      *
      * @param heartbeatFrequency    heartbeat frequency
      * @param minHeartbeatFrequency min heartbeat frequency
-     *
-     * @author Kimi Liu
      */
     public record Server(@DefaultValue("10s") Duration heartbeatFrequency,
             @DefaultValue("500ms") Duration minHeartbeatFrequency) {
@@ -308,8 +302,6 @@ public class MongoProperties {
      * @param maxConnectionIdleTime   max connection idle time
      * @param maintenanceInitialDelay maintenance initial delay
      * @param maintenanceFrequency    maintenance frequency
-     *
-     * @author Kimi Liu
      */
     public record Connection(@DefaultValue("100") int maxSize, @DefaultValue(Symbol.ZERO) int minSize,
             @DefaultValue("2m") Duration maxWaitTime, @DefaultValue(Symbol.ZERO) Duration maxConnectionLifeTime,
@@ -409,8 +401,6 @@ public class MongoProperties {
      *
      * @param enabled                whether the feature is enabled
      * @param invalidHostNameAllowed invalid host name allowed
-     *
-     * @author Kimi Liu
      */
     public record Ssl(boolean enabled, boolean invalidHostNameAllowed) {
 

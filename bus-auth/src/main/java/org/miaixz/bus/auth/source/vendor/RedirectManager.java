@@ -407,8 +407,6 @@ public class RedirectManager {
 
     /**
      * Builds one exact platform authorization redirect from generated security material.
-     *
-     * @author Kimi Liu
      */
     @FunctionalInterface
     public interface PrepareOperation {
@@ -427,8 +425,6 @@ public class RedirectManager {
 
     /**
      * Extracts the single platform-defined correlation value from a raw callback.
-     *
-     * @author Kimi Liu
      */
     @FunctionalInterface
     public interface CorrelationExtractor {
@@ -445,8 +441,6 @@ public class RedirectManager {
 
     /**
      * Completes one platform callback and returns only a fully verified external identity.
-     *
-     * @author Kimi Liu
      */
     @FunctionalInterface
     public interface CompleteOperation {
@@ -469,7 +463,6 @@ public class RedirectManager {
      * @param state         generated opaque state
      * @param nonce         optional generated OpenID Connect nonce
      * @param codeChallenge optional RFC 7636 S256 challenge
-     * @author Kimi Liu
      */
     public record Initiation(String state, Optional<String> nonce, Optional<CodeChallenge> codeChallenge) {
 
@@ -493,7 +486,6 @@ public class RedirectManager {
      *
      * @param location         platform authorization redirect location
      * @param correlationValue callback value bound to generated state
-     * @author Kimi Liu
      */
     public record Prepared(String location, String correlationValue) {
 
@@ -516,7 +508,6 @@ public class RedirectManager {
      * @param callback     raw platform callback transport
      * @param correlation  consumed callback correlation
      * @param codeVerifier optional RFC 7636 verifier
-     * @author Kimi Liu
      */
     public record Completion(Callback.Inbound callback, Callback.Correlation correlation,
             Optional<CodeVerifier> codeVerifier) {

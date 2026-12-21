@@ -741,7 +741,6 @@ public class FigmaSourceAdapter implements VendorAdapter {
      *
      * @param code  authorization code
      * @param state browser correlation value
-     * @author Kimi Liu
      */
     private record CallbackWire(String code, String state) {
 
@@ -765,7 +764,6 @@ public class FigmaSourceAdapter implements VendorAdapter {
      * @param userId      durable Figma user identifier returned with the token
      * @param accessToken sensitive access token
      * @param expiresIn   positive access-token lifetime in seconds
-     * @author Kimi Liu
      */
     private record Access(String userId, String accessToken, long expiresIn) {
 

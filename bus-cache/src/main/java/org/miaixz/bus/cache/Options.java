@@ -152,8 +152,6 @@ public class Options {
 
     /**
      * Redis connection and pool settings.
-     *
-     * @author Kimi Liu
      */
     public static class Redis {
 

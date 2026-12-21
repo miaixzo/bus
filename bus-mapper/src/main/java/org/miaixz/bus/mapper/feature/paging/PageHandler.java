@@ -922,7 +922,6 @@ public class PageHandler<T> extends AbstractSqlHandler implements MapperHandler<
      * @param reasonable              whether page numbers are normalized
      * @param supportMethodsArguments whether mapper arguments may supply pagination
      * @param params                  immutable pagination parameter mapping
-     * @author Kimi Liu
      */
     private record PageSettings(boolean enabled, boolean reasonable, boolean supportMethodsArguments,
             Map<String, String> params) {
@@ -930,8 +929,6 @@ public class PageHandler<T> extends AbstractSqlHandler implements MapperHandler<
 
     /**
      * SQL source for count queries.
-     *
-     * @author Kimi Liu
      */
     private static class CountSqlSource implements SqlSource {
 
@@ -964,8 +961,6 @@ public class PageHandler<T> extends AbstractSqlHandler implements MapperHandler<
 
     /**
      * Cache key for an internally generated count mapped statement.
-     *
-     * @author Kimi Liu
      */
     private static final class CountStatementKey {
 

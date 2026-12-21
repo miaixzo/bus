@@ -144,7 +144,6 @@ public final class ErrorPolicyCompiler {
      * @param pathPrefix listener-relative literal prefix, or {@code /} for the listener root
      * @param types      semantic failures to select
      * @param mode       response contract
-     * @author Kimi Liu
      */
     public record RuleSpec(String pathPrefix, Set<Errors.Type> types, Mode mode) {
 
@@ -168,7 +167,6 @@ public final class ErrorPolicyCompiler {
      *
      * @param prefix literal route prefix
      * @param type   semantic error type
-     * @author Kimi Liu
      */
     private record RuleKey(String prefix, Errors.Type type) {
     }

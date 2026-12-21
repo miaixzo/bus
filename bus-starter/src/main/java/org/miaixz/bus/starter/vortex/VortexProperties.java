@@ -181,8 +181,6 @@ public class VortexProperties {
 
     /**
      * Asset registry refresh settings.
-     *
-     * @author Kimi Liu
      */
     @Getter
     @Setter

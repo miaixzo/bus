@@ -1713,8 +1713,6 @@ public class Expression implements Serializable, Cloneable {
      * This class is used to store intermediate results when parsing numeric values from cron expression strings,
      * tracking both the parsed value and the current position in the string.
      * </p>
-     *
-     * @author Kimi Liu
      */
     class ValueSet {
 

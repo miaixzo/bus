@@ -362,8 +362,6 @@ public class Todo implements Serializable {
 
     /**
      * The target deserializer class.
-     *
-     * @author Kimi Liu
      */
     private static class TargetDeserializer extends ValueDeserializer<Object> {
 

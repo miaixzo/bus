@@ -870,7 +870,6 @@ public class FacebookSourceAdapter implements VendorAdapter {
      * @param error            OAuth error for a denied callback
      * @param errorDescription provider diagnostic for a denied callback
      * @param errorReason      Facebook denial reason
-     * @author Kimi Liu
      */
     private record CallbackWire(String code, String state, String error, String errorDescription, String errorReason) {
 
@@ -911,7 +910,6 @@ public class FacebookSourceAdapter implements VendorAdapter {
      *
      * @param accessToken sensitive access token
      * @param expiresIn   positive access-token lifetime in seconds
-     * @author Kimi Liu
      */
     private record Access(String accessToken, long expiresIn) {
 

@@ -770,8 +770,6 @@ public class StackOverflowSourceAdapter implements VendorAdapter {
 
     /**
      * Identifies each private Stack Overflow or Stack Exchange response document validated by this adapter.
-     *
-     * @author Kimi Liu
      */
     private enum WireKind {
 
@@ -801,7 +799,6 @@ public class StackOverflowSourceAdapter implements VendorAdapter {
      * @param location     optional location text
      * @param link         optional Stack Exchange profile URL
      * @param userType     optional Stack Exchange user classification
-     * @author Kimi Liu
      */
     private record ProfileWire(String displayName, String profileImage, String websiteUrl, String location, String link,
             String userType) {
@@ -852,7 +849,6 @@ public class StackOverflowSourceAdapter implements VendorAdapter {
      *
      * @param accessToken sensitive access token
      * @param expiresIn   positive access-token lifetime in seconds, or empty for a requested {@code no_expiry} token
-     * @author Kimi Liu
      */
     private record Access(String accessToken, Optional<Long> expiresIn) {
 

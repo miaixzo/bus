@@ -94,8 +94,6 @@ public record WorkerSlots(Set<Slot> slots) {
 
     /**
      * Identifies one project integration slot visible through {@link WorkerSet}.
-     *
-     * @author Kimi Liu
      */
     public enum Slot {
         /**

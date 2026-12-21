@@ -2226,8 +2226,6 @@ public class FeishuRealmAdapter implements VendorAdapter {
 
     /**
      * Defines the complete finite Feishu snapshot phase order.
-     *
-     * @author Kimi Liu
      */
     private enum Phase {
 
@@ -2297,7 +2295,6 @@ public class FeishuRealmAdapter implements VendorAdapter {
      * @param phase    exact finite phase
      * @param kinds    exact requested kinds in stable code order
      * @param position phase-specific recoverable position
-     * @author Kimi Liu
      */
     private record CursorState(Phase phase, List<Realm.Kind> kinds, Position position) {
 
@@ -2352,7 +2349,6 @@ public class FeishuRealmAdapter implements VendorAdapter {
      * @param relationOffset next relation offset within the replayed upstream page
      * @param parentId       current stable department or group identifier
      * @param fingerprint    verified lowercase SHA-256 department-prefix fingerprint
-     * @author Kimi Liu
      */
     private record Position(Optional<String> next, int offset, int relationOffset, Optional<String> parentId,
             Optional<String> fingerprint) {
@@ -2517,7 +2513,6 @@ public class FeishuRealmAdapter implements VendorAdapter {
      * @param items normalized stable-ID-sorted page items
      * @param next  official next page token, or empty at natural completion
      * @param <T>   minimal wire projection type
-     * @author Kimi Liu
      */
     private record WirePage<T>(List<T> items, Optional<String> next) {
 
@@ -2545,7 +2540,6 @@ public class FeishuRealmAdapter implements VendorAdapter {
      * @param walk        request-local depth-first department walk
      * @param offset      next global department offset
      * @param fingerprint verified prefix fingerprint
-     * @author Kimi Liu
      */
     private record TreePosition(DepartmentWalk walk, int offset, Optional<String> fingerprint) {
 
@@ -2572,8 +2566,6 @@ public class FeishuRealmAdapter implements VendorAdapter {
      * The stack retains only the actual hierarchy depth and each active parent's sorted direct-child page. It is never
      * placed in a cursor or retained across invocations.
      * </p>
-     *
-     * @author Kimi Liu
      */
     private static final class DepartmentWalk {
 
@@ -2680,8 +2672,6 @@ public class FeishuRealmAdapter implements VendorAdapter {
 
     /**
      * Retains one active parent's stable-ID-sorted direct children and current index.
-     *
-     * @author Kimi Liu
      */
     private static final class DepartmentFrame {
 
@@ -2746,7 +2736,6 @@ public class FeishuRealmAdapter implements VendorAdapter {
      * @param id       stable department identifier
      * @param name     exact department display name
      * @param parentId stable parent department identifier
-     * @author Kimi Liu
      */
     private record Department(String id, String name, String parentId) {
 
@@ -2777,7 +2766,6 @@ public class FeishuRealmAdapter implements VendorAdapter {
      * @param departmentIds stable department identifiers in canonical order
      * @param mail          optional provider-supplied email, preferring the enterprise mailbox
      * @param leaderId      stable manager user identifier, or empty
-     * @author Kimi Liu
      */
     private record User(String id, String name, boolean active, List<String> departmentIds, Optional<String> leaderId,
             Optional<String> mail) {
@@ -2820,7 +2808,6 @@ public class FeishuRealmAdapter implements VendorAdapter {
      *
      * @param id   stable group identifier
      * @param name exact group display name
-     * @author Kimi Liu
      */
     private record Group(String id, String name) {
 
@@ -2841,7 +2828,6 @@ public class FeishuRealmAdapter implements VendorAdapter {
      * Minimal non-sensitive Feishu group-member projection.
      *
      * @param id stable user identifier returned as the member identifier
-     * @author Kimi Liu
      */
     private record Member(String id) {
 
@@ -2861,7 +2847,6 @@ public class FeishuRealmAdapter implements VendorAdapter {
      *
      * @param token           non-blank upstream tenant token
      * @param expiresAtMillis upstream absolute expiration in Fabric clock milliseconds, or zero when uncacheable
-     * @author Kimi Liu
      */
     private record Access(String token, long expiresAtMillis) {
 

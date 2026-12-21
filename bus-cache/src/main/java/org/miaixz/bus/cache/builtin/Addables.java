@@ -110,7 +110,6 @@ public class Addables {
      * An interface for objects that can be built by adding elements to them.
      *
      * @param <T> The type of the object being built.
-     * @author Kimi Liu
      */
     public interface Addable<T> {
 
@@ -142,8 +141,6 @@ public class Addables {
 
     /**
      * An {@link Addable} implementation for building arrays.
-     *
-     * @author Kimi Liu
      */
     private static class ArrayAddable implements Addable<Object[]> {
 
@@ -193,8 +190,6 @@ public class Addables {
 
     /**
      * An {@link Addable} implementation for building collections.
-     *
-     * @author Kimi Liu
      */
     private static class CollectionAddable implements Addable<Collection> {
 
@@ -249,8 +244,6 @@ public class Addables {
 
     /**
      * An {@link Addable} implementation for building maps.
-     *
-     * @author Kimi Liu
      */
     private static class MapAddable implements Addable<Map> {
 

@@ -27,6 +27,8 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 
 /**
  * Session-local SSE retry state updated by server retry directives.
+ *
+ * @author Kimi Liu
  */
 final class SseRetryState {
 

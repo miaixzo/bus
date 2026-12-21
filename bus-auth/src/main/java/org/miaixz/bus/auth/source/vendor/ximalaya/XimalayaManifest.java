@@ -283,8 +283,6 @@ public class XimalayaManifest implements VendorManifest<XimalayaOptions> {
 
     /**
      * Defines Ximalaya-specific wire parameter and response member names that are not owned by OAuth 2.0.
-     *
-     * @author Kimi Liu
      */
     public static class Parameters {
 

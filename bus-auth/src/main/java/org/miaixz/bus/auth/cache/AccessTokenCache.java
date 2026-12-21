@@ -115,7 +115,6 @@ public class AccessTokenCache extends AuthCache<AccessTokenCache.Entry> {
      * @param actorSubjectId  optional RFC 8693 acting-subject identifier for delegated token exchange
      * @param confirmation    optional safe sender-constraining key confirmation identifier
      * @param openIdBinding   optional OpenID Connect authorization context inherited from an authorization code
-     * @author Kimi Liu
      */
     public record Entry(String sourceId, String clientId, String subjectId, String authorizationId, List<String> scope,
             List<String> audience, Optional<String> actorSubjectId, Optional<String> confirmation,

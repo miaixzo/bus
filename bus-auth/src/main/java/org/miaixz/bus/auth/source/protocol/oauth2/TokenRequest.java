@@ -75,8 +75,6 @@ public record TokenRequest(Grant grant, JsonValue.ObjectValue extensions) {
      * The interface is intentionally a marker: the concrete record determines the registered {@code grant_type}, and
      * codecs perform that fixed mapping without accepting an arbitrary caller-supplied value.
      * </p>
-     *
-     * @author Kimi Liu
      */
     public interface Grant {
 

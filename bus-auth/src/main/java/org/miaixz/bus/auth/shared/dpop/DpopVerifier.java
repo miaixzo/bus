@@ -244,8 +244,6 @@ public class DpopVerifier {
      * Implementations must be deterministic and local. They must not perform Roster access, remote discovery, or trust
      * decisions; the proof itself supplies the public key.
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FunctionalInterface
     public interface PublicKeyFactory {
@@ -270,7 +268,6 @@ public class DpopVerifier {
      * @param nonce       optional server-issued nonce required in the proof
      * @param maximumAge  positive maximum proof age from {@code iat}
      * @param critical    exact JOSE critical extensions processed by the caller
-     * @author Kimi Liu
      */
     public record Request(Http.Method method, Url uri, Optional<String> accessToken, Optional<String> nonce,
             Duration maximumAge, Set<String> critical) {

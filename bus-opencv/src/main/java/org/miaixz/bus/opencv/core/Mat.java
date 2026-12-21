@@ -1611,8 +1611,6 @@ public class Mat extends CleanableMat {
      * write or allocate a native matrix.
      *
      * @param <T> type of each tuple component
-     *
-     * @author Kimi Liu
      */
     public static class Tuple2<T> {
 
@@ -1664,8 +1662,6 @@ public class Mat extends CleanableMat {
      * write or allocate a native matrix.
      *
      * @param <T> type of each tuple component
-     *
-     * @author Kimi Liu
      */
     public static class Tuple3<T> {
 
@@ -1733,8 +1729,6 @@ public class Mat extends CleanableMat {
      * write or allocate a native matrix.
      *
      * @param <T> type of each tuple component
-     *
-     * @author Kimi Liu
      */
     public static class Tuple4<T> {
 
@@ -1818,8 +1812,6 @@ public class Mat extends CleanableMat {
      * tuple width must match the matrix depth and intended channel layout; an adapter does not convert either.
      *
      * @param <T> boxed Java type used to read and write channel values
-     *
-     * @author Kimi Liu
      */
     public interface Atable<T> {
 
@@ -1886,8 +1878,6 @@ public class Mat extends CleanableMat {
      * <p>
      * The adapter keeps its matrix reachable but does not own a separate native header. Accesses use the stored indices
      * against the matrix's current storage.
-     *
-     * @author Kimi Liu
      */
     private static class AtableBase {
 
@@ -1930,8 +1920,6 @@ public class Mat extends CleanableMat {
 
     /**
      * Typed matrix element access using boxed byte channel values.
-     *
-     * @author Kimi Liu
      */
     private static class AtableByte extends AtableBase implements Atable<Byte> {
 
@@ -2055,8 +2043,6 @@ public class Mat extends CleanableMat {
 
     /**
      * Typed matrix element access using boxed double channel values.
-     *
-     * @author Kimi Liu
      */
     private static class AtableDouble extends AtableBase implements Atable<Double> {
 
@@ -2180,8 +2166,6 @@ public class Mat extends CleanableMat {
 
     /**
      * Typed matrix element access using boxed float channel values.
-     *
-     * @author Kimi Liu
      */
     private static class AtableFloat extends AtableBase implements Atable<Float> {
 
@@ -2305,8 +2289,6 @@ public class Mat extends CleanableMat {
 
     /**
      * Typed matrix element access using boxed integer channel values.
-     *
-     * @author Kimi Liu
      */
     private static class AtableInteger extends AtableBase implements Atable<Integer> {
 
@@ -2430,8 +2412,6 @@ public class Mat extends CleanableMat {
 
     /**
      * Typed matrix element access using boxed short channel values.
-     *
-     * @author Kimi Liu
      */
     private static class AtableShort extends AtableBase implements Atable<Short> {
 

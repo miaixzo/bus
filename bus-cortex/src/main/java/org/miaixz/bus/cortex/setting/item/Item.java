@@ -119,7 +119,6 @@ public class Item extends Tenant {
      * denotes an absent attribute; JSON null remains an explicit value.
      *
      * @param attributes complete attribute collection
-     * @author Kimi Liu
      */
     public static record Property(Map<String, JsonValue> attributes) {
 
@@ -224,8 +223,6 @@ public class Item extends Tenant {
 
     /**
      * Configuration categories, independent of Cortex resource categories.
-     *
-     * @author Kimi Liu
      */
     public enum Type {
 
@@ -280,8 +277,6 @@ public class Item extends Tenant {
 
     /**
      * Current definition states, independent of publication workflow states.
-     *
-     * @author Kimi Liu
      */
     public enum Status {
 

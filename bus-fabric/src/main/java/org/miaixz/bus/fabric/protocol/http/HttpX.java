@@ -274,8 +274,6 @@ public class HttpX {
 
     /**
      * HTTP exchange builder.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 

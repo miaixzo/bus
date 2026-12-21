@@ -113,8 +113,6 @@ public enum Signing {
 
     /**
      * Credential domains supported by credential-bound signing modes.
-     *
-     * @author Kimi Liu
      */
     public enum Credential {
 

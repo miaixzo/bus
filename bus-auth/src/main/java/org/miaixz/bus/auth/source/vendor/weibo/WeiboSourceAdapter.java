@@ -849,8 +849,6 @@ public class WeiboSourceAdapter implements VendorAdapter {
 
     /**
      * Identifies each private Weibo JSON document with a distinct member contract.
-     *
-     * @author Kimi Liu
      */
     private enum WireKind {
 
@@ -882,7 +880,6 @@ public class WeiboSourceAdapter implements VendorAdapter {
      * @param location     optional location text
      * @param description  optional profile description
      * @param gender       optional platform gender code
-     * @author Kimi Liu
      */
     private record ProfileWire(String name, String profileImage, String url, String profileUrl, String screenName,
             String location, String description, String gender) {
@@ -936,7 +933,6 @@ public class WeiboSourceAdapter implements VendorAdapter {
      *
      * @param accessToken sensitive access token
      * @param userId      token-bound Weibo UID
-     * @author Kimi Liu
      */
     private record Access(String accessToken, String userId) {
 

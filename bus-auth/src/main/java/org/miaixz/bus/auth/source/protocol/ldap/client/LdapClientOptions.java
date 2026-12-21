@@ -197,8 +197,6 @@ public record LdapClientOptions(String host, int port, SecurityMode securityMode
 
     /**
      * Enumerates the two protected LDAP transport establishment modes supported by the Source.
-     *
-     * @author Kimi Liu
      */
     public enum SecurityMode {
 

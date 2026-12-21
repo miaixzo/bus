@@ -88,7 +88,6 @@ public class Vendor {
      * @param callback   exact registered callback, empty only for direct variants
      * @param scopes     requested scopes, or empty to use manifest defaults
      * @param parameters immutable manifest-form parameter values
-     * @author Kimi Liu
      */
     public record Configuration(Id vendor, Variant variant, String clientId, SecretLease credential,
             Optional<String> callback, List<String> scopes, JsonValue.ObjectValue parameters) {
@@ -146,7 +145,6 @@ public class Vendor {
      * Identifies one third-party platform independently of its products or protocol variants.
      *
      * @param value stable non-blank platform identifier
-     * @author Kimi Liu
      */
     public record Id(String value) implements Serializable {
 
@@ -166,7 +164,6 @@ public class Vendor {
      * Identifies one independently configured product or authentication flow of a platform.
      *
      * @param value stable non-blank variant identifier
-     * @author Kimi Liu
      */
     public record Variant(String value) implements Serializable {
 

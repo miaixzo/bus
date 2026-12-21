@@ -121,8 +121,6 @@ public record SecretReference(String connectionId, String resource, String versi
 
     /**
      * Logical payload classification; this enum does not install a schema or parser.
-     *
-     * @author Kimi Liu
      */
     public enum Type {
         /**

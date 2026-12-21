@@ -45,7 +45,6 @@ public interface BlueprintLoader extends Loader<BlueprintLoader.Request, Bluepri
      * Identifies the complete desired Blueprint requested by one reload operation.
      *
      * @param currentRevision current committed Roster revision
-     * @author Kimi Liu
      */
     record Request(long currentRevision) {
 
@@ -67,7 +66,6 @@ public interface BlueprintLoader extends Loader<BlueprintLoader.Request, Bluepri
      *
      * @param revision monotonically increasing external data revision
      * @param entries  complete desired Blueprint entries
-     * @author Kimi Liu
      */
     record Snapshot(long revision, List<Blueprint.Entry> entries) {
 

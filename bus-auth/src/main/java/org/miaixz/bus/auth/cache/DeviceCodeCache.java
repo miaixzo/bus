@@ -112,8 +112,6 @@ public class DeviceCodeCache extends AuthCache<DeviceCodeCache.Entry> {
 
     /**
      * Enumerates the atomic lifecycle of an OAuth device authorization.
-     *
-     * @author Kimi Liu
      */
     public enum Status {
 
@@ -150,7 +148,6 @@ public class DeviceCodeCache extends AuthCache<DeviceCodeCache.Entry> {
      * @param interval     minimum interval between token endpoint polls
      * @param lastPolledAt actual most recent poll time, absent before the first poll
      * @param subjectId    authorized subject for approved or consumed state
-     * @author Kimi Liu
      */
     public record Entry(String sourceId, String clientId, String userCode, List<String> scope, Status status,
             Duration interval, Optional<Instant> lastPolledAt, Optional<String> subjectId) implements Serializable {

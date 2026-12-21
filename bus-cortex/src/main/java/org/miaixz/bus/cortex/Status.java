@@ -157,8 +157,6 @@ public class Status {
 
     /**
      * Health lifecycle reported by trusted probes.
-     *
-     * @author Kimi Liu
      */
     public enum Health {
 
@@ -228,8 +226,6 @@ public class Status {
 
     /**
      * Lifecycle state exposed by managed resources.
-     *
-     * @author Kimi Liu
      */
     public enum Resource {
         /**
@@ -249,8 +245,6 @@ public class Status {
 
     /**
      * Result of applying a revision to a target.
-     *
-     * @author Kimi Liu
      */
     public enum Apply {
         /**
@@ -274,8 +268,6 @@ public class Status {
 
     /**
      * Availability of a projected capability or target.
-     *
-     * @author Kimi Liu
      */
     public enum Availability {
         /**

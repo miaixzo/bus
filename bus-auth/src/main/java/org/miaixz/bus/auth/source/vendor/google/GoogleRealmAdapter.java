@@ -2341,8 +2341,6 @@ public class GoogleRealmAdapter implements VendorAdapter {
 
     /**
      * Defines the complete finite Google Workspace snapshot phase order.
-     *
-     * @author Kimi Liu
      */
     private enum Phase {
 
@@ -2454,7 +2452,6 @@ public class GoogleRealmAdapter implements VendorAdapter {
      * @param phase    exact finite phase
      * @param kinds    requested kinds in stable code order
      * @param position recoverable phase-specific position
-     * @author Kimi Liu
      */
     private record CursorState(Phase phase, List<Realm.Kind> kinds, Position position) {
 
@@ -2517,7 +2514,6 @@ public class GoogleRealmAdapter implements VendorAdapter {
      * @param relationOffset fixed zero relation offset retained by the unpaged position contract
      * @param parentId       current stable group identifier for the member phase
      * @param fingerprint    complete lowercase organization projection fingerprint
-     * @author Kimi Liu
      */
     private record Position(Optional<String> next, int offset, int relationOffset, Optional<String> parentId,
             Optional<String> fingerprint) {
@@ -2649,7 +2645,6 @@ public class GoogleRealmAdapter implements VendorAdapter {
      * @param items minimal page items
      * @param next  official next-page token or empty
      * @param <T>   minimal item type
-     * @author Kimi Liu
      */
     private record WirePage<T>(List<T> items, Optional<String> next) {
 
@@ -2673,7 +2668,6 @@ public class GoogleRealmAdapter implements VendorAdapter {
      * @param name     exact display name
      * @param parentId optional stable parent organization-unit identifier
      * @param path     exact organization-unit path used by direct retrieval and user membership resolution
-     * @author Kimi Liu
      */
     private record Organization(String id, String name, Optional<String> parentId, String path) {
 
@@ -2705,7 +2699,6 @@ public class GoogleRealmAdapter implements VendorAdapter {
      * @param name             exact full display name
      * @param suspended        official suspended account flag
      * @param organizationPath exact organization path used for membership resolution
-     * @author Kimi Liu
      */
     private record User(String id, String primaryEmail, String name, boolean suspended, String organizationPath) {
 
@@ -2733,7 +2726,6 @@ public class GoogleRealmAdapter implements VendorAdapter {
      * @param id    stable group identifier
      * @param email group email identifier
      * @param name  exact group display name
-     * @author Kimi Liu
      */
     private record Group(String id, String email, String name) {
 
@@ -2756,7 +2748,6 @@ public class GoogleRealmAdapter implements VendorAdapter {
      * Minimal Google group-member projection.
      *
      * @param id stable user identifier returned by the member collection
-     * @author Kimi Liu
      */
     private record Member(String id) {
 
@@ -2776,7 +2767,6 @@ public class GoogleRealmAdapter implements VendorAdapter {
      *
      * @param id   stable role identifier
      * @param name exact role display name
-     * @author Kimi Liu
      */
     private record Role(String id, String name) {
 
@@ -2798,7 +2788,6 @@ public class GoogleRealmAdapter implements VendorAdapter {
      *
      * @param userId stable assigned user identifier
      * @param roleId stable assigned role identifier
-     * @author Kimi Liu
      */
     private record RoleAssignment(String userId, String roleId) {
 
@@ -2820,7 +2809,6 @@ public class GoogleRealmAdapter implements VendorAdapter {
      *
      * @param token           non-blank upstream token
      * @param expiresAtMillis absolute expiration in Fabric clock milliseconds or zero when uncacheable
-     * @author Kimi Liu
      */
     private record Access(String token, long expiresAtMillis) {
 

@@ -77,7 +77,6 @@ public interface ErrorObserver {
      * @param outcome       response write signal, or null
      * @param exceptionType exception class, or null
      * @param frames        bounded list of class, method and line locations
-     * @author Kimi Liu
      */
     record Details(ErrorDecision.Action action, ErrorDecision.Basis basis, String requestId, String outcome,
             String exceptionType, List<String> frames) {
@@ -105,7 +104,6 @@ public interface ErrorObserver {
      * @param type     approved semantic type
      * @param status   verified status or zero
      * @param terminal whether this is the final operation outcome
-     * @author Kimi Liu
      */
     record Event(ErrorContext context, Errors.Type type, int status, boolean terminal) {
     }
