@@ -672,8 +672,6 @@ public class AnnotatedElements {
 
     /**
      * An {@link AnnotatedElement} implementation backed by a constant array of annotations.
-     *
-     * @author Kimi Liu
      */
     private static class ConstantElement implements AnnotatedElement {
 
@@ -729,8 +727,6 @@ public class AnnotatedElements {
 
     /**
      * An {@link AnnotatedElement} implementation that contains no annotations.
-     *
-     * @author Kimi Liu
      */
     private static class EmptyElement implements AnnotatedElement {
 

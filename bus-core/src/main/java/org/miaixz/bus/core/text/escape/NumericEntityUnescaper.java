@@ -86,7 +86,8 @@ public class NumericEntityUnescaper extends StringReplacer {
                 } catch (final NumberFormatException nfe) {
                     return 0;
                 }
-                if (entityValue > Character.MAX_CODE_POINT) {
+                if (!Character.isValidCodePoint(entityValue)
+                        || (entityValue >= Character.MIN_SURROGATE && entityValue <= Character.MAX_SURROGATE)) {
                     return 0;
                 }
                 out.append(Character.toChars(entityValue));

@@ -328,8 +328,6 @@ public class FileTailer implements Serializable {
 
     /**
      * A concrete implementation of {@link ConsumerX} that prints each accepted string (line) to the console.
-     *
-     * @author Kimi Liu
      */
     public static class ConsoleLineHandler implements ConsumerX<String> {
 

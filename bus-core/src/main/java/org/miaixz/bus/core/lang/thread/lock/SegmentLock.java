@@ -257,8 +257,6 @@ public abstract class SegmentLock<L> {
     /**
      * A weak-reference safe {@link ReadWriteLock} implementation that ensures the read and write locks maintain a
      * strong reference to themselves to prevent premature garbage collection.
-     *
-     * @author Kimi Liu
      */
     private static final class WeakSafeReadWriteLock implements ReadWriteLock {
 
@@ -299,8 +297,6 @@ public abstract class SegmentLock<L> {
     /**
      * A weak-reference safe {@link Lock} wrapper that maintains a strong reference to its enclosing
      * {@link WeakSafeReadWriteLock} to prevent premature garbage collection.
-     *
-     * @author Kimi Liu
      */
     private static final class WeakSafeLock implements Lock {
 
@@ -391,8 +387,6 @@ public abstract class SegmentLock<L> {
     /**
      * A weak-reference safe {@link Condition} wrapper that maintains a strong reference to its enclosing
      * {@link WeakSafeReadWriteLock} to prevent premature garbage collection.
-     *
-     * @author Kimi Liu
      */
     private static final class WeakSafeCondition implements Condition {
 
@@ -500,7 +494,6 @@ public abstract class SegmentLock<L> {
      * Abstract base class for segment locks, ensuring that the number of segments is a power of two.
      *
      * @param <L> The type of the lock or synchronization primitive.
-     * @author Kimi Liu
      */
     private abstract static class PowerOfTwoSegmentLock<L> extends SegmentLock<L> {
 
@@ -550,7 +543,6 @@ public abstract class SegmentLock<L> {
      * segments are initialized upon construction.
      *
      * @param <L> The type of the lock or synchronization primitive.
-     * @author Kimi Liu
      */
     private static class CompactSegmentLock<L> extends PowerOfTwoSegmentLock<L> {
 
@@ -606,7 +598,6 @@ public abstract class SegmentLock<L> {
      * store segments. Segments are lazily loaded and can be garbage collected if not in use.
      *
      * @param <L> The type of the lock or synchronization primitive.
-     * @author Kimi Liu
      */
     private static class SmallLazySegmentLock<L> extends PowerOfTwoSegmentLock<L> {
 
@@ -700,7 +691,6 @@ public abstract class SegmentLock<L> {
          * A weak reference that also stores the index of the element in the {@link AtomicReferenceArray}.
          *
          * @param <L> The type of the referent.
-         * @author Kimi Liu
          */
         private static final class ArrayReference<L> extends WeakReference<L> {
 
@@ -730,7 +720,6 @@ public abstract class SegmentLock<L> {
      * segments. Segments are lazily loaded and can be garbage collected if not in use.
      *
      * @param <L> The type of the lock or synchronization primitive.
-     * @author Kimi Liu
      */
     private static class LargeLazySegmentLock<L> extends PowerOfTwoSegmentLock<L> {
 
@@ -798,8 +787,6 @@ public abstract class SegmentLock<L> {
 
     /**
      * Padding lock used to reduce cache-line interference.
-     *
-     * @author Kimi Liu
      */
     private static class PaddedLock extends ReentrantLock {
 
@@ -833,8 +820,6 @@ public abstract class SegmentLock<L> {
     /**
      * A {@link Semaphore} subclass that includes padding to avoid false sharing in highly contended scenarios. This can
      * improve performance in some multi-threaded applications.
-     *
-     * @author Kimi Liu
      */
     private static class PaddedSemaphore extends Semaphore {
 

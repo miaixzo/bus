@@ -104,8 +104,6 @@ public class HighMultiReplacer extends StringReplacer {
 
     /**
      * Implements the Aho-Corasick automaton for efficient keyword searching and replacement.
-     *
-     * @author Kimi Liu
      */
     private static class AhoCorasickAutomaton {
 
@@ -240,8 +238,6 @@ public class HighMultiReplacer extends StringReplacer {
 
         /**
          * Represents a node in the Aho-Corasick automaton, corresponding to a state in the Trie tree.
-         *
-         * @author Kimi Liu
          */
         private static class Node {
 

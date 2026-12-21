@@ -195,8 +195,6 @@ public class MultiStringFinder {
 
     /**
      * Represents a node in the Aho-Corasick automaton.
-     *
-     * @author Kimi Liu
      */
     protected static class Node {
 

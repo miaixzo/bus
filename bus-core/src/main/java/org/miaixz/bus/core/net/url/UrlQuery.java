@@ -424,8 +424,6 @@ public class UrlQuery {
 
     /**
      * Defines the encoding mode for query parameters, which determines how names and values are encoded.
-     *
-     * @author Kimi Liu
      */
     public enum EncodeMode {
         /**

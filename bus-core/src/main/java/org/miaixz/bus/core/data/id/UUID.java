@@ -566,8 +566,6 @@ public class UUID implements Serializable, Comparable<UUID> {
 
     /**
      * Singleton for {@link SecureRandom}.
-     *
-     * @author Kimi Liu
      */
     private static class Holder {
 

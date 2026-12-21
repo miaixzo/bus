@@ -404,7 +404,8 @@ public class StringJoiner implements Appendable, Serializable {
     }
 
     /**
-     * Merges another {@code StringJoiner} into this one.
+     * Merges another {@code StringJoiner} into this one. A source that wraps the entire result contributes its content
+     * without its outer prefix and suffix; per-element wrappers remain part of the merged content.
      *
      * @param stringJoiner The other {@code StringJoiner}.
      * @return this instance for chaining.
@@ -415,7 +416,10 @@ public class StringJoiner implements Appendable, Serializable {
             if (stringJoiner.wrapElement) {
                 this.append(otherStr);
             } else {
-                this.append(otherStr, StringKit.length(this.prefix), otherStr.length());
+                this.append(
+                        otherStr,
+                        StringKit.length(stringJoiner.prefix),
+                        otherStr.length() - StringKit.length(stringJoiner.suffix));
             }
         }
         return this;
@@ -427,7 +431,8 @@ public class StringJoiner implements Appendable, Serializable {
      * @return The length, or -1 if the result would be null.
      */
     public int length() {
-        return (this.appendable != null ? this.appendable.toString().length() + StringKit.length(suffix)
+        return (this.appendable != null
+                ? this.appendable.toString().length() + (wrapElement ? 0 : StringKit.length(suffix))
                 : (this.emptyResult == null ? -1 : this.emptyResult.length()));
     }
 
@@ -492,8 +497,6 @@ public class StringJoiner implements Appendable, Serializable {
 
     /**
      * Defines the strategy for handling null elements.
-     *
-     * @author Kimi Liu
      */
     public enum NullMode {
         /**

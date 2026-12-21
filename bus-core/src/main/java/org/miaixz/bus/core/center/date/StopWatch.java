@@ -467,8 +467,6 @@ public class StopWatch {
 
     /**
      * Represents information about a single task, including its name and elapsed time.
-     *
-     * @author Kimi Liu
      */
     public static class TaskInfo {
 

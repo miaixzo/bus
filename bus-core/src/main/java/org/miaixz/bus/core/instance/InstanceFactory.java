@@ -414,8 +414,6 @@ public class InstanceFactory implements Instance {
 
     /**
      * Static inner class for singleton implementation.
-     *
-     * @author Kimi Liu
      */
     private static final class Holder {
 

@@ -204,7 +204,9 @@ public class ComparatorChain<E> implements Chain<Comparator<E>, ComparatorChain<
      */
     public ComparatorChain<E> setComparator(final int index, final Comparator<E> comparator)
             throws IndexOutOfBoundsException {
-        return setComparator(index, comparator, false);
+        checkLocked();
+        chain.set(index, comparator);
+        return this;
     }
 
     /**

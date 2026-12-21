@@ -86,8 +86,6 @@ public @interface Transactional {
 
     /**
      * Transaction participation rules, independent of the underlying transaction engine.
-     *
-     * @author Kimi Liu
      */
     public enum Propagation {
 
@@ -147,8 +145,6 @@ public @interface Transactional {
 
     /**
      * Standard JDBC transaction isolation levels.
-     *
-     * @author Kimi Liu
      */
     public enum Isolation {
 

@@ -243,7 +243,6 @@ public class Range<T> implements Iterable<T>, Serializable {
      * </pre>
      *
      * @param <T> the type of object to be stepped
-     * @author Kimi Liu
      */
     public interface Stepper<T> {
 

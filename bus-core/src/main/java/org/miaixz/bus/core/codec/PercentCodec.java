@@ -190,8 +190,6 @@ public class PercentCodec implements Encoder<byte[], byte[]>, Serializable {
     /**
      * Builder for {@link PercentCodec}. Since {@link PercentCodec} itself should be an immutable object, its
      * construction is handled by this Builder.
-     *
-     * @author Kimi Liu
      */
     public static class Builder implements org.miaixz.bus.core.Builder<PercentCodec> {
 

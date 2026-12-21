@@ -208,8 +208,6 @@ public class CompositeConverter implements Converter, Serializable {
 
     /**
      * A static inner class that holds the singleton instance, ensuring lazy initialization and thread safety.
-     *
-     * @author Kimi Liu
      */
     private static class SingletonHolder {
 

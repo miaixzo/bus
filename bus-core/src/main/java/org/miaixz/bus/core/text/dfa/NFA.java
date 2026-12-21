@@ -191,8 +191,6 @@ public class NFA {
 
     /**
      * Represents a node in the Aho-Corasick tree.
-     *
-     * @author Kimi Liu
      */
     private static class Node {
 

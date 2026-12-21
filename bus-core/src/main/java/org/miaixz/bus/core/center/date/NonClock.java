@@ -98,8 +98,6 @@ public class NonClock {
 
     /**
      * Singleton holder for {@code NonClock}.
-     *
-     * @author Kimi Liu
      */
     private static class InstanceHolder {
 

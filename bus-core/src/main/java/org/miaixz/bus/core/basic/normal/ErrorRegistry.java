@@ -138,8 +138,6 @@ public class ErrorRegistry implements Errors {
 
     /**
      * A builder for {@link ErrorRegistry}, supporting a fluent, chainable interface.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 

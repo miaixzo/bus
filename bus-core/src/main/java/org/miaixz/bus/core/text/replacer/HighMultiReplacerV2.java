@@ -101,8 +101,6 @@ public class HighMultiReplacerV2 extends StringReplacer {
 
     /**
      * Inner class implementing the Aho-Corasick automaton for efficient multi-string searching and replacement.
-     *
-     * @author Kimi Liu
      */
     protected static class AhoCorasickAutomaton extends MultiStringFinder {
 

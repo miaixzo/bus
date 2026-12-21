@@ -420,7 +420,6 @@ public class IntHashMap<V> implements Cloneable, Serializable {
      * A functional interface for visiting key-value pairs in the {@code IntHashMap} efficiently.
      *
      * @param <V> The type of values in the map.
-     * @author Kimi Liu
      */
     public interface Visitor<V> {
 

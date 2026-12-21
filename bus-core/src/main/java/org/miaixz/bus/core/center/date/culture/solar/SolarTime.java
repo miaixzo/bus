@@ -142,8 +142,16 @@ public class SolarTime extends SecondParts {
      */
     public SolarTerms getTerm() {
         SolarTerms term = getSolarDay().getTerm();
-        if (isBefore(term.getJulianDay().getSolarTime())) {
-            term = term.next(-1);
+        JulianDay precise = term.getJulianDay();
+        if (isBefore(precise.getSolarTime())) {
+            return term.next(-1);
+        }
+        double current = getJulianDay().getDay();
+        if (current >= precise.getDay() + 14) {
+            SolarTerms next = term.next(1);
+            if (current >= next.getJulianDay().getDay()) {
+                return next;
+            }
         }
         return term;
     }

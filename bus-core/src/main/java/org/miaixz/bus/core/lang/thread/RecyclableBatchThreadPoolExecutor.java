@@ -298,7 +298,6 @@ public class RecyclableBatchThreadPoolExecutor {
      * submitted to a thread pool but also potentially executed by the main thread if it becomes idle.
      *
      * @param <R> The type of the result returned by the task.
-     * @author Kimi Liu
      */
     private static class IdempotentTask<R> implements Callable<TaskResult<R>> {
 
@@ -350,7 +349,6 @@ public class RecyclableBatchThreadPoolExecutor {
      * executed).
      *
      * @param <R> The type of the result.
-     * @author Kimi Liu
      */
     private static class TaskResult<R> {
 
@@ -383,7 +381,6 @@ public class RecyclableBatchThreadPoolExecutor {
      * execution and retrieval of results.
      *
      * @param <R> The type of the result produced by the encapsulated logic.
-     * @author Kimi Liu
      */
     public static class Warp<R> {
 

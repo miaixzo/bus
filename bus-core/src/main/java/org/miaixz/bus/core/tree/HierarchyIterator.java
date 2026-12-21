@@ -193,7 +193,6 @@ public abstract class HierarchyIterator<T> implements Iterator<T> {
      * Implements depth-first traversal.
      *
      * @param <T> The type of the elements.
-     * @author Kimi Liu
      */
     static class DepthFirst<T> extends HierarchyIterator<T> {
 
@@ -230,7 +229,6 @@ public abstract class HierarchyIterator<T> implements Iterator<T> {
      * Implements breadth-first traversal.
      *
      * @param <T> The type of the elements.
-     * @author Kimi Liu
      */
     static class BreadthFirst<T> extends HierarchyIterator<T> {
 

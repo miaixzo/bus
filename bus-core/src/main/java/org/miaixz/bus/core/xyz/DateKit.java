@@ -1723,8 +1723,6 @@ public class DateKit extends Calendar {
 
     /**
      * Converts Java SQL date and time values.
-     *
-     * @author Kimi Liu
      */
     public static class SQL {
 

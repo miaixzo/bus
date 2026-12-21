@@ -593,8 +593,6 @@ public class LinkedDeque<E extends Linked<E>> extends AbstractCollection<E> impl
      * This class provides the basic iteration functionality for the LinkedDeque, allowing traversal in either forward
      * or reverse direction depending on the implementation of the {@link #computeNext()} method.
      * </p>
-     *
-     * @author Kimi Liu
      */
     abstract class AbstractLinkedIterator implements Iterator<E> {
 

@@ -150,8 +150,6 @@ public interface Errors {
 
     /**
      * Immutable entry storing an error code and description.
-     *
-     * @author Kimi Liu
      */
     final class Entry implements Errors, Serializable {
 
@@ -387,7 +385,6 @@ public interface Errors {
      * </p>
      *
      * @param id stable identifier in its canonical spelling
-     * @author Kimi Liu
      */
     record Type(String id) implements Serializable {
 

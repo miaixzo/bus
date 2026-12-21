@@ -490,7 +490,6 @@ public class EasyStream<T> extends EnhancedWrappedStream<T, EasyStream<T>> {
      * A builder for {@code EasyStream} instances.
      *
      * @param <T> the type of the elements
-     * @author Kimi Liu
      */
     public interface Builder<T> extends Consumer<T>, org.miaixz.bus.core.Builder<EasyStream<T>> {
 

@@ -2236,6 +2236,9 @@ public class CharsBacker extends CharsValidator {
     /**
      * Compares a substring of the first string with the entire second string (length-matched), with optional
      * case-insensitivity. Returns {@code false} if either string is {@code null}.
+     * <p>
+     * Generic {@code CharSequence} inputs use upper-then-lower case folding, including complete surrogate pairs
+     * contained within the compared region, consistently with {@code String.regionMatches}.
      *
      * @param text1      The first string.
      * @param offset1    The starting offset in the first string.
@@ -2249,12 +2252,16 @@ public class CharsBacker extends CharsValidator {
             final int offset1,
             final CharSequence text2,
             final boolean ignoreCase) {
-        return isSubEquals(text1, offset1, text2, 0, text2.length(), ignoreCase);
+        return text2 != null && isSubEquals(text1, offset1, text2, 0, text2.length(), ignoreCase);
     }
 
     /**
      * Compares different parts of two strings (with equal length), with optional case-insensitivity. Returns
      * {@code false} if either string is {@code null}.
+     * <p>
+     * Generic {@code CharSequence} inputs compare complete surrogate pairs as code points when ignoring case. Malformed
+     * or boundary-split pairs delegate to {@code String.regionMatches}; non-String inputs may allocate temporary
+     * strings bounded by the compared region length on that exceptional path, not the entire input length.
      *
      * @param text1      The first string.
      * @param offset1    The starting offset in the first string.
@@ -2287,12 +2294,45 @@ public class CharsBacker extends CharsValidator {
         for (int i = 0; i < length; i++) {
             final char c1 = text1.charAt(offset1 + i);
             final char c2 = text2.charAt(offset2 + i);
+            if (ignoreCase && (Character.isSurrogate(c1) || Character.isSurrogate(c2))) {
+                if (i + 1 < length && Character.isHighSurrogate(c1) && Character.isHighSurrogate(c2)
+                        && Character.isLowSurrogate(text1.charAt(offset1 + i + 1))
+                        && Character.isLowSurrogate(text2.charAt(offset2 + i + 1))) {
+                    final char low1 = text1.charAt(offset1 + i + 1);
+                    final char low2 = text2.charAt(offset2 + i + 1);
+                    final int point1 = Character.toCodePoint(c1, low1);
+                    final int point2 = Character.toCodePoint(c2, low2);
+                    if (point1 != point2 && Character.toLowerCase(Character.toUpperCase(point1)) != Character
+                            .toLowerCase(Character.toUpperCase(point2))) {
+                        return false;
+                    }
+                    i++;
+                    continue;
+                }
+                // Delegate malformed or boundary-split surrogate regions to the JDK's exact comparison rules.
+                final boolean firstIsString = text1 instanceof String;
+                final boolean secondIsString = text2 instanceof String;
+                final String first = firstIsString ? (String) text1
+                        : text1.subSequence(offset1, offset1 + length).toString();
+                final String second = secondIsString ? (String) text2
+                        : text2.subSequence(offset2, offset2 + length).toString();
+                return first
+                        .regionMatches(true, firstIsString ? offset1 : 0, second, secondIsString ? offset2 : 0, length);
+            }
             if (c1 == c2) {
                 continue;
             }
             if (ignoreCase) {
-                final char u1 = Character.toLowerCase(c1);
-                final char u2 = Character.toLowerCase(c2);
+                if (c1 < 128 && c2 < 128) {
+                    final int ascii1 = c1 >= 'A' && c1 <= 'Z' ? c1 + ('a' - 'A') : c1;
+                    final int ascii2 = c2 >= 'A' && c2 <= 'Z' ? c2 + ('a' - 'A') : c2;
+                    if (ascii1 == ascii2) {
+                        continue;
+                    }
+                    return false;
+                }
+                final char u1 = Character.toLowerCase(Character.toUpperCase(c1));
+                final char u2 = Character.toLowerCase(Character.toUpperCase(c2));
                 if (u1 == u2) {
                     continue;
                 }

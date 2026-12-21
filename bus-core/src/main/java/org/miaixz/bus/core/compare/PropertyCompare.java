@@ -20,11 +20,19 @@
 package org.miaixz.bus.core.compare;
 
 import java.io.Serial;
+import java.io.Serializable;
+import java.util.Map;
 
-import org.miaixz.bus.core.xyz.BeanKit;
+import org.miaixz.bus.core.bean.path.BeanPath;
+import org.miaixz.bus.core.center.function.FunctionX;
+import org.miaixz.bus.core.lang.loader.LazyFunLoader;
+import org.miaixz.bus.core.xyz.StringKit;
 
 /**
  * A comparator for sorting beans by a specified property. Supports reading properties from multiple levels of a bean.
+ * Direct instances serialize their configuration and rebuild the property reader on deserialization. Subclasses with
+ * additional comparison state must define their own serialization strategy; the private serialization proxy
+ * deliberately does not replace subclasses with base-class instances.
  *
  * @param <T> the type of the bean to be compared.
  * @author Kimi Liu
@@ -33,6 +41,16 @@ public class PropertyCompare<T> extends FunctionCompare<T> {
 
     @Serial
     private static final long serialVersionUID = 2536162951858L;
+
+    /**
+     * Property expression retained independently of the lazily parsed reader.
+     */
+    private final String property;
+
+    /**
+     * Whether equal property values are resolved by comparing the beans themselves.
+     */
+    private final boolean compareSelf;
 
     /**
      * Constructs a new {@code PropertyCompare}, with {@code null} values placed at the end (ascending order).
@@ -63,7 +81,66 @@ public class PropertyCompare<T> extends FunctionCompare<T> {
      * @param isNullGreater whether {@code null} values should be placed at the end (for ascending order).
      */
     public PropertyCompare(final String property, final boolean compareSelf, final boolean isNullGreater) {
-        super(isNullGreater, compareSelf, (bean) -> (Comparable<?>) BeanKit.getProperty(bean, property));
+        super(isNullGreater, compareSelf, propertyReader(property));
+        this.property = property;
+        this.compareSelf = compareSelf;
+    }
+
+    /**
+     * Serializes only configuration, excluding comparator lambdas and cached non-serializable bean paths.
+     *
+     * @return A serialized form that recreates a cold property reader.
+     */
+    @Serial
+    private Object writeReplace() {
+        return new SerializedForm(property, compareSelf, nullGreater);
+    }
+
+    /**
+     * Stable configuration-only serialization of a property comparator.
+     *
+     * @param property    The property expression.
+     * @param compareSelf Whether beans break property-value ties.
+     * @param nullGreater Whether null beans sort after non-null beans.
+     */
+    private record SerializedForm(String property, boolean compareSelf, boolean nullGreater) implements Serializable {
+
+        /**
+         * Serialization version of the comparator configuration.
+         */
+        @Serial
+        private static final long serialVersionUID = 2536164000001L;
+
+        /**
+         * Rebuilds the comparator without retaining any previously accessed beans or parsed paths.
+         *
+         * @return A comparator with the original configuration.
+         */
+        @Serial
+        private Object readResolve() {
+            return new PropertyCompare<>(property, compareSelf, nullGreater);
+        }
+
+    }
+
+    /**
+     * Creates a reader that reuses a lazily parsed property path and honors literal map keys.
+     *
+     * @param property The property expression.
+     * @param <T>      The bean type.
+     * @return A property reader.
+     */
+    private static <T> FunctionX<T, Comparable<?>> propertyReader(final String property) {
+        if (StringKit.isBlank(property)) {
+            return bean -> null;
+        }
+        final LazyFunLoader<BeanPath<Object>> path = LazyFunLoader.of(() -> BeanPath.of(property));
+        return bean -> {
+            if (bean instanceof Map<?, ?> map && map.containsKey(property)) {
+                return (Comparable<?>) map.get(property);
+            }
+            return (Comparable<?>) path.get().getValue(bean);
+        };
     }
 
 }

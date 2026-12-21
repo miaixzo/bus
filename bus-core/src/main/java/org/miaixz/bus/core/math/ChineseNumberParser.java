@@ -296,8 +296,6 @@ public class ChineseNumberParser {
 
     /**
      * Represents a unit in the Chinese number system.
-     *
-     * @author Kimi Liu
      */
     private static class ChineseUnit {
 

@@ -79,6 +79,16 @@ public class Version implements Comparable<Version>, Serializable {
     private final List<Object> build;
 
     /**
+     * Cached comparison-consistent hash, excluded from serialized state so older streams remain compatible.
+     */
+    private transient int cachedHash;
+
+    /**
+     * Publishes the cached hash to other threads and distinguishes an uncomputed hash from a computed zero.
+     */
+    private transient volatile boolean hashComputed;
+
+    /**
      * Constructs a {@code Version} object by parsing a version string. The format is defined as
      * {@code tok+ ( '-' tok+)? ( '+' tok+)?}, where tokens are separated by '.' or '-'. Numeric parts are compared by
      * value, while string parts are compared lexicographically.
@@ -350,13 +360,38 @@ public class Version implements Comparable<Version>, Serializable {
     }
 
     /**
-     * Computes the hash code for this version. The hash code is based on the original version string.
+     * Returns a lazily cached hash of the comparison tokens, ignoring trailing numeric zero tokens. The first call
+     * computes the hash; later calls do not traverse or allocate token strings. Deserialization resets the cache.
+     * Concurrent initial calls may compute the same deterministic hash more than once; the volatile completion flag
+     * publishes the cached value, including zero, without locking subsequent reads.
      *
      * @return The hash code for this version.
      */
     @Override
     public int hashCode() {
-        return version.hashCode();
+        if (!hashComputed) {
+            cachedHash = 31 * (31 * tokenHash(sequence) + tokenHash(pre)) + tokenHash(build);
+            hashComputed = true;
+        }
+        return cachedHash;
+    }
+
+    /**
+     * Hashes comparison tokens after removing insignificant trailing numeric zeros.
+     *
+     * @param tokens The version component tokens.
+     * @return A hash consistent with token comparison.
+     */
+    private static int tokenHash(final List<Object> tokens) {
+        int size = tokens.size();
+        while (size > 0 && Integer.valueOf(0).equals(tokens.get(size - 1))) {
+            size--;
+        }
+        int hash = 1;
+        for (int i = 0; i < size; i++) {
+            hash = 31 * hash + tokens.get(i).toString().hashCode();
+        }
+        return hash;
     }
 
     /**

@@ -218,8 +218,6 @@ public class SinglePlaceholderString extends StringTemplate {
 
     /**
      * Builder for {@link SinglePlaceholderString}.
-     *
-     * @author Kimi Liu
      */
     public static class Builder extends AbstractBuilder<Builder, SinglePlaceholderString> {
 

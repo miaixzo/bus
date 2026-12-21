@@ -573,8 +573,6 @@ public class NamedPlaceholderString extends StringTemplate {
 
     /**
      * Builder for {@link NamedPlaceholderString}.
-     *
-     * @author Kimi Liu
      */
     public static class Builder extends AbstractBuilder<Builder, NamedPlaceholderString> {
 

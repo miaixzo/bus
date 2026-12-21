@@ -56,6 +56,11 @@ public class BeanPath<T> implements Iterator<BeanPath<T>> {
     private final String child;
 
     /**
+     * Lazily cached child path when using the default stateless factory.
+     */
+    private volatile BeanPath<T> childPath;
+
+    /**
      * The factory for creating, getting, and setting bean values.
      */
     private final NodeBeanFactory<T> beanFactory;
@@ -182,7 +187,15 @@ public class BeanPath<T> implements Iterator<BeanPath<T>> {
      */
     @Override
     public BeanPath<T> next() {
-        return new BeanPath<>(this.child, this.beanFactory);
+        if (this.beanFactory != DefaultNodeBeanFactory.INSTANCE) {
+            return new BeanPath<>(this.child, this.beanFactory);
+        }
+        BeanPath<T> next = childPath;
+        if (next == null) {
+            next = new BeanPath<>(this.child, this.beanFactory);
+            childPath = next;
+        }
+        return next;
     }
 
     /**
@@ -221,7 +234,7 @@ public class BeanPath<T> implements Iterator<BeanPath<T>> {
         if (null == subBean) {
             // Create intermediate objects if they don't exist.
             subBean = beanFactory.of(bean, this);
-            beanFactory.setValue(bean, subBean, this);
+            bean = beanFactory.setValue(bean, subBean, this);
             // Re-get the value in case the setValue method modified it.
             subBean = beanFactory.getValue(bean, this);
         }
@@ -230,7 +243,7 @@ public class BeanPath<T> implements Iterator<BeanPath<T>> {
         if (newSubBean != subBean) {
             // If setting a value in a sub-object returned a new instance (e.g., for an array),
             // update the reference in the parent.
-            beanFactory.setValue(bean, newSubBean, this);
+            return beanFactory.setValue(bean, newSubBean, this);
         }
         return bean;
     }

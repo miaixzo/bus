@@ -92,8 +92,6 @@ public class StdLoader extends ResourceLoader implements Loader {
 
     /**
      * An {@link Enumeration} implementation for iterating over resources found by a {@link StdLoader}.
-     *
-     * @author Kimi Liu
      */
     private static class Enumerator extends ResourceEnumerator implements Enumeration<Resource> {
 

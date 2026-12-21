@@ -3052,8 +3052,6 @@ public class Buffer implements BufferSource, BufferSink, Cloneable, ByteChannel 
      *     }
      * }
      * }</pre>
-     *
-     * @author Kimi Liu
      */
     public static class UnsafeCursor implements Closeable {
 

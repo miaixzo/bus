@@ -163,8 +163,6 @@ public class Phase extends Samsara {
 
     /**
      * Represents a specific day within a moon phase.
-     *
-     * @author Kimi Liu
      */
     public static class PhaseDay extends Replenish {
 

@@ -1151,8 +1151,6 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
 
     /**
      * The draining status of the buffers.
-     *
-     * @author Kimi Liu
      */
     enum DrainStatus {
 
@@ -1222,8 +1220,6 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
 
     /**
      * A listener that ignores all notifications.
-     *
-     * @author Kimi Liu
      */
     enum DiscardingListener implements BiConsumerX<Object, Object> {
 
@@ -1250,7 +1246,6 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
      * delayed tasks have registered in {@link Node#policyWeight}.
      *
      * @param <V> the mapped value type
-     * @author Kimi Liu
      */
     static final class WeightedValue<V> {
 
@@ -1414,7 +1409,6 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
      *
      * @param <K> the key type
      * @param <V> the value type
-     * @author Kimi Liu
      */
     static final class BoundedEntryWeigher<K, V> implements EntryWeigher<K, V>, Serializable {
 
@@ -1470,7 +1464,6 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
      *
      * @param <K> the key type
      * @param <V> the value type
-     * @author Kimi Liu
      */
     static final class SerializationProxy<K, V> implements Serializable {
 
@@ -1541,7 +1534,6 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
      *
      * @param <K> the key type
      * @param <V> the value type
-     * @author Kimi Liu
      */
     public static class Builder<K, V> {
 
@@ -1681,8 +1673,6 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
     /**
      * Reconciles a delayed add with the node's current value and links it only while it remains the live mapping. Tasks
      * run while the eviction lock is held and do not replay historical weight deltas.
-     *
-     * @author Kimi Liu
      */
     final class AddTask implements RunnableX {
 
@@ -1718,8 +1708,6 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
 
     /**
      * Removes a node from the page replacement policy.
-     *
-     * @author Kimi Liu
      */
     final class RemovalTask implements RunnableX {
 
@@ -1753,8 +1741,6 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
     /**
      * Reconciles the node's current live weight and recency, then evicts on overflow. The task runs under the eviction
      * lock and does not retain or replay the weight difference that originally caused it to be queued.
-     *
-     * @author Kimi Liu
      */
     final class UpdateTask implements RunnableX {
 
@@ -1792,8 +1778,6 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
 
     /**
      * Backed key-set view whose removals also schedule the owning map's eviction-policy cleanup.
-     *
-     * @author Kimi Liu
      */
     final class KeySet extends AbstractSet<K> {
 
@@ -1879,8 +1863,6 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
 
     /**
      * Weakly consistent traversal of backing-map keys with policy-aware removal through the owning map.
-     *
-     * @author Kimi Liu
      */
     final class KeyIterator implements Iterator<K> {
 
@@ -1933,8 +1915,6 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
 
     /**
      * Backed value collection using the owning map's size, membership, clearing, and policy-aware iteration.
-     *
-     * @author Kimi Liu
      */
     final class Values extends AbstractCollection<V> {
 
@@ -1981,8 +1961,6 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
 
     /**
      * Weakly consistent traversal of backing-node values with removal through the owning map.
-     *
-     * @author Kimi Liu
      */
     final class ValueIterator implements Iterator<V> {
 
@@ -2035,8 +2013,6 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
 
     /**
      * Backed entry set supporting absent-only insertion and conditional removal through the owning map.
-     *
-     * @author Kimi Liu
      */
     final class EntrySet extends AbstractSet<Entry<K, V>> {
 
@@ -2119,8 +2095,6 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
 
     /**
      * Weakly consistent traversal producing value snapshots whose updates write through to the owning map.
-     *
-     * @author Kimi Liu
      */
     final class EntryIterator implements Iterator<Entry<K, V>> {
 
@@ -2173,8 +2147,6 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
 
     /**
      * An entry that allows updates to write through to the map.
-     *
-     * @author Kimi Liu
      */
     final class WriteThroughEntry extends SimpleEntry<K, V> {
 

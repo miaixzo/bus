@@ -452,8 +452,6 @@ public class StringBuilderPool {
      * <p>
      * Implementations can be used to monitor significant events such as oversized creations and capacity trimming.
      * </p>
-     *
-     * @author Kimi Liu
      */
     public interface PoolEventListener {
 
@@ -485,8 +483,6 @@ public class StringBuilderPool {
      * <p>
      * Defines threshold values for each pool tier and the maximum allowed capacity for pooled instances.
      * </p>
-     *
-     * @author Kimi Liu
      */
     public static class PoolConfig implements Serializable {
 
@@ -592,8 +588,6 @@ public class StringBuilderPool {
 
         /**
          * Configuration builder for the fluent API.
-         *
-         * @author Kimi Liu
          */
         public static class Builder {
 
@@ -689,8 +683,6 @@ public class StringBuilderPool {
      * <p>
      * Provides detailed metrics about pool usage including acquisition counts, total build time, and hit rates.
      * </p>
-     *
-     * @author Kimi Liu
      */
     public static class PoolStats implements Serializable {
 

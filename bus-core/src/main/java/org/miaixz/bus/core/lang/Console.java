@@ -342,8 +342,6 @@ public class Console {
 
     /**
      * Prints tables to the console.
-     *
-     * @author Kimi Liu
      */
     public static class Table {
 

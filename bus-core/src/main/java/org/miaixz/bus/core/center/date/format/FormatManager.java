@@ -171,8 +171,6 @@ public class FormatManager {
 
     /**
      * Singleton holder class, implementing lazy loading.
-     *
-     * @author Kimi Liu
      */
     private static class SingletonHolder {
 

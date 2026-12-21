@@ -178,8 +178,6 @@ public class Weighers {
 
     /**
      * An {@link EntryWeigher} implementation that assigns a weight of 1 to every entry.
-     *
-     * @author Kimi Liu
      */
     enum SingletonEntryWeigher implements EntryWeigher<Object, Object> {
 
@@ -204,8 +202,6 @@ public class Weighers {
 
     /**
      * A {@link Weigher} implementation that assigns a weight of 1 to every value.
-     *
-     * @author Kimi Liu
      */
     enum SingletonWeigher implements Weigher<Object> {
 
@@ -229,8 +225,6 @@ public class Weighers {
 
     /**
      * A {@link Weigher} implementation for byte arrays, where the weight is the length of the array.
-     *
-     * @author Kimi Liu
      */
     enum ByteArrayWeigher implements Weigher<byte[]> {
 
@@ -254,8 +248,6 @@ public class Weighers {
 
     /**
      * A {@link Weigher} implementation for {@link Iterable} objects, where the weight is the number of elements.
-     *
-     * @author Kimi Liu
      */
     enum IterableWeigher implements Weigher<Iterable<?>> {
 
@@ -282,8 +274,6 @@ public class Weighers {
 
     /**
      * A {@link Weigher} implementation for {@link Collection} objects, where the weight is the number of elements.
-     *
-     * @author Kimi Liu
      */
     enum CollectionWeigher implements Weigher<Collection<?>> {
 
@@ -307,8 +297,6 @@ public class Weighers {
 
     /**
      * A {@link Weigher} implementation for {@link List} objects, where the weight is the number of elements.
-     *
-     * @author Kimi Liu
      */
     enum ListWeigher implements Weigher<List<?>> {
 
@@ -332,8 +320,6 @@ public class Weighers {
 
     /**
      * A {@link Weigher} implementation for {@link Set} objects, where the weight is the number of elements.
-     *
-     * @author Kimi Liu
      */
     enum SetWeigher implements Weigher<Set<?>> {
 
@@ -357,8 +343,6 @@ public class Weighers {
 
     /**
      * A {@link Weigher} implementation for {@link Map} objects, where the weight is the number of entries.
-     *
-     * @author Kimi Liu
      */
     enum MapWeigher implements Weigher<Map<?, ?>> {
 
@@ -385,7 +369,6 @@ public class Weighers {
      *
      * @param <K> The type of keys.
      * @param <V> The type of values.
-     * @author Kimi Liu
      */
     static final class EntryWeigherView<K, V> implements EntryWeigher<K, V>, Serializable {
 

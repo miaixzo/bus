@@ -88,8 +88,6 @@ public interface Hierarchical extends Comparable<Hierarchical> {
 
     /**
      * Selector interface for choosing the most appropriate {@link Hierarchical} object from two candidates.
-     *
-     * @author Kimi Liu
      */
     @FunctionalInterface
     interface Selector {
@@ -126,8 +124,6 @@ public interface Hierarchical extends Comparable<Hierarchical> {
 
         /**
          * Selector that returns the object closer to root; prefers old object on equal distance.
-         *
-         * @author Kimi Liu
          */
         class NearestAndOldestPrioritySelector implements Selector {
 
@@ -150,8 +146,6 @@ public interface Hierarchical extends Comparable<Hierarchical> {
 
         /**
          * Selector that returns the object closer to root; prefers new object on equal distance.
-         *
-         * @author Kimi Liu
          */
         class NearestAndNewestPrioritySelector implements Selector {
 
@@ -174,8 +168,6 @@ public interface Hierarchical extends Comparable<Hierarchical> {
 
         /**
          * Selector that returns the object farther from root; prefers old object on equal distance.
-         *
-         * @author Kimi Liu
          */
         class FarthestAndOldestPrioritySelector implements Selector {
 
@@ -198,8 +190,6 @@ public interface Hierarchical extends Comparable<Hierarchical> {
 
         /**
          * Selector that returns the object farther from root; prefers new object on equal distance.
-         *
-         * @author Kimi Liu
          */
         class FarthestAndNewestPrioritySelector implements Selector {
 

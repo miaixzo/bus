@@ -440,7 +440,6 @@ public class LinkedForestMap<K, V> implements ForestMap<K, V> {
      *
      * @param <K> The type of the key.
      * @param <V> The type of the value.
-     * @author Kimi Liu
      */
     public static class TreeEntryNode<K, V> implements TreeEntry<K, V> {
 
@@ -820,7 +819,6 @@ public class LinkedForestMap<K, V> implements ForestMap<K, V> {
      * @param <K> The key type.
      * @param <V> The value type.
      * @param <N> The type of the wrapped {@link TreeEntry}.
-     * @author Kimi Liu
      */
     public static class EntryNodeWrapper<K, V, N extends TreeEntry<K, V>>
             implements Map.Entry<K, TreeEntry<K, V>>, Wrapper<N> {

@@ -925,7 +925,7 @@ public class MathKit extends NumberValidator {
      * @return `true` if they are adjacent.
      */
     public static boolean isBeside(final long number1, final long number2) {
-        return Math.abs(number1 - number2) == 1;
+        return number1 != number2 && Math.min(number1, number2) + 1 == Math.max(number1, number2);
     }
 
     /**
@@ -936,7 +936,7 @@ public class MathKit extends NumberValidator {
      * @return `true` if they are adjacent.
      */
     public static boolean isBeside(final int number1, final int number2) {
-        return Math.abs(number1 - number2) == 1;
+        return number1 != number2 && Math.min(number1, number2) + 1 == Math.max(number1, number2);
     }
 
     /**

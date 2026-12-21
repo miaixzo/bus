@@ -128,8 +128,6 @@ public class StringTrimer implements UnaryOperatorX<CharSequence>, Serializable 
 
     /**
      * Trimming mode enumeration.
-     *
-     * @author Kimi Liu
      */
     public enum TrimMode {
         /**

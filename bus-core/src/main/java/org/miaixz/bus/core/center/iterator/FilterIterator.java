@@ -55,6 +55,11 @@ public class FilterIterator<E> implements Iterator<E> {
     private boolean nextObjectSet = false;
 
     /**
+     * Whether the underlying iterator still points at the last returned element.
+     */
+    private boolean canRemove;
+
+    /**
      * Constructs a new {@code FilterIterator}.
      *
      * @param iterator The {@link Iterator} to be wrapped.
@@ -87,18 +92,25 @@ public class FilterIterator<E> implements Iterator<E> {
             throw new NoSuchElementException();
         }
         nextObjectSet = false;
+        canRemove = true;
         return nextObject;
     }
 
     /**
-     * Removes from the underlying collection the last element returned by this iterator.
+     * Removes from the underlying collection the last element returned by this iterator. Looking ahead through
+     * {@link #hasNext()} can advance the underlying iterator and invalidate removal of the returned element.
+     *
+     * @throws IllegalStateException         if no element can be removed, including after look-ahead has advanced the
+     *                                       iterator
+     * @throws UnsupportedOperationException if the underlying iterator does not support removal
      */
     @Override
     public void remove() {
-        if (nextObjectSet) {
-            throw new IllegalStateException("remove() cannot be called before next()");
+        if (!canRemove) {
+            throw new IllegalStateException("No returned element is available for removal");
         }
         iterator.remove();
+        canRemove = false;
     }
 
     /**
@@ -126,6 +138,7 @@ public class FilterIterator<E> implements Iterator<E> {
      */
     private boolean setNextObject() {
         while (iterator.hasNext()) {
+            canRemove = false;
             final E object = iterator.next();
             if (null == filter || filter.test(object)) {
                 nextObject = object;

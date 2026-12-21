@@ -318,8 +318,6 @@ public class RepeatableMetaAnnotatedElement<T extends AnnotationMapping<Annotati
     /**
      * Represents an aggregation of a root annotation and its meta-annotations. This inner class is used to manage the
      * hierarchy of annotations stemming from a single root annotation.
-     *
-     * @author Kimi Liu
      */
     class Aggregation {
 

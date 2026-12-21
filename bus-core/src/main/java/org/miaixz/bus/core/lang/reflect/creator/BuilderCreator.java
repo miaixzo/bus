@@ -164,7 +164,6 @@ public class BuilderCreator {
      *
      * @param builder method creating the Builder
      * @param build   method creating the model
-     * @author Kimi Liu
      */
     record Factory(Method builder, Method build) {
 

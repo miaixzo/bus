@@ -246,8 +246,6 @@ class Zip64 {
 
     /**
      * Represents an entry within the ZIP archive.
-     *
-     * @author Kimi Liu
      */
     static class Entry {
 

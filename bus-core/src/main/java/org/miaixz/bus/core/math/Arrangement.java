@@ -241,8 +241,6 @@ public class Arrangement implements Serializable {
      * Provides a non-recursive way to traverse permutations, which is memory efficient compared to generating all
      * results at once. This simulates the Depth-First Search (DFS) stack behavior using arrays.
      * </p>
-     *
-     * @author Kimi Liu
      */
     private static class ArrangementIterator implements Iterator<String[]> {
 

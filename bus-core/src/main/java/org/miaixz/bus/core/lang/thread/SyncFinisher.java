@@ -286,8 +286,6 @@ public class SyncFinisher implements Closeable {
     /**
      * Abstract worker class representing a task to be executed by a thread. Workers can be configured to start
      * simultaneously with other workers.
-     *
-     * @author Kimi Liu
      */
     public abstract class Worker implements Runnable {
 

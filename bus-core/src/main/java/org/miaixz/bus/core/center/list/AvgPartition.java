@@ -37,7 +37,9 @@ import org.miaixz.bus.core.lang.Assert;
  * }</pre>
  * <p>
  * The partitioning is done on the original list, and the returned sublists are views (backed by the original list).
- * Changes to the original list will be reflected in the sublists.
+ * Each call to get recomputes partition boundaries from the current backing-list size. Previously returned sublists
+ * obey the backing list's structural-modification rules and may be invalidated by later insertions or removals. An
+ * empty backing list still produces the requested number of empty partitions.
  *
  * @param <T> The type of elements in the list.
  * @author Kimi Liu
@@ -50,8 +52,7 @@ public class AvgPartition<T> extends Partition<T> {
     final int limit;
 
     /**
-     * The number of remaining elements after division, which are distributed one by one among the first
-     * {@code remainder} partitions.
+     * Initial remainder retained for package compatibility. Current partition boundaries are computed dynamically.
      */
     final int remainder;
 
@@ -62,7 +63,7 @@ public class AvgPartition<T> extends Partition<T> {
      * @param limit The number of partitions.
      */
     public AvgPartition(final List<T> list, final int limit) {
-        super(list, list.size() / (limit <= 0 ? 1 : limit));
+        super(list, list.size() / (limit <= 0 ? 1 : limit), true);
         Assert.isTrue(limit > 0, "Partition limit must be > 0");
         this.limit = limit;
         this.remainder = list.size() % limit;
@@ -76,10 +77,12 @@ public class AvgPartition<T> extends Partition<T> {
      */
     @Override
     public List<T> get(final int index) {
+        Assert.checkIndex(index, size());
         // The base size of each partition
-        final int size = this.size;
+        final int total = list.size();
+        final int size = total / limit;
         // The number of partitions that will get an extra element
-        final int remainder = this.remainder;
+        final int remainder = total % limit;
         // Calculate the start index, accounting for the extra elements in previous partitions
         final int start = index * size + Math.min(index, remainder);
         int end = start + size;
@@ -98,6 +101,16 @@ public class AvgPartition<T> extends Partition<T> {
     @Override
     public int size() {
         return limit;
+    }
+
+    /**
+     * Reports whether this view contains no partitions, independently of whether its partitions contain elements.
+     *
+     * @return Always false because the requested partition count is positive.
+     */
+    @Override
+    public boolean isEmpty() {
+        return false;
     }
 
 }

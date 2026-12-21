@@ -82,8 +82,6 @@ public abstract class ResourceLoader implements Loader {
 
     /**
      * Abstract base class for resource enumerators, providing common functionality for iterating over resources.
-     *
-     * @author Kimi Liu
      */
     protected abstract static class ResourceEnumerator implements Enumeration<Resource> {
 

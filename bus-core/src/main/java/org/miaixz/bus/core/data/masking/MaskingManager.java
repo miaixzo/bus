@@ -379,8 +379,6 @@ public class MaskingManager {
     /**
      * A static nested class, which is a static member inner class. The instance of this inner class is not bound to the
      * instance of the outer class, and it is loaded only when it is called, thus achieving lazy loading.
-     *
-     * @author Kimi Liu
      */
     private static class SingletonHolder {
 

@@ -64,14 +64,31 @@ public class BufferKit {
 
     /**
      * Copies a portion of a source ByteBuffer to a new ByteBuffer.
+     * <p>
+     * Indices are relative to the buffer, not the backing array. Ranges beyond the buffer limit are rejected rather
+     * than padded as {@code Arrays.copyOfRange} may do. Heap-backed sources retain the array-copy fast path.
      *
      * @param src   The source ByteBuffer.
      * @param start The starting position (inclusive).
      * @param end   The ending position (exclusive).
-     * @return A new ByteBuffer containing the copied portion.
+     * @return An independent heap ByteBuffer containing the requested range. Source position, limit, and mark are
+     *         preserved; array offsets are honored, and direct or read-only sources are supported.
+     * @throws IndexOutOfBoundsException if the requested range is negative, reversed, or exceeds the source limit
      */
     public static ByteBuffer copy(final ByteBuffer src, final int start, final int end) {
-        return ByteBuffer.wrap(Arrays.copyOfRange(src.array(), start, end));
+        if (start < 0 || end < start || end > src.limit()) {
+            throw new IndexOutOfBoundsException("Copy range exceeds buffer bounds");
+        }
+        if (src.hasArray()) {
+            final int offset = src.arrayOffset();
+            return ByteBuffer.wrap(Arrays.copyOfRange(src.array(), offset + start, offset + end));
+        }
+        final ByteBuffer view = src.duplicate();
+        view.position(start);
+        view.limit(end);
+        final byte[] bytes = new byte[end - start];
+        view.get(bytes);
+        return ByteBuffer.wrap(bytes);
     }
 
     /**
@@ -83,7 +100,7 @@ public class BufferKit {
      * @return The destination ByteBuffer.
      */
     public static ByteBuffer copy(final ByteBuffer src, final ByteBuffer dest) {
-        return copy(src, dest, Math.min(src.limit(), dest.remaining()));
+        return copy(src, dest, Math.min(src.remaining(), dest.remaining()));
     }
 
     /**
@@ -108,6 +125,9 @@ public class BufferKit {
      * @param destStart The starting position in the destination ByteBuffer.
      * @param length    The number of bytes to copy.
      * @return The destination ByteBuffer.
+     * @throws IndexOutOfBoundsException        if either range is negative or exceeds its buffer limit
+     * @throws java.nio.ReadOnlyBufferException if an array-backed buffer is read-only
+     * @throws UnsupportedOperationException    if either buffer does not expose a backing array
      */
     public static ByteBuffer copy(
             final ByteBuffer src,
@@ -115,7 +135,16 @@ public class BufferKit {
             final ByteBuffer dest,
             final int destStart,
             final int length) {
-        System.arraycopy(src.array(), srcStart, dest.array(), destStart, length);
+        if (srcStart < 0 || destStart < 0 || length < 0 || srcStart > src.limit() - length
+                || destStart > dest.limit() - length) {
+            throw new IndexOutOfBoundsException("Copy range exceeds buffer bounds");
+        }
+        System.arraycopy(
+                src.array(),
+                src.arrayOffset() + srcStart,
+                dest.array(),
+                dest.arrayOffset() + destStart,
+                length);
         return dest;
     }
 

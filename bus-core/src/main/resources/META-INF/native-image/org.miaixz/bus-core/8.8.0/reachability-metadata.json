@@ -7335,7 +7335,12 @@
     },
     {
       "type": "org.miaixz.bus.core.compare.PropertyCompare",
+      "serializable": true,
       "methods": [
+        {
+          "name": "writeReplace",
+          "parameterTypes": []
+        },
         {
           "name": "<init>",
           "parameterTypes": [
@@ -7356,6 +7361,24 @@
             "boolean",
             "boolean"
           ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.compare.PropertyCompare$SerializedForm",
+      "serializable": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "boolean",
+            "boolean"
+          ]
+        },
+        {
+          "name": "readResolve",
+          "parameterTypes": []
         }
       ]
     },
@@ -15469,6 +15492,7 @@
     },
     {
       "type": "org.miaixz.bus.core.lang.selector.SmoothWeightObject",
+      "serializable": true,
       "methods": [
         {
           "name": "<init>",
@@ -15504,6 +15528,7 @@
     },
     {
       "type": "org.miaixz.bus.core.lang.selector.WeightListRandomSelector",
+      "serializable": true,
       "methods": [
         {
           "name": "<init>",
@@ -15519,6 +15544,7 @@
     },
     {
       "type": "org.miaixz.bus.core.lang.selector.WeightObject",
+      "serializable": true,
       "methods": [
         {
           "name": "<init>",
@@ -15531,6 +15557,7 @@
     },
     {
       "type": "org.miaixz.bus.core.lang.selector.WeightRandomSelector",
+      "serializable": true,
       "methods": [
         {
           "name": "<init>",
@@ -17462,6 +17489,7 @@
     },
     {
       "type": "org.miaixz.bus.core.text.finder.StringFinder",
+      "serializable": true,
       "methods": [
         {
           "name": "<init>",

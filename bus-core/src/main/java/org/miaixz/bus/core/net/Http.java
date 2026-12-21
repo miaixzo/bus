@@ -140,8 +140,6 @@ public class Http {
      * {@link #ALL}, {@link #NONE}, {@link #BEFORE}, and {@link #AFTER} are Bus routing controls rather than HTTP
      * request methods. The remaining values model standard HTTP or WebDAV methods.
      * </p>
-     *
-     * @author Kimi Liu
      */
     public enum Method {
 

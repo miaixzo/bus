@@ -86,7 +86,10 @@ public class ComposeX<A, B, C> implements FunctionX<A, C> {
     }
 
     /**
-     * {@inheritDoc}
+     * Applies the first function to the input, then passes its result to the second function.
+     *
+     * @param a the input to the first function
+     * @return the result of the second function
      */
     @Override
     public C applying(final A a) {

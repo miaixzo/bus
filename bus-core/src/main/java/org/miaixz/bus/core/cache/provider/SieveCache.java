@@ -305,7 +305,6 @@ public class SieveCache<K, V> extends LockedCache<K, V> {
      *
      * @param <K> the value type
      * @param <V> the value type
-     * @author Kimi Liu
      */
     private static class SieveCacheObject<K, V> extends CacheObject<K, V> {
 

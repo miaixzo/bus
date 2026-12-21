@@ -45,6 +45,11 @@ public class IteratorChain<T> implements Iterator<T>, Chain<Iterator<T>, Iterato
     protected int currentIter = -1;
 
     /**
+     * Iterator that supplied the last element and is eligible for removal.
+     */
+    private Iterator<T> lastReturnedIterator;
+
+    /**
      * Constructs an empty {@code IteratorChain}. Additional iterators can be added using the
      * {@link #addChain(Iterator)} method.
      */
@@ -120,7 +125,10 @@ public class IteratorChain<T> implements Iterator<T>, Chain<Iterator<T>, Iterato
             throw new NoSuchElementException();
         }
 
-        return allIterators.get(currentIter).next();
+        final Iterator<T> iterator = allIterators.get(currentIter);
+        final T value = iterator.next();
+        lastReturnedIterator = iterator;
+        return value;
     }
 
     /**
@@ -132,11 +140,12 @@ public class IteratorChain<T> implements Iterator<T>, Chain<Iterator<T>, Iterato
      */
     @Override
     public void remove() {
-        if (-1 == currentIter) {
+        if (lastReturnedIterator == null) {
             throw new IllegalStateException("next() has not yet been called");
         }
 
-        allIterators.get(currentIter).remove();
+        lastReturnedIterator.remove();
+        lastReturnedIterator = null;
     }
 
     /**

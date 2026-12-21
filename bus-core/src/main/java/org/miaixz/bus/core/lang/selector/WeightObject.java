@@ -19,6 +19,7 @@
 */
 package org.miaixz.bus.core.lang.selector;
 
+import java.io.Serial;
 import java.util.Objects;
 
 /**
@@ -27,7 +28,10 @@ import java.util.Objects;
  * @param <T> the type of the wrapped object
  * @author Kimi Liu
  */
-public class WeightObject<T> {
+public class WeightObject<T> implements java.io.Serializable {
+
+    @Serial
+    private static final long serialVersionUID = 2538100000001L;
 
     /**
      * The weight of the object.

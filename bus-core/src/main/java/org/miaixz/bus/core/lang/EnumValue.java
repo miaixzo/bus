@@ -40,8 +40,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Enumeration for action types.
-     *
-     * @author Kimi Liu
      */
     @Getter
     enum Action {
@@ -87,8 +85,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Enumeration for text alignment options.
-     *
-     * @author Kimi Liu
      */
     @Getter
     enum Align {
@@ -109,8 +105,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Enumeration for append modes.
-     *
-     * @author Kimi Liu
      */
     enum Append {
 
@@ -128,8 +122,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Enumeration for load balancing strategies.
-     *
-     * @author Kimi Liu
      */
     @Getter
     enum Balance {
@@ -150,8 +142,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Enumeration for comparison operators.
-     *
-     * @author Kimi Liu
      */
     @Getter
     enum Compare {
@@ -204,8 +194,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Enumeration for request credential types.
-     *
-     * @author Kimi Liu
      */
     enum Credential {
         /**
@@ -247,8 +235,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
     /**
      * Content formats shared by configuration, serialization and import/export APIs. This enumeration identifies
      * formats only; parsing and rendering belong to their respective modules.
-     *
-     * @author Kimi Liu
      */
     enum Format {
 
@@ -276,8 +262,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Enumeration for gradient directions.
-     *
-     * @author Kimi Liu
      */
     @Getter
     enum Gradient {
@@ -302,8 +286,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Enumeration of desensitization types.
-     *
-     * @author Kimi Liu
      */
     @Getter
     enum Masking {
@@ -413,8 +395,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Defines the masking mode for desensitization.
-     *
-     * @author Kimi Liu
      */
     @Getter
     enum Mode {
@@ -435,8 +415,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Enumeration for Java reflection modifiers.
-     *
-     * @author Kimi Liu
      */
     @Getter
     enum Modifier {
@@ -546,8 +524,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
      * formatting options (e.g., Bold, Italic). These constants can be used to specify a target style for text
      * transformation.
      * </p>
-     *
-     * @author Kimi Liu
      */
     @Getter
     enum Naming {
@@ -694,8 +670,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Enumeration for parameter sources in a request.
-     *
-     * @author Kimi Liu
      */
     enum Params {
         /**
@@ -736,8 +710,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Enumeration for probe statuses, often used in health checks or traffic management.
-     *
-     * @author Kimi Liu
      */
     @Getter
     enum Probe {
@@ -777,8 +749,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Shared lifecycle phases for resources managed by independent components.
-     *
-     * @author Kimi Liu
      */
     enum Phase {
 
@@ -852,8 +822,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Enumeration for sorting orders.
-     *
-     * @author Kimi Liu
      */
     @Getter
     enum Sort {
@@ -919,8 +887,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Enumeration for switch states.
-     *
-     * @author Kimi Liu
      */
     enum Switch {
         /**
@@ -937,8 +903,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Enumeration for image thumbnail scaling methods.
-     *
-     * @author Kimi Liu
      */
     @Getter
     enum Thumb {
@@ -982,8 +946,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Built-in publication tracks with normalized string keys and custom-track support.
-     *
-     * @author Kimi Liu
      */
     enum Track {
 
@@ -1037,8 +999,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Enum of basic variable types. Basic type enums include primitive types and wrapper types.
-     *
-     * @author Kimi Liu
      */
     enum Type {
 
@@ -1189,8 +1149,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Enumeration for logical space variants.
-     *
-     * @author Kimi Liu
      */
     @Getter
     enum Variant {
@@ -1223,8 +1181,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Enumeration for resource visibility boundaries.
-     *
-     * @author Kimi Liu
      */
     @Getter
     enum Visibility {
@@ -1262,8 +1218,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Enumeration for image zooming/scaling modes.
-     *
-     * @author Kimi Liu
      */
     @Getter
     enum Zoom {

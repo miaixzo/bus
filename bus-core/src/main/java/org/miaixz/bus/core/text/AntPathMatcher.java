@@ -663,8 +663,6 @@ public class AntPathMatcher {
 
     /**
      * A class for matching a string against a single Ant-style pattern.
-     *
-     * @author Kimi Liu
      */
     protected static class AntPathStringMatcher {
 
@@ -803,8 +801,6 @@ public class AntPathMatcher {
 
     /**
      * A comparator for sorting Ant-style patterns by specificity.
-     *
-     * @author Kimi Liu
      */
     protected static class AntPatternComparator implements Comparator<String> {
 
@@ -894,8 +890,6 @@ public class AntPathMatcher {
 
         /**
          * A class to hold information about a pattern's specificity.
-         *
-         * @author Kimi Liu
          */
         private static class PatternInfo {
 
@@ -1052,8 +1046,6 @@ public class AntPathMatcher {
 
     /**
      * A simple cache for patterns that depend on the configured path separator.
-     *
-     * @author Kimi Liu
      */
     private static class PathSeparatorPatternCache {
 

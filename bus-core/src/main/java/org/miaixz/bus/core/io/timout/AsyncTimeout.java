@@ -468,8 +468,6 @@ public class AsyncTimeout extends Timeout {
     /**
      * A daemon thread that monitors scheduled {@link AsyncTimeout} instances and calls their {@link #timedOut()} method
      * when their timeout expires.
-     *
-     * @author Kimi Liu
      */
     private static final class Watchdog extends Thread {
 

@@ -121,7 +121,11 @@ public class EnglishNumberFormatter {
      * @param x The Arabic numeral string.
      * @return The English expression.
      */
-    private static String format(final String x) {
+    private static String format(String x) {
+        final boolean negative = x.length() > 1 && x.charAt(0) == '-';
+        if (negative) {
+            x = x.substring(1);
+        }
         final int z = x.indexOf(Symbol.DOT); // Get the position of the decimal point.
         final String lstr;
         String rstr = Normal.EMPTY;
@@ -165,7 +169,7 @@ public class EnglishNumberFormatter {
             xs += "AND CENTS " + transTwo(rstr) + Symbol.SPACE; // Convert the decimal part if it exists.
         }
 
-        return lm.toString().trim() + xs + "ONLY";
+        return (negative ? "MINUS " : "") + lm.toString().trim() + xs + "ONLY";
     }
 
     /**

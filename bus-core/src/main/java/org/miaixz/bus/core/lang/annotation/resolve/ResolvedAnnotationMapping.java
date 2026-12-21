@@ -633,8 +633,6 @@ public class ResolvedAnnotationMapping implements AnnotationMapping<Annotation> 
 
     /**
      * Represents a set of aliased attributes. All attributes in a group share the same instance of this class.
-     *
-     * @author Kimi Liu
      */
     private class AliasSet {
 

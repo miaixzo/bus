@@ -126,7 +126,7 @@ public abstract class Samsara extends Loops {
      * Calculates the number of steps from the current index to a target index.
      *
      * @param targetIndex The target index.
-     * @return The number of steps (can be positive or negative).
+     * @return The number of steps ({@code >= 0}).
      */
     public int stepsTo(int targetIndex) {
         return indexOf(targetIndex - index);

@@ -140,7 +140,6 @@ public abstract class AbstractTable<R, C, V> implements Table<R, C, V> {
      * @param <R> The type of the row key.
      * @param <C> The type of the column key.
      * @param <V> The type of the value.
-     * @author Kimi Liu
      */
     private static class SimpleCell<R, C, V> implements Cell<R, C, V>, Serializable {
 
@@ -249,8 +248,6 @@ public abstract class AbstractTable<R, C, V> implements Table<R, C, V> {
 
     /**
      * A {@link Collection} view of the values contained in the table.
-     *
-     * @author Kimi Liu
      */
     private class Values extends AbstractCollection<V> {
 
@@ -297,8 +294,6 @@ public abstract class AbstractTable<R, C, V> implements Table<R, C, V> {
 
     /**
      * A {@link Set} view of the cells contained in the table.
-     *
-     * @author Kimi Liu
      */
     private class CellSet extends AbstractSet<Cell<R, C, V>> {
 
@@ -372,8 +367,6 @@ public abstract class AbstractTable<R, C, V> implements Table<R, C, V> {
      * Traverses non-empty rows and their cells. Lookahead may move to a subsequent row without changing the last cell
      * eligible for removal. An emptied row is removed from the outer map only while its row iterator position is still
      * current; removal after cross-row lookahead can leave an empty row mapping behind.
-     *
-     * @author Kimi Liu
      */
     private class CellIterator implements Iterator<Cell<R, C, V>> {
 

@@ -197,31 +197,123 @@ public class CollKit extends CollectionStream {
 
     /**
      * Calculates the subtract of `coll2` from `coll1` (coll1 - coll2). Example: `subtract([1,2,3,4], [2,3,4,5])` ->
-     * `[1]`
+     * `[1]` Neither input is modified by this method. Callers must keep both collections and element membership rules
+     * stable throughout the call; this method does not provide an atomic snapshot under concurrent or reentrant
+     * mutation.
+     * <p>
+     * LinkedLists allocate a filtered result only after the first removal; when no element matches they retain the JDK
+     * shallow-clone path. Removed elements never allocate result nodes. Standard hash sets are also filtered directly
+     * when the removal collection is a standard HashSet or LinkedHashSet with at least as many entries as the source.
+     * Smaller removals retain clone-then-remove to preserve the size-dependent equality direction of
+     * {@code AbstractSet.removeAll}. Other cases retain copy-then-remove semantics, including custom membership and
+     * comparator rules.
      *
      * @param coll1 The first collection.
      * @param coll2 The second collection.
      * @param <T>   The type of the elements.
-     * @return A new collection containing the result of the subtraction.
+     * @return A shallow copy containing the remaining original element references, or {@code coll1} when either input
+     *         is empty. Common JDK mutable collection types and their ordering are preserved. Other sorted sets become
+     *         TreeSets, other sets become LinkedHashSets, and other collections become ArrayLists. Custom collection
+     *         subtypes are not guaranteed to retain their concrete type.
      */
     public static <T> Collection<T> subtract(final Collection<T> coll1, final Collection<T> coll2) {
         if (isEmpty(coll1) || isEmpty(coll2)) {
             return coll1;
         }
-        Collection<T> result = ObjectKit.clone(coll1);
-        try {
-            if (null == result) {
-                result = of(coll1.getClass());
-                result.addAll(coll1);
-            }
-            result.removeAll(coll2);
-        } catch (final UnsupportedOperationException e) {
-            // Handle read-only collections
-            result = of(AbstractCollection.class);
-            result.addAll(coll1);
-            result.removeAll(coll2);
+        final Class<?> sourceType = coll1.getClass();
+        if (sourceType == LinkedList.class) {
+            return subtractLinkedList((LinkedList<T>) coll1, coll2);
         }
+        final Class<?> removalType = coll2.getClass();
+        if ((sourceType == HashSet.class || sourceType == LinkedHashSet.class)
+                && (removalType == HashSet.class || removalType == LinkedHashSet.class)
+                && coll2.size() >= coll1.size()) {
+            // Reserve the original upper bound to avoid rehashing when few entries are actually removed.
+            final int capacity = (int) Math.min(1L << 30, (long) coll1.size() * 4 / 3 + 1);
+            final Set<T> result = sourceType == LinkedHashSet.class ? new LinkedHashSet<>(capacity)
+                    : new HashSet<>(capacity);
+            for (final T element : coll1) {
+                if (!coll2.contains(element)) {
+                    result.add(element);
+                }
+            }
+            return result;
+        }
+        final Collection<T> result = copyForSubtract(coll1);
+        result.removeAll(coll2);
         return result;
+    }
+
+    /**
+     * Locates the first removal before allocating result nodes. The retained prefix is copied once, then the suffix is
+     * filtered without a per-element result-initialization check. A no-match scan uses the JDK shallow clone.
+     * Membership is tested once per visited source element in encounter order, including duplicate references and
+     * nulls; copying the retained prefix does not repeat those tests. Membership exceptions propagate without this
+     * method mutating the source. Callbacks must not mutate either input, and concurrent writes require external
+     * coordination covering the entire operation.
+     *
+     * @param source  The exact JDK LinkedList being read, not modified.
+     * @param removed The collection whose contains method defines removal membership.
+     * @param <T>     The element type.
+     * @return A separate LinkedList retaining original references in encounter order.
+     */
+    private static <T> LinkedList<T> subtractLinkedList(final LinkedList<T> source, final Collection<?> removed) {
+        final ListIterator<T> remaining = source.listIterator();
+        while (remaining.hasNext()) {
+            if (!removed.contains(remaining.next())) {
+                continue;
+            }
+            final LinkedList<T> result = new LinkedList<>();
+            final int prefixLength = remaining.previousIndex();
+            if (prefixLength > 0) {
+                final Iterator<T> prefix = source.iterator();
+                for (int i = 0; i < prefixLength; i++) {
+                    result.add(prefix.next());
+                }
+            }
+            while (remaining.hasNext()) {
+                final T element = remaining.next();
+                if (!removed.contains(element)) {
+                    result.add(element);
+                }
+            }
+            return result;
+        }
+        return (LinkedList<T>) source.clone();
+    }
+
+    /**
+     * Copies a collection without invoking custom cloning or serializing any elements.
+     *
+     * @param source The non-null source collection.
+     * @param <T>    The element type.
+     * @return An independent mutable collection retaining original element references.
+     */
+    private static <T> Collection<T> copyForSubtract(final Collection<T> source) {
+        final Class<?> type = source.getClass();
+        if (type == ArrayList.class) {
+            return (Collection<T>) ((ArrayList<T>) source).clone();
+        }
+        if (type == HashSet.class || type == LinkedHashSet.class) {
+            return (Collection<T>) ((HashSet<T>) source).clone();
+        }
+        if (type == TreeSet.class) {
+            return (Collection<T>) ((TreeSet<T>) source).clone();
+        }
+        if (type == ArrayDeque.class) {
+            return ((ArrayDeque<T>) source).clone();
+        }
+        if (type == Vector.class || type == Stack.class) {
+            return (Collection<T>) ((Vector<T>) source).clone();
+        }
+        if (source instanceof EnumSet) {
+            return (Collection<T>) ((EnumSet<?>) source).clone();
+        }
+        if (type == PriorityQueue.class) {
+            return new PriorityQueue<>((PriorityQueue<T>) source);
+        }
+        return source instanceof SortedSet ? new TreeSet<>((SortedSet<T>) source)
+                : source instanceof Set ? new LinkedHashSet<>(source) : new ArrayList<>(source);
     }
 
     /**
@@ -312,7 +404,14 @@ public class CollKit extends CollectionStream {
     }
 
     /**
-     * Checks if two collections have at least one element in common.
+     * Checks if two collections have at least one element in common. Elements must obey the
+     * {@link Object#equals(Object)} and {@link Object#hashCode()} contracts. This operation does not provide a
+     * consistent snapshot across concurrently modified collections. Callers must prevent concurrent modification when a
+     * stable result is required, including when using synchronized wrappers.
+     * <p>
+     * Standard hash sets are queried directly. Standard lists use linear scans for at most four probes or at most 4096
+     * potential comparisons; larger workloads inspect at most eight entries for an early hit before creating a hash
+     * index. Other collection types retain hash-based membership semantics.
      *
      * @param coll1 The first collection.
      * @param coll2 The second collection.
@@ -324,9 +423,29 @@ public class CollKit extends CollectionStream {
         }
         final boolean isFirstSmaller = coll1.size() <= coll2.size();
         final Collection<?> smallerColl = isFirstSmaller ? coll1 : coll2;
-        final Set<?> biggerSet = isFirstSmaller ? new HashSet<>(coll2) : new HashSet<>(coll1);
-        for (final Object object : smallerColl) {
-            if (biggerSet.contains(object)) {
+        final Collection<?> lookup = isFirstSmaller ? coll2 : coll1;
+        final Class<?> type = lookup.getClass();
+        final boolean linearList = type == ArrayList.class || type == LinkedList.class;
+        Collection<?> membership = lookup;
+        final Iterator<?> iterator = smallerColl.iterator();
+        if (linearList && smallerColl.size() > 4 && (long) smallerColl.size() * lookup.size() > 4096) {
+            // Bound early-hit work instead of scanning the entire list repeatedly before building the index.
+            final Object firstProbe = iterator.next();
+            final Iterator<?> candidates = lookup.iterator();
+            for (int i = 0; i < 8 && candidates.hasNext(); i++) {
+                if (Objects.equals(firstProbe, candidates.next())) {
+                    return true;
+                }
+            }
+            membership = new HashSet<>(lookup);
+            if (membership.contains(firstProbe)) {
+                return true;
+            }
+        } else if (!linearList && type != HashSet.class && type != LinkedHashSet.class) {
+            membership = new HashSet<>(lookup);
+        }
+        while (iterator.hasNext()) {
+            if (membership.contains(iterator.next())) {
                 return true;
             }
         }
@@ -1720,6 +1839,11 @@ public class CollKit extends CollectionStream {
             private final List<Object> hashValList = new ArrayList<>();
 
             /**
+             * Cached group indices for immutable, hash-stable values.
+             */
+            private final Map<Object, Integer> stableIndexes = new HashMap<>();
+
+            /**
              * Hash32 method.
              *
              * @param t The object for which to compute the hash.
@@ -1731,6 +1855,13 @@ public class CollKit extends CollectionStream {
                     return 0;
                 }
                 final Object value = getter.apply(t);
+                if (value == null || value instanceof String || value instanceof Enum<?>
+                        || value instanceof java.util.UUID || ObjectKit.isBasicType(value)) {
+                    return stableIndexes.computeIfAbsent(value, key -> {
+                        hashValList.add(key);
+                        return hashValList.size() - 1;
+                    });
+                }
                 int hash = hashValList.indexOf(value);
                 if (hash < 0) {
                     hashValList.add(value);

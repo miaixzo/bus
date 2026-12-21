@@ -249,8 +249,6 @@ public class Coordinate {
 
     /**
      * Represents a point with longitude and latitude.
-     *
-     * @author Kimi Liu
      */
     public static class Point implements Serializable {
 

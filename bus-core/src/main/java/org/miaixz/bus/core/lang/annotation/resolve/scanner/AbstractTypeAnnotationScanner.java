@@ -301,8 +301,6 @@ public abstract class AbstractTypeAnnotationScanner<T extends AbstractTypeAnnota
 
     /**
      * Converts a JDK proxy class to its original proxied class, if applicable.
-     *
-     * @author Kimi Liu
      */
     public static class JdkProxyClassConverter implements UnaryOperatorX<Class<?>> {
 
