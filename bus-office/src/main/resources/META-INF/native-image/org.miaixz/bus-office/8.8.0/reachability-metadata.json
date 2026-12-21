@@ -6758,9 +6758,6 @@
       "glob": "jdk/internal/icu/impl/data/icudt76b/ubidi.icu"
     },
     {
-      "glob": "META-INF/services/java.net.spi.InetAddressResolverProvider"
-    },
-    {
       "glob": "META-INF/services/java.nio.charset.spi.CharsetProvider"
     },
     {

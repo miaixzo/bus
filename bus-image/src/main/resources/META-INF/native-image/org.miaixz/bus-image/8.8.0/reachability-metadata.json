@@ -75822,9 +75822,6 @@
   ],
   "resources": [
     {
-      "glob": "META-INF/services/java.net.spi.InetAddressResolverProvider"
-    },
-    {
       "glob": "META-INF/services/java.nio.file.spi.FileTypeDetector"
     },
     {

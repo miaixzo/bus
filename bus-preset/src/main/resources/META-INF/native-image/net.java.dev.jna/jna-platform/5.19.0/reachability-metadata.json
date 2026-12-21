@@ -24,6 +24,23 @@
       ]
     },
     {
+      "type": {
+        "proxy": [
+          "com.sun.jna.platform.linux.LibC"
+        ]
+      }
+    },
+    {
+      "type": "com.sun.jna.platform.linux.LibC",
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.linux.LibC$Statvfs",
+      "allPublicFields": true,
+      "allPublicConstructors": true
+    },
+    {
       "type": "com.sun.jna.platform.linux.LibC$Sysinfo",
       "fields": [
         {
@@ -68,11 +85,21 @@
       ]
     },
     {
+      "type": "com.sun.jna.platform.linux.LibC$Sysinfo",
+      "allPublicFields": true,
+      "allPublicConstructors": true
+    },
+    {
       "type": {
         "proxy": [
           "com.sun.jna.platform.linux.Udev"
         ]
       }
+    },
+    {
+      "type": "com.sun.jna.platform.linux.Udev",
+      "allPublicMethods": true,
+      "allPublicFields": true
     },
     {
       "type": "com.sun.jna.platform.linux.Udev$UdevContext",
@@ -84,6 +111,10 @@
       ]
     },
     {
+      "type": "com.sun.jna.platform.linux.Udev$UdevContext",
+      "allPublicConstructors": true
+    },
+    {
       "type": "com.sun.jna.platform.linux.Udev$UdevDevice",
       "methods": [
         {
@@ -91,6 +122,10 @@
           "parameterTypes": []
         }
       ]
+    },
+    {
+      "type": "com.sun.jna.platform.linux.Udev$UdevDevice",
+      "allPublicConstructors": true
     },
     {
       "type": "com.sun.jna.platform.linux.Udev$UdevEnumerate",
@@ -102,6 +137,10 @@
       ]
     },
     {
+      "type": "com.sun.jna.platform.linux.Udev$UdevEnumerate",
+      "allPublicConstructors": true
+    },
+    {
       "type": "com.sun.jna.platform.linux.Udev$UdevListEntry",
       "methods": [
         {
@@ -109,6 +148,10 @@
           "parameterTypes": []
         }
       ]
+    },
+    {
+      "type": "com.sun.jna.platform.linux.Udev$UdevListEntry",
+      "allPublicConstructors": true
     },
     {
       "type": "com.sun.jna.platform.mac.CoreFoundation",
@@ -361,6 +404,94 @@
       ]
     },
     {
+      "type": {
+        "proxy": [
+          "com.sun.jna.platform.mac.CoreFoundation"
+        ]
+      }
+    },
+    {
+      "type": "com.sun.jna.platform.mac.CoreFoundation$CFAllocatorRef",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.platform.mac.CoreFoundation$CFBooleanRef",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.platform.mac.CoreFoundation$CFDataRef",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.platform.mac.CoreFoundation$CFDictionaryRef",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.platform.mac.CoreFoundation$CFIndex",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.platform.mac.CoreFoundation$CFMutableDictionaryRef",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.platform.mac.CoreFoundation$CFNumberRef",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.platform.mac.CoreFoundation$CFStringRef",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.platform.mac.CoreFoundation$CFTypeID",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "com.sun.jna.platform.mac.CoreFoundation$CFTypeRef",
       "methods": [
         {
@@ -379,6 +510,45 @@
         },
         {
           "name": "retain",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.platform.mac.CoreFoundation$CFTypeRef",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": {
+        "proxy": [
+          "com.sun.jna.platform.mac.DiskArbitration"
+        ]
+      }
+    },
+    {
+      "type": "com.sun.jna.platform.mac.DiskArbitration",
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.mac.DiskArbitration$DADiskRef",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.platform.mac.DiskArbitration$DASessionRef",
+      "methods": [
+        {
+          "name": "<init>",
           "parameterTypes": []
         }
       ]
@@ -578,6 +748,31 @@
             "int",
             "com.sun.jna.ptr.PointerByReference"
           ]
+        }
+      ]
+    },
+    {
+      "type": {
+        "proxy": [
+          "com.sun.jna.platform.mac.IOKit"
+        ]
+      }
+    },
+    {
+      "type": "com.sun.jna.platform.mac.IOKit$IOIterator",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.platform.mac.IOKit$IORegistryEntry",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
         }
       ]
     },
@@ -844,6 +1039,21 @@
       ]
     },
     {
+      "type": "com.sun.jna.platform.mac.SystemB",
+      "fields": [
+        {
+          "name": "INSTANCE"
+        }
+      ]
+    },
+    {
+      "type": {
+        "proxy": [
+          "com.sun.jna.platform.mac.SystemB"
+        ]
+      }
+    },
+    {
       "type": "com.sun.jna.platform.mac.SystemB$HostCpuLoadInfo",
       "fields": [
         {
@@ -984,6 +1194,68 @@
       ]
     },
     {
+      "type": "com.sun.jna.platform.mac.SystemB$Statfs",
+      "fields": [
+        {
+          "name": "f_bavail"
+        },
+        {
+          "name": "f_bfree"
+        },
+        {
+          "name": "f_blocks"
+        },
+        {
+          "name": "f_bsize"
+        },
+        {
+          "name": "f_ffree"
+        },
+        {
+          "name": "f_files"
+        },
+        {
+          "name": "f_flags"
+        },
+        {
+          "name": "f_fsid"
+        },
+        {
+          "name": "f_fssubtype"
+        },
+        {
+          "name": "f_fstypename"
+        },
+        {
+          "name": "f_iosize"
+        },
+        {
+          "name": "f_mntfromname"
+        },
+        {
+          "name": "f_mntonname"
+        },
+        {
+          "name": "f_owner"
+        },
+        {
+          "name": "f_reserved"
+        },
+        {
+          "name": "f_type"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.platform.mac.SystemB$Statfs[]"
+    },
+    {
       "type": "com.sun.jna.platform.mac.SystemB$Timeval",
       "fields": [
         {
@@ -1074,6 +1346,198 @@
           "name": "xsu_used"
         }
       ]
+    },
+    {
+      "type": {
+        "proxy": [
+          "com.sun.jna.platform.unix.aix.Perfstat"
+        ]
+      }
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat",
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_cpu_t",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_cpu_total_t",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_disk_t",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_id_t",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_memory_total_t",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_netinterface_t",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_partition_config_t",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_process_t",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructICMP",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructICMPv6",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructIP",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructIPv6",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructNFS",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructNFSclient",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructNFSserver",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructNFSv2",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructNFSv2client",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructNFSv2server",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructNFSv3",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructNFSv3client",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructNFSv3server",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructNFSv4",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructNFSv4client",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructNFSv4server",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructRPC",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructRPCclient",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructRPCclientdgram",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructRPCclientstream",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructRPCserver",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructRPCserverdgram",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructRPCserverstream",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructTCP",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousStructUDP",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_protocol_t$AnonymousUnionPayload",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.aix.Perfstat$perfstat_value_t",
+      "allPublicConstructors": true,
+      "allPublicFields": true
     },
     {
       "type": "com.sun.jna.platform.unix.LibCAPI",
@@ -1202,6 +1666,20 @@
       ]
     },
     {
+      "type": "com.sun.jna.platform.unix.LibCAPI",
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.LibCAPI$size_t",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "com.sun.jna.platform.unix.LibCAPI$size_t$ByReference",
       "methods": [
         {
@@ -1225,6 +1703,16 @@
           ]
         }
       ]
+    },
+    {
+      "type": "com.sun.jna.platform.unix.LibCAPI$size_t$ByReference",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.LibCAPI$ssize_t",
+      "allPublicConstructors": true,
+      "allPublicFields": true
     },
     {
       "type": "com.sun.jna.platform.unix.Reboot",
@@ -1331,6 +1819,97 @@
           ]
         }
       ]
+    },
+    {
+      "type": "com.sun.jna.platform.unix.Resource$Rlimit",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": {
+        "proxy": [
+          "com.sun.jna.platform.unix.solaris.Kstat2"
+        ]
+      }
+    },
+    {
+      "type": "com.sun.jna.platform.unix.solaris.Kstat2",
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.solaris.Kstat2$Kstat2NV",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.solaris.Kstat2$Kstat2NV$UNION",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.solaris.Kstat2$Kstat2NV$UNION$IntegersArr",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.solaris.Kstat2$Kstat2NV$UNION$StringsArr",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": {
+        "proxy": [
+          "com.sun.jna.platform.unix.solaris.LibKstat"
+        ]
+      }
+    },
+    {
+      "type": "com.sun.jna.platform.unix.solaris.LibKstat",
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.solaris.LibKstat$Kstat",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.solaris.LibKstat$KstatIO",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.solaris.LibKstat$KstatNamed",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.solaris.LibKstat$KstatNamed$UNION",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.unix.solaris.LibKstat$KstatNamed$UNION$STR",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": {
+        "proxy": [
+          "com.sun.jna.platform.win32.Advapi32"
+        ]
+      }
+    },
+    {
+      "type": "com.sun.jna.platform.win32.Advapi32",
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.win32.BaseTSD$DWORD_PTR",
+      "allPublicConstructors": true,
+      "allPublicFields": true
     },
     {
       "type": "com.sun.jna.platform.win32.BaseTSD$ULONG_PTRByReference",
@@ -3218,6 +3797,18 @@
       ]
     },
     {
+      "type": {
+        "proxy": [
+          "com.sun.jna.platform.win32.Kernel32"
+        ]
+      }
+    },
+    {
+      "type": "com.sun.jna.platform.win32.Kernel32",
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
       "type": "com.sun.jna.platform.win32.NtDll",
       "methods": [
         {
@@ -3257,6 +3848,18 @@
       ]
     },
     {
+      "type": {
+        "proxy": [
+          "com.sun.jna.platform.win32.Pdh"
+        ]
+      }
+    },
+    {
+      "type": "com.sun.jna.platform.win32.Pdh",
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
       "type": "com.sun.jna.platform.win32.Pdh$PDH_RAW_COUNTER",
       "fields": [
         {
@@ -3275,6 +3878,11 @@
           "name": "TimeStamp"
         }
       ]
+    },
+    {
+      "type": "com.sun.jna.platform.win32.Pdh$PDH_RAW_COUNTER",
+      "allPublicConstructors": true,
+      "allPublicFields": true
     },
     {
       "type": "com.sun.jna.platform.win32.PowrProf",
@@ -3950,6 +4558,11 @@
       ]
     },
     {
+      "type": "com.sun.jna.platform.win32.WinBase$FILETIME",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
       "type": "com.sun.jna.platform.win32.WinBase$SYSTEM_INFO",
       "fields": [
         {
@@ -4207,6 +4820,16 @@
           "name": "MAX_PATH"
         }
       ]
+    },
+    {
+      "type": "com.sun.jna.platform.win32.WinDef$DWORD",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.win32.WinDef$DWORDByReference",
+      "allPublicConstructors": true,
+      "allPublicFields": true
     },
     {
       "type": "com.sun.jna.platform.win32.WinDef$LONGLONGByReference",
@@ -19156,6 +19779,11 @@
       ]
     },
     {
+      "type": "com.sun.jna.platform.win32.WinNT$HANDLE",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
       "type": "com.sun.jna.platform.win32.WinNT$HANDLEByReference",
       "methods": [
         {
@@ -19169,6 +19797,41 @@
           ]
         }
       ]
+    },
+    {
+      "type": "com.sun.jna.platform.win32.WinNT$HANDLEByReference",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.win32.WinPerf$PERF_COUNTER_BLOCK",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.win32.WinPerf$PERF_COUNTER_DEFINITION",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.win32.WinPerf$PERF_DATA_BLOCK",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.win32.WinPerf$PERF_INSTANCE_DEFINITION",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.win32.WinPerf$PERF_OBJECT_TYPE",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "com.sun.jna.platform.win32.WinReg$HKEY",
+      "allPublicConstructors": true,
+      "allPublicFields": true
     }
   ]
 }

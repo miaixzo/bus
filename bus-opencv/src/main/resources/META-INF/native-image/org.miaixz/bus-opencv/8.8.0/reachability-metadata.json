@@ -1,18 +1,6 @@
 {
   "reflection": [
     {
-      "type": "java.lang.Exception",
-      "jniAccessible": true,
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
       "type": "org.miaixz.bus.opencv.core.Algorithm",
       "methods": [
         {
