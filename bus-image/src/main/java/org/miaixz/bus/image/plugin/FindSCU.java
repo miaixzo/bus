@@ -644,8 +644,6 @@ public class FindSCU implements AutoCloseable {
 
     /**
      * Enumeration of the supported DICOM Information Models for C-FIND.
-     *
-     * @author Kimi Liu
      */
     public enum InformationModel {
 
@@ -732,8 +730,6 @@ public class FindSCU implements AutoCloseable {
 
     /**
      * A visitor to merge attributes in nested sequences.
-     *
-     * @author Kimi Liu
      */
     private static class MergeNested implements Visitor {
 

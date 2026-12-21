@@ -675,8 +675,6 @@ public enum VR {
 
     /**
      * Mutable reference to a value representation for callers that need an output parameter.
-     *
-     * @author Kimi Liu
      */
     public static class Holder {
 

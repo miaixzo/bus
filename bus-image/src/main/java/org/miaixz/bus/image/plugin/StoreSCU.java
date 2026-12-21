@@ -775,8 +775,6 @@ public class StoreSCU implements AutoCloseable {
 
     /**
      * A factory for creating DIMSE response handlers for C-STORE operations.
-     *
-     * @author Kimi Liu
      */
     public interface RSPHandlerFactory {
 

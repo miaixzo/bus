@@ -56,8 +56,6 @@ public enum HL7ProtocolHandler implements TCPProtocolHandler {
 
     /**
      * Receives MLLP messages on an accepted socket and dispatches them through the device's HL7 configuration.
-     *
-     * @author Kimi Liu
      */
     private static class HL7Receiver implements Runnable {
 

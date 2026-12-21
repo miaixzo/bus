@@ -170,8 +170,6 @@ public class RelativeTime {
 
     /**
      * Time units for prior-study selection intervals, with DICOM codes and Java temporal units.
-     *
-     * @author Kimi Liu
      */
     public enum Units {
 

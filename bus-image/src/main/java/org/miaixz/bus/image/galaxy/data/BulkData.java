@@ -454,8 +454,6 @@ public class BulkData implements Value, Serializable {
 
     /**
      * Functional interface for creating {@code BulkData} objects.
-     *
-     * @author Kimi Liu
      */
     @FunctionalInterface
     public interface Creator {

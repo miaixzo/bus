@@ -558,7 +558,6 @@ public record OverlayData(int groupOffset, int rows, int columns, int imageFrame
      * @param imageFrameOrigin One-based image frame corresponding to the first overlay frame.
      * @param framesInOverlay  Number of consecutive frames encoded by this overlay.
      * @param origin           One-based overlay row and column origin relative to the image.
-     * @author Kimi Liu
      */
     private record OverlayAttributes( // NOSONAR only internal use
             int rows, int columns, int imageFrameOrigin, int framesInOverlay, int[] origin) {
@@ -571,7 +570,6 @@ public record OverlayData(int groupOffset, int rows, int columns, int imageFrame
      * @param embeddedOverlays Overlay planes stored in the image pixel bits.
      * @param overlays         Standalone overlay planes from the image and presentation state.
      * @param params           Read parameters controlling overlay activation and color.
-     * @author Kimi Liu
      */
     private record OverlayContext(List<EmbeddedOverlay> embeddedOverlays, List<OverlayData> overlays,
             ImageReadParam params) {
@@ -592,7 +590,6 @@ public record OverlayData(int groupOffset, int rows, int columns, int imageFrame
      *
      * @param width  Image or overlay width in pixels.
      * @param height Image or overlay height in pixels.
-     * @author Kimi Liu
      */
     private record ImageDimensions(int width, int height) {
 
@@ -615,7 +612,6 @@ public record OverlayData(int groupOffset, int rows, int columns, int imageFrame
      * @param originY       Zero-based vertical overlay origin.
      * @param height        Image or overlay height in pixels.
      * @param width         Image or overlay width in pixels.
-     * @author Kimi Liu
      */
     private record OverlayFrameInfo(int overlayOffset, int originX, int originY, int height, int width) {
 

@@ -331,8 +331,6 @@ public class KeycloakClient {
 
     /**
      * OAuth grant types supported by the configured Keycloak client credentials.
-     *
-     * @author Kimi Liu
      */
     public enum GrantType {
         /**

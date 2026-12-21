@@ -1125,8 +1125,6 @@ public class RGBImageVoiLut {
 
     /**
      * Expands segmented palette words into eight-bit display entries for both rendering backends.
-     *
-     * @author Kimi Liu
      */
     private static class InflateSegmentedLut {
 

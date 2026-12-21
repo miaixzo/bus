@@ -313,8 +313,6 @@ public class PaletteColorModel extends ColorModel {
 
     /**
      * Palette lookup abstraction mapping a stored pixel value to red, green, blue and alpha components.
-     *
-     * @author Kimi Liu
      */
     private static abstract class LUT {
 
@@ -405,8 +403,6 @@ public class PaletteColorModel extends ColorModel {
 
         /**
          * Palette lookup using packed RGB entries with a shared pixel-value offset.
-         *
-         * @author Kimi Liu
          */
         static class Packed extends LUT {
 
@@ -509,8 +505,6 @@ public class PaletteColorModel extends ColorModel {
 
         /**
          * Palette lookup using separate red, green and blue tables with independent offsets.
-         *
-         * @author Kimi Liu
          */
         static class PerColor extends LUT {
 

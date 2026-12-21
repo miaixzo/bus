@@ -301,8 +301,6 @@ public class ImageWriterFactory implements Serializable {
 
     /**
      * Writer format, provider class, codec properties and JPEG-LS patch selection for one transfer syntax.
-     *
-     * @author Kimi Liu
      */
     public static class ImageWriterParam implements Serializable {
 

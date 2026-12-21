@@ -744,8 +744,6 @@ public class MppsSCU {
 
     /**
      * A factory for creating DIMSE response handlers for MPPS N-CREATE and N-SET operations.
-     *
-     * @author Kimi Liu
      */
     public interface RSPHandlerFactory {
 
@@ -768,8 +766,6 @@ public class MppsSCU {
 
     /**
      * A simple container class to hold an MPPS dataset along with its SOP Instance UID.
-     *
-     * @author Kimi Liu
      */
     public static class MppsWithIUID {
 

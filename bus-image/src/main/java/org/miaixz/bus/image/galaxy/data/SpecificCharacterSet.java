@@ -499,8 +499,6 @@ public class SpecificCharacterSet {
 
     /**
      * Codec enumeration defining various character sets supported in DICOM
-     *
-     * @author Kimi Liu
      */
     private enum Codec {
 
@@ -883,8 +881,6 @@ public class SpecificCharacterSet {
 
     /**
      * G0/G1 Character Set Range Enumeration
-     *
-     * @author Kimi Liu
      */
     private enum G0G1 {
         /**
@@ -904,8 +900,6 @@ public class SpecificCharacterSet {
 
     /**
      * Encoder class for encoding characters into bytes
-     *
-     * @author Kimi Liu
      */
     private static final class Encoder {
 
@@ -1004,8 +998,6 @@ public class SpecificCharacterSet {
 
     /**
      * DICOM ISO 2022 codec that switches character repertoires through escape sequences and resets at delimiters.
-     *
-     * @author Kimi Liu
      */
     private static final class ISO2022 extends SpecificCharacterSet {
 

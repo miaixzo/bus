@@ -206,8 +206,6 @@ public class FutureDimseRSP extends DimseRSPHandler implements DimseRSP {
 
     /**
      * One command/dataset pair in the linked queue of received DIMSE responses.
-     *
-     * @author Kimi Liu
      */
     private static class Entry {
 

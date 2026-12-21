@@ -481,8 +481,6 @@ public class ImageAdapter {
 
     /**
      * Tracks original, requested and selected transfer syntaxes together with image-compression settings.
-     *
-     * @author Kimi Liu
      */
     public static class AdaptTransferSyntax {
 

@@ -250,8 +250,6 @@ public record ByteLut(String name, byte[][] lutTable, ColorMap source) {
 
     /**
      * Icon implementation for LUT visualization.
-     *
-     * @author Kimi Liu
      */
     private class LutIcon implements Icon {
 

@@ -106,8 +106,6 @@ public class MultipartParser {
 
     /**
      * Consumes a numbered MIME body part through its boundary-limited input stream.
-     *
-     * @author Kimi Liu
      */
     public interface Handler {
 

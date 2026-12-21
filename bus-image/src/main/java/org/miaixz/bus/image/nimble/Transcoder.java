@@ -395,8 +395,6 @@ public class Transcoder {
 
     /**
      * Output image formats with their file extensions and supported integer/floating-point pixel depths.
-     *
-     * @author Kimi Liu
      */
     public enum Format {
 

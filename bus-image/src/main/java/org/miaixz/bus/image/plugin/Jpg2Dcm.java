@@ -319,8 +319,6 @@ public class Jpg2Dcm {
 
     /**
      * An enumeration of supported content types for encapsulation.
-     *
-     * @author Kimi Liu
      */
     private enum ContentType {
 
@@ -462,8 +460,6 @@ public class Jpg2Dcm {
 
     /**
      * A file visitor to recursively find and convert media files in a directory.
-     *
-     * @author Kimi Liu
      */
     class Jpg2DcmFileVisitor extends SimpleFileVisitor<Path> {
 

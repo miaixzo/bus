@@ -483,8 +483,6 @@ public class MoveSCU extends Device implements AutoCloseable {
 
     /**
      * Enumeration of the supported DICOM Information Models for C-MOVE.
-     *
-     * @author Kimi Liu
      */
     public enum InformationModel {
 

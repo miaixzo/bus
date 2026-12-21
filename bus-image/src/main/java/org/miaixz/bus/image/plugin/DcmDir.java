@@ -677,8 +677,6 @@ public class DcmDir {
 
     /**
      * A simple CSV parser to convert lines of a CSV file into DICOM attributes.
-     *
-     * @author Kimi Liu
      */
     static class CSVParser {
 

@@ -602,7 +602,6 @@ public class LookupTableCV {
      * @param offsets   the table offsets.
      * @param byteData  the byte table data.
      * @param shortData the short table data.
-     * @author Kimi Liu
      */
     private record LutContext(int numBands, int[] offsets, byte[][] byteData, short[][] shortData) {
 

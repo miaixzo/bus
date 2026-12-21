@@ -121,8 +121,6 @@ public abstract class StoredValue {
 
     /**
      * Lazily owns shared native ramps without initializing a cache during ordinary pixel interpretation.
-     *
-     * @author Kimi Liu
      */
     private static final class RampCache {
 
@@ -142,8 +140,6 @@ public abstract class StoredValue {
 
     /**
      * Interprets stored pixel bits as an unsigned integer and exposes the corresponding value range.
-     *
-     * @author Kimi Liu
      */
     public static class Unsigned extends StoredValue {
 
@@ -196,8 +192,6 @@ public abstract class StoredValue {
 
     /**
      * Interprets stored pixel bits using sign extension and exposes the corresponding signed value range.
-     *
-     * @author Kimi Liu
      */
     public static class Signed extends StoredValue {
 

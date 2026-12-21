@@ -1374,8 +1374,6 @@ public class StowRS {
 
     /**
      * An enumeration of supported file content types for encapsulation.
-     *
-     * @author Kimi Liu
      */
     enum FileContentType {
 
@@ -1577,8 +1575,6 @@ public class StowRS {
 
     /**
      * An enumeration to handle parsing of different compressed pixel data formats.
-     *
-     * @author Kimi Liu
      */
     private enum CompressedPixelData {
 
@@ -1682,8 +1678,6 @@ public class StowRS {
 
     /**
      * A container class representing a chunk of data to be sent in a single STOW-RS request.
-     *
-     * @author Kimi Liu
      */
     static class StowChunk {
 
@@ -1767,8 +1761,6 @@ public class StowRS {
 
     /**
      * A container class for information about a bulk data file.
-     *
-     * @author Kimi Liu
      */
     static class StowRSBulkdata {
 
@@ -1852,8 +1844,6 @@ public class StowRS {
 
     /**
      * A file visitor for traversing directories and applying a function to each file.
-     *
-     * @author Kimi Liu
      */
     static class StowRSFileVisitor extends SimpleFileVisitor<Path> {
 

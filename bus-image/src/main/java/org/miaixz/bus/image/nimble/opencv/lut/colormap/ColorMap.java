@@ -375,8 +375,6 @@ public record ColorMap(String id, String name, ColorMapType type, Set<String> mo
 
     /**
      * Builds immutable color map instances with sensible defaults.
-     *
-     * @author Kimi Liu
      */
     public static final class Builder {
 

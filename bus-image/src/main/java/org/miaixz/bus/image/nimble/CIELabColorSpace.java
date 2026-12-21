@@ -189,8 +189,6 @@ public class CIELabColorSpace extends ColorSpace {
 
     /**
      * Lazily initializes the shared CIELab color-space instance.
-     *
-     * @author Kimi Liu
      */
     private static class LazyHolder {
 

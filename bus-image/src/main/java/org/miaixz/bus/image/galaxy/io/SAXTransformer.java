@@ -191,8 +191,6 @@ public abstract class SAXTransformer {
 
     /**
      * Configures a transformer before processing a dataset, for example by supplying stylesheet parameters.
-     *
-     * @author Kimi Liu
      */
     public interface SetupTransformer {
 

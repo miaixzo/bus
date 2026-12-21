@@ -455,8 +455,6 @@ public class ValidationResult {
 
     /**
      * Categories of IOD violations involving VR, multiplicity, value content, sequence items or coded values.
-     *
-     * @author Kimi Liu
      */
     public enum Invalid {
         /**
@@ -488,8 +486,6 @@ public class ValidationResult {
 
     /**
      * An invalid data-element value together with its reason and any nested item validation details.
-     *
-     * @author Kimi Liu
      */
     public class InvalidAttributeValue {
 

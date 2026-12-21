@@ -153,8 +153,6 @@ public interface ManifestXml {
 
     /**
      * DICOM manifest hierarchy levels.
-     *
-     * @author Kimi Liu
      */
     enum Level {
 

@@ -2463,8 +2463,6 @@ public class AnatomicRegion {
 
     /**
      * Defines standard DICOM anatomic categories.
-     *
-     * @author Kimi Liu
      */
     public enum Category implements CategoryBuilder {
 
@@ -2599,8 +2597,6 @@ public class AnatomicRegion {
 
     /**
      * Provides metadata for an anatomic category.
-     *
-     * @author Kimi Liu
      */
     public interface CategoryBuilder {
 
@@ -2629,8 +2625,6 @@ public class AnatomicRegion {
 
     /**
      * Represents a custom anatomic category.
-     *
-     * @author Kimi Liu
      */
     public static class OtherCategory implements CategoryBuilder {
 
@@ -2728,8 +2722,6 @@ public class AnatomicRegion {
 
     /**
      * Represents a private extension of a standard anatomic category.
-     *
-     * @author Kimi Liu
      */
     public static final class ExtendedCategory implements CategoryBuilder {
 

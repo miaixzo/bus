@@ -309,8 +309,6 @@ public class JPEGParser implements XPEGParser {
 
     /**
      * Image dimensions, sample layout and transfer-syntax metadata extracted from a JPEG-family code stream.
-     *
-     * @author Kimi Liu
      */
     public interface Params {
 
@@ -375,8 +373,6 @@ public class JPEGParser implements XPEGParser {
 
     /**
      * A JPEG marker and the number of bytes in its segment content.
-     *
-     * @author Kimi Liu
      */
     private static class Segment {
 
@@ -405,8 +401,6 @@ public class JPEGParser implements XPEGParser {
 
     /**
      * JPEG frame/scan parameters used to determine sample layout, photometric interpretation and transfer syntax.
-     *
-     * @author Kimi Liu
      */
     private class JPEGParams implements Params {
 
@@ -594,8 +588,6 @@ public class JPEGParser implements XPEGParser {
 
     /**
      * JPEG 2000 size and coding parameters, including tiling, progression order and reversible/irreversible coding.
-     *
-     * @author Kimi Liu
      */
     private class JPEG2000Params implements Params {
 

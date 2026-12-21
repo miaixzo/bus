@@ -1663,8 +1663,6 @@ public class Transcoder implements Closeable {
 
     /**
      * Creates the destination output stream after a transcoder has obtained the dataset being written.
-     *
-     * @author Kimi Liu
      */
     public interface Handler {
 

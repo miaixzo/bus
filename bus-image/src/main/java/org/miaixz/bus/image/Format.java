@@ -1486,8 +1486,6 @@ public class Format extends java.text.Format {
 
     /**
      * Defines the various formatting types supported by the pattern language.
-     *
-     * @author Kimi Liu
      */
     private enum Type {
 
@@ -1984,8 +1982,6 @@ public class Format extends java.text.Format {
 
     /**
      * An operator for extracting a slice (substring) from a string.
-     *
-     * @author Kimi Liu
      */
     private class Slice implements UnaryOperatorX<String> {
 

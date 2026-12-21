@@ -527,8 +527,6 @@ public class PresetWindowLevel {
 
     /**
      * Collects window, level, and LUT-shape presets from DICOM data.
-     *
-     * @author Kimi Liu
      */
     private static class PresetCollectionBuilder {
 

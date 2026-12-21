@@ -233,8 +233,6 @@ public class EditorContext {
 
     /**
      * Abort status allows to skip the file transfer or abort the DICOM association.
-     *
-     * @author Kimi Liu
      */
     public enum Abort {
         /**

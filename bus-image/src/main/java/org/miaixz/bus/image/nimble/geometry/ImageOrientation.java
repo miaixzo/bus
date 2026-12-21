@@ -224,8 +224,6 @@ public class ImageOrientation {
 
     /**
      * Anatomical planes.
-     *
-     * @author Kimi Liu
      */
     public enum Plan {
 
@@ -278,8 +276,6 @@ public class ImageOrientation {
 
     /**
      * Anatomical orientation color-pair categories used when displaying image-plane relationships.
-     *
-     * @author Kimi Liu
      */
     private enum ColorPairType {
         /**

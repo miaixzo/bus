@@ -364,8 +364,6 @@ public class PersonName {
 
     /**
      * The family, given, middle, prefix and suffix components within one DICOM person-name group.
-     *
-     * @author Kimi Liu
      */
     public enum Component {
         /**
@@ -393,8 +391,6 @@ public class PersonName {
 
     /**
      * Alphabetic, ideographic and phonetic representations of a DICOM person name.
-     *
-     * @author Kimi Liu
      */
     public enum Group {
         /**

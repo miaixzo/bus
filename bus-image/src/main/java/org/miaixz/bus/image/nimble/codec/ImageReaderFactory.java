@@ -298,8 +298,6 @@ public class ImageReaderFactory implements Serializable {
 
     /**
      * Reader format, provider class, codec properties and JPEG-LS patch selection for one transfer syntax.
-     *
-     * @author Kimi Liu
      */
     public static class ImageReaderParam implements Serializable {
 

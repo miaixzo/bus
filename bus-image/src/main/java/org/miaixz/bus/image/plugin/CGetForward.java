@@ -76,8 +76,6 @@ public class CGetForward implements AutoCloseable {
 
     /**
      * Carries the final destination's refusal status back to the C-GET source.
-     *
-     * @author Kimi Liu
      */
     static final class DestinationRefusedException extends ImageServiceException {
 
@@ -296,8 +294,6 @@ public class CGetForward implements AutoCloseable {
 
         /**
          * Custom exception to indicate an association abort.
-         *
-         * @author Kimi Liu
          */
         class AbortException extends IllegalStateException {
 
@@ -835,8 +831,6 @@ public class CGetForward implements AutoCloseable {
 
     /**
      * Enumeration of the DICOM Information Models for C-GET.
-     *
-     * @author Kimi Liu
      */
     public enum InformationModel {
 

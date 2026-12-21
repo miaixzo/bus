@@ -247,8 +247,6 @@ public class WadoParameters extends ArchiveParameters {
 
     /**
      * Collects WADO endpoint, authentication and query options before creating retrieval parameters.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 

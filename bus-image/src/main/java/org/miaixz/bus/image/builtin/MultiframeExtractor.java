@@ -390,8 +390,6 @@ public class MultiframeExtractor {
     /**
      * Enumeration defining implementations for extracting single frames from different multi-frame SOP Classes. Each
      * implementation specifies the target single-frame SOP Class UID and whether it's an enhanced image.
-     *
-     * @author Kimi Liu
      */
     private enum Impl {
 

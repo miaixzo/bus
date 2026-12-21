@@ -180,8 +180,6 @@ public class ConfigurationChanges {
 
     /**
      * Creation, update and deletion operations recorded for configuration objects.
-     *
-     * @author Kimi Liu
      */
     public enum ChangeType {
         /**
@@ -201,8 +199,6 @@ public class ConfigurationChanges {
 
     /**
      * Added and removed values recorded for one modified configuration attribute.
-     *
-     * @author Kimi Liu
      */
     public static class ModifiedAttribute {
 
@@ -294,8 +290,6 @@ public class ConfigurationChanges {
 
     /**
      * A changed configuration object identified by its distinguished name, operation and attribute differences.
-     *
-     * @author Kimi Liu
      */
     public static class ModifiedObject {
 

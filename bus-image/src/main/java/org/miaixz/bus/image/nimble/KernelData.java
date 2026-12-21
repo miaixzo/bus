@@ -310,8 +310,6 @@ public class KernelData {
 
     /**
      * Predefined convolution-kernel categories for smoothing, sharpening, edge detection and related image filters.
-     *
-     * @author Kimi Liu
      */
     public enum KernelType {
         /**

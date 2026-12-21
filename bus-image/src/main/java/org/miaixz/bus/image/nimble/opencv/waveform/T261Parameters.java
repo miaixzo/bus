@@ -40,8 +40,6 @@ public record T261Parameters(int channels, int bitsAllocated, int bitsStored, do
 
     /**
      * Signal prediction presets supported by the T.261 waveform encoder.
-     *
-     * @author Kimi Liu
      */
     public enum SignalType {
 

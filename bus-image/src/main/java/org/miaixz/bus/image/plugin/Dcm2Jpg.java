@@ -493,8 +493,6 @@ public class Dcm2Jpg {
 
     /**
      * A functional interface for defining how to read a {@link BufferedImage} from a DICOM file.
-     *
-     * @author Kimi Liu
      */
     private interface ReadImage {
 

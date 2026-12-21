@@ -223,8 +223,6 @@ public class AttributeCoercion implements Serializable, Comparable<AttributeCoer
 
     /**
      * Weighted matching criteria for a coercion rule, including SOP Class, DIMSE operation, transfer role and AE title.
-     *
-     * @author Kimi Liu
      */
     private static class Condition implements Serializable, Comparable<Condition> {
 

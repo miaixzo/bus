@@ -666,8 +666,6 @@ public class MP4Parser implements XPEGParser {
 
     /**
      * An MP4 box type and its absolute end position within the parsed channel.
-     *
-     * @author Kimi Liu
      */
     private static class Box {
 

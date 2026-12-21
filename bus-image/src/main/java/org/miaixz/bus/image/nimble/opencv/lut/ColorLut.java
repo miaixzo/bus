@@ -216,8 +216,6 @@ public enum ColorLut {
 
     /**
      * Channel indices for BGR format.
-     *
-     * @author Kimi Liu
      */
     private enum Channel {
 

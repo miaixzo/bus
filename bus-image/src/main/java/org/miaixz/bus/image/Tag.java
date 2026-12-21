@@ -26435,8 +26435,6 @@ public class Tag {
 
     /**
      * Classifies a DICOM tag as standard, private data, or a private creator reservation.
-     *
-     * @author Kimi Liu
      */
     public enum Type {
 

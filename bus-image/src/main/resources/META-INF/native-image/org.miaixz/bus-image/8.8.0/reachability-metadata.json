@@ -47870,6 +47870,14 @@
     },
     {
       "type": "org.miaixz.bus.image.metric.net.TCPListener",
+      "fields": [
+        {
+          "name": "ACCEPT_EXIT_TIMEOUT_MS"
+        },
+        {
+          "name": "acceptLock"
+        }
+      ],
       "methods": [
         {
           "name": "<init>",
@@ -47877,6 +47885,14 @@
             "org.miaixz.bus.image.metric.Connection",
             "org.miaixz.bus.image.metric.net.TCPProtocolHandler"
           ]
+        },
+        {
+          "name": "accept",
+          "parameterTypes": []
+        },
+        {
+          "name": "awaitAcceptExited",
+          "parameterTypes": []
         },
         {
           "name": "close",
@@ -75805,6 +75821,9 @@
     }
   ],
   "resources": [
+    {
+      "glob": "META-INF/services/java.net.spi.InetAddressResolverProvider"
+    },
     {
       "glob": "META-INF/services/java.nio.file.spi.FileTypeDetector"
     },

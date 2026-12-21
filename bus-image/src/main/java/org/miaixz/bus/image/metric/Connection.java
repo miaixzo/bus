@@ -1741,8 +1741,6 @@ public class Connection implements Serializable {
 
     /**
      * Supported application protocols and their TCP, HL7 and syslog transport classifications.
-     *
-     * @author Kimi Liu
      */
     public enum Protocol {
 
@@ -1802,8 +1800,6 @@ public class Connection implements Serializable {
 
     /**
      * TLS peer-name verification algorithms supported for HTTPS and LDAP connections.
-     *
-     * @author Kimi Liu
      */
     public enum EndpointIdentificationAlgorithm {
         /**
@@ -1819,8 +1815,6 @@ public class Connection implements Serializable {
 
     /**
      * Textual HTTP response received from a socket during connection setup.
-     *
-     * @author Kimi Liu
      */
     private static class HTTPResponse extends ByteArrayOutputStream {
 

@@ -190,8 +190,6 @@ public class StorageOptions implements Serializable {
 
     /**
      * Levels of Storage SCP conformance reported during extended negotiation, including an unspecified value.
-     *
-     * @author Kimi Liu
      */
     public enum LevelOfSupport {
 
@@ -236,8 +234,6 @@ public class StorageOptions implements Serializable {
 
     /**
      * Negotiated levels of digital-signature support for stored instances.
-     *
-     * @author Kimi Liu
      */
     public enum DigitalSignatureSupport {
 
@@ -282,8 +278,6 @@ public class StorageOptions implements Serializable {
 
     /**
      * Indicates whether the Storage SCP may coerce data elements, or leaves the capability unspecified.
-     *
-     * @author Kimi Liu
      */
     public enum ElementCoercion {
 

@@ -488,8 +488,6 @@ public class UpsSCU {
 
     /**
      * An enumeration of the various UPS operations supported by this SCU.
-     *
-     * @author Kimi Liu
      */
     enum Operation {
 
@@ -592,8 +590,6 @@ public class UpsSCU {
 
     /**
      * A factory for creating DIMSE response handlers for various DICOM operations.
-     *
-     * @author Kimi Liu
      */
     public interface RSPHandlerFactory {
 

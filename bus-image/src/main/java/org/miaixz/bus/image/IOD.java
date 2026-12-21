@@ -190,8 +190,6 @@ public class IOD extends ArrayList<IOD.DataElement> {
 
     /**
      * Defines the DICOM data element types, which specify the requirement level for an attribute in an IOD.
-     *
-     * @author Kimi Liu
      */
     public enum DataElementType {
         /**
@@ -216,8 +214,6 @@ public class IOD extends ArrayList<IOD.DataElement> {
     /**
      * Represents a single data element definition within an IOD, including its tag, VR, type, value multiplicity (VM),
      * and any conditions for its inclusion.
-     *
-     * @author Kimi Liu
      */
     public static class DataElement implements Serializable {
 
@@ -411,8 +407,6 @@ public class IOD extends ArrayList<IOD.DataElement> {
     /**
      * Abstract base class for defining conditions under which a data element or sequence item is mandatory. This is
      * used to model conditional DICOM types like 1C and 2C.
-     *
-     * @author Kimi Liu
      */
     public abstract static class Condition {
 
@@ -503,8 +497,6 @@ public class IOD extends ArrayList<IOD.DataElement> {
 
     /**
      * Abstract base class for conditions that are composed of multiple child conditions (e.g., AND, OR).
-     *
-     * @author Kimi Liu
      */
     abstract static class CompositeCondition extends Condition {
 
@@ -561,8 +553,6 @@ public class IOD extends ArrayList<IOD.DataElement> {
 
     /**
      * A composite condition that is met if all its child conditions are met (logical AND).
-     *
-     * @author Kimi Liu
      */
     public static class And extends CompositeCondition {
 
@@ -591,8 +581,6 @@ public class IOD extends ArrayList<IOD.DataElement> {
 
     /**
      * A composite condition that is met if at least one of its child conditions is met (logical OR).
-     *
-     * @author Kimi Liu
      */
     public static class Or extends CompositeCondition {
 
@@ -621,8 +609,6 @@ public class IOD extends ArrayList<IOD.DataElement> {
 
     /**
      * A condition that checks for the presence of a specific DICOM tag.
-     *
-     * @author Kimi Liu
      */
     public static class Present extends Condition {
 
@@ -674,8 +660,6 @@ public class IOD extends ArrayList<IOD.DataElement> {
 
     /**
      * A condition that checks if the value of an attribute is a member of a specified set of values.
-     *
-     * @author Kimi Liu
      */
     public static class MemberOf extends Present {
 
@@ -852,8 +836,6 @@ public class IOD extends ArrayList<IOD.DataElement> {
      * A private SAX handler for parsing XML-based IOD definitions into an {@link IOD} object. It processes elements
      * like {@code <DataElement>}, {@code <Item>}, and various condition types like {@code <And>}, {@code <Present>},
      * and {@code <MemberOf>}.
-     *
-     * @author Kimi Liu
      */
     private static class SAXHandler extends DefaultHandler {
 

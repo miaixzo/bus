@@ -869,8 +869,6 @@ public class StreamSCU {
 
     /**
      * A factory for creating DIMSE response handlers.
-     *
-     * @author Kimi Liu
      */
     @FunctionalInterface
     public interface RSPHandlerFactory {

@@ -389,8 +389,6 @@ public class PresentationLutObject implements PresentationStateLut {
     /**
      * Enumeration of all DICOM Presentation State SOP Classes (UIDs 11.1-11.12) grouped by functionality. Each type
      * defines specific capabilities and data structures for medical image presentation.
-     *
-     * @author Kimi Liu
      */
     public enum PresentationStateType {
 
@@ -550,8 +548,6 @@ public class PresentationLutObject implements PresentationStateLut {
 
     /**
      * Functional groups that categorize presentation state types by their capabilities and use cases.
-     *
-     * @author Kimi Liu
      */
     public enum PresentationGroup {
 
@@ -698,7 +694,6 @@ public class PresentationLutObject implements PresentationStateLut {
      *
      * @param referencedImages Referenced images and optional one-based frame numbers limiting this VOI item.
      * @param voiLut           the VOI module associated with this image or blending input
-     * @author Kimi Liu
      */
     private record VoiItem(List<Attributes> referencedImages, VoiLutModule voiLut) {
 
@@ -790,7 +785,6 @@ public class PresentationLutObject implements PresentationStateLut {
      * @param voiLut           the layer's VOI LUT, or null when none is given
      * @param studyInstanceUid Study UID containing the referenced blending inputs.
      * @param referencedSeries Series reference items identifying the blending inputs.
-     * @author Kimi Liu
      */
     public record BlendingLayer(String position, String studyInstanceUid, List<Attributes> referencedSeries,
             VoiLutModule voiLut) {
@@ -990,7 +984,6 @@ public class PresentationLutObject implements PresentationStateLut {
      * @param lut         Optional native presentation lookup table.
      * @param explanation Optional presentation LUT explanation.
      * @param shapeMode   Optional presentation LUT shape defined term.
-     * @author Kimi Liu
      */
     private record PresentationLutData(Optional<LookupTableCV> lut, Optional<String> explanation,
             Optional<String> shapeMode) {

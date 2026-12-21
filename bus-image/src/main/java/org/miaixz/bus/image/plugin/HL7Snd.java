@@ -174,8 +174,6 @@ public class HL7Snd extends Device {
 
     /**
      * A {@link SimpleFileVisitor} that sends each visited file as an HL7 message.
-     *
-     * @author Kimi Liu
      */
     class HL7Send extends SimpleFileVisitor<Path> {
 

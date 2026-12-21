@@ -575,7 +575,6 @@ public class ImageAnalyzer {
      *
      * @param srcImg the src img.
      * @param mask   the mask.
-     * @author Kimi Liu
      */
     private record MaskData(Mat srcImg, Mat mask) {
 
@@ -586,7 +585,6 @@ public class ImageAnalyzer {
      *
      * @param min the min.
      * @param max the max.
-     * @author Kimi Liu
      */
     private record Range(int min, int max) {
 

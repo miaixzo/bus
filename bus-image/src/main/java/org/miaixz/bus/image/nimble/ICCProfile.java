@@ -108,8 +108,6 @@ public class ICCProfile {
 
     /**
      * Color-management modes controlling profile adjustment and conversion to a selected RGB color space.
-     *
-     * @author Kimi Liu
      */
     public enum Option {
 
@@ -273,8 +271,6 @@ public class ICCProfile {
 
     /**
      * Resolves the applicable color space for a requested image frame.
-     *
-     * @author Kimi Liu
      */
     @FunctionalInterface
     public interface ColorSpaceFactory {

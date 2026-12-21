@@ -737,8 +737,6 @@ public class JSONReader {
 
     /**
      * Receives a parsed DICOM dataset and its associated file metadata from a JSON stream.
-     *
-     * @author Kimi Liu
      */
     public interface Callback {
 
@@ -754,8 +752,6 @@ public class JSONReader {
 
     /**
      * Temporary parsed JSON attribute content used to construct scalar, sequence, fragment or bulk-data values.
-     *
-     * @author Kimi Liu
      */
     private static class Element {
 

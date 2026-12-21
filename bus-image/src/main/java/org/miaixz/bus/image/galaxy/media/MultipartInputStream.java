@@ -378,8 +378,6 @@ public class MultipartInputStream extends FilterInputStream {
 
     /**
      * Growable byte accumulator used while reading a MIME header field.
-     *
-     * @author Kimi Liu
      */
     private static final class Field {
 

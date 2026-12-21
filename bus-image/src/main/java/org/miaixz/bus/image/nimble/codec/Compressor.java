@@ -529,8 +529,6 @@ public class Compressor extends Decompressor implements Closeable {
 
     /**
      * Retargetable output stream used to route a cached compressed frame to its current destination.
-     *
-     * @author Kimi Liu
      */
     private static class CacheOutputStream extends FilterOutputStream {
 
@@ -554,8 +552,6 @@ public class Compressor extends Decompressor implements Closeable {
 
     /**
      * Memory-cache output that retains encoded frame bytes and ignores flush requests during compression.
-     *
-     * @author Kimi Liu
      */
     private static class FlushlessMemoryCacheImageOutputStream extends MemoryCacheImageOutputStream
             implements BytesWithImageImageDescriptor {
@@ -619,8 +615,6 @@ public class Compressor extends Decompressor implements Closeable {
 
     /**
      * Lazy compressed pixel-frame value that caches encoded bytes and can write itself as a DICOM fragment.
-     *
-     * @author Kimi Liu
      */
     private class CompressedFrame implements Value {
 

@@ -121,7 +121,6 @@ public abstract class ConfigurationCache<C, T> {
      * A cached configuration value and the timestamp at which it was fetched.
      *
      * @param <T> the t type.
-     * @author Kimi Liu
      */
     private static final class CacheEntry<T> {
 

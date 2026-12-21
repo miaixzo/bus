@@ -494,8 +494,6 @@ public class WebApplication {
 
     /**
      * Service categories advertised by a configured web application, including DICOMweb and related endpoints.
-     *
-     * @author Kimi Liu
      */
     public enum ServiceClass {
         /**

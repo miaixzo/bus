@@ -460,8 +460,6 @@ public class DeIdentifier {
     /**
      * Enumeration of de-identification options, corresponding to DICOM PS3.15 Annex E. Each option is associated with a
      * {@link Code} from {@link DeIdentificationMethod}.
-     *
-     * @author Kimi Liu
      */
     public enum Option {
 

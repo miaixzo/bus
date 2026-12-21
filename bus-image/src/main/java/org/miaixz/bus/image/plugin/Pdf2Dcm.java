@@ -229,8 +229,6 @@ public class Pdf2Dcm {
 
     /**
      * An enumeration of supported file content types for encapsulation, each associated with a sample metadata file.
-     *
-     * @author Kimi Liu
      */
     enum FileContentType {
 
@@ -308,8 +306,6 @@ public class Pdf2Dcm {
 
     /**
      * A file visitor to recursively find and convert files in a directory.
-     *
-     * @author Kimi Liu
      */
     class Pdf2DcmFileVisitor extends SimpleFileVisitor<Path> {
 

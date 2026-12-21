@@ -507,8 +507,6 @@ public class BasicRetrieveTask<T extends InstanceLocator> implements RetrieveTas
 
     /**
      * Updates the parent retrieve task when one instance's C-STORE operation responds or its association closes.
-     *
-     * @author Kimi Liu
      */
     private final class CStoreRSPHandler extends DimseRSPHandler {
 

@@ -223,8 +223,6 @@ public class FixLO2UN extends SimpleFileVisitor<Path> {
     /**
      * An enum to handle the logic for determining the destination path, which can be either a single file or a
      * directory, preserving the source's subdirectory structure.
-     *
-     * @author Kimi Liu
      */
     private enum Dest {
 

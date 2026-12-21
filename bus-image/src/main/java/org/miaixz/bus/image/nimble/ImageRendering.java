@@ -260,8 +260,6 @@ public class ImageRendering {
 
     /**
      * Data type categories for processing logic
-     *
-     * @author Kimi Liu
      */
     private enum DataTypeCategory {
         /**

@@ -190,8 +190,6 @@ public class PatientOrientation {
 
     /**
      * Human anatomical orientations.
-     *
-     * @author Kimi Liu
      */
     public enum Biped implements Orientation {
 
@@ -292,8 +290,6 @@ public class PatientOrientation {
 
     /**
      * Veterinary anatomical orientations.
-     *
-     * @author Kimi Liu
      */
     public enum Quadruped implements Orientation {
 
@@ -394,8 +390,6 @@ public class PatientOrientation {
 
     /**
      * Coordinate axes used by patient orientation.
-     *
-     * @author Kimi Liu
      */
     public enum Axis {
         /**

@@ -243,8 +243,6 @@ public class Tpl2Xml {
 
     /**
      * Represents a single element from a private dictionary template.
-     *
-     * @author Kimi Liu
      */
     static class DictionaryElement {
 

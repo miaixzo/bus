@@ -18,8 +18,8 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Implements DICOM and HL7 clients and servers, including C-STORE, C-FIND, C-MOVE, and C-GET operations.
- * Converts between formats such as DICOM, XML, and JSON.
+ * Implements DICOM and HL7 clients and servers, including C-STORE, C-FIND, C-MOVE, and C-GET operations. Converts
+ * between formats such as DICOM, XML, and JSON.
  *
  * @author Kimi Liu
  */

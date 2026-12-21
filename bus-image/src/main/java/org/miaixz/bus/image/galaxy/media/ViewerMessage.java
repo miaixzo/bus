@@ -173,8 +173,6 @@ public record ViewerMessage(String title, String message, Level level) {
 
     /**
      * Viewer-message severity levels with display names, XML values and problem-status classification.
-     *
-     * @author Kimi Liu
      */
     public enum Level {
 

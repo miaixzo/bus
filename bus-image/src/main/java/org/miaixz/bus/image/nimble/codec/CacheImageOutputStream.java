@@ -116,8 +116,6 @@ final class CacheImageOutputStream extends MemoryCacheImageOutputStream implemen
 
     /**
      * Output-stream wrapper whose destination can be replaced while retaining the surrounding image cache.
-     *
-     * @author Kimi Liu
      */
     private static final class ExtFilterOutputStream extends FilterOutputStream {
 

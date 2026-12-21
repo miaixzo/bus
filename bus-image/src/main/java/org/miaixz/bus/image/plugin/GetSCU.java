@@ -639,8 +639,6 @@ public class GetSCU implements AutoCloseable {
 
     /**
      * Enumeration of the supported DICOM Information Models for C-GET.
-     *
-     * @author Kimi Liu
      */
     public enum InformationModel {
 

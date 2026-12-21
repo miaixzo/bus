@@ -122,7 +122,6 @@ public record GradientOpacity(List<Point> points) {
      *
      * @param magnitude the normalized gradient magnitude.
      * @param factor    the opacity factor.
-     * @author Kimi Liu
      */
     public record Point(double magnitude, float factor) {
 

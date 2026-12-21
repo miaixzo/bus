@@ -270,8 +270,6 @@ public interface DicomConfiguration extends Closeable {
 
     /**
      * Options controlling registration, preservation of existing data and the detail of reported configuration changes.
-     *
-     * @author Kimi Liu
      */
     enum Option {
         /**

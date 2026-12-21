@@ -449,8 +449,6 @@ public class Code implements Serializable {
 
     /**
      * Equality and hash-code view of the enclosing code for use as a collection key.
-     *
-     * @author Kimi Liu
      */
     public class Key {
 

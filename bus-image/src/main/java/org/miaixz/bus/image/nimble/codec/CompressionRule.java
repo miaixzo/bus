@@ -185,8 +185,6 @@ public class CompressionRule implements Comparable<CompressionRule>, Serializabl
 
     /**
      * Ordered matching criteria for compression rules, including pixel layout, bit depth, peer and SOP Class.
-     *
-     * @author Kimi Liu
      */
     private static class Condition implements Comparable<Condition>, Serializable {
 

@@ -1873,8 +1873,6 @@ public class ImageInputStream extends FilterInputStream implements ImageInputHan
 
     /**
      * Controls whether bulk values are omitted, read into memory or represented by URI-backed bulk-data references.
-     *
-     * @author Kimi Liu
      */
     public enum IncludeBulkData {
         /**

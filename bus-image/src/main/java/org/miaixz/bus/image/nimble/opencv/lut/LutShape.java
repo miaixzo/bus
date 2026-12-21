@@ -236,8 +236,6 @@ public class LutShape {
      * <p>
      * LINEAR and SIGMOID are defined according to DICOM Part 3 standard. Other functions provide custom implementations
      * for specialized imaging needs.
-     *
-     * @author Kimi Liu
      */
     public enum Function {
 

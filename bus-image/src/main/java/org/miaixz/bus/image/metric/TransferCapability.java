@@ -364,8 +364,6 @@ public class TransferCapability implements Serializable {
 
     /**
      * The service-class-user and service-class-provider roles of a negotiated SOP Class capability.
-     *
-     * @author Kimi Liu
      */
     public enum Role {
         /**
