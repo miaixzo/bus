@@ -391,7 +391,8 @@
           "name": "contextBindingFilter",
           "parameterTypes": [
             "java.util.List",
-            "org.miaixz.bus.spring.web.accessor.ServletRequestAccessor"
+            "org.miaixz.bus.spring.web.accessor.ServletRequestAccessor",
+            "org.springframework.beans.factory.ObjectProvider"
           ]
         },
         {

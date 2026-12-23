@@ -30,7 +30,6 @@ import org.springframework.http.converter.AbstractGenericHttpMessageConverter;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.http.converter.HttpMessageNotWritableException;
 
-import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.errors.transport.http.RouteFailure;
 import org.miaixz.bus.extra.json.JsonPropertyFilter;
@@ -96,14 +95,15 @@ public class JsonMessageValueConverter extends AbstractGenericHttpMessageConvert
     }
 
     /**
-     * Creates a bounded HTTP message converter.
+     * Creates a bounded HTTP message converter. The provider writes UTF-8 bytes without adding a default charset
+     * parameter to the negotiated JSON media type.
      *
      * @param provider   application JSON provider
      * @param typeFilter allowed JSON target types
      * @param maximum    maximum document size in bytes
      */
     public JsonMessageValueConverter(JsonProvider provider, JsonTypeFilter typeFilter, int maximum) {
-        super(Charset.UTF_8, MEDIA_TYPES);
+        super(MEDIA_TYPES);
         this.maximum = maximum;
         this.provider = Objects.requireNonNull(provider, "provider");
         this.readOptions = new JsonReadOptions(Objects.requireNonNull(typeFilter, "typeFilter"));

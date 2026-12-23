@@ -19,8 +19,13 @@
 */
 package org.miaixz.bus.spring.web.configurer;
 
+import java.util.List;
+
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.core.codec.ByteArrayEncoder;
 import org.springframework.http.codec.ServerCodecConfigurer;
+import org.springframework.util.MimeType;
+import org.springframework.util.MimeTypeUtils;
 import org.springframework.web.reactive.config.BlockingExecutionConfigurer;
 import org.springframework.web.reactive.config.WebFluxConfigurer;
 import org.springframework.web.reactive.result.method.annotation.ArgumentResolverConfigurer;
@@ -34,7 +39,7 @@ import org.miaixz.bus.spring.web.resolver.ReactiveRequestResolver;
 import reactor.core.scheduler.Schedulers;
 
 /**
- * Configures request binding, JSON decoding and blocking controller execution for Spring WebFlux.
+ * Configures request binding, HTTP codecs and blocking controller execution for Spring WebFlux.
  *
  * @author Kimi Liu
  */
@@ -61,7 +66,7 @@ public class RequestWebFluxConfigurer implements WebFluxConfigurer {
     private final boolean binding;
 
     /**
-     * Whether to register the shared JSON reader as an HTTP codec.
+     * Whether to register the JSON reader and the binary response encoder.
      */
     private final boolean converters;
 
@@ -84,7 +89,8 @@ public class RequestWebFluxConfigurer implements WebFluxConfigurer {
     }
 
     /**
-     * Registers the bounded reader before the default object readers.
+     * Registers the bounded JSON reader and gives raw byte arrays the same default media type as MVC. An explicit
+     * response type or a specific client preference still takes precedence.
      *
      * @param configurer server codecs
      */
@@ -92,6 +98,19 @@ public class RequestWebFluxConfigurer implements WebFluxConfigurer {
     public void configureHttpMessageCodecs(ServerCodecConfigurer configurer) {
         if (converters) {
             configurer.customCodecs().register(reader);
+            configurer.customCodecs().register(new ByteArrayEncoder() {
+
+                /**
+                 * Advertises the binary default ahead of the wildcard supported by the standard encoder.
+                 *
+                 * @return the preferred media types for raw bytes
+                 */
+                @Override
+                public List<MimeType> getEncodableMimeTypes() {
+                    return List.of(MimeTypeUtils.APPLICATION_OCTET_STREAM, MimeTypeUtils.ALL);
+                }
+
+            });
         }
     }
 

@@ -42,7 +42,6 @@ import org.springframework.context.annotation.*;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.type.AnnotatedTypeMetadata;
-import org.springframework.http.server.PathContainer;
 import org.springframework.http.server.PathContainer.PathSegment;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.reactive.config.WebFluxConfigurer;
@@ -348,18 +347,6 @@ public class AuthConfiguration {
     }
 
     /**
-     * Builds the service policy path from the application-relative matching segments.
-     *
-     * @param path decoded request path within the application
-     * @return the path used by both service guard adapters
-     */
-    private static String guardPath(PathContainer path) {
-        return path.elements().stream()
-                .map(part -> part instanceof PathSegment segment ? segment.valueToMatch() : part.value())
-                .collect(Collectors.joining());
-    }
-
-    /**
      * Replaces reserved service identity headers on a copy of the supplied Fabric headers.
      *
      * @param identity shared service identity evaluator
@@ -571,7 +558,9 @@ public class AuthConfiguration {
             }
             return (exchange, chain) -> {
                 var request = exchange.getRequest();
-                String path = guardPath(request.getPath().pathWithinApplication());
+                String path = request.getPath().pathWithinApplication().elements().stream()
+                        .map(part -> part instanceof PathSegment segment ? segment.valueToMatch() : part.value())
+                        .collect(Collectors.joining());
                 var decision = identity.acceptHeaders(path, null, request.getHeaders()::getOrEmpty);
                 if (decision.status() != InboundDecision.Status.ACCEPTED) {
                     return errors.reject(exchange, decision.httpStatus());

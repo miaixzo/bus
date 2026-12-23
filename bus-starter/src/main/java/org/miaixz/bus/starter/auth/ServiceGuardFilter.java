@@ -22,6 +22,7 @@ package org.miaixz.bus.starter.auth;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.Enumeration;
+import java.util.stream.Collectors;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -29,6 +30,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 
+import org.springframework.http.server.PathContainer.PathSegment;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.util.ServletRequestPathUtils;
 
@@ -88,11 +90,10 @@ public class ServiceGuardFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        var path = ServletRequestPathUtils.parseAndCache(request).pathWithinApplication();
-        var decision = identity.acceptHeaders(
-                AuthConfiguration.guardPath(path),
-                null,
-                name -> Collections.list(request.getHeaders(name)));
+        String path = ServletRequestPathUtils.parseAndCache(request).pathWithinApplication().elements().stream()
+                .map(part -> part instanceof PathSegment segment ? segment.valueToMatch() : part.value())
+                .collect(Collectors.joining());
+        var decision = identity.acceptHeaders(path, null, name -> Collections.list(request.getHeaders(name)));
         if (decision.status() != InboundDecision.Status.ACCEPTED) {
             ServletErrorHandler.reject(request, response, decision.httpStatus());
             return;
