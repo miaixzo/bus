@@ -136,11 +136,8 @@ public class IssueFilter implements Serializable {
      */
     private String iterationTitle;
 
-    /*
-     * Return issues without these parameters
-     */
     /**
-     * The not value.
+     * Field values to exclude from the issue results using GitLab's {@code not} filter.
      */
     private Map<IssueField, Object> not;
 

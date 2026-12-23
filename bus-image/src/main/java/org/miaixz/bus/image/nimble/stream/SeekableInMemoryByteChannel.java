@@ -54,7 +54,7 @@ public class SeekableInMemoryByteChannel implements SeekableByteChannel {
     private byte[] data;
 
     /**
-     * Constants for the position, size values.
+     * Current channel position and logical size, both in bytes.
      */
     private int position, size;
 

@@ -91,12 +91,10 @@ public class NeuQuant {
     /**
      * Gamma shift value.
      */
-    protected static final int gammashift = 10; /*
-                                                 * gamma = 1024
-                                                 */
+    protected static final int gammashift = 10;
 
     /**
-     * Gamma constant.
+     * Gamma constant, equal to {@value}.
      */
     protected static final int gamma = 1 << gammashift;
 

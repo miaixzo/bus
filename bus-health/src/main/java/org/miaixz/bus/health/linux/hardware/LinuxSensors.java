@@ -313,12 +313,8 @@ final class LinuxSensors extends AbstractSensors {
         }
     }
 
-    /*
-     * Iterate over all thermal_zone* directories and look for sensor files, e.g., /sys/class/thermal/thermal_zone0/temp
-     */
-
     /**
-     * Handles the populate sensors map from thermal zone operation.
+     * Scans the numbered thermal zone directories and records the highest-priority zone's {@code temp} path.
      */
     private void populateSensorsMapFromThermalZone() {
         getSensorFilesFromPath(

@@ -102,11 +102,10 @@ final class LhmMetrics {
      */
     private static final int MAX_BODY_CHARS = 1 << 20;
 
-    // lhm_cpu_temperature_celsius {"sensorName"="CPU Package", ..., "hardwareId"="/intelcpu/0", ...} 45.5
-    // A timestamp in milliseconds follows the value in 0.9.5, which lists up to five samples per sensor, and in
-    // later versions when the request asks for one.
     /**
-     * A sensor sample and its optional timestamp.
+     * Matches a metric name, labels, value and optional timestamp in milliseconds, for example
+     * {@code lhm_cpu_temperature_celsius {"sensorName"="CPU Package", "hardwareId"="/intelcpu/0"} 45.5}. Version 0.9.5
+     * includes timestamps for up to five samples per sensor. Later versions include them on request.
      */
     private static final Pattern SAMPLE = Pattern.compile("^(lhm_\\w++)\\s*+\\{(.*)\\}\\s++(\\S++)(?:\\s++(\\d++))?$");
     /**

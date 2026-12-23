@@ -94,12 +94,6 @@ public interface CLibrary extends LibCAPI, Library {
      */
     int getaddrinfo(String node, String service, Addrinfo hints, PointerByReference res);
 
-    /*
-     * Between macOS and FreeBSD there are multiple versions of some tcp/udp/ip stats structures. Since we only need a
-     * few of the hundreds of fields, we can improve performance by selectively reading the ints from the appropriate
-     * offsets, which are consistent across the structure. These classes include the common fields and offsets.
-     */
-
     /**
      * Frees the memory that was allocated for the dynamically allocated linked list res.
      *

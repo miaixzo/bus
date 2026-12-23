@@ -501,12 +501,11 @@ public class SQLite extends AbstractDialect {
     }
 
     /**
-     * Defines the approved ordinary table forms and dependencies before data can be changed.
+     * Validates the table and its dependencies, then records the SQL needed to rebuild it safely.
      *
-     * @param dialect       SQLite dialect used to obtain column metadata
      * @param connection    active SQLite connection
-     * @param table         mapped table with requested entity column order
-     * @param removeDefault actual column whose default should be removed, or null to reorder
+     * @param diff          schema change that supplies the table mapping and receives the rebuild plan
+     * @param removeDefault column whose default should be removed, or {@code null} to restore the mapped column order
      * @throws SQLException when the catalogue or table cannot be safely represented
      */
     private void prepareReplacement(Connection connection, SchemaDiff diff, String removeDefault) throws SQLException {

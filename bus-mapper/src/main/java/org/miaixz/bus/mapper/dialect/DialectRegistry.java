@@ -115,7 +115,6 @@ public class DialectRegistry {
      * Registers all built-in dialects during class initialization.
      */
     static {
-        // Register all built-in dialects
         // Mainstream databases
         registerDialect(new MySql());
         registerDialect(new PostgreSql());

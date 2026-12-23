@@ -42,7 +42,8 @@ import org.miaixz.bus.health.unix.shared.driver.NetStat;
 import org.miaixz.bus.health.unix.shared.jna.CLibrary;
 
 /**
- * Internet Protocol Stats implementation
+ * Reports network statistics on macOS. The TCP, UDP and IP queries read only the counters they need at offsets shared
+ * by multiple versions of the native structures.
  *
  * @author Kimi Liu
  */
@@ -337,16 +338,10 @@ public class MacInternetProtocolStats extends AbstractInternetProtocolStats {
                 0L);
     }
 
-    /*
-     * There are multiple versions of some tcp/udp/ip stats structures in macOS. Since we only need a few of the
-     * hundreds of fields, we can improve performance by selectively reading the ints from the appropriate offsets,
-     * which are consistent across the structure.
-     */
-
     /**
-     * Returns the tc pv6 stats.
+     * Estimates TCP traffic over IPv6 by subtracting UDP traffic from the IPv6 packet totals.
      *
-     * @return the get tc pv6 stats result
+     * @return TCP statistics for IPv6 connections
      */
     @Override
     public InternetProtocolStats.TcpStats getTCPv6Stats() {

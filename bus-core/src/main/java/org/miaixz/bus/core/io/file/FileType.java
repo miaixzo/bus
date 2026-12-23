@@ -253,9 +253,7 @@ public class FileType {
             // visio
             put(".vsd", "application/vnd.visio");
 
-            /**
-             * Less common document types
-             */
+            // Less common document types.
             put(".323", "text/h323");
             put(".rqy", "text/x-ms-rqy");
             put(".rtx", "text/richtext");

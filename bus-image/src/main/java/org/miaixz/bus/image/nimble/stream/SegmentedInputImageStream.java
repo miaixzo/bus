@@ -67,7 +67,7 @@ public class SegmentedInputImageStream extends ImageInputStreamImpl {
     private int curSegment = 0;
 
     /**
-     * Constants for the first segment, last segment values.
+     * Inclusive start and exclusive end of the fragment range for this stream.
      */
     private int firstSegment = 1, lastSegment = Integer.MAX_VALUE;
 

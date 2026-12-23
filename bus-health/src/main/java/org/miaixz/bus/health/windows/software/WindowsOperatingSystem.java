@@ -95,32 +95,26 @@ public class WindowsOperatingSystem extends AbstractOperatingSystem {
         enableDebugPrivilege();
     }
 
-    /*
-     * Cache full process stats queries. Second query will only populate if first one returns null.
-     */
     /**
-     * The processMapFromRegistry value.
+     * Cached process statistics from the registry, keyed by process ID.
      */
     private final SupplierX<Map<Integer, ProcessPerformanceData.PerfCounterBlock>> processMapFromRegistry = Memoizer
             .memoize(WindowsOperatingSystem::queryProcessMapFromRegistry, Memoizer.defaultExpiration());
 
     /**
-     * The processMapFromPerfCounters value.
+     * Cached performance counters for all processes when the registry returns no process data.
      */
     private final SupplierX<Map<Integer, ProcessPerformanceData.PerfCounterBlock>> processMapFromPerfCounters = Memoizer
             .memoize(WindowsOperatingSystem::queryProcessMapFromPerfCounters, Memoizer.defaultExpiration());
 
-    /*
-     * Cache full thread stats queries. Performance counters are used when registry data is unavailable.
-     */
     /**
-     * The threadMapFromRegistry value.
+     * Cached thread statistics from the registry, keyed by thread ID.
      */
     private final SupplierX<Map<Integer, ThreadPerformanceData.PerfCounterBlock>> threadMapFromRegistry = Memoizer
             .memoize(WindowsOperatingSystem::queryThreadMapFromRegistry, Memoizer.defaultExpiration());
 
     /**
-     * The threadMapFromPerfCounters value.
+     * Cached performance counters for all threads when the registry returns no thread data.
      */
     private final SupplierX<Map<Integer, ThreadPerformanceData.PerfCounterBlock>> threadMapFromPerfCounters = Memoizer
             .memoize(WindowsOperatingSystem::queryThreadMapFromPerfCounters, Memoizer.defaultExpiration());
