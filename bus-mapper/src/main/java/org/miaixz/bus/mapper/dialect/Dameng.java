@@ -19,15 +19,23 @@
 */
 package org.miaixz.bus.mapper.dialect;
 
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.SQLFeatureNotSupportedException;
 import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.StringKit;
+import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.mapper.Charter.Behavior;
 import org.miaixz.bus.mapper.feature.paging.Pageable;
+import org.miaixz.bus.mapper.feature.schema.ColumnSnapshot;
 import org.miaixz.bus.mapper.feature.schema.SqlTypeDescriptor;
+import org.miaixz.bus.mapper.feature.schema.SqlTypeDescriptor.Comparison;
 import org.miaixz.bus.mapper.parsing.ColumnMeta;
 import org.miaixz.bus.mapper.parsing.TableMeta;
 
@@ -35,7 +43,8 @@ import org.miaixz.bus.mapper.parsing.TableMeta;
  * Dameng database dialect.
  *
  * <p>
- * Dameng follows an Oracle-compatible MERGE path and is detected by the {@code jdbc:dm:} prefix.
+ * All supported server modes share the Dameng SQL syntax. Only a live connection can identify the active
+ * {@code COMPATIBLE_MODE}, independently of the JDBC driver's compatibility settings.
  * </p>
  *
  * @author Kimi Liu
@@ -49,10 +58,41 @@ public class Dameng extends AbstractDialect {
             .of("COMMENT", "NEXT", "OVERLAY", "POLICY", "REFERENCE", "SCHEMA");
 
     /**
-     * Creates the Dameng dialect.
+     * Temporal types whose comparison may depend on the server mode.
+     */
+    private static final Set<String> TEMPORAL_TYPES = Set.of("DATE", "TIMESTAMP", "DATETIME");
+
+    /**
+     * Creates a stateless Dameng dialect shared across connections.
      */
     public Dameng() {
         super("Dameng", "jdbc:dm:");
+    }
+
+    /**
+     * Reads the effective in-memory setting without modifying the shared URL dialect or the caller's connection.
+     *
+     * @param connection active Dameng connection
+     * @return the detected mode, or {@code null} when unavailable or unsupported
+     */
+    public Mode detectMode(Connection connection) {
+        try (var statement = connection.createStatement()) {
+            try {
+                statement.setQueryTimeout(3);
+            } catch (SQLFeatureNotSupportedException ignored) {
+                // Some drivers only support connection-level timeouts.
+            }
+            try (var result = statement.executeQuery("SELECT SF_GET_PARA_VALUE(2, 'COMPATIBLE_MODE') FROM DUAL")) {
+                if (!result.next()) {
+                    return null;
+                }
+                int value = result.getInt(1);
+                return result.wasNull() ? null : Mode.fromValue(value);
+            }
+        } catch (SQLException e) {
+            Logger.debug(false, "Mapper", "Unable to read Dameng COMPATIBLE_MODE, SQLState={}", e.getSQLState());
+        }
+        return null;
     }
 
     /**
@@ -154,6 +194,158 @@ public class Dameng extends AbstractDialect {
     }
 
     /**
+     * Detects the mode once per temporal snapshot and checks VARCHAR capacities and Oracle-mode TIMESTAMP(0) columns in
+     * a single dictionary lookup.
+     *
+     * @param connection active Dameng connection
+     * @param table      mapped table
+     * @return column snapshots with confirmed length units and zero fractional seconds where applicable
+     * @throws SQLException if the base JDBC metadata cannot be read
+     */
+    @Override
+    public List<ColumnSnapshot> readColumns(Connection connection, TableMeta table) throws SQLException {
+        var columns = super.readColumns(connection, table);
+        var types = new HashMap<String, SqlTypeDescriptor>();
+        Mode mode = null;
+        boolean modeChecked = false;
+        boolean hasTimestamp = false;
+        for (var column : columns) {
+            var type = column.type();
+            if ("VARCHAR2".equalsIgnoreCase(type.typeName()) || "VARCHAR".equalsIgnoreCase(type.typeName())) {
+                type.lengthUnit(SqlTypeDescriptor.LengthUnit.UNKNOWN);
+                if (type.length() != null && type.length() > 0) {
+                    types.put(column.name(), type);
+                }
+            } else if (TEMPORAL_TYPES.contains(type.normalizedTypeName())) {
+                if (!modeChecked) {
+                    mode = detectMode(connection);
+                    modeChecked = true;
+                }
+                var temporal = new DamengType(type, mode);
+                column.type(temporal);
+                if (mode == Mode.ORACLE && "TIMESTAMP".equalsIgnoreCase(type.typeName())) {
+                    types.put(column.name(), temporal);
+                    hasTimestamp = true;
+                }
+            }
+        }
+        if (types.isEmpty()) {
+            return columns;
+        }
+        var target = metadataTarget(connection.getMetaData(), table);
+        String timestampFilter = hasTimestamp ? " OR (DATA_TYPE = 'TIMESTAMP' AND DATA_SCALE = 0)" : "";
+        try (var statement = connection.prepareStatement("""
+                SELECT COLUMN_NAME, DATA_TYPE, DATA_SCALE, CHAR_USED, CHAR_LENGTH, DATA_LENGTH
+                FROM ALL_TAB_COLUMNS
+                WHERE OWNER = ? AND TABLE_NAME = ?
+                  AND ((DATA_TYPE IN ('VARCHAR2', 'VARCHAR') AND SF_GET_LENGTH_IN_CHAR() = 0)%s)
+                """.formatted(timestampFilter))) {
+            statement.setString(1, target.schema());
+            statement.setString(2, target.table());
+            try (var rows = statement.executeQuery()) {
+                while (rows.next()) {
+                    var type = types.get(rows.getString("COLUMN_NAME"));
+                    if (type == null) {
+                        continue;
+                    }
+                    int scale = rows.getInt("DATA_SCALE");
+                    if (rows.wasNull()) {
+                        continue;
+                    }
+                    if ("TIMESTAMP".equals(rows.getString("DATA_TYPE"))) {
+                        if (scale == 0 && "TIMESTAMP".equalsIgnoreCase(type.typeName())) {
+                            type.scale(0);
+                        }
+                        continue;
+                    }
+                    if (type.length() == null || type.length() != rows.getInt("CHAR_LENGTH")) {
+                        continue;
+                    }
+                    int bytes = rows.getInt("DATA_LENGTH");
+                    String unit = rows.getString("CHAR_USED");
+                    if (bytes < type.length()) {
+                        continue;
+                    }
+                    // Some DM8 versions report CHAR_USED = B even for a column declared with CHAR semantics.
+                    if (scale == 7 || "C".equals(unit)) {
+                        type.lengthUnit(SqlTypeDescriptor.LengthUnit.CHARACTER);
+                    } else if (scale == 0 && "B".equals(unit) && bytes == type.length()) {
+                        type.lengthUnit(SqlTypeDescriptor.LengthUnit.BYTE);
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            for (var type : types.values()) {
+                if ("TIMESTAMP".equalsIgnoreCase(type.typeName())) {
+                    type.scale(null);
+                } else {
+                    type.lengthUnit(SqlTypeDescriptor.LengthUnit.UNKNOWN);
+                }
+            }
+            Logger.debug(false, "Mapper", "Unable to verify Dameng column metadata, SQLState={}", e.getSQLState());
+        }
+        return columns;
+    }
+
+    /**
+     * Compares an implicit VARCHAR2 length in bytes only when the dictionary confirms byte semantics.
+     *
+     * @param expected entity type
+     * @param actual   JDBC column type
+     * @return the capacity comparison without changing the generated column definition
+     */
+    @Override
+    public Comparison compareLength(SqlTypeDescriptor expected, SqlTypeDescriptor actual) {
+        if ("VARCHAR2".equals(expected.typeName()) && expected.nativeDefinition() == null
+                && expected.lengthUnit() == SqlTypeDescriptor.LengthUnit.UNKNOWN && expected.length() != null
+                && expected.length() > 0 && actual.lengthUnit() == SqlTypeDescriptor.LengthUnit.BYTE
+                && "VARCHAR".equals(actual.normalizedTypeName())) {
+            expected = SqlTypeDescriptor.of("VARCHAR2").length(expected.length())
+                    .lengthUnit(SqlTypeDescriptor.LengthUnit.BYTE);
+        }
+        return super.compareLength(expected, actual);
+    }
+
+    /**
+     * Recognizes Dameng timestamp aliases while preserving ambiguous Oracle-mode DATE metadata.
+     *
+     * @param expected entity type
+     * @param actual   JDBC column type
+     * @return the type comparison for the active server mode
+     */
+    @Override
+    public Comparison compareType(SqlTypeDescriptor expected, SqlTypeDescriptor actual) {
+        Comparison comparison = super.compareType(expected, actual);
+        if (comparison != Comparison.DIFFERENT) {
+            return comparison;
+        }
+        String left = expected.normalizedTypeName();
+        String right = actual.normalizedTypeName();
+        // Dropping time zone semantics is unsafe even when the server mode is known.
+        if (TEMPORAL_TYPES.contains(left) && ("TIMESTAMP WITH TIME ZONE".equals(right)
+                || "DATETIME WITH TIME ZONE".equals(right) || "TIMESTAMP WITH LOCAL TIME ZONE".equals(right)
+                || "DATETIME WITH LOCAL TIME ZONE".equals(right))) {
+            return Comparison.UNKNOWN;
+        }
+        Mode mode = actual instanceof DamengType type ? type.mode : null;
+        if (mode == null) {
+            // An unresolved server mode cannot safely authorize a conversion between temporal aliases.
+            return TEMPORAL_TYPES.contains(left) && TEMPORAL_TYPES.contains(right) ? Comparison.UNKNOWN : comparison;
+        }
+        if ("TIMESTAMP".equals(left) && "DATETIME".equals(right)
+                || "DATETIME".equals(left) && "TIMESTAMP".equals(right)) {
+            return Comparison.SAME;
+        }
+        if ("DATE".equals(left) && ("TIMESTAMP".equals(right) || "DATETIME".equals(right))) {
+            // Only Oracle-mode TIMESTAMP(0) confirms DATE equivalence. Converting other timestamps can lose time.
+            return mode == Mode.ORACLE && "TIMESTAMP".equals(right) && Integer.valueOf(0).equals(actual.scale())
+                    ? Comparison.SAME
+                    : Comparison.UNKNOWN;
+        }
+        return comparison;
+    }
+
+    /**
      * Builds the DDL used to add a column to an existing table.
      *
      * @param table  the mapper table metadata
@@ -166,6 +358,19 @@ public class Dameng extends AbstractDialect {
     }
 
     /**
+     * Changes nullability without redefining the existing type, length or precision.
+     */
+    @Override
+    public String modifyColumnNullable(
+            TableMeta table,
+            ColumnMeta column,
+            org.miaixz.bus.mapper.feature.schema.ColumnSnapshot actualColumn) {
+        String nullable = nullableSql(column);
+        return ALTER_TABLE + Symbol.SPACE + tableName(table) + " MODIFY (" + identifier(column.column())
+                + (nullable.isEmpty() ? " NULL" : nullable) + Symbol.PARENTHESE_RIGHT;
+    }
+
+    /**
      * Builds the dialect-specific DDL used to replace or modify a column definition.
      *
      * @param table  the mapper table metadata
@@ -174,7 +379,9 @@ public class Dameng extends AbstractDialect {
      */
     @Override
     protected String modifyColumn(TableMeta table, ColumnMeta column) {
-        return oracleModifyColumn(table, column);
+        // Type, length and precision changes must preserve the existing nullability.
+        return ALTER_TABLE + Symbol.SPACE + tableName(table) + " MODIFY (" + identifier(column.column()) + Symbol.SPACE
+                + resolveType(column).definition() + Symbol.PARENTHESE_RIGHT;
     }
 
     /**
@@ -217,6 +424,53 @@ public class Dameng extends AbstractDialect {
         }
         sql.append(" FETCH NEXT ").append(pageable.getPageSize()).append(" ROWS ONLY");
         return sql.toString();
+    }
+
+    /**
+     * Keeps the mode on the actual column snapshot without retaining the connection or changing the shared dialect.
+     */
+    private static final class DamengType extends SqlTypeDescriptor {
+
+        private final Mode mode;
+
+        private DamengType(SqlTypeDescriptor source, Mode mode) {
+            this.mode = mode;
+            jdbcType(source.jdbcType()).typeName(source.typeName()).length(source.length())
+                    .lengthUnit(source.lengthUnit()).precision(source.precision()).scale(source.scale())
+                    .nativeDefinition(source.nativeDefinition());
+        }
+
+    }
+
+    /**
+     * Supported Dameng server compatibility modes.
+     */
+    public enum Mode {
+
+        NATIVE(0), ORACLE(2), MYSQL(4), POSTGRESQL(7);
+
+        private final int value;
+
+        Mode(int value) {
+            this.value = value;
+        }
+
+        private static Mode fromValue(int value) {
+            for (Mode mode : values()) {
+                if (mode.value == value) {
+                    return mode;
+                }
+            }
+            return null;
+        }
+
+        /**
+         * @return the numeric value of the server's {@code COMPATIBLE_MODE} parameter
+         */
+        public int value() {
+            return value;
+        }
+
     }
 
 }
