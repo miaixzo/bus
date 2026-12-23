@@ -19,6 +19,7 @@
 */
 package org.miaixz.bus.errors.transport.mvc;
 
+import java.io.IOException;
 import java.util.function.ToIntFunction;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -28,7 +29,6 @@ import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -41,7 +41,6 @@ import org.miaixz.bus.core.center.function.ConsumerX;
 import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.center.function.RunnableX;
 import org.miaixz.bus.core.center.function.SupplierX;
-import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.errors.*;
@@ -66,7 +65,6 @@ public final class MvcErrorAdvice {
      * Private constructor for static legacy MVC error handling operations.
      */
     private MvcErrorAdvice() {
-        // No initialization required.
     }
 
     /**
@@ -94,13 +92,12 @@ public final class MvcErrorAdvice {
             if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes current
                     && current.getResponse() != null && !current.getResponse().isCommitted()) {
                 current.getResponse().setStatus(decision.status());
-                if (failure instanceof ErrorResponse protocol) {
-                    HttpErrorResponse
-                            .empty(HttpStatusCode.valueOf(decision.status()), protocol.getHeaders(), Normal.EMPTY)
-                            .headers().forEach(
-                                    (name, values) -> values
-                                            .forEach(value -> current.getResponse().addHeader(name, value)));
-                }
+                HttpErrorResponse.empty(
+                        HttpStatusCode.valueOf(decision.status()),
+                        HttpErrorResponse.localHeaders(failure),
+                        Http.Cache.NO_STORE).headers().forEach(
+                                (name, values) -> values
+                                        .forEach(value -> current.getResponse().addHeader(name, value)));
             }
             return detailWriter.apply(decision.publicError().getKey(), decision.publicError().getValue());
         });
@@ -261,10 +258,7 @@ public final class MvcErrorAdvice {
      * @return verified failure facts, or unknown when no mapping applies
      */
     private static FailureFacts facts(Exception failure) {
-        if (failure instanceof ErrorResponse response && response.getStatusCode().isError()) {
-            return new FailureFacts(FailureFacts.Source.LOCAL, null, response.getStatusCode().value());
-        }
-        return FailureFacts.UNKNOWN;
+        return new FailureFacts(FailureFacts.Source.LOCAL, null, HttpErrorResponse.localStatus(failure));
     }
 
     /**
@@ -314,16 +308,16 @@ public final class MvcErrorAdvice {
         }
         var mapping = AnnotatedElementUtils.findMergedAnnotation(failure.getClass(), ResponseStatus.class);
         int status = mapping == null || !mapping.code().isError() ? 0 : mapping.code().value();
-        HttpHeaders headers = HttpHeaders.EMPTY;
-        if (failure instanceof ErrorResponse error && error.getStatusCode().isError()) {
-            status = error.getStatusCode().value();
-            headers = error.getHeaders();
+        int verified = HttpErrorResponse.localStatus(failure);
+        if (verified != 0) {
+            status = verified;
         }
+        HttpHeaders headers = HttpErrorResponse.localHeaders(failure);
         try {
             response.reset();
             ServletErrorHandler.fallback(request, response, status, failure, headers);
             return new ModelAndView();
-        } catch (java.io.IOException disconnected) {
+        } catch (IOException disconnected) {
             return null;
         }
     }

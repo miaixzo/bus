@@ -22,6 +22,7 @@ package org.miaixz.bus.errors.transport.servlet;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.Writer;
+import java.util.Objects;
 
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.Filter;
@@ -41,6 +42,7 @@ import org.springframework.http.HttpHeaders;
 
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.errors.ErrorBoundary;
+import org.miaixz.bus.errors.transport.http.HttpErrorResponse;
 
 /**
  * Guards Servlet HTTP error output before filters, MVC or container error dispatch can write a response.
@@ -67,7 +69,7 @@ public final class ServletErrorFilter implements Filter {
      * @param boundary configured error boundary for the listener
      */
     public ServletErrorFilter(ErrorBoundary boundary) {
-        this.boundary = java.util.Objects.requireNonNull(boundary, "boundary");
+        this.boundary = Objects.requireNonNull(boundary, "boundary");
     }
 
     /**
@@ -112,7 +114,7 @@ public final class ServletErrorFilter implements Filter {
                 throw failure;
             }
             guard.reset();
-            ServletErrorHandler.fallback(httpRequest, guard, 0, failure, HttpHeaders.EMPTY);
+            ServletErrorHandler.fallback(httpRequest, guard, 0, failure, HttpErrorResponse.localHeaders(failure));
         }
     }
 

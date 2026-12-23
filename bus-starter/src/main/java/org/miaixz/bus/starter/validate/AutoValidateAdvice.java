@@ -22,17 +22,25 @@ package org.miaixz.bus.starter.validate;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 import org.aspectj.lang.JoinPoint;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.reflect.MethodSignature;
+import org.springframework.aop.support.AopUtils;
 import org.springframework.core.DefaultParameterNameDiscoverer;
+import org.springframework.core.annotation.AnnotatedMethod;
+import org.springframework.util.ClassUtils;
 
-import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.validate.Builder;
 import org.miaixz.bus.validate.Context;
+import org.miaixz.bus.validate.Provider;
+import org.miaixz.bus.validate.magic.annotation.Valid;
+
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 /**
  * An AOP advice class that automatically handles parameter validation for intercepted methods.
@@ -84,57 +92,97 @@ public class AutoValidateAdvice {
      * @throws Throwable if an exception occurs during validation or method execution.
      */
     public Object access(JoinPoint joinPoint) throws Throwable {
-        // Get the method and its arguments
-        MethodSignature signature = (MethodSignature) joinPoint.getSignature();
-        Method method = signature.getMethod();
-        Object[] arguments = joinPoint.getArgs();
-
-        // If the method is from an interface, try to get the implementation method
-        if (method.getDeclaringClass().isInterface()) {
-            try {
-                method = joinPoint.getTarget().getClass()
-                        .getDeclaredMethod(method.getName(), method.getParameterTypes());
-            } catch (NoSuchMethodException e) {
-                Logger.info(
-                        false,
-                        "Starter",
-                        "Cannot find the specified method in the implementation class, skipping validation for method: {}",
-                        method.getName());
-                return proceed(joinPoint, arguments); // Skip validation and proceed
-            }
-        }
-
-        // Get parameter annotations and names
-        Annotation[][] annotations = method.getParameterAnnotations();
+        Method declared = ((MethodSignature) joinPoint.getSignature()).getMethod();
+        Method method = joinPoint.getTarget() == null ? declared
+                : AopUtils.getMostSpecificMethod(declared, joinPoint.getTarget().getClass());
+        var parameters = new AnnotatedMethod(method).getMethodParameters();
         String[] names = PARAMETER_NAME_DISCOVERER.getParameterNames(method);
-        if (names == null || names.length == 0) {
-            names = new String[arguments.length]; // Assign default names if discovery fails
-            for (int i = 0; i < names.length; i++) {
-                names[i] = Normal.EMPTY + i;
-            }
-        }
-
-        // Perform validation for each argument
+        Object[] arguments = joinPoint.getArgs();
         for (int i = 0; i < arguments.length; i++) {
-            try {
-                validationExecutor.validate(arguments[i], annotations[i], Context.newInstance(), names[i]);
-            } catch (ValidateException exception) {
-                Logger.warn(
-                        false,
-                        "Starter",
-                        "Validation rejected invocation: declaringType={}, method={}, parameterIndex={}, parameterName={}, code={}, exceptionType={}",
-                        method.getDeclaringClass().getName(),
-                        method.getName(),
-                        i,
-                        names[i],
-                        exception.getError().getKey(),
-                        exception.getClass().getName());
-                throw exception;
+            int index = i;
+            String name = names == null ? Integer.toString(index) : names[index];
+            Annotation[] annotations = parameters[index].getParameterAnnotations();
+            Consumer<Object> validate = value -> validate(method, index, name, annotations, value);
+            if (REACTOR && Publishers.supports(arguments[index])) {
+                for (Annotation annotation : annotations) {
+                    if (annotation instanceof Valid || Provider.isAnnotation(annotation)) {
+                        arguments[index] = Publishers.validated(arguments[index], validate);
+                        break;
+                    }
+                }
+            } else {
+                validate.accept(arguments[index]);
             }
         }
-
-        // Continue with the original method execution
         return proceed(joinPoint, arguments);
+    }
+
+    /**
+     * Validates one direct argument or one emitted element in an independent validation context.
+     *
+     * @param method      concrete handler method
+     * @param index       parameter index
+     * @param name        discovered name or index fallback
+     * @param annotations merged parameter annotations
+     * @param value       current argument or element
+     * @throws ValidateException if a constraint rejects the value
+     */
+    private void validate(Method method, int index, String name, Annotation[] annotations, Object value) {
+        try {
+            validationExecutor.validate(value, annotations, Context.newInstance(), name);
+        } catch (ValidateException exception) {
+            Logger.warn(
+                    false,
+                    "Starter",
+                    "Validation rejected invocation: declaringType={}, method={}, parameterIndex={}, parameterName={}, code={}, exceptionType={}",
+                    method.getDeclaringClass().getName(),
+                    method.getName(),
+                    index,
+                    name,
+                    exception.getError().getKey(),
+                    exception.getClass().getName());
+            throw exception;
+        }
+    }
+
+    /**
+     * Indicates whether Reactor types can be resolved on the current classpath.
+     */
+    private static final boolean REACTOR = ClassUtils
+            .isPresent("reactor.core.publisher.Mono", AutoValidateAdvice.class.getClassLoader());
+
+    /**
+     * Isolates the optional Reactor dependency and preserves subscription ownership and backpressure.
+     */
+    private static final class Publishers {
+
+        /**
+         * Prevents instantiation of the Reactor adapters.
+         */
+        private Publishers() {
+        }
+
+        /**
+         * Checks whether an argument supplies its values through a supported publisher.
+         *
+         * @param value method argument
+         * @return whether the argument is a Mono or Flux
+         */
+        static boolean supports(Object value) {
+            return value instanceof Mono<?> || value instanceof Flux<?>;
+        }
+
+        /**
+         * Applies validation to each emitted value before the downstream subscriber receives it.
+         *
+         * @param value    source publisher
+         * @param validate constraint check for one element
+         * @return a publisher preserving the source cardinality
+         */
+        static Object validated(Object value, Consumer<Object> validate) {
+            return value instanceof Mono<?> single ? single.doOnNext(validate) : ((Flux<?>) value).doOnNext(validate);
+        }
+
     }
 
     /**
@@ -149,11 +197,9 @@ public class AutoValidateAdvice {
      * @throws Throwable if an exception is thrown by the intercepted method.
      */
     private Object proceed(JoinPoint joinPoint, Object[] arguments) throws Throwable {
-        // If it's a ProceedingJoinPoint (used in @Around advice), call proceed.
         if (joinPoint instanceof ProceedingJoinPoint) {
             return ((ProceedingJoinPoint) joinPoint).proceed(arguments);
         }
-        // This block should ideally not be reached if the advice is correctly configured as @Around.
         Logger.warn(
                 false,
                 "Starter",

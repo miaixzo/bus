@@ -64,7 +64,18 @@ public final class ServletErrorHandler {
      * Private constructor for static servlet error handling operations.
      */
     private ServletErrorHandler() {
-        // No initialization required.
+    }
+
+    /**
+     * Writes the public HTTP rejection for the current dispatch using its existing error boundary.
+     *
+     * @param request  active request
+     * @param response active response
+     * @param status   confirmed HTTP error status
+     * @throws IOException if the response cannot be written
+     */
+    public static void reject(HttpServletRequest request, HttpServletResponse response, int status) throws IOException {
+        fallback(request, response, status, null, HttpHeaders.EMPTY);
     }
 
     /**
@@ -201,7 +212,7 @@ public final class ServletErrorHandler {
             return;
         }
         var operation = operation(boundary, request);
-        int errorStatus = Http.Status.isError(status) ? status : 0;
+        int errorStatus = Http.Status.isError(status) ? status : HttpErrorResponse.localStatus(cause);
         var context = context(request);
         var decision = operation.decide(context, new FailureFacts(FailureFacts.Source.LOCAL, null, errorStatus), cause);
         if (decision.action() == Action.RENDER) {

@@ -19,6 +19,8 @@
 */
 package org.miaixz.bus.vortex.routing.rest;
 
+import static org.miaixz.bus.core.net.MediaType.isJson;
+
 import java.net.URI;
 import java.util.Map;
 
@@ -87,6 +89,12 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
     private static final ComponentFailure FAILURES = new ComponentFailure("vortex", "rest-request");
 
     /**
+     * Creates the REST executor used to relay requests to the selected route.
+     */
+    public RestExecutor() {
+    }
+
+    /**
      * Executes the HTTP request using the provided context and ServerRequest.
      * <p>
      * This method is required by the {@link Executor} interface. For REST executors, the {@code input} parameter is
@@ -105,15 +113,6 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
 
         URI deployment = ServiceRoutes.resolve(context.getAssets());
         String baseUrl = deployment.toASCIIString();
-        Logger.info(
-                true,
-                "Vortex",
-                "Base URL: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_BASEURL, {}",
-                ip,
-                method,
-                path,
-                baseUrl);
-
         Assets assets = context.getAssets();
         URI targetUri = buildTargetUri(
                 assets,
@@ -123,11 +122,10 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
         Logger.info(
                 true,
                 "Vortex",
-                "Target URI: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_URI, {}",
-                ip,
+                "Route selected: protocol=http, method={}, appId={}, requestId={}, event=HTTP_ROUTER_URI",
                 method,
-                path,
-                targetUri);
+                assets.getApp_id(),
+                context.getX_request_id());
 
         HttpMethod downstreamMethod = HttpMethod.valueOf(context.getHttpMethod().value());
         if (RetiredForwarding.declared(assets)) {
@@ -156,14 +154,6 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
                 headers.set(Http.Auth.SERVICE_TOKEN_HEADER, serviceToken);
             headers.clearContentHeaders();
         });
-        Logger.debug(
-                true,
-                "Vortex",
-                "Request header snapshot: protocol=http, clientIp={}, method={}, path={}, targetUri={}",
-                ip,
-                method,
-                path,
-                targetUri);
         Logger.debug(
                 true,
                 "Vortex",
@@ -200,7 +190,7 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
                                             .doOnDiscard(PooledDataBuffer.class, Octets::release)));
                 } else if (MediaType.MULTIPART_FORM_DATA.isCompatibleWith(mediaType)) {
                     handleMultipartBody(bodySpec, context, ip, method, path);
-                } else if (org.miaixz.bus.core.net.MediaType.isJson(mediaType.toString())) {
+                } else if (isJson(mediaType.toString())) {
                     handleJsonRequestBody(bodySpec, request, context, ip, method, path);
                 } else if (MediaType.APPLICATION_FORM_URLENCODED.isCompatibleWith(mediaType)) {
                     handleFormRequestBody(bodySpec, context, ip, method, path);

@@ -22,7 +22,6 @@ package org.miaixz.bus.starter.auth;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.Enumeration;
-import java.util.stream.Collectors;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -30,14 +29,13 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 
-import org.springframework.http.server.PathContainer.PathSegment;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.util.ServletRequestPathUtils;
 
 import org.miaixz.bus.auth.guard.GuardEvaluator;
 import org.miaixz.bus.auth.guard.inbound.InboundDecision;
-import org.miaixz.bus.core.net.Http;
-import org.miaixz.bus.core.net.MediaType;
+import org.miaixz.bus.errors.transport.servlet.ServletErrorHandler;
+import org.miaixz.bus.spring.context.web.ContextBindingFilter;
 
 /**
  * Applies the common service identity decision at the Servlet boundary.
@@ -54,12 +52,28 @@ public class ServiceGuardFilter extends OncePerRequestFilter {
     private final GuardEvaluator identity;
 
     /**
+     * Service identifier authorized to supply identity fields, or {@code null} when disabled.
+     */
+    private final String source;
+
+    /**
      * Creates the Servlet service identity filter.
      *
      * @param identity shared service identity evaluator
      */
     public ServiceGuardFilter(GuardEvaluator identity) {
+        this(identity, null);
+    }
+
+    /**
+     * Creates a guard with an optional direct identity source.
+     *
+     * @param identity shared service identity evaluator
+     * @param source   trusted service identifier, or {@code null} to disable delegation
+     */
+    ServiceGuardFilter(GuardEvaluator identity, String source) {
         this.identity = identity;
+        this.source = source;
     }
 
     /**
@@ -74,21 +88,18 @@ public class ServiceGuardFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        String path = ServletRequestPathUtils.parseAndCache(request).pathWithinApplication().elements().stream()
-                .map(part -> part instanceof PathSegment segment ? segment.valueToMatch() : part.value())
-                .collect(Collectors.joining());
-        var decision = identity.acceptHeaders(path, null, name -> Collections.list(request.getHeaders(name)));
-        int status = switch (decision.status()) {
-            case ACCEPTED -> Http.Status.OK;
-            case REJECTED -> Http.Status.UNAUTHORIZED;
-            case FORBIDDEN -> Http.Status.FORBIDDEN;
-            case UNAVAILABLE -> Http.Status.SERVICE_UNAVAILABLE;
-        };
-        if (status != Http.Status.OK) {
-            reject(response, status);
+        var path = ServletRequestPathUtils.parseAndCache(request).pathWithinApplication();
+        var decision = identity.acceptHeaders(
+                AuthConfiguration.guardPath(path),
+                null,
+                name -> Collections.list(request.getHeaders(name)));
+        if (decision.status() != InboundDecision.Status.ACCEPTED) {
+            ServletErrorHandler.reject(request, response, decision.httpStatus());
             return;
         }
-
+        if (source != null) {
+            request.setAttribute(ContextBindingFilter.DELEGATION_ATTRIBUTE, decision.delegatesFrom(source));
+        }
         request.setAttribute(InboundDecision.ATTRIBUTE, decision);
         chain.doFilter(new HttpServletRequestWrapper(request) {
 
@@ -136,20 +147,6 @@ public class ServiceGuardFilter extends OncePerRequestFilter {
      */
     private boolean hiddenHeader(String name) {
         return identity.reservesHeader(null, name);
-    }
-
-    /**
-     * Writes the rejection status as an uncached JSON response.
-     *
-     * @param response current Servlet response
-     * @param status   HTTP status code to send
-     * @throws IOException if the response body cannot be written
-     */
-    private static void reject(HttpServletResponse response, int status) throws IOException {
-        response.setStatus(status);
-        response.setHeader(Http.Header.CACHE_CONTROL, Http.Cache.NO_STORE);
-        response.setContentType(MediaType.APPLICATION_JSON);
-        response.getWriter().write("{\"code\":\"" + status + "\"}");
     }
 
 }

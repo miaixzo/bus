@@ -19,9 +19,12 @@
 */
 package org.miaixz.bus.spring.web.accessor;
 
+import java.io.IOException;
 import java.util.*;
 
+import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
+import jakarta.servlet.ServletRequestWrapper;
 import jakarta.servlet.http.HttpServletRequest;
 
 import org.springframework.web.context.request.RequestContextHolder;
@@ -30,7 +33,6 @@ import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.util.WebUtils;
 
-import org.miaixz.bus.core.basic.normal.ErrorCode;
 import org.miaixz.bus.core.center.function.PredicateX;
 import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.center.map.CaseInsensitiveMap;
@@ -40,6 +42,7 @@ import org.miaixz.bus.core.lang.exception.ProtocolException;
 import org.miaixz.bus.core.lang.exception.RelevantException;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.MediaType;
+import org.miaixz.bus.errors.transport.http.RouteFailure;
 import org.miaixz.bus.extra.json.JsonKit;
 import org.miaixz.bus.extra.json.provider.AbstractJsonProvider;
 import org.miaixz.bus.spring.context.resolver.ContextResolver.Request;
@@ -168,7 +171,7 @@ public class ServletRequestAccessor {
                         .forEach((key, value) -> fields.put(key, JsonKit.toJavaValue(value)));
             } catch (RuntimeException invalid) {
                 if (strict) {
-                    throw new RelevantException(ErrorCode._400, "Invalid JSON document", invalid);
+                    throw RouteFailure.badRequest(invalid);
                 }
                 return Map.of();
             }
@@ -184,6 +187,20 @@ public class ServletRequestAccessor {
      * @return lazy, dispatch-local lookup
      */
     public SupplierX<Request> view(HttpServletRequest original, int depth) {
+        return view(original, depth, false);
+    }
+
+    /**
+     * Shares the request snapshot between the context binder and application code for the current dispatch. Only a
+     * wrapper around the filtered request can replace it. An earlier request bound to the thread may still expose
+     * reserved headers or lack the cached body.
+     *
+     * @param original original HTTP request
+     * @param depth    maximum JSON nesting depth
+     * @param strict   whether an invalid document must fail context binding
+     * @return a supplier that refreshes the snapshot when the active request changes
+     */
+    public SupplierX<Request> view(HttpServletRequest original, int depth, boolean strict) {
         return new SupplierX<>() {
 
             /**
@@ -199,9 +216,14 @@ public class ServletRequestAccessor {
             @Override
             public Request getting() throws RelevantException {
                 var attributes = RequestContextHolder.getRequestAttributes();
-                var current = attributes instanceof ServletRequestAttributes servlet ? servlet.getRequest() : original;
+                var current = original;
+                if (attributes instanceof ServletRequestAttributes servlet
+                        && servlet.getRequest() instanceof ServletRequestWrapper wrapper
+                        && wrapper.isWrapperFor(original)) {
+                    current = servlet.getRequest();
+                }
                 if (current != source) {
-                    values = read(current, depth);
+                    values = read(current, depth, strict);
                     source = current;
                 }
                 return values;
@@ -232,9 +254,11 @@ public class ServletRequestAccessor {
      *
      * @param request active Servlet request
      * @param depth   maximum JSON depth
+     * @param strict  whether invalid JSON must fail context binding
      * @return request values and dispatch-local mapping lookups
+     * @throws RelevantException when strict decoding of the cached JSON document fails
      */
-    private Request read(HttpServletRequest request, int depth) throws RelevantException {
+    private Request read(HttpServletRequest request, int depth, boolean strict) throws RelevantException {
         Map<String, List<String>> headers = new LinkedHashMap<>();
         var names = request.getHeaderNames();
         if (names != null) {
@@ -253,12 +277,12 @@ public class ServletRequestAccessor {
                             }
                         }
                     }
-                } catch (java.io.IOException | jakarta.servlet.ServletException unavailable) {
-                    // Leave invalid or unavailable parts to the configured multipart resolver.
+                } catch (IOException | ServletException unavailable) {
                     multipart.clear();
                 }
             }
         }
+        multipart.forEach((name, value) -> parameters.putIfAbsent(name, List.of(value)));
         Map<String, String> cookies = new LinkedHashMap<>();
         var incoming = request.getCookies();
         if (incoming != null) {
@@ -267,7 +291,7 @@ public class ServletRequestAccessor {
             }
         }
         return new Request(request.getMethod(), request.getRequestURI().substring(request.getContextPath().length()),
-                headers, parameters, cookies, json(request, depth, name -> true, false), multipart,
+                headers, parameters, cookies, json(request, depth, name -> true, strict), multipart,
                 () -> request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE) instanceof Map<?, ?> paths
                         ? Map.copyOf((Map<String, String>) paths)
                         : Map.of(),

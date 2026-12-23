@@ -60,6 +60,12 @@ public class WebProperties {
     private Set<String> parameters = SetKit.empty();
 
     /**
+     * Initializes the default nesting limit and an empty selection of request parameters.
+     */
+    public WebProperties() {
+    }
+
+    /**
      * Sets the nesting limit for JSON request snapshots.
      *
      * @param maxJsonDepth positive maximum depth
@@ -84,12 +90,14 @@ public class WebProperties {
      * @return configured byte count or the default request binding limit
      */
     public long requestBodyLimit() {
-        return StringKit.isEmpty(maxRequestBodySize) ? new RequestBindingOptions().getMaxRequestBodySize()
+        long configured = StringKit.isEmpty(maxRequestBodySize) ? new RequestBindingOptions().getMaxRequestBodySize()
                 : DataSize.parseExact(maxRequestBodySize).toBytes();
+        Assert.isTrue(configured > 0, "Maximum request body size must be positive");
+        return configured;
     }
 
     /**
-     * Applies an optional lower request limit to a bounded reactive reader.
+     * Applies an optional lower request limit to both transport readers.
      *
      * @param options limits of the active request binder
      * @return the effective maximum in bytes
@@ -97,7 +105,8 @@ public class WebProperties {
     public int requestBodyLimit(RequestBindingOptions options) {
         long configured = requestBodyLimit();
         int limit = options.getMaxRequestBodySize();
-        return configured > 0 && configured < limit ? (int) configured : limit;
+        Assert.isTrue(limit > 0, "Request binding limit must be positive");
+        return (int) Math.min(configured, limit);
     }
 
 }

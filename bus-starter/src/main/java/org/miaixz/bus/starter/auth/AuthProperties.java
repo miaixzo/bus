@@ -37,6 +37,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.boot.convert.ApplicationConversionService;
 
 import org.miaixz.bus.auth.guard.GuardConfig;
+import org.miaixz.bus.auth.guard.GuardEvaluator;
 import org.miaixz.bus.auth.source.vendor.Vendor;
 import org.miaixz.bus.auth.source.vendor.VendorLocator;
 import org.miaixz.bus.cache.Options;
@@ -161,6 +162,21 @@ public class AuthProperties {
          */
         public Transport(Boolean enabled, Gateway outbound) {
             this(enabled, outbound, null);
+        }
+
+        /**
+         * Determines whether the service guard must run before request binding.
+         *
+         * @param guard configured service identity evaluator
+         * @return whether the transport or an inbound rule requires the guard
+         * @throws IllegalArgumentException if a configured identity source cannot be verified
+         */
+        boolean active(GuardEvaluator guard) {
+            boolean active = Boolean.TRUE.equals(enabled) || guard.hasRequiredInboundRules();
+            Assert.isTrue(
+                    identitySource == null || active && guard.inboundEnabled(),
+                    "An identity source requires an active inbound service guard");
+            return active;
         }
 
     }
@@ -463,11 +479,6 @@ public class AuthProperties {
         }
 
         /**
-         * Returns a diagnostic representation that never exposes the client secret.
-         *
-         * @return safe Vendor client setting summary
-         */
-        /**
          * Checks the credentials and scopes of an enabled client without exposing credential values.
          *
          * @param prefix vendor configuration prefix used in diagnostics
@@ -484,6 +495,11 @@ public class AuthProperties {
             }
         }
 
+        /**
+         * Returns a diagnostic representation that never exposes the client secret.
+         *
+         * @return safe Vendor client setting summary
+         */
         @Override
         public String toString() {
             return "Client[enabled=" + enabled + ", clientId=" + clientId + ", clientSecret=<masked>, redirectUri="

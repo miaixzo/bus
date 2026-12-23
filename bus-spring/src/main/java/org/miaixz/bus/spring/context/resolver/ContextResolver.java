@@ -19,15 +19,15 @@
 */
 package org.miaixz.bus.spring.context.resolver;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 import org.miaixz.bus.core.basic.entity.Authorize;
 import org.miaixz.bus.core.bean.desc.PropDesc;
@@ -39,6 +39,7 @@ import org.miaixz.bus.core.xyz.BeanKit;
 import org.miaixz.bus.core.xyz.MapKit;
 import org.miaixz.bus.core.xyz.ObjectKit;
 import org.miaixz.bus.core.xyz.StringKit;
+import org.miaixz.bus.errors.transport.http.RouteFailure;
 import org.miaixz.bus.spring.context.ContextState;
 import org.miaixz.bus.spring.context.spi.ContextProvider;
 
@@ -188,7 +189,44 @@ public final class ContextResolver {
     }
 
     /**
-     * Resolves selected fields without allowing anonymous provider results to fall back to input claims.
+     * Parameter selection controls the operation snapshot only. A verified direct caller can supply a subject
+     * independently, unless a provider owns authentication (including an anonymous result).
+     *
+     * @param names    business fields selected for the request snapshot
+     * @param verified whether the configured direct caller was verified
+     * @return whether the resolver needs to read request fields
+     */
+    public boolean needsFields(Set<String> names, boolean verified) {
+        return !names.isEmpty() || verified && providers.isEmpty();
+    }
+
+    /**
+     * Rejects ambiguous claims within each source before projecting a single value.
+     *
+     * @param request query, form and JSON values supplied by the verified caller
+     * @throws RouteFailure if an identity field is repeated or has a structured value
+     */
+    private static void checkClaims(Request request) {
+        Set<String> seen = new HashSet<>();
+        request.parameters().forEach((name, values) -> {
+            var claim = claim(name);
+            if (claim != null && (!seen.add(claim.getFieldName()) || values.size() != 1)) {
+                throw RouteFailure.badRequest(null);
+            }
+        });
+        seen.clear();
+        request.json().forEach((name, value) -> {
+            var claim = claim(name);
+            if (claim != null && (!seen.add(claim.getFieldName()) || value instanceof Map || value instanceof List)) {
+                throw RouteFailure.badRequest(null);
+            }
+        });
+    }
+
+    /**
+     * Resolves selected fields without allowing anonymous provider results to fall back to input claims. A verified
+     * JSON subject takes precedence for identity, while the original query retains the operation coordinates used to
+     * select the target partition.
      *
      * @param state    credential context
      * @param names    fields retained by the application
@@ -198,15 +236,17 @@ public final class ContextResolver {
      */
     public ContextState bind(ContextState state, Iterable<String> names, Request request, boolean verified) {
         boolean delegated = verified && providers.isEmpty() && state.getAuthorize() == null;
+        if (delegated) {
+            checkClaims(request);
+        }
         var parameters = request.first(request.parameters());
         Map<String, Object> fields = new CaseInsensitiveMap<>(parameters);
         request.json().forEach(fields::put);
         if (delegated) {
             state = state.withAuthorize(subject(fields));
         }
-        // A delegated JSON subject can differ from the original query coordinates.
         parameters.forEach(fields::put);
-        return select(state, names, fields, delegated);
+        return names.iterator().hasNext() ? select(state, names, fields, delegated) : state;
     }
 
     /**
@@ -253,32 +293,19 @@ public final class ContextResolver {
     }
 
     /**
-     * Compares all non-static subject fields after normalizing textual values.
+     * Compares only the declared identity fields projected by the binder.
      *
-     * @param left  first authenticated subject
-     * @param right second authenticated subject
-     * @return {@code true} when both subjects contain equivalent values
-     * @throws IllegalStateException when reflective field access fails
+     * @param left  subject selected from an earlier provider
+     * @param right subject returned by the current provider
+     * @return whether the normalized identity fields agree
      */
     private static boolean equivalent(Authorize left, Authorize right) {
-        Class<?> type = Authorize.class;
-        while (type != null && type != Object.class) {
-            for (Field field : type.getDeclaredFields()) {
-                if (Modifier.isStatic(field.getModifiers())) {
-                    continue;
-                }
-                try {
-                    field.setAccessible(true);
-                    Object leftValue = normalizedValue(field.get(left));
-                    Object rightValue = normalizedValue(field.get(right));
-                    if (!Objects.deepEquals(leftValue, rightValue)) {
-                        return false;
-                    }
-                } catch (IllegalAccessException exception) {
-                    throw new IllegalStateException("Unable to compare authenticated context", exception);
-                }
+        for (var property : CLAIMS.values()) {
+            if (!Objects.deepEquals(
+                    normalizedValue(property.getValue(left, false)),
+                    normalizedValue(property.getValue(right, false)))) {
+                return false;
             }
-            type = type.getSuperclass();
         }
         return true;
     }

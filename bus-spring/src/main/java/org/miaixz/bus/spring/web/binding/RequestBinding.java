@@ -28,7 +28,7 @@ import org.springframework.beans.InvalidPropertyPathException;
 import org.springframework.beans.PropertyPath;
 import org.springframework.core.MethodParameter;
 import org.springframework.validation.AbstractPropertyBindingResult;
-import org.springframework.validation.annotation.Validated;
+import org.springframework.validation.annotation.ValidationAnnotationUtils;
 import org.springframework.web.bind.WebDataBinder;
 
 import org.miaixz.bus.core.basic.entity.Authorize;
@@ -36,6 +36,8 @@ import org.miaixz.bus.core.bean.copier.CopyOptions;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.reflect.creator.BuilderCreator;
+import org.miaixz.bus.core.net.Http;
+import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.xyz.BeanKit;
 import org.miaixz.bus.core.xyz.PatternKit;
 
@@ -50,7 +52,17 @@ public class RequestBinding {
      * Prevents instantiation of the shared request binding operations.
      */
     private RequestBinding() {
-        // No initialization required.
+    }
+
+    /**
+     * Determines whether the JSON codec should handle a value. Raw strings and byte arrays belong to
+     * the transport's text and binary codecs even when the media type is JSON.
+     *
+     * @param type resolved value type, or {@code null} for an unresolved generic type
+     * @return whether the value requires JSON conversion
+     */
+    public static boolean jsonValue(Class<?> type) {
+        return type != String.class && type != byte[].class;
     }
 
     /**
@@ -60,13 +72,52 @@ public class RequestBinding {
      * @return {@code true} when validation annotations are present
      */
     public static boolean requiresValidation(MethodParameter parameter) {
+        return validationHints(parameter) != null;
+    }
+
+    /**
+     * Resolves Spring validation groups and composed annotations. The Bus validation aspect interprets its own field
+     * selectors separately.
+     *
+     * @param parameter controller parameter to inspect
+     * @return validation hints, an empty array for the default group, or {@code null} to skip validation
+     */
+    private static Object[] validationHints(MethodParameter parameter) {
         for (Annotation annotation : parameter.getParameterAnnotations()) {
-            Class<? extends Annotation> type = annotation.annotationType();
-            if (type == Validated.class || "Valid".equals(type.getSimpleName())) {
-                return true;
+            if ("org.miaixz.bus.validate.magic.annotation.Valid".equals(annotation.annotationType().getName())) {
+                continue;
+            }
+            Object[] hints = ValidationAnnotationUtils.determineValidationHints(annotation);
+            if (hints != null) {
+                return hints;
             }
         }
-        return false;
+        return null;
+    }
+
+    /**
+     * Validates the bound argument after its identity fields have been populated.
+     *
+     * @param parameter controller parameter declaring the validation hints
+     * @param binder    binder configured for the final argument
+     */
+    public static void validate(MethodParameter parameter, WebDataBinder binder) {
+        Object[] hints = validationHints(parameter);
+        if (hints != null) {
+            binder.validate(hints);
+        }
+    }
+
+    /**
+     * Determines whether the implicit argument is decoded from the request body.
+     *
+     * @param method      HTTP request method
+     * @param contentType request content type, including optional parameters
+     * @return {@code true} for JSON POST, PUT and PATCH requests
+     */
+    public static boolean jsonBody(String method, String contentType) {
+        return (Http.Method.POST.value().equals(method) || Http.Method.PUT.value().equals(method)
+                || Http.Method.PATCH.value().equals(method)) && MediaType.isJson(contentType);
     }
 
     /**
@@ -115,7 +166,6 @@ public class RequestBinding {
                         accessor.setPropertyValue(prefix, creator.get());
                     }
                 } catch (InvalidPropertyException invalid) {
-                    // Let the binder report invalid paths using its configured error policy.
                     break;
                 }
             }

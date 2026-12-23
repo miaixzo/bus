@@ -23,6 +23,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -41,13 +42,13 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.multipart.MultipartHttpServletRequest;
 
 import org.miaixz.bus.core.basic.entity.Authorize;
-import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
-import org.miaixz.bus.core.net.Http;
-import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.xyz.BeanKit;
-import org.miaixz.bus.extra.json.JsonKit;
+import org.miaixz.bus.errors.transport.http.RouteFailure;
+import org.miaixz.bus.extra.json.JsonFactory;
+import org.miaixz.bus.extra.json.JsonProvider;
+import org.miaixz.bus.extra.json.JsonReadOptions;
 import org.miaixz.bus.spring.context.ContextBuilder;
 import org.miaixz.bus.spring.web.binding.AutoBindingTypeMatcher;
 import org.miaixz.bus.spring.web.binding.RequestBinding;
@@ -80,29 +81,46 @@ public class RequestObjectArgumentResolver implements HandlerMethodArgumentResol
     private final RequestBindingOptions options;
 
     /**
+     * Provider selected by the application for HTTP request documents.
+     */
+    private final Supplier<JsonProvider> provider;
+
+    /**
+     * Application type policy shared with explicit request bodies.
+     */
+    private final JsonReadOptions readOptions;
+
+    /**
+     * Effective document size after applying the context and binder limits.
+     */
+    private final int maximum;
+
+    /**
      * Creates the unified request-object resolver.
      *
      * @param matcher matcher for automatically bindable parameters
      * @param options request-object binding options
      */
     public RequestObjectArgumentResolver(AutoBindingTypeMatcher matcher, RequestBindingOptions options) {
-        this.matcher = Objects.requireNonNull(matcher, "matcher");
-        this.options = Objects.requireNonNull(options, "options");
+        this(matcher, options, JsonFactory::get, JsonReadOptions.defaults(), options.getMaxRequestBodySize());
     }
 
     /**
-     * Returns whether this request carries the single JSON source owned by this resolver.
+     * Configures implicit JSON arguments with the same provider, type policy and byte limit as WebFlux.
      *
-     * @param request current HTTP request
-     * @return {@code true} for JSON POST, PUT, or PATCH requests
+     * @param matcher     matcher for unclaimed request parameters
+     * @param options     binding options for query and form fields
+     * @param provider    application JSON provider supplier
+     * @param readOptions allowed JSON target types
+     * @param maximum     maximum number of request bytes
      */
-    private static boolean isJsonBodyRequest(HttpServletRequest request) {
-        if (!MediaType.isJson(request.getContentType())) {
-            return false;
-        }
-        String method = request.getMethod();
-        return Http.Method.POST.value().equals(method) || Http.Method.PUT.value().equals(method)
-                || Http.Method.PATCH.value().equals(method);
+    public RequestObjectArgumentResolver(AutoBindingTypeMatcher matcher, RequestBindingOptions options,
+            Supplier<JsonProvider> provider, JsonReadOptions readOptions, int maximum) {
+        this.provider = Objects.requireNonNull(provider, "provider");
+        this.readOptions = Objects.requireNonNull(readOptions, "readOptions");
+        this.maximum = maximum;
+        this.matcher = Objects.requireNonNull(matcher, "matcher");
+        this.options = Objects.requireNonNull(options, "options");
     }
 
     /**
@@ -125,7 +143,7 @@ public class RequestObjectArgumentResolver implements HandlerMethodArgumentResol
         String name = parameter.getParameterName() == null ? parameter.getParameterType().getSimpleName()
                 : parameter.getParameterName();
         WebDataBinder binder = binderFactory.createBinder(webRequest, target, name);
-        binder.validate();
+        RequestBinding.validate(parameter, binder);
         if (binder.getBindingResult().hasErrors()) {
             throw new MethodArgumentNotValidException(parameter, binder.getBindingResult());
         }
@@ -183,7 +201,7 @@ public class RequestObjectArgumentResolver implements HandlerMethodArgumentResol
         if (request == null) {
             throw new IllegalStateException("No HttpServletRequest available");
         }
-        if (isJsonBodyRequest(request)) {
+        if (RequestBinding.jsonBody(request.getMethod(), request.getContentType())) {
             Object target = resolveJson(parameter, request);
             bindAuthorize(target);
             validate(parameter, target, webRequest, binderFactory);
@@ -193,7 +211,6 @@ public class RequestObjectArgumentResolver implements HandlerMethodArgumentResol
         Object target = BeanKit.createBean(type);
         String name = parameter.getParameterName() == null ? type.getSimpleName() : parameter.getParameterName();
         WebDataBinder binder = binderFactory.createBinder(webRequest, target, name);
-        // Controller editors may already initialize the binder; retain them and bound its actual property accessor.
         if (binder.getBindingResult() instanceof AbstractPropertyBindingResult bindingResult
                 && bindingResult.getPropertyAccessor() instanceof AbstractNestablePropertyAccessor accessor) {
             accessor.setAutoGrowCollectionLimit(this.options.getAutoGrowCollectionLimit());
@@ -215,9 +232,7 @@ public class RequestObjectArgumentResolver implements HandlerMethodArgumentResol
             throw new MethodArgumentNotValidException(parameter, binder.getBindingResult());
         }
         bindAuthorize(target);
-        if (RequestBinding.requiresValidation(parameter)) {
-            binder.validate();
-        }
+        RequestBinding.validate(parameter, binder);
         if (binder.getBindingResult().hasErrors()) {
             throw new MethodArgumentNotValidException(parameter, binder.getBindingResult());
         }
@@ -252,7 +267,9 @@ public class RequestObjectArgumentResolver implements HandlerMethodArgumentResol
             return BeanKit.createBean(parameter.getParameterType());
         }
         try {
-            return JsonKit.toPojo(new String(body, Charset.UTF_8), parameter.getParameterType());
+            return Objects.requireNonNull(
+                    provider.get().read(body, parameter.getGenericParameterType(), readOptions),
+                    "A JSON object is required");
         } catch (RuntimeException failure) {
             throw new HttpMessageNotReadableException("Invalid JSON request body", failure,
                     new ServletServerHttpRequest(request));
@@ -271,11 +288,10 @@ public class RequestObjectArgumentResolver implements HandlerMethodArgumentResol
         if (cached instanceof byte[] body) {
             return body;
         }
-        int maximum = this.options.getMaxRequestBodySize();
         byte[] body = request instanceof CachedBodyRequestWrapper wrapper ? wrapper.getBody()
-                : request.getInputStream().readNBytes(maximum + 1);
+                : request.getInputStream().readNBytes(maximum == Integer.MAX_VALUE ? maximum : maximum + 1);
         if (body != null && body.length > maximum) {
-            throw new IOException("JSON request body exceeds the maximum size of " + maximum + " bytes");
+            throw RouteFailure.contentTooLarge(null);
         }
         byte[] resolved = body == null ? Normal.EMPTY_BYTE_ARRAY : body;
         request.setAttribute(BODY_ATTRIBUTE, resolved);

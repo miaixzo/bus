@@ -19,16 +19,17 @@
 */
 package org.miaixz.bus.spring.web.wrapper;
 
+import static org.miaixz.bus.core.lang.Charset.UTF_8;
+
 import java.io.*;
+import java.nio.charset.Charset;
 
 import jakarta.servlet.ReadListener;
 import jakarta.servlet.ServletInputStream;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 
-import org.miaixz.bus.core.basic.normal.ErrorCode;
-import org.miaixz.bus.core.lang.Charset;
-import org.miaixz.bus.core.lang.exception.RelevantException;
+import org.miaixz.bus.errors.transport.http.RouteFailure;
 
 /**
  * Repeatable request body wrapper with a non-negotiable byte limit.
@@ -41,6 +42,15 @@ public class CachedBodyRequestWrapper extends HttpServletRequestWrapper {
      * Complete bounded request body.
      */
     private final byte[] body;
+
+    /**
+     * Returns the actual cached byte count, including bodies without a declared Content-Length.
+     *
+     * @return number of cached request bytes
+     */
+    public int bodySize() {
+        return body.length;
+    }
 
     /**
      * Reads and caches the request body, discarding all bytes when the hard limit is exceeded.
@@ -76,7 +86,7 @@ public class CachedBodyRequestWrapper extends HttpServletRequestWrapper {
             while ((count = input.read(buffer)) != -1) {
                 if (count > limit - total) {
                     output.reset();
-                    throw new RelevantException(ErrorCode._413, "Request body exceeds the configured limit");
+                    throw RouteFailure.contentTooLarge(null);
                 }
                 output.write(buffer, 0, count);
                 total += count;
@@ -132,15 +142,15 @@ public class CachedBodyRequestWrapper extends HttpServletRequestWrapper {
      *
      * @return request charset
      */
-    private java.nio.charset.Charset requestCharset() {
+    private Charset requestCharset() {
         String encoding = getCharacterEncoding();
         if (encoding == null || encoding.isBlank()) {
-            return Charset.UTF_8;
+            return UTF_8;
         }
         try {
-            return java.nio.charset.Charset.forName(encoding);
+            return Charset.forName(encoding);
         } catch (RuntimeException ignored) {
-            return Charset.UTF_8;
+            return UTF_8;
         }
     }
 

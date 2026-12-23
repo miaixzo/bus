@@ -24,15 +24,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ReactiveHttpInputMessage;
 import org.springframework.http.codec.multipart.FormFieldPart;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.reactive.HandlerMapping;
 import org.springframework.web.server.ServerWebExchange;
 
-import org.miaixz.bus.core.basic.normal.ErrorCode;
 import org.miaixz.bus.core.center.function.BiFunctionX;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.net.MediaType;
@@ -41,6 +38,7 @@ import org.miaixz.bus.errors.transport.http.RouteFailure;
 import org.miaixz.bus.extra.json.JsonKit;
 import org.miaixz.bus.extra.json.provider.AbstractJsonProvider;
 import org.miaixz.bus.spring.context.resolver.ContextResolver.Request;
+import org.miaixz.bus.spring.web.binding.RequestBinding;
 import org.miaixz.bus.spring.web.converter.ReactiveJsonReader;
 
 import reactor.core.publisher.Mono;
@@ -91,7 +89,7 @@ public final class ReactiveRequestAccessor {
         Mono<byte[]> body = Mono.just(Normal.EMPTY_BYTE_ARRAY);
         if (readBody && content != null) {
             MediaType media = new MediaType(content.getType(), content.getSubtype());
-            if (MediaType.isJson(media)) {
+            if (RequestBinding.jsonBody(request.getMethod().name(), content.toString())) {
                 body = reader.apply(request, MapKit.empty()).defaultIfEmpty(Normal.EMPTY_BYTE_ARRAY);
             } else if (MediaType.equalsIgnoreParameters(media, MediaType.APPLICATION_FORM_URLENCODED_TYPE)) {
                 body = exchange.getFormData()
@@ -119,7 +117,7 @@ public final class ReactiveRequestAccessor {
                             .forEach((key, value) -> json.put(key, JsonKit.toJavaValue(value)));
                 } catch (RuntimeException invalid) {
                     if (strict) {
-                        throw new RouteFailure(ErrorCode._400, HttpStatus.BAD_REQUEST, HttpHeaders.EMPTY, invalid);
+                        throw RouteFailure.badRequest(invalid);
                     }
                     json.clear();
                 }

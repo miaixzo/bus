@@ -20,10 +20,12 @@
 package org.miaixz.bus.errors.transport.http;
 
 import java.io.Serial;
+import java.util.Objects;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 
+import org.miaixz.bus.core.basic.normal.ErrorCode;
 import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 
@@ -34,6 +36,9 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
  */
 public final class RouteFailure extends ValidateException {
 
+    /**
+     * Serialization version for route failures.
+     */
     @Serial
     private static final long serialVersionUID = 2536912256536L;
 
@@ -56,7 +61,7 @@ public final class RouteFailure extends ValidateException {
      */
     public RouteFailure(Errors legacy, HttpStatus status, HttpHeaders headers) {
         super(legacy);
-        this.status = java.util.Objects.requireNonNull(status, "status");
+        this.status = Objects.requireNonNull(status, "status");
         if (!status.isError()) {
             throw new IllegalArgumentException("Route failure requires an HTTP error status");
         }
@@ -74,6 +79,26 @@ public final class RouteFailure extends ValidateException {
     public RouteFailure(Errors legacy, HttpStatus status, HttpHeaders headers, Throwable cause) {
         this(legacy, status, headers);
         initCause(cause);
+    }
+
+    /**
+     * Creates an input failure without exposing the decoder's message.
+     *
+     * @param cause original decoding failure, or {@code null} for invalid fields
+     * @return a bad request with no application headers
+     */
+    public static RouteFailure badRequest(Throwable cause) {
+        return new RouteFailure(ErrorCode._400, HttpStatus.BAD_REQUEST, HttpHeaders.EMPTY, cause);
+    }
+
+    /**
+     * Reports a request exceeding the configured byte limit.
+     *
+     * @param cause original buffer failure, or {@code null} when counting bytes directly
+     * @return an HTTP 413 failure
+     */
+    public static RouteFailure contentTooLarge(Throwable cause) {
+        return new RouteFailure(ErrorCode._413, HttpStatus.CONTENT_TOO_LARGE, HttpHeaders.EMPTY, cause);
     }
 
     /**

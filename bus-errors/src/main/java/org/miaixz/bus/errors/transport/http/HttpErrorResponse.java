@@ -19,6 +19,9 @@
 */
 package org.miaixz.bus.errors.transport.http;
 
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -27,6 +30,10 @@ import java.util.stream.Stream;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.BindException;
+import org.springframework.web.ErrorResponse;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
@@ -107,6 +114,38 @@ public record HttpErrorResponse(HttpStatusCode status, HttpHeaders headers) {
     }
 
     /**
+     * Extracts only protocol facts established by a handler or a request decoder. Arbitrary I/O failures, application
+     * codes and IllegalArgumentException do not establish a client error.
+     *
+     * @param failure local request failure
+     * @return verified HTTP status, or zero for the error engine to classify
+     */
+    public static int localStatus(Throwable failure) {
+        if (failure instanceof RouteFailure route) {
+            return route.status().value();
+        }
+        if (failure instanceof ErrorResponse error && error.getStatusCode().isError()) {
+            return error.getStatusCode().value();
+        }
+        return failure instanceof HttpMessageNotReadableException || failure instanceof BindException
+                || failure instanceof MethodArgumentTypeMismatchException ? Http.Status.BAD_REQUEST : 0;
+    }
+
+    /**
+     * Extracts headers supplied by the protocol adapter for subsequent public-header filtering.
+     *
+     * @param failure local request failure
+     * @return the protocol headers, or an empty collection for an unclassified failure
+     */
+    public static HttpHeaders localHeaders(Throwable failure) {
+        if (failure instanceof RouteFailure route) {
+            return route.headers();
+        }
+        return failure instanceof ErrorResponse error && error.getStatusCode().isError() ? error.getHeaders()
+                : HttpHeaders.EMPTY;
+    }
+
+    /**
      * Selects approved headers for the verified status and applies the configured cache override.
      *
      * @param status       verified status
@@ -124,6 +163,9 @@ public record HttpErrorResponse(HttpStatusCode status, HttpHeaders headers) {
                 }
             }
         });
+        if (status.value() == Http.Status.SERVICE_UNAVAILABLE && !resolved.containsHeader(Http.Header.RETRY_AFTER)) {
+            resolved.set(Http.Header.RETRY_AFTER, Symbol.ONE);
+        }
         if (!cacheControl.isBlank()) {
             resolved.setCacheControl(cacheControl);
         }
@@ -170,9 +212,9 @@ public record HttpErrorResponse(HttpStatusCode status, HttpHeaders headers) {
                 return true;
             }
             try {
-                java.time.ZonedDateTime.parse(value, java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME);
+                ZonedDateTime.parse(value, DateTimeFormatter.RFC_1123_DATE_TIME);
                 return true;
-            } catch (java.time.format.DateTimeParseException invalid) {
+            } catch (DateTimeParseException invalid) {
                 return false;
             }
         }

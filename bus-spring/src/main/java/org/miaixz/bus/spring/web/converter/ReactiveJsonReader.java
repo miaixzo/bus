@@ -22,6 +22,7 @@ package org.miaixz.bus.spring.web.converter;
 import static org.miaixz.bus.core.net.MediaType.APPLICATION_JSON;
 import static org.miaixz.bus.core.net.MediaType.APPLICATION_JSON_TYPE;
 import static org.miaixz.bus.core.net.MediaType.JSON;
+import static org.miaixz.bus.core.net.MediaType.isJson;
 
 import java.util.List;
 import java.util.Map;
@@ -31,13 +32,10 @@ import org.springframework.core.ReactiveAdapterRegistry;
 import org.springframework.core.ResolvableType;
 import org.springframework.core.codec.ByteArrayDecoder;
 import org.springframework.core.io.buffer.DataBufferLimitException;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ReactiveHttpInputMessage;
 import org.springframework.http.codec.HttpMessageReader;
 
-import org.miaixz.bus.core.basic.normal.ErrorCode;
 import org.miaixz.bus.core.center.function.BiFunctionX;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.errors.transport.http.RouteFailure;
@@ -55,6 +53,12 @@ import reactor.core.publisher.Mono;
  * @author Kimi Liu
  */
 public class ReactiveJsonReader implements HttpMessageReader<Object> {
+
+    /**
+     * Codec hint indicating that the implicit argument resolver will bind identity to the final DTO, including the
+     * default instance created for an empty request body.
+     */
+    public static final String IMPLICIT_ARGUMENT = ReactiveJsonReader.class.getName() + ".implicit";
 
     /**
      * JSON documents accepted by the application.
@@ -107,16 +111,11 @@ public class ReactiveJsonReader implements HttpMessageReader<Object> {
     public static BiFunctionX<ReactiveHttpInputMessage, Map<String, Object>, Mono<byte[]>> bodyReader(int limit) {
         var decoder = new ByteArrayDecoder();
         decoder.setMaxInMemorySize(limit);
-        return (
-                input,
-                hints) -> decoder.decodeToMono(
-                        input.getBody(),
-                        ResolvableType.forClass(byte[].class),
-                        input.getHeaders().getContentType(),
-                        hints).onErrorMap(
-                                DataBufferLimitException.class,
-                                error -> new RouteFailure(ErrorCode._413, HttpStatus.CONTENT_TOO_LARGE,
-                                        HttpHeaders.EMPTY, error));
+        return (input, hints) -> decoder.decodeToMono(
+                input.getBody(),
+                ResolvableType.forClass(byte[].class),
+                input.getHeaders().getContentType(),
+                hints).onErrorMap(DataBufferLimitException.class, error -> RouteFailure.contentTooLarge(error));
     }
 
     /**
@@ -138,7 +137,7 @@ public class ReactiveJsonReader implements HttpMessageReader<Object> {
      */
     @Override
     public boolean canRead(ResolvableType type, MediaType media) {
-        if (media == null || TYPES.stream().noneMatch(candidate -> candidate.isCompatibleWith(media))) {
+        if (media == null || !isJson(media.toString())) {
             return false;
         }
         if (type.getSource() instanceof MethodParameter parameter) {
@@ -147,7 +146,7 @@ public class ReactiveJsonReader implements HttpMessageReader<Object> {
                 return false;
             }
         }
-        return type.resolve() != byte[].class && type.resolve() != String.class;
+        return RequestBinding.jsonValue(type.resolve());
     }
 
     /**
@@ -174,13 +173,20 @@ public class ReactiveJsonReader implements HttpMessageReader<Object> {
     @Override
     public Mono<Object> readMono(ResolvableType type, ReactiveHttpInputMessage input, Map<String, Object> hints) {
         return Mono.deferContextual(context -> body.apply(input, hints).mapNotNull(bytes -> {
+            if (bytes.length == 0) {
+                return null;
+            }
+            boolean implicit = Boolean.TRUE.equals(hints.get(IMPLICIT_ARGUMENT));
             Object target;
             try {
                 target = provider.read(bytes, type.getType(), options);
+                if (implicit && target == null) {
+                    throw new IllegalArgumentException("A JSON object is required");
+                }
             } catch (RuntimeException error) {
-                throw new RouteFailure(ErrorCode._400, HttpStatus.BAD_REQUEST, HttpHeaders.EMPTY, error);
+                throw RouteFailure.badRequest(error);
             }
-            if (bind) {
+            if (bind && !implicit) {
                 ContextState state = context.getOrDefault(ContextState.class, ContextState.empty());
                 RequestBinding.bindAuthorize(target, state.getAuthorize());
             }

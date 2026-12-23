@@ -33,12 +33,15 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import org.miaixz.bus.core.lang.Normal;
+import org.miaixz.bus.extra.json.JsonFactory;
 import org.miaixz.bus.extra.json.JsonProvider;
+import org.miaixz.bus.spring.web.binding.RequestBindingOptions;
 import org.miaixz.bus.spring.web.configurer.MessageWebMvcConfigurer;
 import org.miaixz.bus.spring.web.converter.JsonMessageValueConverter;
 import org.miaixz.bus.spring.web.converter.MessageValueConverter;
 import org.miaixz.bus.spring.web.converter.TextMessageValueConverter;
 import org.miaixz.bus.starter.GeniusBuilder;
+import org.miaixz.bus.starter.context.WebProperties;
 
 /**
  * Configures application message converters.
@@ -47,7 +50,7 @@ import org.miaixz.bus.starter.GeniusBuilder;
  */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
-@EnableConfigurationProperties(MessageConverterProperties.class)
+@EnableConfigurationProperties({ MessageConverterProperties.class, WebProperties.class })
 @ConditionalOnProperty(prefix = GeniusBuilder.WRAPPER_MESSAGE_CONVERTERS, name = Normal.ENABLED, havingValue = Normal.TRUE, matchIfMissing = true)
 public class MessageConverterConfiguration {
 
@@ -55,12 +58,11 @@ public class MessageConverterConfiguration {
      * Initializes HTTP message conversion when the wrapper converter feature is enabled.
      */
     public MessageConverterConfiguration() {
-        // No initialization required.
     }
 
     /**
-     * Assembles converters for Servlet MVC. Converter instances are held by the configurer to keep MVC target type
-     * rules scoped to MVC.
+     * Assembles the Servlet converters using the same JSON provider lookup as the reactive reader.
+     * A converter supplied by the application takes precedence over the default converter.
      *
      * @param customConverters application suppliers of MVC converters
      * @param providers        application JSON providers
@@ -81,9 +83,12 @@ public class MessageConverterConfiguration {
             converters.add(new TextMessageValueConverter());
         }
         if (converters.stream().noneMatch(JsonMessageValueConverter.class::isInstance)) {
-            providers.ifAvailable(
-                    provider -> converters
-                            .add(new JsonMessageValueConverter(provider, properties.typeFilter(beanFactory))));
+            var web = beanFactory.getBeanProvider(WebProperties.class).getIfAvailable(WebProperties::new);
+            var options = beanFactory.getBeanProvider(RequestBindingOptions.class)
+                    .getIfAvailable(RequestBindingOptions::new);
+            converters.add(
+                    new JsonMessageValueConverter(providers.getIfAvailable(JsonFactory::get),
+                            properties.typeFilter(beanFactory), web.requestBodyLimit(options)));
         }
         return new MessageWebMvcConfigurer(converters);
     }

@@ -20,13 +20,17 @@
 package org.miaixz.bus.errors.transport.reactive;
 
 import java.io.Serial;
+import java.net.SocketTimeoutException;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.TimeoutException;
 
+import org.springframework.core.io.buffer.DataBufferLimitException;
 import org.springframework.http.*;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.reactive.function.client.ClientResponse;
+import org.springframework.web.reactive.function.client.WebClientException;
 import org.springframework.web.reactive.function.server.ServerResponse;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
@@ -37,7 +41,6 @@ import org.miaixz.bus.core.basic.normal.ErrorCode;
 import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.center.function.SupplierX;
-import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
@@ -198,7 +201,6 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
                 return;
             }
         } catch (InvalidMediaTypeException ignored) {
-            // A malformed Content-Type is also incompatible with this JSON consumer.
         }
         HttpHeaders headers = new HttpHeaders();
         headers.set(Http.Header.ACCEPT, MediaType.APPLICATION_JSON);
@@ -248,6 +250,9 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
      */
     private static final class UpstreamStatus extends ResponseStatusException {
 
+        /**
+         * Serialization version for upstream status exceptions.
+         */
         @Serial
         private static final long serialVersionUID = 2536912255565L;
 
@@ -491,6 +496,17 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
     }
 
     /**
+     * Sends an ingress rejection through the same error boundary as a handler failure.
+     *
+     * @param exchange active exchange
+     * @param status   verified HTTP error status
+     * @return completion of the error response
+     */
+    public Mono<Void> reject(ServerWebExchange exchange, int status) {
+        return handle(exchange, new ResponseStatusException(HttpStatusCode.valueOf(status), null));
+    }
+
+    /**
      * Handles one reactive HTTP failure while retaining legacy negotiation and wire types.
      *
      * @param exchange active server exchange
@@ -517,21 +533,14 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
         var context = context(exchange, this.policy, this.listener);
         var operation = operation(exchange, this.boundary);
         Throwable primary = ThrowableNormalizer.primary(failure);
-        RouteFailure route = primary instanceof RouteFailure verified ? verified : null;
-        ErrorResponse error = primary instanceof ErrorResponse candidate && candidate.getStatusCode().isError()
-                ? candidate
-                : null;
-        int verifiedStatus = route != null ? route.status().value() : error != null ? error.getStatusCode().value() : 0;
+        int verifiedStatus = HttpErrorResponse.localStatus(primary);
         var causes = ThrowableNormalizer.causes(failure);
-        var hint = verifiedStatus == 0 && ThrowableNormalizer
-                .find(causes, org.springframework.core.io.buffer.DataBufferLimitException.class) != null
-                        ? Errors.Entry.of(Http.Status.BAD_GATEWAY)
-                        : null;
-        if (hint == null && verifiedStatus == 0
-                && ThrowableNormalizer
-                        .find(causes, org.springframework.web.reactive.function.client.WebClientException.class) != null
-                && ThrowableNormalizer.find(causes, java.util.concurrent.TimeoutException.class) == null
-                && ThrowableNormalizer.find(causes, java.net.SocketTimeoutException.class) == null) {
+        var hint = verifiedStatus == 0 && ThrowableNormalizer.find(causes, DataBufferLimitException.class) != null
+                ? Errors.Entry.of(Http.Status.BAD_GATEWAY)
+                : null;
+        if (hint == null && verifiedStatus == 0 && ThrowableNormalizer.find(causes, WebClientException.class) != null
+                && ThrowableNormalizer.find(causes, TimeoutException.class) == null
+                && ThrowableNormalizer.find(causes, SocketTimeoutException.class) == null) {
             hint = Errors.Entry.of(Http.Status.BAD_GATEWAY);
         }
         var facts = new FailureFacts(FailureFacts.Source.LOCAL, hint, verifiedStatus);
@@ -551,20 +560,15 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
         if (this.policy != null && this.policy.select(
                 exchange.getRequest().getPath().pathWithinApplication(),
                 decision,
-                this.policy.isStatusOnly() ? route != null || error != null
+                this.policy.isStatusOnly() ? verifiedStatus != 0
                         : failure instanceof ErrorResponse) == Mode.NATIVE_HTTP) {
             if (!operation.claimTermination()) {
                 return Mono.empty();
             }
             return writeResponse(exchange, operation, context, decision, failure, () -> {
                 HttpHeaders headers = new HttpHeaders();
-                HttpHeaders verifiedHeaders = route != null ? route.headers()
-                        : error != null ? error.getHeaders() : HttpHeaders.EMPTY;
+                HttpHeaders verifiedHeaders = HttpErrorResponse.localHeaders(primary);
                 verifiedHeaders.forEach(headers::addAll);
-                if (status.value() == Http.Status.SERVICE_UNAVAILABLE
-                        && !headers.containsHeader(Http.Header.RETRY_AFTER)) {
-                    headers.set(Http.Header.RETRY_AFTER, Symbol.ONE);
-                }
                 var selected = HttpErrorResponse.empty(status, headers, this.policy.cacheControl());
                 selected.headers().forEach((name, values) -> {
                     if (Http.Header.CACHE_CONTROL.equalsIgnoreCase(name) && !this.policy.cacheControl().isBlank()) {
@@ -585,14 +589,9 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
         }
         return writeResponse(exchange, operation, context, decision, failure, () -> {
             response.setStatusCode(status);
-            HttpHeaders verifiedHeaders = route != null ? route.headers()
-                    : error != null ? error.getHeaders() : HttpHeaders.EMPTY;
-            HttpErrorResponse.empty(status, verifiedHeaders, Normal.EMPTY).headers()
+            HttpHeaders verifiedHeaders = HttpErrorResponse.localHeaders(primary);
+            HttpErrorResponse.empty(status, verifiedHeaders, Http.Cache.NO_STORE).headers()
                     .forEach((name, values) -> response.getHeaders().put(name, values));
-            if (status.value() == Http.Status.SERVICE_UNAVAILABLE
-                    && !response.getHeaders().containsHeader(Http.Header.RETRY_AFTER)) {
-                response.getHeaders().set(Http.Header.RETRY_AFTER, Symbol.ONE);
-            }
             return this.writer.write(exchange, decision.publicError().getKey(), decision.publicError().getValue());
         });
     }

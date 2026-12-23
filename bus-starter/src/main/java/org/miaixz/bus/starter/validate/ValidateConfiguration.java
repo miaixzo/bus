@@ -46,18 +46,18 @@ public class ValidateConfiguration {
      * Initializes validation infrastructure selected by {@code @EnableValidate} or the corresponding property.
      */
     public ValidateConfiguration() {
-        // No initialization required.
     }
 
     /**
      * Creates the validation aspect only when this feature configuration is active.
      *
+     * @param advice validation advice selected by the application
      * @return validation aspect
      */
     @Bean
     @ConditionalOnMissingBean(AspectjValidateProxy.class)
-    AspectjValidateProxy aspectjValidateProxy() {
-        return new AspectjValidateProxy();
+    AspectjValidateProxy aspectjValidateProxy(AutoValidateAdvice advice) {
+        return new AspectjValidateProxy(advice);
     }
 
     /**

@@ -32,11 +32,14 @@ import org.springframework.http.converter.HttpMessageNotWritableException;
 
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.errors.transport.http.RouteFailure;
 import org.miaixz.bus.extra.json.JsonPropertyFilter;
 import org.miaixz.bus.extra.json.JsonProvider;
 import org.miaixz.bus.extra.json.JsonReadOptions;
 import org.miaixz.bus.extra.json.JsonTypeFilter;
 import org.miaixz.bus.extra.json.JsonWriteOptions;
+import org.miaixz.bus.spring.web.binding.RequestBinding;
+import org.miaixz.bus.spring.web.binding.RequestBindingOptions;
 
 /**
  * Reads and writes UTF-8 JSON bodies through the selected Bus JSON provider.
@@ -64,6 +67,11 @@ public class JsonMessageValueConverter extends AbstractGenericHttpMessageConvert
     private final JsonReadOptions readOptions;
 
     /**
+     * Maximum size of a single input document in bytes.
+     */
+    private final int maximum;
+
+    /**
      * Omits null bean properties while retaining explicitly present null-valued map entries.
      */
     private final JsonWriteOptions writeOptions = new JsonWriteOptions(null, false, JsonPropertyFilter.always(), true);
@@ -84,7 +92,19 @@ public class JsonMessageValueConverter extends AbstractGenericHttpMessageConvert
      * @param typeFilter filter applied to deserialization target classes
      */
     public JsonMessageValueConverter(JsonProvider provider, JsonTypeFilter typeFilter) {
+        this(provider, typeFilter, new RequestBindingOptions().getMaxRequestBodySize());
+    }
+
+    /**
+     * Creates a bounded HTTP message converter.
+     *
+     * @param provider   application JSON provider
+     * @param typeFilter allowed JSON target types
+     * @param maximum    maximum document size in bytes
+     */
+    public JsonMessageValueConverter(JsonProvider provider, JsonTypeFilter typeFilter, int maximum) {
         super(Charset.UTF_8, MEDIA_TYPES);
+        this.maximum = maximum;
         this.provider = Objects.requireNonNull(provider, "provider");
         this.readOptions = new JsonReadOptions(Objects.requireNonNull(typeFilter, "typeFilter"));
     }
@@ -121,6 +141,17 @@ public class JsonMessageValueConverter extends AbstractGenericHttpMessageConvert
     }
 
     /**
+     * Leaves raw strings and byte arrays to the text and binary converters.
+     *
+     * @param type requested input or output type
+     * @return whether the JSON converter handles this type
+     */
+    @Override
+    protected boolean supports(Class<?> type) {
+        return RequestBinding.jsonValue(type);
+    }
+
+    /**
      * Reads an HTTP request body into the requested generic Java type.
      *
      * @param type         target Java type
@@ -132,8 +163,12 @@ public class JsonMessageValueConverter extends AbstractGenericHttpMessageConvert
      */
     @Override
     public Object read(Type type, Class<?> contextClass, HttpInputMessage inputMessage) throws IOException {
+        byte[] bytes = inputMessage.getBody().readNBytes(maximum == Integer.MAX_VALUE ? maximum : maximum + 1);
+        if (bytes.length > maximum) {
+            throw RouteFailure.contentTooLarge(null);
+        }
         try {
-            return provider.read(inputMessage.getBody().readAllBytes(), type, readOptions);
+            return provider.read(bytes, type, readOptions);
         } catch (RuntimeException e) {
             throw new HttpMessageNotReadableException("JSON deserialization failed", e, inputMessage);
         }

@@ -30,13 +30,13 @@ import jakarta.servlet.http.HttpServletResponse;
 
 import org.springframework.web.util.WebUtils;
 
-import org.miaixz.bus.core.center.map.CaseInsensitiveMap;
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.data.id.ID;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.net.Http;
-import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.xyz.SetKit;
+import org.miaixz.bus.errors.transport.http.RouteFailure;
 import org.miaixz.bus.spring.context.ContextBuilder;
 import org.miaixz.bus.spring.context.ContextScope;
 import org.miaixz.bus.spring.context.ContextState;
@@ -44,6 +44,7 @@ import org.miaixz.bus.spring.context.ContextTransfer;
 import org.miaixz.bus.spring.context.resolver.ContextResolver;
 import org.miaixz.bus.spring.context.spi.ContextProvider;
 import org.miaixz.bus.spring.web.accessor.ServletRequestAccessor;
+import org.miaixz.bus.spring.web.binding.RequestBinding;
 import org.miaixz.bus.spring.web.wrapper.CachedBodyRequestWrapper;
 
 /**
@@ -52,6 +53,12 @@ import org.miaixz.bus.spring.web.wrapper.CachedBodyRequestWrapper;
  * @author Kimi Liu
  */
 public final class ContextBindingFilter implements Filter {
+
+    /**
+     * Request attribute set by the service guard when a delegation source is configured. Only {@link Boolean#TRUE}
+     * permits the direct caller to supply identity fields.
+     */
+    public static final String DELEGATION_ATTRIBUTE = ContextBindingFilter.class.getName() + ".DELEGATION";
 
     /**
      * Servlet request attribute containing the immutable context state shared across dispatches.
@@ -86,7 +93,7 @@ public final class ContextBindingFilter implements Filter {
     /**
      * Scalar request fields to include in an explicitly enabled snapshot.
      */
-    private final Map<String, String> parameters = new CaseInsensitiveMap<>();
+    private final Set<String> parameters;
 
     /**
      * Maximum nesting of the cached JSON document during field selection.
@@ -127,7 +134,7 @@ public final class ContextBindingFilter implements Filter {
     }
 
     /**
-     * Creates a filter with optional request parameter capture. Only providers may establish Servlet identity.
+     * Creates a filter with optional request parameter capture. Service delegation requires a verified guard decision.
      *
      * @param providers    ordered authentication providers
      * @param accessor     request accessor for the active application
@@ -141,7 +148,7 @@ public final class ContextBindingFilter implements Filter {
         this.resolver = new ContextResolver(providers);
         this.accessor = Assert.notNull(accessor, () -> new NullPointerException("accessor"));
         this.bodyLimit = bodyLimit;
-        parameters.forEach(name -> this.parameters.put(name, name));
+        this.parameters = Set.copyOf(parameters);
         this.maxJsonDepth = maxJsonDepth;
     }
 
@@ -213,12 +220,13 @@ public final class ContextBindingFilter implements Filter {
         }
 
         if (this.bodyLimit > 0 && httpRequest.getDispatcherType() == DispatcherType.REQUEST
-                && WebUtils.getNativeRequest(httpRequest, CachedBodyRequestWrapper.class) == null
-                && MediaType.isJson(httpRequest.getContentType())
-                && (Http.Method.POST.value().equals(httpRequest.getMethod())
-                        || Http.Method.PUT.value().equals(httpRequest.getMethod())
-                        || Http.Method.PATCH.value().equals(httpRequest.getMethod()))) {
-            httpRequest = new CachedBodyRequestWrapper(httpRequest, this.bodyLimit);
+                && RequestBinding.jsonBody(httpRequest.getMethod(), httpRequest.getContentType())) {
+            var cached = WebUtils.getNativeRequest(httpRequest, CachedBodyRequestWrapper.class);
+            if (cached == null) {
+                httpRequest = new CachedBodyRequestWrapper(httpRequest, bodyLimit);
+            } else if (cached.bodySize() > bodyLimit) {
+                throw RouteFailure.contentTooLarge(null);
+            }
         }
         request.setAttribute(FILTERED_ATTRIBUTE, Boolean.TRUE);
         boolean completed = false;
@@ -226,8 +234,13 @@ public final class ContextBindingFilter implements Filter {
             if (httpRequest.getDispatcherType() == DispatcherType.REQUEST) {
                 this.accessor.prepareFormAccess(httpRequest);
             }
-            ContextState state = resolveState(httpRequest);
-            try (ContextScope ignored = ContextTransfer.install(state, accessor.view(httpRequest, maxJsonDepth))) {
+            Object delegation = request.getAttribute(DELEGATION_ATTRIBUTE);
+            boolean verified = Boolean.TRUE.equals(delegation);
+            boolean capture = !Boolean.FALSE.equals(delegation) && !ServletRequestAccessor.preservesFormBody(request)
+                    && resolver.needsFields(parameters, verified);
+            var view = accessor.view(httpRequest, maxJsonDepth, capture);
+            ContextState state = resolveState(httpRequest, capture ? view : null, verified);
+            try (ContextScope ignored = ContextTransfer.install(state, view)) {
                 try {
                     chain.doFilter(httpRequest, httpResponse);
                     completed = true;
@@ -244,11 +257,15 @@ public final class ContextBindingFilter implements Filter {
     /**
      * Reuses a state from an earlier dispatch or resolves a new state for an initial request.
      *
-     * @param request current HTTP request
+     * @param request  current HTTP request
+     * @param fields   memoized request fields, or {@code null} when capture is disabled
+     * @param verified whether a verified direct caller may supply identity fields
      * @return immutable state for this dispatch
-     * @throws IOException when the selected request document cannot be decoded
      */
-    private ContextState resolveState(HttpServletRequest request) throws IOException {
+    private ContextState resolveState(
+            HttpServletRequest request,
+            SupplierX<ContextResolver.Request> fields,
+            boolean verified) {
         Object existing = request.getAttribute(STATE_ATTRIBUTE);
         if (existing instanceof ContextState state) {
             return state;
@@ -262,9 +279,8 @@ public final class ContextBindingFilter implements Filter {
         String requestId = ID.objectId();
         Http.Auth.Credential apiKeyCredential = Http.Auth.apiKeyCredential(headers);
         ContextState state = this.resolver.resolve(requestId, tokenCredential, apiKeyCredential);
-        if (!parameters.isEmpty() && !ServletRequestAccessor.preservesFormBody(request)) {
-            var fields = accessor.select(request, parameters.keySet(), maxJsonDepth);
-            state = ContextResolver.select(state, parameters.values(), fields, false);
+        if (fields != null) {
+            state = resolver.bind(state, parameters, fields.get(), verified);
         }
         request.setAttribute(STATE_ATTRIBUTE, state);
         return state;
@@ -279,7 +295,6 @@ public final class ContextBindingFilter implements Filter {
          * Creates the stateless asynchronous lifecycle listener.
          */
         private ContextAsyncListener() {
-            // No initialization required.
         }
 
         /**
@@ -299,7 +314,6 @@ public final class ContextBindingFilter implements Filter {
          */
         @Override
         public void onTimeout(AsyncEvent event) {
-            // Completion or the final dispatch owns cleanup; a timeout callback may still dispatch the request.
         }
 
         /**
@@ -309,7 +323,6 @@ public final class ContextBindingFilter implements Filter {
          */
         @Override
         public void onError(AsyncEvent event) {
-            // Completion or the final dispatch owns cleanup; error handlers may still redispatch the request.
         }
 
         /**

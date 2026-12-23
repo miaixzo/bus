@@ -53,7 +53,6 @@ import org.miaixz.bus.validate.magic.annotation.Valid;
  *
  *     &#64;PostMapping("/register")
  *     public UserDTO register(&#64;Valid UserRegisterDTO userDTO) {
- *         // If userDTO validation fails, this method will not be executed; an exception will be thrown directly.
  *         return userService.register(userDTO);
  *     }
  *
@@ -72,10 +71,24 @@ import org.miaixz.bus.validate.magic.annotation.Valid;
 public class AspectjValidateProxy {
 
     /**
+     * Validation advice shared by all intercepted invocations.
+     */
+    private final AutoValidateAdvice advice;
+
+    /**
      * Initializes the stateless validation aspect used for annotated controller and service methods.
      */
     public AspectjValidateProxy() {
-        // No initialization required.
+        this(new AutoValidateAdvice());
+    }
+
+    /**
+     * Uses the validation advice selected by the application context.
+     *
+     * @param advice configured validation advice
+     */
+    AspectjValidateProxy(AutoValidateAdvice advice) {
+        this.advice = advice;
     }
 
     /**
@@ -104,9 +117,8 @@ public class AspectjValidateProxy {
             + "||@annotation(org.springframework.web.bind.annotation.GetMapping)"
             + "||@annotation(org.springframework.web.bind.annotation.DeleteMapping)"
             + "||@annotation(org.springframework.web.bind.annotation.CrossOrigin)"
-            + "||execution(* *(@org.miaixz.bus.validate.magic.annotation.Valid (*), ..))")
+            + "||execution(* *(.., @org.miaixz.bus.validate.magic.annotation.Valid (*), ..))")
     public void match() {
-        // This method is empty as it's just for defining the pointcut.
     }
 
     /**
@@ -122,7 +134,7 @@ public class AspectjValidateProxy {
      */
     @Around("match()")
     public Object around(ProceedingJoinPoint point) throws Throwable {
-        return new AutoValidateAdvice().access(point);
+        return advice.access(point);
     }
 
 }

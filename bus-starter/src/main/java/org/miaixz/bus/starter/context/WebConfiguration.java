@@ -26,6 +26,7 @@ import jakarta.servlet.DispatcherType;
 import jakarta.servlet.Filter;
 import jakarta.servlet.Servlet;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -42,6 +43,7 @@ import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.spring.context.spi.ContextProvider;
 import org.miaixz.bus.spring.context.web.ContextBindingFilter;
 import org.miaixz.bus.spring.web.accessor.ServletRequestAccessor;
+import org.miaixz.bus.spring.web.binding.RequestBindingOptions;
 import org.miaixz.bus.spring.web.configurer.MessageWebMvcConfigurer;
 import org.miaixz.bus.starter.GeniusBuilder;
 
@@ -95,13 +97,18 @@ public class WebConfiguration {
      *
      * @param contextProviders ordered authenticated-context providers
      * @param accessor         request accessor used to resolve credentials once per request
+     * @param limits           optional application request binding limits
      * @return a filter that manages runtime context state around the Servlet filter chain
      */
     @Bean
     @ConditionalOnMissingBean(ContextBindingFilter.class)
     @ConditionalOnProperty(prefix = GeniusBuilder.CONTEXT_WEB, name = Normal.ENABLED, havingValue = Normal.TRUE, matchIfMissing = true)
-    ContextBindingFilter contextBindingFilter(List<ContextProvider> contextProviders, ServletRequestAccessor accessor) {
-        return new ContextBindingFilter(contextProviders, accessor, properties.requestBodyLimit(),
+    ContextBindingFilter contextBindingFilter(
+            List<ContextProvider> contextProviders,
+            ServletRequestAccessor accessor,
+            ObjectProvider<RequestBindingOptions> limits) {
+        return new ContextBindingFilter(contextProviders, accessor,
+                properties.requestBodyLimit(limits.getIfAvailable(RequestBindingOptions::new)),
                 properties.getParameters(), properties.getMaxJsonDepth());
     }
 
@@ -111,7 +118,7 @@ public class WebConfiguration {
      * <p>
      * The registration enables asynchronous processing, applies the filter to {@link DispatcherType#REQUEST},
      * {@link DispatcherType#ASYNC}, and {@link DispatcherType#ERROR}, and assigns the order
-     * {@code Ordered.HIGHEST_PRECEDENCE + 10}.
+     * {@code Ordered.HIGHEST_PRECEDENCE + 30}.
      *
      * @param contextBindingFilter filter that manages context state for every supported dispatch
      * @return the fully configured Servlet filter registration
@@ -122,7 +129,7 @@ public class WebConfiguration {
     FilterRegistrationBean<ContextBindingFilter> registrationContextFilter(ContextBindingFilter contextBindingFilter) {
         FilterRegistrationBean<ContextBindingFilter> registration = new FilterRegistrationBean<>();
         registration.setFilter(contextBindingFilter);
-        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 10);
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 30);
         registration.setAsyncSupported(true);
         registration.setDispatcherTypes(EnumSet.of(DispatcherType.REQUEST, DispatcherType.ASYNC, DispatcherType.ERROR));
         return registration;

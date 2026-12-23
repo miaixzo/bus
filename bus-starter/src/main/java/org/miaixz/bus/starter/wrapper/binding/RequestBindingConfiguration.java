@@ -19,6 +19,7 @@
 */
 package org.miaixz.bus.starter.wrapper.binding;
 
+import org.springframework.beans.factory.BeanFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -28,12 +29,17 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import org.miaixz.bus.core.lang.Normal;
+import org.miaixz.bus.extra.json.JsonFactory;
+import org.miaixz.bus.extra.json.JsonProvider;
+import org.miaixz.bus.extra.json.JsonReadOptions;
 import org.miaixz.bus.spring.web.advice.AuthorizeRequestBodyAdvice;
 import org.miaixz.bus.spring.web.binding.AutoBindingTypeMatcher;
 import org.miaixz.bus.spring.web.binding.RequestBindingOptions;
 import org.miaixz.bus.spring.web.configurer.RequestWebMvcConfigurer;
 import org.miaixz.bus.spring.web.resolver.RequestObjectArgumentResolver;
 import org.miaixz.bus.starter.GeniusBuilder;
+import org.miaixz.bus.starter.context.WebProperties;
+import org.miaixz.bus.starter.wrapper.converter.MessageConverterProperties;
 
 /**
  * Configures request-object binding for Servlet web applications.
@@ -41,7 +47,8 @@ import org.miaixz.bus.starter.GeniusBuilder;
  * @author Kimi Liu
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(RequestBindingProperties.class)
+@EnableConfigurationProperties({ RequestBindingProperties.class, WebProperties.class,
+        MessageConverterProperties.class })
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @ConditionalOnProperty(prefix = GeniusBuilder.WRAPPER_REQUEST_BINDING, name = Normal.ENABLED, havingValue = Normal.TRUE, matchIfMissing = true)
 public class RequestBindingConfiguration {
@@ -50,7 +57,6 @@ public class RequestBindingConfiguration {
      * Initializes automatic request-object binding when the wrapper binding feature is enabled.
      */
     public RequestBindingConfiguration() {
-        // No initialization required.
     }
 
     /**
@@ -67,13 +73,24 @@ public class RequestBindingConfiguration {
     /**
      * Creates the request object argument resolver.
      *
-     * @param options request-binding options used by the resolver
+     * @param options   request-binding options used by the resolver
+     * @param providers application JSON providers
+     * @param messages  configured JSON type policy
+     * @param web       context size limits
+     * @param factory   application package source
      * @return the Spring MVC resolver for request objects
      */
     @Bean
     @ConditionalOnMissingBean(RequestObjectArgumentResolver.class)
-    public RequestObjectArgumentResolver requestObjectArgumentResolver(RequestBindingOptions options) {
-        return new RequestObjectArgumentResolver(new AutoBindingTypeMatcher(), options);
+    public RequestObjectArgumentResolver requestObjectArgumentResolver(
+            RequestBindingOptions options,
+            ObjectProvider<JsonProvider> providers,
+            MessageConverterProperties messages,
+            WebProperties web,
+            BeanFactory factory) {
+        return new RequestObjectArgumentResolver(new AutoBindingTypeMatcher(), options,
+                () -> providers.getIfAvailable(JsonFactory::get), new JsonReadOptions(messages.typeFilter(factory)),
+                web.requestBodyLimit(options));
     }
 
     /**

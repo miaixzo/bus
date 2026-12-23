@@ -29,6 +29,7 @@ import java.util.stream.Collectors;
 
 import jakarta.servlet.DispatcherType;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -41,8 +42,7 @@ import org.springframework.context.annotation.*;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.type.AnnotatedTypeMetadata;
-import org.springframework.http.HttpStatusCode;
-import org.springframework.http.MediaType;
+import org.springframework.http.server.PathContainer;
 import org.springframework.http.server.PathContainer.PathSegment;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.reactive.config.WebFluxConfigurer;
@@ -73,6 +73,9 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.core.xyz.StringKit;
+import org.miaixz.bus.errors.ErrorBoundary;
+import org.miaixz.bus.errors.transport.reactive.ReactiveErrorHandler;
+import org.miaixz.bus.extra.json.JsonFactory;
 import org.miaixz.bus.fabric.Address;
 import org.miaixz.bus.fabric.Fabric;
 import org.miaixz.bus.fabric.Headers;
@@ -83,14 +86,13 @@ import org.miaixz.bus.fabric.protocol.http.retry.HttpRetryPolicy;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.spring.bean.EnvironmentResolver;
 import org.miaixz.bus.spring.boot.condition.ConditionalOnEnabled;
+import org.miaixz.bus.spring.web.handler.ReactiveMessageHandler;
 import org.miaixz.bus.spring.web.resolver.AuthMethodResolver;
 import org.miaixz.bus.starter.GeniusBuilder;
 import org.miaixz.bus.starter.GeniusStarter;
 import org.miaixz.bus.starter.annotation.EnableAuth;
 import org.miaixz.bus.starter.annotation.EnableVortex;
 import org.miaixz.bus.starter.wrapper.ReactiveWebConfiguration;
-
-import reactor.core.publisher.Mono;
 
 /**
  * Assembles the Spring-owned infrastructure required by the bus-auth Source runtime.
@@ -113,6 +115,18 @@ public class AuthConfiguration {
      * Exact optional property activating the shared JWT service.
      */
     private static final String JWT_SECRET_PROPERTY = GeniusBuilder.AUTH + ".jwt.secret";
+
+    /**
+     * Builds the service policy path from the application-relative matching segments.
+     *
+     * @param path decoded request path within the application
+     * @return the path used by both service guard adapters
+     */
+    static String guardPath(PathContainer path) {
+        return path.elements().stream()
+                .map(part -> part instanceof PathSegment segment ? segment.valueToMatch() : part.value())
+                .collect(Collectors.joining());
+    }
 
     /**
      * Bound root authentication properties.
@@ -382,7 +396,6 @@ public class AuthConfiguration {
          * Creates the condition used to decide whether to register the optional JWT service.
          */
         JwtSecretCondition() {
-            // No initialization required.
         }
 
         /**
@@ -452,7 +465,6 @@ public class AuthConfiguration {
          * Creates the Servlet-only configuration that declares the service guard filter.
          */
         ServiceGuardConfig() {
-            // No initialization required.
         }
 
         /**
@@ -466,8 +478,9 @@ public class AuthConfiguration {
         FilterRegistrationBean<ServiceGuardFilter> serviceGuardFilter(
                 GuardEvaluator identity,
                 AuthProperties.Transport transport) {
-            var registration = new FilterRegistrationBean<>(new ServiceGuardFilter(identity));
-            registration.setEnabled(transport.enabled() || identity.hasRequiredInboundRules());
+            var registration = new FilterRegistrationBean<>(
+                    new ServiceGuardFilter(identity, transport.identitySource()));
+            registration.setEnabled(transport.active(identity));
             registration.setOrder(Ordered.HIGHEST_PRECEDENCE + Normal._20);
             registration.setDispatcherTypes(DispatcherType.REQUEST);
             registration.setAsyncSupported(true);
@@ -490,6 +503,21 @@ public class AuthConfiguration {
          * Explicitly trusted direct caller, absent when no identity delegation is configured.
          */
         private final String source;
+
+        /**
+         * Application error boundary for service guard rejections.
+         */
+        private ReactiveErrorHandler errors;
+
+        /**
+         * Shares the configured error policy with the reactive ingress adapter.
+         *
+         * @param errors application error handler
+         */
+        @Autowired(required = false)
+        void errorHandler(ReactiveErrorHandler errors) {
+            this.errors = errors;
+        }
 
         /**
          * Uses the same transport settings as the service guard.
@@ -517,9 +545,7 @@ public class AuthConfiguration {
          */
         public boolean accepts(ServerWebExchange exchange) {
             InboundDecision decision = exchange.getAttribute(InboundDecision.ATTRIBUTE);
-            return source != null && decision != null && decision.status() == InboundDecision.Status.ACCEPTED
-                    && decision.verified() != null && decision.verified().origin() == null
-                    && source.equals(decision.verified().subject());
+            return decision != null && decision.delegatesFrom(source);
         }
 
         /**
@@ -532,28 +558,21 @@ public class AuthConfiguration {
         @Bean
         @Order(Ordered.HIGHEST_PRECEDENCE + Normal._20)
         WebFilter serviceGuardWebFilter(GuardEvaluator identity, AuthProperties.Transport transport) {
-            if (!transport.enabled() && !identity.hasRequiredInboundRules()) {
+            if (!transport.active(identity)) {
                 return (exchange, chain) -> chain.filter(exchange);
+            }
+            if (errors == null) {
+                errors = new ReactiveErrorHandler(
+                        "webflux", null, (exchange, code, description) -> ReactiveMessageHandler
+                                .errorWriter(JsonFactory.get()).write(exchange, code, description),
+                        ErrorBoundary.standard());
             }
             return (exchange, chain) -> {
                 var request = exchange.getRequest();
-                String path = request.getPath().pathWithinApplication().elements().stream()
-                        .map(part -> part instanceof PathSegment segment ? segment.valueToMatch() : part.value())
-                        .collect(Collectors.joining());
+                String path = guardPath(request.getPath().pathWithinApplication());
                 var decision = identity.acceptHeaders(path, null, request.getHeaders()::getOrEmpty);
-                int status = switch (decision.status()) {
-                    case ACCEPTED -> Http.Status.OK;
-                    case REJECTED -> Http.Status.UNAUTHORIZED;
-                    case FORBIDDEN -> Http.Status.FORBIDDEN;
-                    case UNAVAILABLE -> Http.Status.SERVICE_UNAVAILABLE;
-                };
-                if (status != Http.Status.OK) {
-                    var response = exchange.getResponse();
-                    response.setStatusCode(HttpStatusCode.valueOf(status));
-                    response.getHeaders().setCacheControl(Http.Cache.NO_STORE);
-                    response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
-                    byte[] body = ("{\"code\":\"" + status + "\"}").getBytes(Charset.UTF_8);
-                    return response.writeWith(Mono.just(response.bufferFactory().wrap(body)));
+                if (decision.status() != InboundDecision.Status.ACCEPTED) {
+                    return errors.reject(exchange, decision.httpStatus());
                 }
                 exchange.getAttributes().put(InboundDecision.ATTRIBUTE, decision);
                 var sanitized = request.mutate().headers(
