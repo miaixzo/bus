@@ -40,6 +40,7 @@ public abstract class AbstractCpuStats implements CpuStats {
      * Creates an open sampling session.
      */
     protected AbstractCpuStats() {
+        // No initialization required.
     }
 
     @Override

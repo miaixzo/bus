@@ -103,6 +103,7 @@ public final class LinuxAvailableUpdates {
     private static final Pattern APK_NAME_VERSION = Pattern.compile("^(.+)-([^-]+-r\\d+)$");
 
     private LinuxAvailableUpdates() {
+        // No initialization required.
     }
 
     /**

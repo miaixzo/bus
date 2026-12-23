@@ -42,7 +42,7 @@ import org.springframework.http.HttpHeaders;
 
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.errors.ErrorBoundary;
-import org.miaixz.bus.errors.transport.http.HttpErrorResponse;
+import org.miaixz.bus.errors.transport.http.HttpErrorFacts;
 
 /**
  * Guards Servlet HTTP error output before filters, MVC or container error dispatch can write a response.
@@ -114,7 +114,7 @@ public final class ServletErrorFilter implements Filter {
                 throw failure;
             }
             guard.reset();
-            ServletErrorHandler.fallback(httpRequest, guard, 0, failure, HttpErrorResponse.localHeaders(failure));
+            ServletErrorHandler.fallback(httpRequest, guard, 0, failure, HttpErrorFacts.headersOf(failure));
         }
     }
 

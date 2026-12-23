@@ -53,6 +53,7 @@ public final class UpdateQueries {
     public static final String REPOSITORY = "repository";
 
     private UpdateQueries() {
+        // No initialization required.
     }
 
     /**

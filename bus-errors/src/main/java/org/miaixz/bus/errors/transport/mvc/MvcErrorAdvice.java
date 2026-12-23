@@ -44,7 +44,7 @@ import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.errors.*;
-import org.miaixz.bus.errors.transport.http.HttpErrorResponse;
+import org.miaixz.bus.errors.transport.http.HttpErrorFacts;
 import org.miaixz.bus.errors.transport.servlet.ServletErrorFilter;
 import org.miaixz.bus.errors.transport.servlet.ServletErrorHandler;
 
@@ -65,6 +65,7 @@ public final class MvcErrorAdvice {
      * Private constructor for static legacy MVC error handling operations.
      */
     private MvcErrorAdvice() {
+        // No initialization required.
     }
 
     /**
@@ -92,9 +93,9 @@ public final class MvcErrorAdvice {
             if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes current
                     && current.getResponse() != null && !current.getResponse().isCommitted()) {
                 current.getResponse().setStatus(decision.status());
-                HttpErrorResponse.empty(
+                HttpErrorFacts.empty(
                         HttpStatusCode.valueOf(decision.status()),
-                        HttpErrorResponse.localHeaders(failure),
+                        HttpErrorFacts.headersOf(failure),
                         Http.Cache.NO_STORE).headers().forEach(
                                 (name, values) -> values
                                         .forEach(value -> current.getResponse().addHeader(name, value)));
@@ -258,7 +259,7 @@ public final class MvcErrorAdvice {
      * @return verified failure facts, or unknown when no mapping applies
      */
     private static FailureFacts facts(Exception failure) {
-        return new FailureFacts(FailureFacts.Source.LOCAL, null, HttpErrorResponse.localStatus(failure));
+        return new FailureFacts(FailureFacts.Source.LOCAL, null, HttpErrorFacts.statusOf(failure));
     }
 
     /**
@@ -308,11 +309,11 @@ public final class MvcErrorAdvice {
         }
         var mapping = AnnotatedElementUtils.findMergedAnnotation(failure.getClass(), ResponseStatus.class);
         int status = mapping == null || !mapping.code().isError() ? 0 : mapping.code().value();
-        int verified = HttpErrorResponse.localStatus(failure);
+        int verified = HttpErrorFacts.statusOf(failure);
         if (verified != 0) {
             status = verified;
         }
-        HttpHeaders headers = HttpErrorResponse.localHeaders(failure);
+        HttpHeaders headers = HttpErrorFacts.headersOf(failure);
         try {
             response.reset();
             ServletErrorHandler.fallback(request, response, status, failure, headers);

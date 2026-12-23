@@ -23,11 +23,12 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.Supplier;
 
 import jakarta.servlet.http.HttpServletRequest;
 
-import org.springframework.beans.*;
+import org.springframework.beans.AbstractNestablePropertyAccessor;
+import org.springframework.beans.MutablePropertyValues;
+import org.springframework.beans.PropertyValue;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.http.server.ServletServerHttpRequest;
@@ -42,6 +43,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.multipart.MultipartHttpServletRequest;
 
 import org.miaixz.bus.core.basic.entity.Authorize;
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.BeanKit;
@@ -83,7 +85,7 @@ public class RequestObjectArgumentResolver implements HandlerMethodArgumentResol
     /**
      * Provider selected by the application for HTTP request documents.
      */
-    private final Supplier<JsonProvider> provider;
+    private final SupplierX<JsonProvider> provider;
 
     /**
      * Application type policy shared with explicit request bodies.
@@ -115,7 +117,7 @@ public class RequestObjectArgumentResolver implements HandlerMethodArgumentResol
      * @param maximum     maximum number of request bytes
      */
     public RequestObjectArgumentResolver(AutoBindingTypeMatcher matcher, RequestBindingOptions options,
-            Supplier<JsonProvider> provider, JsonReadOptions readOptions, int maximum) {
+            SupplierX<JsonProvider> provider, JsonReadOptions readOptions, int maximum) {
         this.provider = Objects.requireNonNull(provider, "provider");
         this.readOptions = Objects.requireNonNull(readOptions, "readOptions");
         this.maximum = maximum;

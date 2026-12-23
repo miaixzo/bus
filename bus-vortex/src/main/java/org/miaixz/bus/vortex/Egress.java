@@ -439,6 +439,7 @@ public class Egress {
          * Keeps transport setup on the shared gateway resources.
          */
         private Ws() {
+            // No initialization required.
         }
 
         /**
@@ -858,6 +859,7 @@ public class Egress {
          * Keeps the gRPC transport on the shared static entry points.
          */
         private Grpc() {
+            // No initialization required.
         }
 
         /**

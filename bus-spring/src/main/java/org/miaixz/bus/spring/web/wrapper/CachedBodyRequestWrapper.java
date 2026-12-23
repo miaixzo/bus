@@ -19,16 +19,14 @@
 */
 package org.miaixz.bus.spring.web.wrapper;
 
-import static org.miaixz.bus.core.lang.Charset.UTF_8;
-
 import java.io.*;
-import java.nio.charset.Charset;
 
 import jakarta.servlet.ReadListener;
 import jakarta.servlet.ServletInputStream;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 
+import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.errors.transport.http.RouteFailure;
 
 /**
@@ -142,15 +140,15 @@ public class CachedBodyRequestWrapper extends HttpServletRequestWrapper {
      *
      * @return request charset
      */
-    private Charset requestCharset() {
+    private java.nio.charset.Charset requestCharset() {
         String encoding = getCharacterEncoding();
         if (encoding == null || encoding.isBlank()) {
-            return UTF_8;
+            return Charset.UTF_8;
         }
         try {
-            return Charset.forName(encoding);
+            return java.nio.charset.Charset.forName(encoding);
         } catch (RuntimeException ignored) {
-            return UTF_8;
+            return Charset.UTF_8;
         }
     }
 

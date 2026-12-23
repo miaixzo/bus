@@ -49,6 +49,7 @@ public final class SolarisAvailableUpdates {
     private static final String PUBLISHERS = "/var/pkg/publisher";
 
     private SolarisAvailableUpdates() {
+        // No initialization required.
     }
 
     /**

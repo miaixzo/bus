@@ -57,6 +57,7 @@ public class RequestBindingConfiguration {
      * Initializes automatic request-object binding when the wrapper binding feature is enabled.
      */
     public RequestBindingConfiguration() {
+        // No initialization required.
     }
 
     /**

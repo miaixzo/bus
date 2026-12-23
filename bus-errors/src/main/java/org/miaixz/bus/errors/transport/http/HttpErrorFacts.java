@@ -40,13 +40,13 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.net.Http;
 
 /**
- * Immutable HTTP status and headers for a verified empty error response.
+ * Immutable HTTP status and headers associated with a failure.
  *
  * @param status  verified HTTP status
  * @param headers detached, read-only response headers
  * @author Kimi Liu
  */
-public record HttpErrorResponse(HttpStatusCode status, HttpHeaders headers) {
+public record HttpErrorFacts(HttpStatusCode status, HttpHeaders headers) {
 
     /**
      * Authentication challenges with fixed public values for framework errors.
@@ -103,7 +103,7 @@ public record HttpErrorResponse(HttpStatusCode status, HttpHeaders headers) {
      * @param status  verified HTTP status
      * @param headers detached, read-only response headers
      */
-    public HttpErrorResponse {
+    public HttpErrorFacts {
         HttpHeaders detached = new HttpHeaders();
         headers.forEach((name, values) -> values.forEach(value -> {
             if (lineSafe(name) && lineSafe(value)) {
@@ -117,10 +117,10 @@ public record HttpErrorResponse(HttpStatusCode status, HttpHeaders headers) {
      * Extracts only protocol facts established by a handler or a request decoder. Arbitrary I/O failures, application
      * codes and IllegalArgumentException do not establish a client error.
      *
-     * @param failure local request failure
+     * @param failure request failure to inspect
      * @return verified HTTP status, or zero for the error engine to classify
      */
-    public static int localStatus(Throwable failure) {
+    public static int statusOf(Throwable failure) {
         if (failure instanceof RouteFailure route) {
             return route.status().value();
         }
@@ -134,10 +134,10 @@ public record HttpErrorResponse(HttpStatusCode status, HttpHeaders headers) {
     /**
      * Extracts headers supplied by the protocol adapter for subsequent public-header filtering.
      *
-     * @param failure local request failure
+     * @param failure request failure to inspect
      * @return the protocol headers, or an empty collection for an unclassified failure
      */
-    public static HttpHeaders localHeaders(Throwable failure) {
+    public static HttpHeaders headersOf(Throwable failure) {
         if (failure instanceof RouteFailure route) {
             return route.headers();
         }
@@ -153,7 +153,7 @@ public record HttpErrorResponse(HttpStatusCode status, HttpHeaders headers) {
      * @param cacheControl optional Cache-Control override
      * @return immutable response metadata
      */
-    public static HttpErrorResponse empty(HttpStatusCode status, HttpHeaders headers, String cacheControl) {
+    public static HttpErrorFacts empty(HttpStatusCode status, HttpHeaders headers, String cacheControl) {
         HttpHeaders resolved = new HttpHeaders();
         headers.forEach((name, values) -> {
             if (publicHeader(status.value(), name)) {
@@ -169,7 +169,7 @@ public record HttpErrorResponse(HttpStatusCode status, HttpHeaders headers) {
         if (!cacheControl.isBlank()) {
             resolved.setCacheControl(cacheControl);
         }
-        return new HttpErrorResponse(status, resolved);
+        return new HttpErrorFacts(status, resolved);
     }
 
     /**

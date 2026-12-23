@@ -157,12 +157,6 @@ public class AutoValidateAdvice {
     private static final class Publishers {
 
         /**
-         * Prevents instantiation of the Reactor adapters.
-         */
-        private Publishers() {
-        }
-
-        /**
          * Checks whether an argument supplies its values through a supported publisher.
          *
          * @param value method argument

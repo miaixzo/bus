@@ -59,6 +59,7 @@ public final class PerfstatBuffer {
      * Utility class.
      */
     private PerfstatBuffer() {
+        // No initialization required.
     }
 
     /**
@@ -246,6 +247,7 @@ public final class PerfstatBuffer {
          * Creates a layout instance accessible to JNA.
          */
         public CpuLayout() {
+            // No initialization required.
         }
 
         /**
@@ -343,6 +345,7 @@ public final class PerfstatBuffer {
          * Creates a layout instance accessible to JNA.
          */
         public DiskLayout() {
+            // No initialization required.
         }
 
         /**
@@ -452,6 +455,7 @@ public final class PerfstatBuffer {
          * Creates a layout instance accessible to JNA.
          */
         public NetworkLayout() {
+            // No initialization required.
         }
 
         /**
@@ -532,6 +536,7 @@ public final class PerfstatBuffer {
          * Creates a layout instance accessible to JNA.
          */
         public ProcessLayout() {
+            // No initialization required.
         }
 
         /**
@@ -594,6 +599,7 @@ public final class PerfstatBuffer {
          * Creates a layout instance accessible to JNA.
          */
         public IpLayout() {
+            // No initialization required.
         }
 
         /**
@@ -657,6 +663,7 @@ public final class PerfstatBuffer {
          * Creates a layout instance accessible to JNA.
          */
         public TcpLayout() {
+            // No initialization required.
         }
 
         /**
@@ -701,6 +708,7 @@ public final class PerfstatBuffer {
          * Creates a layout instance accessible to JNA.
          */
         public UdpLayout() {
+            // No initialization required.
         }
 
         /**

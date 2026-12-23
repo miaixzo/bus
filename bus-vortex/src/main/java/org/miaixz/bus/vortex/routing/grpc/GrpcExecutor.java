@@ -318,6 +318,7 @@ public final class GrpcExecutor extends Coordinator<ServerRequest, ServerRespons
          * Keeps the gRPC transport on the shared static entry points.
          */
         private Transport() {
+            // No initialization required.
         }
 
         /**

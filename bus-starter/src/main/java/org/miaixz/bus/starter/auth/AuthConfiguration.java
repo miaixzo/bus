@@ -117,18 +117,6 @@ public class AuthConfiguration {
     private static final String JWT_SECRET_PROPERTY = GeniusBuilder.AUTH + ".jwt.secret";
 
     /**
-     * Builds the service policy path from the application-relative matching segments.
-     *
-     * @param path decoded request path within the application
-     * @return the path used by both service guard adapters
-     */
-    static String guardPath(PathContainer path) {
-        return path.elements().stream()
-                .map(part -> part instanceof PathSegment segment ? segment.valueToMatch() : part.value())
-                .collect(Collectors.joining());
-    }
-
-    /**
      * Bound root authentication properties.
      */
     private final AuthProperties properties;
@@ -360,6 +348,18 @@ public class AuthConfiguration {
     }
 
     /**
+     * Builds the service policy path from the application-relative matching segments.
+     *
+     * @param path decoded request path within the application
+     * @return the path used by both service guard adapters
+     */
+    private static String guardPath(PathContainer path) {
+        return path.elements().stream()
+                .map(part -> part instanceof PathSegment segment ? segment.valueToMatch() : part.value())
+                .collect(Collectors.joining());
+    }
+
+    /**
      * Replaces reserved service identity headers on a copy of the supplied Fabric headers.
      *
      * @param identity shared service identity evaluator
@@ -396,6 +396,7 @@ public class AuthConfiguration {
          * Creates the condition used to decide whether to register the optional JWT service.
          */
         JwtSecretCondition() {
+            // No initialization required.
         }
 
         /**
@@ -465,6 +466,7 @@ public class AuthConfiguration {
          * Creates the Servlet-only configuration that declares the service guard filter.
          */
         ServiceGuardConfig() {
+            // No initialization required.
         }
 
         /**

@@ -58,11 +58,12 @@ public class MessageConverterConfiguration {
      * Initializes HTTP message conversion when the wrapper converter feature is enabled.
      */
     public MessageConverterConfiguration() {
+        // No initialization required.
     }
 
     /**
-     * Assembles the Servlet converters using the same JSON provider lookup as the reactive reader.
-     * A converter supplied by the application takes precedence over the default converter.
+     * Assembles the Servlet converters using the same JSON provider lookup as the reactive reader. A converter supplied
+     * by the application takes precedence over the default converter.
      *
      * @param customConverters application suppliers of MVC converters
      * @param providers        application JSON providers

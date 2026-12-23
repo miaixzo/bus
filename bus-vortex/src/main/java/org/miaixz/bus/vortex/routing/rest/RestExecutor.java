@@ -19,8 +19,6 @@
 */
 package org.miaixz.bus.vortex.routing.rest;
 
-import static org.miaixz.bus.core.net.MediaType.isJson;
-
 import java.net.URI;
 import java.util.Map;
 
@@ -30,7 +28,6 @@ import org.springframework.core.io.buffer.PooledDataBuffer;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.MultipartBodyBuilder;
 import org.springframework.web.reactive.function.BodyInserters;
@@ -47,6 +44,7 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.annotation.NonNull;
 import org.miaixz.bus.core.lang.mutable.MutableObject;
 import org.miaixz.bus.core.net.Http;
+import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.core.xyz.UrlKit;
 import org.miaixz.bus.cortex.Assets;
@@ -92,6 +90,7 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
      * Creates the REST executor used to relay requests to the selected route.
      */
     public RestExecutor() {
+        // No initialization required.
     }
 
     /**
@@ -179,7 +178,7 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
                 path);
 
         if (context.getHttpMethod() != Http.Method.GET) {
-            MediaType mediaType = request.headers().contentType().orElse(null);
+            org.springframework.http.MediaType mediaType = request.headers().contentType().orElse(null);
             if (mediaType != null) {
                 if (Boolean.TRUE.equals(request.exchange().getAttribute(Context.RAW_BODY_PASSTHROUGH_ATTRIBUTE))) {
                     bodySpec.contentType(mediaType);
@@ -188,11 +187,11 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
                             BodyInserters.fromDataBuffers(
                                     request.exchange().getRequest().getBody()
                                             .doOnDiscard(PooledDataBuffer.class, Octets::release)));
-                } else if (MediaType.MULTIPART_FORM_DATA.isCompatibleWith(mediaType)) {
+                } else if (org.springframework.http.MediaType.MULTIPART_FORM_DATA.isCompatibleWith(mediaType)) {
                     handleMultipartBody(bodySpec, context, ip, method, path);
-                } else if (isJson(mediaType.toString())) {
+                } else if (MediaType.isJson(mediaType.toString())) {
                     handleJsonRequestBody(bodySpec, request, context, ip, method, path);
-                } else if (MediaType.APPLICATION_FORM_URLENCODED.isCompatibleWith(mediaType)) {
+                } else if (org.springframework.http.MediaType.APPLICATION_FORM_URLENCODED.isCompatibleWith(mediaType)) {
                     handleFormRequestBody(bodySpec, context, ip, method, path);
                 } else {
                     Logger.info(
@@ -300,7 +299,8 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
             String method,
             String path) {
         if (Boolean.TRUE.equals(request.exchange().getAttribute(Context.JSON_ARRAY_BODY_ATTRIBUTE))) {
-            MediaType mediaType = request.headers().contentType().orElse(MediaType.APPLICATION_JSON);
+            org.springframework.http.MediaType mediaType = request.headers().contentType()
+                    .orElse(org.springframework.http.MediaType.APPLICATION_JSON);
             bodySpec.contentType(mediaType);
             request.headers().contentLength().ifPresent(length -> bodySpec.contentLength(length));
             bodySpec.body(BodyInserters.fromDataBuffers(request.exchange().getRequest().getBody()));
@@ -326,7 +326,8 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
                     path,
                     body.length);
 
-            bodySpec.contentType(MediaType.APPLICATION_JSON).contentLength(body.length).bodyValue(body);
+            bodySpec.contentType(org.springframework.http.MediaType.APPLICATION_JSON).contentLength(body.length)
+                    .bodyValue(body);
 
             Logger.info(
                     true,
@@ -385,7 +386,7 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
                     form.get().with(name, value);
                 }
             });
-            bodySpec.contentType(MediaType.APPLICATION_FORM_URLENCODED);
+            bodySpec.contentType(org.springframework.http.MediaType.APPLICATION_FORM_URLENCODED);
             if (form.get() != null) {
                 bodySpec.body(form.get());
             }

@@ -30,8 +30,8 @@ import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.errors.ErrorBoundary;
 import org.miaixz.bus.errors.FailureFacts;
 import org.miaixz.bus.errors.policy.PolicySnapshot.Mode;
+import org.miaixz.bus.errors.transport.http.HttpErrorFacts;
 import org.miaixz.bus.errors.transport.http.HttpErrorPolicy;
-import org.miaixz.bus.errors.transport.http.HttpErrorResponse;
 import org.miaixz.bus.errors.transport.servlet.ServletErrorFilter;
 import org.miaixz.bus.errors.transport.servlet.ServletErrorHandler;
 
@@ -103,7 +103,7 @@ public final class MvcRouteErrorResolver {
             return null;
         }
         return operation.complete(context, decision, failure, MvcErrorAdvice.requestId(request), () -> {
-            var selected = HttpErrorResponse.empty(
+            var selected = HttpErrorFacts.empty(
                     org.springframework.http.HttpStatusCode.valueOf(decision.status()),
                     error.getHeaders(),
                     this.policy.cacheControl());

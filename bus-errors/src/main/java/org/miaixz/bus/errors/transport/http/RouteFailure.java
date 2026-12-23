@@ -36,9 +36,6 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
  */
 public final class RouteFailure extends ValidateException {
 
-    /**
-     * Serialization version for route failures.
-     */
     @Serial
     private static final long serialVersionUID = 2536912256536L;
 
@@ -65,7 +62,7 @@ public final class RouteFailure extends ValidateException {
         if (!status.isError()) {
             throw new IllegalArgumentException("Route failure requires an HTTP error status");
         }
-        this.headers = new HttpErrorResponse(status, headers).headers();
+        this.headers = new HttpErrorFacts(status, headers).headers();
     }
 
     /**

@@ -40,7 +40,7 @@ import org.miaixz.bus.errors.ErrorContext;
 import org.miaixz.bus.errors.ErrorDecision.Action;
 import org.miaixz.bus.errors.FailureFacts;
 import org.miaixz.bus.errors.transport.ProtocolErrorBoundary;
-import org.miaixz.bus.errors.transport.http.HttpErrorResponse;
+import org.miaixz.bus.errors.transport.http.HttpErrorFacts;
 
 /**
  * Handles public Servlet rejections, MVC fallbacks and committed failures.
@@ -64,6 +64,7 @@ public final class ServletErrorHandler {
      * Private constructor for static servlet error handling operations.
      */
     private ServletErrorHandler() {
+        // No initialization required.
     }
 
     /**
@@ -212,11 +213,11 @@ public final class ServletErrorHandler {
             return;
         }
         var operation = operation(boundary, request);
-        int errorStatus = Http.Status.isError(status) ? status : HttpErrorResponse.localStatus(cause);
+        int errorStatus = Http.Status.isError(status) ? status : HttpErrorFacts.statusOf(cause);
         var context = context(request);
         var decision = operation.decide(context, new FailureFacts(FailureFacts.Source.LOCAL, null, errorStatus), cause);
         if (decision.action() == Action.RENDER) {
-            var selected = HttpErrorResponse.empty(
+            var selected = HttpErrorFacts.empty(
                     HttpStatusCode.valueOf(decision.status()),
                     headers,
                     cacheControl == null ? Normal.EMPTY : cacheControl);

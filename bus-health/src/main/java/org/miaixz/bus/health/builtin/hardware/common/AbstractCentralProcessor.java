@@ -446,6 +446,7 @@ public abstract class AbstractCentralProcessor implements CentralProcessor {
          * Creates an open session backed by the enclosing processor.
          */
         protected QueryingCpuStats() {
+            // No initialization required.
         }
 
         /**

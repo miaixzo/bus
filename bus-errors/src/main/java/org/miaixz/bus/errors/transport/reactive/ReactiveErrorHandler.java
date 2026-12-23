@@ -51,8 +51,8 @@ import org.miaixz.bus.errors.ErrorDecision.Basis;
 import org.miaixz.bus.errors.internal.ThrowableNormalizer;
 import org.miaixz.bus.errors.policy.PolicySnapshot.Mode;
 import org.miaixz.bus.errors.transport.ProtocolErrorBoundary;
+import org.miaixz.bus.errors.transport.http.HttpErrorFacts;
 import org.miaixz.bus.errors.transport.http.HttpErrorPolicy;
-import org.miaixz.bus.errors.transport.http.HttpErrorResponse;
 import org.miaixz.bus.errors.transport.http.RouteFailure;
 
 import reactor.core.publisher.Mono;
@@ -201,6 +201,7 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
                 return;
             }
         } catch (InvalidMediaTypeException ignored) {
+            // A malformed Content-Type is also incompatible with this JSON consumer.
         }
         HttpHeaders headers = new HttpHeaders();
         headers.set(Http.Header.ACCEPT, MediaType.APPLICATION_JSON);
@@ -250,9 +251,6 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
      */
     private static final class UpstreamStatus extends ResponseStatusException {
 
-        /**
-         * Serialization version for upstream status exceptions.
-         */
         @Serial
         private static final long serialVersionUID = 2536912255565L;
 
@@ -533,7 +531,7 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
         var context = context(exchange, this.policy, this.listener);
         var operation = operation(exchange, this.boundary);
         Throwable primary = ThrowableNormalizer.primary(failure);
-        int verifiedStatus = HttpErrorResponse.localStatus(primary);
+        int verifiedStatus = HttpErrorFacts.statusOf(primary);
         var causes = ThrowableNormalizer.causes(failure);
         var hint = verifiedStatus == 0 && ThrowableNormalizer.find(causes, DataBufferLimitException.class) != null
                 ? Errors.Entry.of(Http.Status.BAD_GATEWAY)
@@ -567,9 +565,9 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
             }
             return writeResponse(exchange, operation, context, decision, failure, () -> {
                 HttpHeaders headers = new HttpHeaders();
-                HttpHeaders verifiedHeaders = HttpErrorResponse.localHeaders(primary);
+                HttpHeaders verifiedHeaders = HttpErrorFacts.headersOf(primary);
                 verifiedHeaders.forEach(headers::addAll);
-                var selected = HttpErrorResponse.empty(status, headers, this.policy.cacheControl());
+                var selected = HttpErrorFacts.empty(status, headers, this.policy.cacheControl());
                 selected.headers().forEach((name, values) -> {
                     if (Http.Header.CACHE_CONTROL.equalsIgnoreCase(name) && !this.policy.cacheControl().isBlank()) {
                         response.getHeaders().put(name, values);
@@ -589,8 +587,8 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
         }
         return writeResponse(exchange, operation, context, decision, failure, () -> {
             response.setStatusCode(status);
-            HttpHeaders verifiedHeaders = HttpErrorResponse.localHeaders(primary);
-            HttpErrorResponse.empty(status, verifiedHeaders, Http.Cache.NO_STORE).headers()
+            HttpHeaders verifiedHeaders = HttpErrorFacts.headersOf(primary);
+            HttpErrorFacts.empty(status, verifiedHeaders, Http.Cache.NO_STORE).headers()
                     .forEach((name, values) -> response.getHeaders().put(name, values));
             return this.writer.write(exchange, decision.publicError().getKey(), decision.publicError().getValue());
         });

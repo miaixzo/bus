@@ -19,11 +19,6 @@
 */
 package org.miaixz.bus.spring.web.converter;
 
-import static org.miaixz.bus.core.net.MediaType.APPLICATION_JSON;
-import static org.miaixz.bus.core.net.MediaType.APPLICATION_JSON_TYPE;
-import static org.miaixz.bus.core.net.MediaType.JSON;
-import static org.miaixz.bus.core.net.MediaType.isJson;
-
 import java.util.List;
 import java.util.Map;
 
@@ -32,12 +27,12 @@ import org.springframework.core.ReactiveAdapterRegistry;
 import org.springframework.core.ResolvableType;
 import org.springframework.core.codec.ByteArrayDecoder;
 import org.springframework.core.io.buffer.DataBufferLimitException;
-import org.springframework.http.MediaType;
 import org.springframework.http.ReactiveHttpInputMessage;
 import org.springframework.http.codec.HttpMessageReader;
 
 import org.miaixz.bus.core.center.function.BiFunctionX;
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.errors.transport.http.RouteFailure;
 import org.miaixz.bus.extra.json.JsonProvider;
 import org.miaixz.bus.extra.json.JsonReadOptions;
@@ -63,9 +58,10 @@ public class ReactiveJsonReader implements HttpMessageReader<Object> {
     /**
      * JSON documents accepted by the application.
      */
-    private static final List<MediaType> TYPES = List.of(
-            MediaType.parseMediaType(APPLICATION_JSON),
-            new MediaType(APPLICATION_JSON_TYPE.getType(), Symbol.STAR + Symbol.PLUS + JSON));
+    private static final List<org.springframework.http.MediaType> TYPES = List.of(
+            org.springframework.http.MediaType.parseMediaType(MediaType.APPLICATION_JSON),
+            new org.springframework.http.MediaType(MediaType.APPLICATION_JSON_TYPE.getType(),
+                    Symbol.STAR + Symbol.PLUS + MediaType.JSON));
 
     /**
      * Spring decoder that owns the incoming buffers and enforces the document limit.
@@ -124,7 +120,7 @@ public class ReactiveJsonReader implements HttpMessageReader<Object> {
      * @return supported JSON types
      */
     @Override
-    public List<MediaType> getReadableMediaTypes() {
+    public List<org.springframework.http.MediaType> getReadableMediaTypes() {
         return TYPES;
     }
 
@@ -136,8 +132,8 @@ public class ReactiveJsonReader implements HttpMessageReader<Object> {
      * @return whether to deserialize a single document
      */
     @Override
-    public boolean canRead(ResolvableType type, MediaType media) {
-        if (media == null || !isJson(media.toString())) {
+    public boolean canRead(ResolvableType type, org.springframework.http.MediaType media) {
+        if (media == null || !MediaType.isJson(media.toString())) {
             return false;
         }
         if (type.getSource() instanceof MethodParameter parameter) {

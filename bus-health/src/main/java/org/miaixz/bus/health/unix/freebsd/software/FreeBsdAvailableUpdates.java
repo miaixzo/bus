@@ -65,6 +65,7 @@ public final class FreeBsdAvailableUpdates {
     private static final Pattern UPGRADE = Pattern.compile("^\\s+(\\S+): (\\S+) -> (\\S+)(?: \\[([^\\]]+)\\])?.*$");
 
     private FreeBsdAvailableUpdates() {
+        // No initialization required.
     }
 
     /**

@@ -52,11 +52,12 @@ public class RequestBinding {
      * Prevents instantiation of the shared request binding operations.
      */
     private RequestBinding() {
+        // No initialization required.
     }
 
     /**
-     * Determines whether the JSON codec should handle a value. Raw strings and byte arrays belong to
-     * the transport's text and binary codecs even when the media type is JSON.
+     * Determines whether the JSON codec should handle a value. Raw strings and byte arrays belong to the transport's
+     * text and binary codecs even when the media type is JSON.
      *
      * @param type resolved value type, or {@code null} for an unresolved generic type
      * @return whether the value requires JSON conversion

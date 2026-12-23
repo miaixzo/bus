@@ -46,6 +46,7 @@ public class ValidateConfiguration {
      * Initializes validation infrastructure selected by {@code @EnableValidate} or the corresponding property.
      */
     public ValidateConfiguration() {
+        // No initialization required.
     }
 
     /**

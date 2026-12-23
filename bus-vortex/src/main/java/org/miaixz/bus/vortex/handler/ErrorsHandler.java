@@ -37,8 +37,8 @@ import org.miaixz.bus.errors.ErrorBoundary;
 import org.miaixz.bus.errors.ErrorContext;
 import org.miaixz.bus.errors.ErrorDecision;
 import org.miaixz.bus.errors.FailureFacts;
+import org.miaixz.bus.errors.transport.http.HttpErrorFacts;
 import org.miaixz.bus.errors.transport.http.HttpErrorPolicy;
-import org.miaixz.bus.errors.transport.http.RouteFailure;
 import org.miaixz.bus.errors.transport.reactive.ReactiveErrorHandler;
 import org.miaixz.bus.vortex.Context;
 import org.miaixz.bus.vortex.Formats;
@@ -128,7 +128,7 @@ public class ErrorsHandler implements WebExceptionHandler {
             var boundary = exchange.getAttributeOrDefault(ErrorBoundary.class.getName(), ErrorBoundary.standard());
             var operation = boundary.open();
             Throwable failure = Exceptions.unwrap(error);
-            int expected = httpStatus(failure);
+            int expected = HttpErrorFacts.statusOf(failure);
             var decision = operation
                     .decide(context, new FailureFacts(FailureFacts.Source.LOCAL, null, expected), failure);
             if (decision.action() == ErrorDecision.Action.PROPAGATE
@@ -158,7 +158,8 @@ public class ErrorsHandler implements WebExceptionHandler {
      * @return numeric gRPC wire status
      */
     public static String grpcStatus(Throwable failure) {
-        return grpcStatus(Exceptions.unwrap(failure), httpStatus(failure));
+        Throwable unwrapped = Exceptions.unwrap(failure);
+        return grpcStatus(unwrapped, HttpErrorFacts.statusOf(unwrapped));
     }
 
     /**
@@ -179,23 +180,6 @@ public class ErrorsHandler implements WebExceptionHandler {
             case Http.Status.TOO_MANY_REQUESTS -> Symbol.EIGHT;
             default -> Integer.toString(Normal._14);
         };
-    }
-
-    /**
-     * Extracts the HTTP status attached to a gateway or WebFlux failure.
-     *
-     * @param error failure to classify
-     * @return explicit HTTP status code or zero when unspecified
-     */
-    private static int httpStatus(Throwable error) {
-        Throwable failure = Exceptions.unwrap(error);
-        if (failure instanceof ResponseStatusException response) {
-            return response.getStatusCode().value();
-        }
-        if (failure instanceof RouteFailure route) {
-            return route.status().value();
-        }
-        return Normal._0;
     }
 
     /**

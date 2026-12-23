@@ -295,6 +295,7 @@ public final class ContextBindingFilter implements Filter {
          * Creates the stateless asynchronous lifecycle listener.
          */
         private ContextAsyncListener() {
+            // No initialization required.
         }
 
         /**

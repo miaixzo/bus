@@ -60,12 +60,6 @@ public class WebProperties {
     private Set<String> parameters = SetKit.empty();
 
     /**
-     * Initializes the default nesting limit and an empty selection of request parameters.
-     */
-    public WebProperties() {
-    }
-
-    /**
      * Sets the nesting limit for JSON request snapshots.
      *
      * @param maxJsonDepth positive maximum depth

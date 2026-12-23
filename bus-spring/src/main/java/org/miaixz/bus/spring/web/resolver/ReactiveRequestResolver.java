@@ -161,6 +161,7 @@ public class ReactiveRequestResolver implements HandlerMethodArgumentResolver {
          * Creates the shared model binding support for WebFlux.
          */
         protected ModelAdvice() {
+            // No initialization required.
         }
 
         /**

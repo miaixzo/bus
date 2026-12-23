@@ -72,6 +72,7 @@ public final class GrpcRegistry {
      * Creates the native route index owned by the assets registry.
      */
     GrpcRegistry() {
+        // No initialization required.
     }
 
     /**

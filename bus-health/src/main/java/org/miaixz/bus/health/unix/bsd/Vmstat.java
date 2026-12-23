@@ -42,6 +42,7 @@ public final class Vmstat {
      * Prevents creation of this utility class.
      */
     private Vmstat() {
+        // No initialization required.
     }
 
     /**

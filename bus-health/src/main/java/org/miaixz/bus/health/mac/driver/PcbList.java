@@ -89,6 +89,7 @@ public final class PcbList {
     private static final int INP_IPV6 = 0x2;
 
     private PcbList() {
+        // No initialization required.
     }
 
     /**
