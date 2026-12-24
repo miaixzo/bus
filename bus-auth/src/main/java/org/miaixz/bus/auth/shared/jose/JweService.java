@@ -30,7 +30,7 @@ import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.OAEPParameterSpec;
 import javax.crypto.spec.PSource;
 
-import org.miaixz.bus.auth.guard.AlgorithmGuard;
+import org.miaixz.bus.auth.guard.verify.AlgorithmGuard;
 import org.miaixz.bus.core.codec.binary.Base64;
 import org.miaixz.bus.core.lang.*;
 import org.miaixz.bus.core.lang.exception.CryptoException;

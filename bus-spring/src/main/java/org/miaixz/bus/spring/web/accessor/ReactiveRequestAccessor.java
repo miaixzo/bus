@@ -30,6 +30,7 @@ import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.reactive.HandlerMapping;
 import org.springframework.web.server.ServerWebExchange;
 
+import org.miaixz.bus.auth.guard.access.AccessClaims;
 import org.miaixz.bus.core.center.function.BiFunctionX;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.net.MediaType;
@@ -104,6 +105,8 @@ public final class ReactiveRequestAccessor {
                         if (part instanceof FormFieldPart field) {
                             multipart.putIfAbsent(name, field.value());
                             parameters.computeIfAbsent(name, key -> new ArrayList<>()).add(field.value());
+                        } else if (AccessClaims.canonical(name) != null) {
+                            throw RouteFailure.badRequest(null);
                         }
                     }
                 })).thenReturn(Normal.EMPTY_BYTE_ARRAY);

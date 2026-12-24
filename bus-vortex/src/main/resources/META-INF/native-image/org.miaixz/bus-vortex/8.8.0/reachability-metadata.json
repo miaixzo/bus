@@ -242,10 +242,6 @@
       ],
       "methods": [
         {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
           "name": "getAssets",
           "parameterTypes": []
         },
@@ -285,12 +281,6 @@
           "name": "setAssets",
           "parameterTypes": [
             "org.miaixz.bus.cortex.Assets"
-          ]
-        },
-        {
-          "name": "setBearer",
-          "parameterTypes": [
-            "java.lang.String"
           ]
         },
         {
@@ -347,6 +337,14 @@
           "parameterTypes": [
             "long"
           ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.auth.guard.GuardEvaluator",
+            "org.miaixz.bus.core.net.Http$Auth$Credential",
+            "boolean"
+          ]
         }
       ]
     },
@@ -397,12 +395,6 @@
       "type": "org.miaixz.bus.vortex.filter.PrimaryFilter",
       "methods": [
         {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.vortex.strategy.StrategyFactory"
-          ]
-        },
-        {
           "name": "filter",
           "parameterTypes": [
             "org.springframework.web.server.ServerWebExchange",
@@ -416,23 +408,10 @@
           ]
         },
         {
-          "name": "lambda$filter$0",
+          "name": "<init>",
           "parameterTypes": [
-            "org.springframework.web.server.ServerWebExchange",
-            "org.springframework.web.server.WebFilterChain"
-          ]
-        },
-        {
-          "name": "lambda$filter$1",
-          "parameterTypes": [
-            "org.miaixz.bus.vortex.Strategy"
-          ]
-        },
-        {
-          "name": "lambda$filter$2",
-          "parameterTypes": [
-            "org.miaixz.bus.vortex.Context",
-            "reactor.util.context.Context"
+            "org.miaixz.bus.vortex.strategy.StrategyFactory",
+            "org.miaixz.bus.vortex.guard.IdentityGuard"
           ]
         }
       ]
@@ -479,7 +458,16 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.vortex.guard.IdentityGuard"
+      "type": "org.miaixz.bus.vortex.guard.IdentityGuard",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.auth.guard.GuardEvaluator",
+            "org.miaixz.bus.core.center.function.FunctionX"
+          ]
+        }
+      ]
     },
     {
       "type": "org.miaixz.bus.vortex.handler.AbstractHandler",
@@ -520,99 +508,6 @@
       "methods": [
         {
           "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.vortex.magic.Delegate",
-      "fields": [
-        {
-          "name": "authorize"
-        },
-        {
-          "name": "message"
-        }
-      ],
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.vortex.magic.Delegate$DelegateBuilder"
-          ]
-        },
-        {
-          "name": "builder",
-          "parameterTypes": []
-        },
-        {
-          "name": "getAuthorize",
-          "parameterTypes": []
-        },
-        {
-          "name": "getMessage",
-          "parameterTypes": []
-        },
-        {
-          "name": "isOk",
-          "parameterTypes": []
-        },
-        {
-          "name": "setAuthorize",
-          "parameterTypes": [
-            "org.miaixz.bus.core.basic.entity.Authorize"
-          ]
-        },
-        {
-          "name": "setMessage",
-          "parameterTypes": [
-            "org.miaixz.bus.core.basic.entity.Message"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.vortex.magic.Delegate$DelegateBuilder",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "authorize",
-          "parameterTypes": [
-            "org.miaixz.bus.core.basic.entity.Authorize"
-          ]
-        },
-        {
-          "name": "message",
-          "parameterTypes": [
-            "org.miaixz.bus.core.basic.entity.Message"
-          ]
-        },
-        {
-          "name": "toString",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.vortex.magic.Delegate$DelegateBuilderImpl",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "build",
-          "parameterTypes": []
-        },
-        {
-          "name": "self",
           "parameterTypes": []
         }
       ]
@@ -2338,133 +2233,6 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.vortex.magic.Principal",
-      "fields": [
-        {
-          "name": "channel"
-        },
-        {
-          "name": "context"
-        },
-        {
-          "name": "type"
-        },
-        {
-          "name": "value"
-        }
-      ],
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.vortex.magic.Principal$PrincipalBuilder"
-          ]
-        },
-        {
-          "name": "builder",
-          "parameterTypes": []
-        },
-        {
-          "name": "getChannel",
-          "parameterTypes": []
-        },
-        {
-          "name": "getContext",
-          "parameterTypes": []
-        },
-        {
-          "name": "getType",
-          "parameterTypes": []
-        },
-        {
-          "name": "getValue",
-          "parameterTypes": []
-        },
-        {
-          "name": "setChannel",
-          "parameterTypes": [
-            "java.lang.Integer"
-          ]
-        },
-        {
-          "name": "setContext",
-          "parameterTypes": [
-            "org.miaixz.bus.vortex.Context"
-          ]
-        },
-        {
-          "name": "setType",
-          "parameterTypes": [
-            "java.lang.Integer"
-          ]
-        },
-        {
-          "name": "setValue",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.vortex.magic.Principal$PrincipalBuilder",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "channel",
-          "parameterTypes": [
-            "java.lang.Integer"
-          ]
-        },
-        {
-          "name": "context",
-          "parameterTypes": [
-            "org.miaixz.bus.vortex.Context"
-          ]
-        },
-        {
-          "name": "toString",
-          "parameterTypes": []
-        },
-        {
-          "name": "type",
-          "parameterTypes": [
-            "java.lang.Integer"
-          ]
-        },
-        {
-          "name": "value",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.vortex.magic.Principal$PrincipalBuilderImpl",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "build",
-          "parameterTypes": []
-        },
-        {
-          "name": "self",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
       "type": "org.miaixz.bus.vortex.magic.Transmit",
       "fields": [
         {
@@ -4010,48 +3778,9 @@
         {
           "name": "<init>",
           "parameterTypes": [
-            "org.miaixz.bus.vortex.provider.AuthorizeProvider",
-            "org.miaixz.bus.vortex.registry.AssetsRegistry"
+            "org.miaixz.bus.vortex.registry.AssetsRegistry",
+            "org.miaixz.bus.vortex.guard.IdentityGuard"
           ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.vortex.strategy.QualifierStrategy$Credential",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.Integer",
-            "java.lang.String",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "equals",
-          "parameterTypes": [
-            "java.lang.Object"
-          ]
-        },
-        {
-          "name": "hashCode",
-          "parameterTypes": []
-        },
-        {
-          "name": "name",
-          "parameterTypes": []
-        },
-        {
-          "name": "toString",
-          "parameterTypes": []
-        },
-        {
-          "name": "type",
-          "parameterTypes": []
-        },
-        {
-          "name": "value",
-          "parameterTypes": []
         }
       ]
     },

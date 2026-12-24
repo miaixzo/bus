@@ -19,28 +19,20 @@
 */
 package org.miaixz.bus.vortex.strategy;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.stream.Collectors;
 
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
 
-import org.miaixz.bus.auth.guard.GuardEvaluator;
+import org.miaixz.bus.auth.guard.service.inbound.InboundDecision;
+import org.miaixz.bus.auth.guard.verify.SignValidator.RequestMode;
 import org.miaixz.bus.core.Order;
-import org.miaixz.bus.core.basic.normal.Consts;
 import org.miaixz.bus.core.basic.normal.Errors;
-import org.miaixz.bus.core.bean.copier.CopyOptions;
-import org.miaixz.bus.core.lang.EnumValue;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
-import org.miaixz.bus.core.xyz.BeanKit;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.cortex.Assets;
 import org.miaixz.bus.cortex.Keying;
@@ -54,10 +46,7 @@ import org.miaixz.bus.vortex.Context;
 import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.Formats;
 import org.miaixz.bus.vortex.guard.IdentityGuard;
-import org.miaixz.bus.vortex.magic.Delegate;
 import org.miaixz.bus.vortex.magic.ErrorCode;
-import org.miaixz.bus.vortex.magic.Principal;
-import org.miaixz.bus.vortex.provider.AuthorizeProvider;
 import org.miaixz.bus.vortex.registry.AssetsRegistry;
 
 import reactor.core.publisher.Mono;
@@ -72,11 +61,6 @@ import reactor.core.publisher.Mono;
 public class QualifierStrategy extends AbstractStrategy {
 
     /**
-     * Provider used to validate route credentials and load authorization attributes.
-     */
-    protected final AuthorizeProvider provider;
-
-    /**
      * Registry used by qualifier strategies to resolve route assets.
      */
     protected final AssetsRegistry registry;
@@ -87,24 +71,12 @@ public class QualifierStrategy extends AbstractStrategy {
     private final IdentityGuard identities;
 
     /**
-     * Creates a qualifier support instance.
-     *
-     * @param provider credential validation provider
-     * @param registry asset registry
-     */
-    public QualifierStrategy(AuthorizeProvider provider, AssetsRegistry registry) {
-        this(provider, registry, new IdentityGuard(GuardEvaluator.disabled(), appId -> null));
-    }
-
-    /**
      * Creates a qualifier with the gateway's service identity adapter.
      *
-     * @param provider   credential validation provider
      * @param registry   runtime asset registry
      * @param identities shared service identity adapter
      */
-    public QualifierStrategy(AuthorizeProvider provider, AssetsRegistry registry, IdentityGuard identities) {
-        this.provider = provider;
+    public QualifierStrategy(AssetsRegistry registry, IdentityGuard identities) {
         this.registry = registry;
         this.identities = identities;
     }
@@ -117,9 +89,7 @@ public class QualifierStrategy extends AbstractStrategy {
      */
     @Override
     public boolean supports(Family family) {
-        Integer declared = protocol();
-        return declared != null ? family.matches(declared)
-                : family == Family.MQ || family == Family.WS || family == Family.LLM;
+        return supports(family, protocol());
     }
 
     /**
@@ -156,11 +126,12 @@ public class QualifierStrategy extends AbstractStrategy {
             })).flatMap(match -> {
                 Assets assets = match.assets();
                 context.setAssets(assets);
+                context.confirmWith(registry.confirmation(requestRoute, match));
                 context.setRemainingPath(match.remainingPath());
                 Logger.info(
                         true,
                         "Vortex",
-                        "Asset resolved: strategy=qualifier, clientIp={}, type={}, appId={}, method={}, version={}, verb={}, policy={}, signing={}, mode={}, instances={}, url={}",
+                        "Asset resolved: strategy=qualifier, clientIp={}, type={}, appId={}, method={}, version={}, verb={}, policy={}, signing={}, mode={}, instances={}",
                         context.getX_request_ip(),
                         assets.getType(),
                         assets.getApp_id(),
@@ -170,13 +141,8 @@ public class QualifierStrategy extends AbstractStrategy {
                         assets.getPolicy(),
                         assets.getSigning(),
                         assets.getProtocol(),
-                        assets.getInstances() == null ? Normal._0 : assets.getInstances().size(),
-                        assets.getUrl());
-                Mono<Void> validationMono = validateOperation(context, assets);
-                Mono<Void> authMono = !Args.Policy.ANONYMOUS.matches(assets.getPolicy())
-                        ? Mono.defer(() -> this.authorize(context))
-                        : Mono.empty();
-                return validationMono.then(authMono).then(finalizeParameters(exchange, context));
+                        assets.getInstances() == null ? Normal._0 : assets.getInstances().size());
+                return validateOperation(context, assets).then(authorize(exchange, context));
             }).then(
                     Mono.fromRunnable(
                             () -> Logger.info(
@@ -188,7 +154,7 @@ public class QualifierStrategy extends AbstractStrategy {
                                     appId,
                                     method,
                                     version)))
-                    .then(chain.apply(exchange));
+                    .then(Mono.defer(() -> chain.apply(exchange)));
         });
     }
 
@@ -272,7 +238,7 @@ public class QualifierStrategy extends AbstractStrategy {
      * @return signature validation completion
      */
     protected Mono<Void> signature(Context context, Assets assets) {
-        return Mono.empty();
+        return context.requestMode(false) == RequestMode.SKIP ? Mono.empty() : Mono.error(RouteFailure.unavailable());
     }
 
     /**
@@ -328,12 +294,10 @@ public class QualifierStrategy extends AbstractStrategy {
             Family family = Family.resolve(exchange.getRequest().getPath().pathWithinApplication().value());
             Set<HttpMethod> methods = registry.publicMethods(route, asset -> accepts(family, asset));
             if (!methods.isEmpty()) {
-                HttpHeaders headers = new HttpHeaders();
-                headers.setAllow(methods);
-                return new RouteFailure(legacy, HttpStatus.METHOD_NOT_ALLOWED, headers);
+                return RouteFailure.methodNotAllowed(legacy, methods);
             }
         }
-        return new RouteFailure(legacy, HttpStatus.NOT_FOUND, HttpHeaders.EMPTY);
+        return RouteFailure.notFound(legacy);
     }
 
     /**
@@ -402,154 +366,21 @@ public class QualifierStrategy extends AbstractStrategy {
     }
 
     /**
-     * Performs policy-based authorization for the resolved asset.
-     * <p>
-     * Policy values 1-3 enable authorization. The request credential type is selected from the request: bearer token
-     * first, API key fallback. Successful authorization attributes are copied into the request parameters for
-     * downstream executors.
+     * Verifies the user only after transport and signature checks complete.
      *
-     * @param context current request context
-     * @return completion signal
+     * @param exchange exchange carrying the server decision
+     * @param context  matched operation
+     * @return completion after successful projection
      */
-    protected Mono<Void> authorize(Context context) {
-        final Integer policy = context.getAssets().getPolicy();
-        context.getParameters().keySet().removeIf(Args::isAuthorizationParameter);
-
-        if (Args.Policy.of(policy) == null) {
-            Logger.error(
-                    false,
-                    "Vortex",
-                    "Invalid policy value: strategy=qualifier, clientIp={}, policy={}, allowedRange=0..3",
-                    context.getX_request_ip(),
-                    policy);
-            return Mono.error(new ValidateException(ErrorCode._100160));
-        }
-
-        if (Args.Policy.ANONYMOUS.matches(policy)) {
-            Logger.info(
-                    true,
-                    "Vortex",
-                    "Anonymous access granted: strategy=qualifier, clientIp={}",
-                    context.getX_request_ip());
-            return Mono.empty();
-        }
-
-        Credential credential = this.selectCredential(context, policy);
-        if (credential == null) {
-            Logger.warn(
-                    false,
-                    "Vortex",
-                    "Required credential missing: strategy=qualifier, clientIp={}, policy={}",
-                    context.getX_request_ip(),
-                    policy);
-            return Mono.error(
-                    new ValidateException(Errors.Entry
-                            .of(Http.Status.UNAUTHORIZED, ErrorCode._100160.getKey(), ErrorCode._100160.getValue())));
-        }
-
-        return this.provider.evaluate(
-                Principal.builder().channel(context.getChannel().getType()).context(context).type(credential.type())
-                        .value(credential.value()).build())
-                .flatMap(decision -> {
-                    if (decision.getMessage().status() == null) {
-                        Map<String, Object> authMap = new HashMap<>();
-                        BeanKit.beanToMap(
-                                decision.getAuthorize(),
-                                authMap,
-                                CopyOptions.of().setTransientSupport(false).setIgnoreCase(true)
-                                        .setIgnoreProperties("id"));
-                        Logger.info(
-                                true,
-                                "Vortex",
-                                "Credential attributes converted: strategy=qualifier, clientIp={}, attributeCount={}",
-                                context.getX_request_ip(),
-                                authMap.size());
-                        Map<String, Object> nonNullAuthMap = authMap.entrySet().stream()
-                                .filter(entry -> entry.getKey() != null && entry.getValue() != null)
-                                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
-
-                        context.getParameters().putAll(nonNullAuthMap);
-                        Logger.info(
-                                true,
-                                "Vortex",
-                                "Authentication completed: strategy=qualifier, clientIp={}, policy={}, credential={}",
-                                context.getX_request_ip(),
-                                policy,
-                                credential.name());
-                        return Mono.empty();
-                    }
-
-                    var message = decision.getMessage();
-                    Logger.error(
-                            false,
-                            "Vortex",
-                            "Authentication failed: strategy=qualifier, clientIp={}, policy={}, credential={}, code={}, desc={}",
-                            context.getX_request_ip(),
-                            policy,
-                            credential.name(),
-                            message.getCode(),
-                            message.getDesc());
-                    return rejectCredential(decision);
-                });
-    }
-
-    /**
-     * Sends a rejected credential decision through the existing HTTP error boundary.
-     *
-     * @param decision failed credential verification with a public error code
-     * @return reactive validation error carrying the rejection status and public error
-     */
-    private static Mono<Void> rejectCredential(Delegate decision) {
-        var message = decision.getMessage();
-        return Mono
-                .error(new ValidateException(Errors.Entry.of(message.status(), message.getCode(), message.getDesc())));
-    }
-
-    /**
-     * Selects an enabled request credential. An enabled Bearer channel has priority over the API key channel.
-     *
-     * @param context current request context
-     * @param policy  current route policy
-     * @return selected credential, or {@code null} when no supported credential is present
-     */
-    protected Credential selectCredential(Context context, Integer policy) {
-        Http.Auth.Credential credential = context.clientCredential();
-        if (credential == null) {
-            return null;
-        }
-        boolean token = EnumValue.Credential.TOKEN.equals(credential.type());
-        context.setBearer(token ? credential.value() : null);
-        String name = token && Http.Auth.BEARER.equalsIgnoreCase(credential.scheme()) ? Http.Auth.BEARER
-                : token ? "Token" : "API key";
-        return this.selectedCredential(context, policy, token ? Consts.ONE : Consts.TWO, credential, name);
-    }
-
-    /**
-     * Builds a selected credential and writes the common selection log.
-     *
-     * @param context    current request context
-     * @param policy     current route policy
-     * @param type       credential type
-     * @param credential resolved request credential
-     * @param name       credential display name
-     * @return selected credential
-     */
-    protected Credential selectedCredential(
-            Context context,
-            Integer policy,
-            Integer type,
-            Http.Auth.Credential credential,
-            String name) {
-        Logger.info(
-                true,
-                "Vortex",
-                "{} credential selected: strategy=qualifier, clientIp={}, policy={}, source={}, key={}",
-                name,
-                context.getX_request_ip(),
-                policy,
-                credential.source(),
-                credential.key());
-        return new Credential(type, credential.value(), name);
+    protected final Mono<Void> authorize(ServerWebExchange exchange, Context context) {
+        return Mono.defer(() -> {
+            InboundDecision decision = exchange.getAttribute(InboundDecision.ATTRIBUTE);
+            if (decision == null) {
+                return Mono.error(RouteFailure.unavailable());
+            }
+            return identities.authorize(context, decision)
+                    .then(Mono.defer(() -> finalizeParameters(exchange, context)));
+        });
     }
 
     /**
@@ -578,20 +409,8 @@ public class QualifierStrategy extends AbstractStrategy {
      * @param context request context
      */
     protected void removeForwardingControlParameters(Context context) {
-        boolean anonymous = Args.Policy.ANONYMOUS.matches(context.getAssets().getPolicy());
-        context.getParameters().keySet().removeIf(
-                name -> Args.isForwardingControlParameter(name) || anonymous && Args.isAuthorizationParameter(name));
-    }
-
-    /**
-     * Selected request credential.
-     *
-     * @param type  credential type
-     * @param value credential value
-     * @param name  credential display name
-     */
-    protected record Credential(Integer type, String value, String name) {
-
+        context.getParameters().keySet().removeIf(Args::isForwardingControlParameter);
+        context.projectIdentity();
     }
 
 }

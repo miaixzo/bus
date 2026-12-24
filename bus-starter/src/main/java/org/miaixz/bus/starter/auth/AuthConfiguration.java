@@ -25,50 +25,55 @@ import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.stream.Collectors;
 
 import jakarta.servlet.DispatcherType;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.*;
+import org.springframework.context.annotation.Conditional;
+import org.springframework.context.annotation.DependsOn;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.core.env.Environment;
 import org.springframework.core.type.AnnotatedTypeMetadata;
-import org.springframework.http.server.PathContainer.PathSegment;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.reactive.config.WebFluxConfigurer;
 import org.springframework.web.reactive.result.method.annotation.ArgumentResolverConfigurer;
-import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.WebFilter;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import org.miaixz.bus.auth.FabricX;
 import org.miaixz.bus.auth.guard.GuardEvaluator;
 import org.miaixz.bus.auth.guard.GuardEvaluator.Mode;
-import org.miaixz.bus.auth.guard.inbound.InboundDecision;
-import org.miaixz.bus.auth.guard.token.Hs256TokenProvider;
-import org.miaixz.bus.auth.guard.token.ServiceKeyProvider;
-import org.miaixz.bus.auth.guard.token.ServiceTokenProvider;
+import org.miaixz.bus.auth.guard.access.AuthorizeProvider;
+import org.miaixz.bus.auth.guard.service.Hs256TokenProvider;
+import org.miaixz.bus.auth.guard.service.ServiceKeyProvider;
+import org.miaixz.bus.auth.guard.service.ServiceTokenProvider;
 import org.miaixz.bus.auth.shared.jwt.JwtService;
 import org.miaixz.bus.auth.source.SourceAggregate;
 import org.miaixz.bus.auth.source.SourceSuite;
 import org.miaixz.bus.cache.CacheX;
 import org.miaixz.bus.cache.Factory;
 import org.miaixz.bus.cache.nimble.MemoryCache;
+import org.miaixz.bus.core.basic.entity.Authorize;
+import org.miaixz.bus.core.center.function.BiFunctionX;
 import org.miaixz.bus.core.center.function.FunctionX;
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Charset;
+import org.miaixz.bus.core.lang.EnumValue;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.ValidateException;
+import org.miaixz.bus.core.lang.loader.LazyFunLoader;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.core.xyz.StringKit;
@@ -85,6 +90,11 @@ import org.miaixz.bus.fabric.protocol.http.retry.HttpRetryPolicy;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.spring.bean.EnvironmentResolver;
 import org.miaixz.bus.spring.boot.condition.ConditionalOnEnabled;
+import org.miaixz.bus.spring.context.ContextState;
+import org.miaixz.bus.spring.context.resolver.ContextResolver;
+import org.miaixz.bus.spring.context.resolver.ContextResolver.ServiceMode;
+import org.miaixz.bus.spring.context.resolver.ContextResolver.ServiceSettings;
+import org.miaixz.bus.spring.context.spi.ContextProvider;
 import org.miaixz.bus.spring.web.handler.ReactiveMessageHandler;
 import org.miaixz.bus.spring.web.resolver.AuthMethodResolver;
 import org.miaixz.bus.starter.GeniusBuilder;
@@ -104,7 +114,7 @@ import org.miaixz.bus.starter.wrapper.ReactiveWebConfiguration;
  *
  * @author Kimi Liu
  */
-@EnableConfigurationProperties({ AuthProperties.class, AuthProperties.Transport.class })
+@EnableConfigurationProperties(AuthProperties.class)
 @Configuration(proxyBeanMethods = false)
 @ImportAutoConfiguration(GeniusStarter.Bindings.class)
 @ConditionalOnClass(name = "org.miaixz.bus.auth.cache.AuthCache")
@@ -136,6 +146,7 @@ public class AuthConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean(AuthMethodResolver.class)
+    @Conditional(GuardCondition.Auth.class)
     @ConditionalOnEnabled(annotation = EnableAuth.class, prefix = GeniusBuilder.AUTH, matchIfMissing = true)
     public AuthMethodResolver authMethodResolver() {
         return new AuthMethodResolver();
@@ -151,6 +162,7 @@ public class AuthConfiguration {
      */
     @Bean(name = "authExecutor", destroyMethod = "shutdown")
     @ConditionalOnMissingBean(name = "authExecutor")
+    @Conditional(GuardCondition.Auth.class)
     @ConditionalOnEnabled(annotation = EnableAuth.class, prefix = GeniusBuilder.AUTH, matchIfMissing = true)
     public ExecutorService authExecutor() {
         return Executors.newVirtualThreadPerTaskExecutor();
@@ -163,6 +175,7 @@ public class AuthConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean(SourceAggregate.class)
+    @Conditional(GuardCondition.Auth.class)
     @ConditionalOnEnabled(annotation = EnableAuth.class, prefix = GeniusBuilder.AUTH, matchIfMissing = true)
     public SourceAggregate authSources() {
         return SourceSuite.load().freeze();
@@ -178,6 +191,7 @@ public class AuthConfiguration {
     @Bean
     @Lazy
     @ConditionalOnMissingBean(AuthProperties.Clients.class)
+    @Conditional(GuardCondition.Auth.class)
     @ConditionalOnEnabled(annotation = EnableAuth.class, prefix = GeniusBuilder.AUTH, matchIfMissing = true)
     AuthProperties.Clients authClients(EnvironmentResolver bindings, SourceAggregate sources) {
         return new AuthProperties.Clients(bindings, sources.vendorModule().locator());
@@ -194,6 +208,7 @@ public class AuthConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean(AuthService.class)
+    @Conditional(GuardCondition.Auth.class)
     @ConditionalOnEnabled(annotation = EnableAuth.class, prefix = GeniusBuilder.AUTH, matchIfMissing = true)
     public AuthService authService(
             AuthProperties.Clients clients,
@@ -215,7 +230,7 @@ public class AuthConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean(JwtService.class)
-    @Conditional(JwtSecretCondition.class)
+    @Conditional({ JwtSecretCondition.class, GuardCondition.Auth.class })
     @ConditionalOnEnabled(annotation = EnableAuth.class, prefix = GeniusBuilder.AUTH, matchIfMissing = true)
     public JwtService jwtService() {
         final AuthProperties.Jwt jwt = Assert.notNull(properties.getJwt(), "JWT settings must not be null");
@@ -245,6 +260,7 @@ public class AuthConfiguration {
      */
     @Bean(name = "authCache")
     @ConditionalOnMissingBean(name = "authCache")
+    @Conditional(GuardCondition.Auth.class)
     @ConditionalOnEnabled(annotation = EnableAuth.class, prefix = GeniusBuilder.AUTH, matchIfMissing = true)
     public CacheX<String, Object> authCache(@Qualifier("authExecutor") Executor executor) {
         if (hasAuthBackend()) {
@@ -277,16 +293,70 @@ public class AuthConfiguration {
     }
 
     /**
-     * Creates the service token evaluator with the bound Auth Guard settings and effective providers.
+     * Exposes transport decisions from the already normalized authentication settings.
      *
-     * @param keys   trusted service identity key source
-     * @param tokens service token cryptographic provider
-     * @return shared service token evaluator for the application context
+     * <p>
+     * Checks the local factory definitions before creating either client. An AOT application must regenerate its
+     * definitions when the effective client condition changes. An unrelated application bean named client does not
+     * satisfy the Fabric condition.
+     *
+     * @param environment application environment for the context binding switch
+     * @param definitions local bean definitions available without instantiating either client
+     * @return effective transport settings
+     * @throws IllegalStateException    if the client definitions disagree with the effective transport settings
+     * @throws IllegalArgumentException if delegation is configured without web context binding
      */
     @Bean
-    @ConditionalOnMissingBean(GuardEvaluator.class)
-    public GuardEvaluator authGuardEvaluator(ServiceKeyProvider keys, ServiceTokenProvider tokens) {
-        return properties.getGuard().identity(keys, tokens);
+    @Lazy(false)
+    AuthProperties.Transport authTransport(Environment environment, ConfigurableListableBeanFactory definitions) {
+        var transport = properties.getTransport();
+        boolean fabric = definitions.containsBeanDefinition("client") && definitions.getBeanDefinition("authTransport")
+                .getFactoryBeanName().equals(definitions.getBeanDefinition("client").getFactoryBeanName());
+        boolean gateway = definitions.containsBeanDefinition("vortexIdentityGuard");
+        if (fabric != transport.gatewayClient()
+                || gateway && definitions.containsBeanDefinition("cortexGatewayWebClient") != fabric) {
+            throw new IllegalStateException(
+                    "Gateway client definitions do not match the effective authentication settings");
+        }
+        if (transport.identitySource() != null && !environment
+                .getProperty(GeniusBuilder.CONTEXT_WEB + Symbol.DOT + Normal.ENABLED, Boolean.class, true)) {
+            throw new IllegalArgumentException("Identity delegation requires web context binding");
+        }
+        return transport;
+    }
+
+    /**
+     * Binds application providers lazily so that their constructors can depend on service issuance.
+     *
+     * @param keys      service key source
+     * @param tokens    service token implementation
+     * @param suppliers gateway-only provider binding
+     * @param providers ordered local identity adapters
+     * @return the application evaluator
+     */
+    @Bean
+    public GuardEvaluator authGuardEvaluator(
+            ObjectProvider<ServiceKeyProvider> keys,
+            ServiceTokenProvider tokens,
+            @Qualifier("vortexAuthorizeProviderSupplier") ObjectProvider<SupplierX<AuthorizeProvider>> suppliers,
+            ObjectProvider<ContextProvider> providers) {
+        var issuer = LazyFunLoader.of(() -> suppliers.getIfAvailable(() -> () -> AuthorizeProvider.DENY).get());
+        var local = LazyFunLoader.of(
+                () -> providers.orderedStream().<BiFunctionX<String, Http.Auth.Credential, Authorize>>map(
+                        provider -> (id, credential) -> provider.getAuthorize(
+                                ContextState.of(
+                                        id,
+                                        null,
+                                        credential != null && credential.type() == EnumValue.Credential.TOKEN
+                                                ? credential
+                                                : null,
+                                        credential != null && credential.type() == EnumValue.Credential.API_KEY
+                                                ? credential
+                                                : null)))
+                        .toList());
+        var config = properties.getGuard();
+        var source = config.inboundEnabled() || config.outboundEnabled() ? keys.getObject() : config.keyProvider();
+        return config.identity(source, tokens, issuer::get, properties.isGuardAvailable(), local::get);
     }
 
     /**
@@ -301,8 +371,7 @@ public class AuthConfiguration {
      * @throws IllegalArgumentException if the configured gateway endpoint is invalid
      */
     @Bean
-    @ConditionalOnProperty(prefix = GeniusBuilder.AUTH_GUARD, name = "enabled", havingValue = "true")
-    @ConditionalOnProperty(prefix = GeniusBuilder.AUTH_GUARD, name = "outbound.gateway-endpoint")
+    @Conditional(GuardCondition.class)
     FunctionX<HttpRequest, HttpResponse> client(GuardEvaluator identity, AuthProperties.Transport transport) {
         URI gateway = transport.outbound().endpoint();
         if (!(Protocol.HTTP.name.equalsIgnoreCase(gateway.getScheme())
@@ -408,9 +477,15 @@ public class AuthConfiguration {
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(WebMvcConfigurer.class)
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+    @Conditional(GuardCondition.Auth.class)
     @ConditionalOnEnabled(annotation = EnableAuth.class, prefix = GeniusBuilder.AUTH, matchIfMissing = true)
     record ServletArguments(AuthMethodResolver resolver) implements WebMvcConfigurer {
 
+        /**
+         * Gives authenticated arguments precedence over implicit MVC binding.
+         *
+         * @param resolvers configured MVC argument resolvers
+         */
         @Override
         public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
             if (!resolvers.contains(resolver)) {
@@ -428,16 +503,56 @@ public class AuthConfiguration {
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(WebFluxConfigurer.class)
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.REACTIVE)
+    @Conditional(GuardCondition.Auth.class)
     @ConditionalOnEnabled(annotation = EnableAuth.class, prefix = GeniusBuilder.AUTH, matchIfMissing = true)
     @Order(Ordered.HIGHEST_PRECEDENCE)
     @ImportAutoConfiguration(ReactiveWebConfiguration.ContextConfiguration.class)
     record ReactiveArguments(AuthMethodResolver resolver) implements WebFluxConfigurer {
 
+        /**
+         * Registers the reactive adapter for authenticated arguments.
+         *
+         * @param configurer reactive argument resolver registry
+         */
         @Override
         public void configureArgumentResolvers(ArgumentResolverConfigurer configurer) {
             configurer.addCustomResolver(new AuthMethodResolver.Reactive(resolver));
         }
 
+    }
+
+    /**
+     * Derives the downstream mode from the unique application evaluator.
+     *
+     * @param identity   framework evaluator
+     * @param identities evaluator candidates including ancestors
+     * @param transport  normalized transport switches
+     * @return shared settings for both web stacks
+     */
+    @Bean
+    @Lazy(false)
+    @Conditional(GuardCondition.Downstream.class)
+    ServiceSettings serviceSettings(
+            @Qualifier("authGuardEvaluator") GuardEvaluator identity,
+            ObjectProvider<GuardEvaluator> identities,
+            AuthProperties.Transport transport) {
+        GuardCondition.unique(identity, identities);
+        var mode = !properties.isGuardAvailable() ? ServiceMode.DISABLED
+                : transport.active(identity) ? ServiceMode.ACTIVE : ServiceMode.INACTIVE;
+        return new ServiceSettings(mode, transport.identitySource());
+    }
+
+    /**
+     * Creates the single downstream identity resolver.
+     *
+     * @param identity application evaluator
+     * @param settings effective service policy
+     * @return resolver shared by both web stacks
+     */
+    @Bean
+    @Conditional(GuardCondition.Downstream.class)
+    ContextResolver contextResolver(GuardEvaluator identity, ServiceSettings settings) {
+        return new ContextResolver(identity, settings);
     }
 
     /**
@@ -447,6 +562,7 @@ public class AuthConfiguration {
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = { "jakarta.servlet.Servlet", "jakarta.servlet.Filter" })
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+    @Conditional(GuardCondition.Downstream.class)
     static class ServiceGuardConfig {
 
         /**
@@ -459,17 +575,16 @@ public class AuthConfiguration {
         /**
          * Registers the Servlet identity filter.
          *
-         * @param identity  shared service identity evaluator
-         * @param transport deployment settings for the Servlet identity filter
+         * @param identity shared service identity evaluator
+         * @param settings effective service admission settings
          * @return Servlet service identity filter registration
          */
         @Bean
-        FilterRegistrationBean<ServiceGuardFilter> serviceGuardFilter(
+        FilterRegistrationBean<ServiceGuardFilter.MvcGuardFilter> serviceGuardFilter(
                 GuardEvaluator identity,
-                AuthProperties.Transport transport) {
-            var registration = new FilterRegistrationBean<>(
-                    new ServiceGuardFilter(identity, transport.identitySource()));
-            registration.setEnabled(transport.active(identity));
+                ServiceSettings settings) {
+            var registration = new FilterRegistrationBean<>(new ServiceGuardFilter.MvcGuardFilter(identity));
+            registration.setEnabled(settings.mode() == ServiceMode.ACTIVE);
             registration.setOrder(Ordered.HIGHEST_PRECEDENCE + Normal._20);
             registration.setDispatcherTypes(DispatcherType.REQUEST);
             registration.setAsyncSupported(true);
@@ -485,95 +600,52 @@ public class AuthConfiguration {
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = "org.springframework.web.reactive.DispatcherHandler")
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.REACTIVE)
-    @ConditionalOnMissingBean(annotation = EnableVortex.class)
-    public static class ReactiveGuard {
+    @Conditional(GuardCondition.Downstream.class)
+    public static class ReactiveGuardConfig {
 
         /**
-         * Explicitly trusted direct caller, absent when no identity delegation is configured.
+         * Creates the reactive service configuration.
          */
-        private final String source;
-
-        /**
-         * Application error boundary for service guard rejections.
-         */
-        private ReactiveErrorHandler errors;
-
-        /**
-         * Shares the configured error policy with the reactive ingress adapter.
-         *
-         * @param errors application error handler
-         */
-        @Autowired(required = false)
-        void errorHandler(ReactiveErrorHandler errors) {
-            this.errors = errors;
+        public ReactiveGuardConfig() {
+            // No initialization required.
         }
 
         /**
-         * Uses the same transport settings as the service guard.
+         * Registers service admission before reactive context capture.
          *
-         * @param transport identity transport settings
-         */
-        public ReactiveGuard(AuthProperties.Transport transport) {
-            this.source = transport.identitySource();
-        }
-
-        /**
-         * Indicates whether request field capture is restricted to a verified direct caller.
-         *
-         * @return whether a delegation source is configured
-         */
-        public boolean restricted() {
-            return source != null;
-        }
-
-        /**
-         * Accepts only a verified direct call from the configured identity source.
-         *
-         * @param exchange guarded request
-         * @return whether delegated fields are trusted
-         */
-        public boolean accepts(ServerWebExchange exchange) {
-            InboundDecision decision = exchange.getAttribute(InboundDecision.ATTRIBUTE);
-            return decision != null && decision.delegatesFrom(source);
-        }
-
-        /**
-         * Verifies service credentials before application filters can read the body or resolve user identity.
-         *
-         * @param identity  service guard with the configured inbound rules
-         * @param transport switches for the service identity transport
-         * @return an ordered filter that exposes the verified decision and removes reserved headers
+         * @param identity service identity evaluator
+         * @param settings effective service admission settings
+         * @param handlers optional application error boundary
+         * @return an ordered admission filter or a transparent chain when disabled
          */
         @Bean
         @Order(Ordered.HIGHEST_PRECEDENCE + Normal._20)
-        WebFilter serviceGuardWebFilter(GuardEvaluator identity, AuthProperties.Transport transport) {
-            if (!transport.active(identity)) {
+        WebFilter serviceGuardWebFilter(
+                GuardEvaluator identity,
+                ServiceSettings settings,
+                ObjectProvider<ReactiveErrorHandler> handlers) {
+            if (settings.mode() != ServiceMode.ACTIVE) {
                 return (exchange, chain) -> chain.filter(exchange);
             }
-            if (errors == null) {
-                errors = new ReactiveErrorHandler(
-                        "webflux", null, (exchange, code, description) -> ReactiveMessageHandler
-                                .errorWriter(JsonFactory.get()).write(exchange, code, description),
-                        ErrorBoundary.standard());
-            }
-            return (exchange, chain) -> {
-                var request = exchange.getRequest();
-                String path = request.getPath().pathWithinApplication().elements().stream()
-                        .map(part -> part instanceof PathSegment segment ? segment.valueToMatch() : part.value())
-                        .collect(Collectors.joining());
-                var decision = identity.acceptHeaders(path, null, request.getHeaders()::getOrEmpty);
-                if (decision.status() != InboundDecision.Status.ACCEPTED) {
-                    return errors.reject(exchange, decision.httpStatus());
-                }
-                exchange.getAttributes().put(InboundDecision.ATTRIBUTE, decision);
-                var sanitized = request.mutate().headers(
-                        headers -> headers.headerNames().stream().filter(name -> identity.reservesHeader(null, name))
-                                .toList().forEach(headers::remove))
-                        .build();
-                return chain.filter(exchange.mutate().request(sanitized).build());
-            };
+            var errors = handlers
+                    .getIfAvailable(
+                            () -> new ReactiveErrorHandler("webflux", null,
+                                    (exchange, code, description) -> ReactiveMessageHandler
+                                            .errorWriter(JsonFactory.get()).write(exchange, code, description),
+                                    ErrorBoundary.standard()));
+            return new ServiceGuardFilter.ReactiveGuardFilter(identity, errors);
         }
 
+    }
+
+    /**
+     * Fails startup when a requested gateway cannot install its request chain.
+     */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnEnabled(annotation = EnableVortex.class, prefix = GeniusBuilder.VORTEX)
+    @DependsOn("primaryFilter")
+    @Lazy(false)
+    static class GatewayAdmission {
     }
 
 }

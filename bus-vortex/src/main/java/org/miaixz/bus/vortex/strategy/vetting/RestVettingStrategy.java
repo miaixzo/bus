@@ -24,7 +24,7 @@ import java.util.Objects;
 import org.springframework.web.server.ServerWebExchange;
 
 import org.miaixz.bus.auth.guard.GuardConfig.Signing;
-import org.miaixz.bus.auth.guard.SignValidator;
+import org.miaixz.bus.auth.guard.verify.SignValidator;
 import org.miaixz.bus.core.Order;
 import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.exception.ValidateException;

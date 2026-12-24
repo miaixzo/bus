@@ -33,14 +33,19 @@ import lombok.experimental.SuperBuilder;
 
 import org.miaixz.bus.auth.guard.GuardEvaluator.Mode;
 import org.miaixz.bus.auth.guard.GuardEvaluator.Rule;
-import org.miaixz.bus.auth.guard.inbound.InboundPolicy;
-import org.miaixz.bus.auth.guard.outbound.OutboundPolicy;
-import org.miaixz.bus.auth.guard.token.DerivedKeyProvider;
-import org.miaixz.bus.auth.guard.token.Hs256TokenProvider;
-import org.miaixz.bus.auth.guard.token.ServiceKeyProvider;
-import org.miaixz.bus.auth.guard.token.ServiceTokenProvider;
+import org.miaixz.bus.auth.guard.access.AuthorizeProvider;
+import org.miaixz.bus.auth.guard.service.DerivedKeyProvider;
+import org.miaixz.bus.auth.guard.service.Hs256TokenProvider;
+import org.miaixz.bus.auth.guard.service.ServiceKeyProvider;
+import org.miaixz.bus.auth.guard.service.ServiceTokenProvider;
+import org.miaixz.bus.auth.guard.service.inbound.InboundPolicy;
+import org.miaixz.bus.auth.guard.service.outbound.OutboundPolicy;
+import org.miaixz.bus.core.basic.entity.Authorize;
+import org.miaixz.bus.core.center.function.BiFunctionX;
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.net.Http;
 
 /**
  * Transport-neutral configuration for service identity and client request checks.
@@ -55,12 +60,14 @@ public class GuardConfig {
     /**
      * Inbound caller verification settings.
      */
-    private final Inbound inbound;
+    @Builder.Default
+    private final Inbound inbound = new Inbound(false, Normal.EMPTY, Normal.EMPTY, Normal._5, List.of());
 
     /**
      * Outbound identity signing settings.
      */
-    private final Outbound outbound;
+    @Builder.Default
+    private final Outbound outbound = new Outbound(false, Normal.EMPTY, 300, Normal.EMPTY, List.of());
 
     /**
      * Direct client Bearer authentication settings.
@@ -83,23 +90,26 @@ public class GuardConfig {
     /**
      * Shared signing root encoded as Base64.
      */
-    private final String secret;
+    @Builder.Default
+    private final String secret = Normal.EMPTY;
 
     /**
      * Effective key rotation period in seconds.
      */
-    private final long rotate;
+    @Builder.Default
+    private final long rotate = 86_400L;
 
     /**
      * Domain separation label for derived signing keys.
      */
-    private final String label;
+    @Builder.Default
+    private final String label = "miaixz-bus-anchor-v1:";
 
     /**
      * Creates defaults with both service identity directions disabled.
      */
     public GuardConfig() {
-        this(new Inbound(false, Normal.EMPTY, Normal.EMPTY, Integer.parseInt(Symbol.FIVE), List.of()),
+        this(new Inbound(false, Normal.EMPTY, Normal.EMPTY, Normal._5, List.of()),
                 new Outbound(false, Normal.EMPTY, 300, Normal.EMPTY, List.of()), Normal.EMPTY, 86_400L,
                 "miaixz-bus-anchor-v1:", new Bearer(true), new ApiKey(true), new Signing(true));
     }
@@ -502,6 +512,66 @@ public class GuardConfig {
      * @return evaluator for the effective rules
      */
     private GuardEvaluator identity(boolean in, boolean out, ServiceKeyProvider keys, ServiceTokenProvider tokens) {
+        return identity(in, out, keys, tokens, () -> AuthorizeProvider.DENY, true, List::of);
+    }
+
+    /**
+     * Creates an evaluator for a gateway with an application credential provider.
+     *
+     * @param keys     service key provider
+     * @param tokens   service token provider
+     * @param provider lazily selected application provider
+     * @return the configured evaluator
+     */
+    public GuardEvaluator identity(
+            ServiceKeyProvider keys,
+            ServiceTokenProvider tokens,
+            SupplierX<AuthorizeProvider> provider) {
+        return identity(keys, tokens, provider, true, List::of);
+    }
+
+    /**
+     * Binds normalized authentication settings once for the lifetime of the application.
+     *
+     * @param keys      service key provider
+     * @param tokens    service token provider
+     * @param provider  lazy gateway provider
+     * @param available whether authentication is available
+     * @param local     ordered local providers for independent applications
+     * @return the shared evaluator
+     */
+    public GuardEvaluator identity(
+            ServiceKeyProvider keys,
+            ServiceTokenProvider tokens,
+            SupplierX<AuthorizeProvider> provider,
+            boolean available,
+            SupplierX<List<BiFunctionX<String, Http.Auth.Credential, Authorize>>> local) {
+        return identity(inboundEnabled(), outboundEnabled(), keys, tokens, provider, available, local);
+    }
+
+    /**
+     * Converts configured rules to executable policies.
+     *
+     * @param in        whether the inbound verifier is enabled
+     * @param out       whether outbound issuance is enabled
+     * @param keys      service key provider
+     * @param tokens    token provider
+     * @param provider  gateway provider
+     * @param available effective component availability
+     * @param local     ordered application authenticators
+     * @return a single evaluator for the effective policies
+     */
+    private GuardEvaluator identity(
+            boolean in,
+            boolean out,
+            ServiceKeyProvider keys,
+            ServiceTokenProvider tokens,
+            SupplierX<AuthorizeProvider> provider,
+            boolean available,
+            SupplierX<List<BiFunctionX<String, Http.Auth.Credential, Authorize>>> local) {
+        if (!available && (in || out)) {
+            throw new IllegalArgumentException("Disabled authentication cannot enable service identity");
+        }
         List<Rule> incoming = inbound.rules().stream()
                 .map(rule -> new Rule(rule.path(), null, rule.mode(), rule.subjects(), rule.origins())).toList();
         List<Rule> outgoing = outbound.rules().stream()
@@ -509,8 +579,8 @@ public class GuardConfig {
         return new GuardEvaluator(
                 new InboundPolicy(in, inbound.audience(), values(inbound.subjects()),
                         Duration.ofSeconds(inbound.skew()), incoming),
-                new OutboundPolicy(out, outbound.subject(), Duration.ofSeconds(outbound.ttl()), outgoing), keys,
-                tokens);
+                new OutboundPolicy(out, outbound.subject(), Duration.ofSeconds(outbound.ttl()), outgoing), keys, tokens,
+                this, provider, available, local);
     }
 
     /**

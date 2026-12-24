@@ -25,6 +25,7 @@ import jakarta.persistence.Transient;
 
 import lombok.Getter;
 import lombok.Setter;
+import lombok.experimental.FieldNameConstants;
 import lombok.experimental.SuperBuilder;
 
 /**
@@ -35,6 +36,7 @@ import lombok.experimental.SuperBuilder;
 @Getter
 @Setter
 @SuperBuilder
+@FieldNameConstants
 public class Authorize extends Query {
 
     @Serial

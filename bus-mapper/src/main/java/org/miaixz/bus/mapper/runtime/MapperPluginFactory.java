@@ -357,16 +357,16 @@ public class MapperPluginFactory {
         if (hasSimplifiedConfig) {
             Logger.debug(false, "Mapper", "Loading populate config from simplified YAML configuration");
             props.setProperty(
-                    DEFAULT_KEY + Symbol.DOT + Args.POPULATE_KEY + Symbol.DOT + Audit.FIELD_CREATED,
+                    DEFAULT_KEY + Symbol.DOT + Args.POPULATE_KEY + Symbol.DOT + Audit.Fields.created,
                     String.valueOf(populateOptions.isCreated()));
             props.setProperty(
-                    DEFAULT_KEY + Symbol.DOT + Args.POPULATE_KEY + Symbol.DOT + Audit.FIELD_MODIFIED,
+                    DEFAULT_KEY + Symbol.DOT + Args.POPULATE_KEY + Symbol.DOT + Audit.Fields.modified,
                     String.valueOf(populateOptions.isModified()));
             props.setProperty(
-                    DEFAULT_KEY + Symbol.DOT + Args.POPULATE_KEY + Symbol.DOT + Audit.FIELD_CREATOR,
+                    DEFAULT_KEY + Symbol.DOT + Args.POPULATE_KEY + Symbol.DOT + Audit.Fields.creator,
                     String.valueOf(populateOptions.isCreator()));
             props.setProperty(
-                    DEFAULT_KEY + Symbol.DOT + Args.POPULATE_KEY + Symbol.DOT + Audit.FIELD_MODIFIER,
+                    DEFAULT_KEY + Symbol.DOT + Args.POPULATE_KEY + Symbol.DOT + Audit.Fields.modifier,
                     String.valueOf(populateOptions.isModifier()));
         }
 
@@ -673,10 +673,10 @@ public class MapperPluginFactory {
         MapperOptions.PopulateOptions populate = options.getPopulate();
         if (populate != null) {
             shared(properties, Args.POPULATE_KEY, Args.PROP_ENABLED, populate.isEnabled());
-            shared(properties, Args.POPULATE_KEY, Audit.FIELD_CREATED, populate.isCreated());
-            shared(properties, Args.POPULATE_KEY, Audit.FIELD_MODIFIED, populate.isModified());
-            shared(properties, Args.POPULATE_KEY, Audit.FIELD_CREATOR, populate.isCreator());
-            shared(properties, Args.POPULATE_KEY, Audit.FIELD_MODIFIER, populate.isModifier());
+            shared(properties, Args.POPULATE_KEY, Audit.Fields.created, populate.isCreated());
+            shared(properties, Args.POPULATE_KEY, Audit.Fields.modified, populate.isModified());
+            shared(properties, Args.POPULATE_KEY, Audit.Fields.creator, populate.isCreator());
+            shared(properties, Args.POPULATE_KEY, Audit.Fields.modifier, populate.isModifier());
         }
         MapperOptions.VisibleOptions visible = options.getVisible();
         if (visible != null) {

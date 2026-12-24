@@ -40,6 +40,13 @@ import reactor.core.publisher.Mono;
 public class SdcRequestStrategy extends RequestStrategy {
 
     /**
+     * Creates the request stage that preserves service discovery selectors.
+     */
+    public SdcRequestStrategy() {
+        // No initialization required.
+    }
+
+    /**
      * Identifies this stage as part of the SDC strategy chain.
      *
      * @return the SDC route identifier
@@ -69,7 +76,7 @@ public class SdcRequestStrategy extends RequestStrategy {
             ServerWebExchange prepared = prepare(exchange, context, false);
             context.getParameters().putAll(context.getQueryValues());
             if (body) {
-                prepared.getAttributes().put(Context.RAW_BODY_PASSTHROUGH_ATTRIBUTE, Boolean.TRUE);
+                return passthrough(prepared, chain, context);
             }
             return chain.apply(prepared);
         });

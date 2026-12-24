@@ -135,7 +135,7 @@ public class BodyCacheOptions {
         }
         String method = request.getMethod();
         if (!Http.Method.POST.value().equals(method) && !Http.Method.PUT.value().equals(method)
-                && !Http.Method.PATCH.value().equals(method)) {
+                && !Http.Method.PATCH.value().equals(method) && !Http.Method.DELETE.value().equals(method)) {
             return false;
         }
         String contentType = request.getContentType();

@@ -37,6 +37,16 @@ public class GeniusBuilder {
     public static final String AUTH_GUARD = AUTH + ".guard";
 
     /**
+     * Service identity configuration prefix.
+     */
+    public static final String AUTH_GUARD_SERVICE = AUTH_GUARD + ".service";
+
+    /**
+     * Client authentication configuration prefix.
+     */
+    public static final String AUTH_GUARD_ACCESS = AUTH_GUARD + ".access";
+
+    /**
      * Configuration prefix for cache.
      */
     public static final String CACHE = "bus.cache";

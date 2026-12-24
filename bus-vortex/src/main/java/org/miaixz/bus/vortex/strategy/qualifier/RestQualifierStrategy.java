@@ -27,7 +27,6 @@ import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.guard.IdentityGuard;
 import org.miaixz.bus.vortex.guard.SignatureVerifier;
 import org.miaixz.bus.vortex.magic.ErrorCode;
-import org.miaixz.bus.vortex.provider.AuthorizeProvider;
 import org.miaixz.bus.vortex.registry.AssetsRegistry;
 import org.miaixz.bus.vortex.strategy.QualifierStrategy;
 
@@ -42,24 +41,13 @@ import reactor.core.publisher.Mono;
 public class RestQualifierStrategy extends QualifierStrategy {
 
     /**
-     * Creates the REST qualifier for clients without a configured service identity.
-     *
-     * @param provider credential validation provider
-     * @param registry runtime asset registry
-     */
-    public RestQualifierStrategy(AuthorizeProvider provider, AssetsRegistry registry) {
-        super(provider, registry);
-    }
-
-    /**
      * Creates the REST qualifier with the gateway's service identity adapter.
      *
-     * @param provider   credential validation provider
      * @param registry   runtime asset registry
      * @param identities shared service identity adapter
      */
-    public RestQualifierStrategy(AuthorizeProvider provider, AssetsRegistry registry, IdentityGuard identities) {
-        super(provider, registry, identities);
+    public RestQualifierStrategy(AssetsRegistry registry, IdentityGuard identities) {
+        super(registry, identities);
     }
 
     /**

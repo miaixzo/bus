@@ -20,9 +20,8 @@
 package org.miaixz.bus.vortex.strategy.vetting;
 
 import org.springframework.core.annotation.Order;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.server.reactive.ServerHttpRequestDecorator;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
@@ -66,18 +65,14 @@ public final class GrpcVettingStrategy implements Strategy {
     public Mono<Void> apply(ServerWebExchange exchange, Chain chain) {
         HttpServerRequest nativeRequest = ServerHttpRequestDecorator.getNativeRequest(exchange.getRequest());
         if (nativeRequest.version().majorVersion() != Normal._2) {
-            return Mono.error(new ResponseStatusException(HttpStatus.UPGRADE_REQUIRED));
+            return Mono.error(new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.UPGRADE_REQUIRED)));
         }
         if (!HttpMethod.POST.equals(exchange.getRequest().getMethod())) {
-            return Mono.error(new ResponseStatusException(HttpStatus.METHOD_NOT_ALLOWED));
+            return Mono.error(new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.METHOD_NOT_ALLOWED)));
         }
-        HttpHeaders headers = exchange.getRequest().getHeaders();
-        if (!GrpcCall.isGrpcContentType(GrpcCall.singleHeader(headers, HttpHeaders.CONTENT_TYPE))) {
-            return Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST));
-        }
-        GrpcCall.singleHeader(headers, HttpHeaders.AUTHORIZATION);
-        if (nativeRequest.requestHeaders().getAll(Http.Auth.SERVICE_TOKEN_HEADER).size() > Normal._1) {
-            return Mono.error(new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        var headers = exchange.getRequest().getHeaders();
+        if (!GrpcCall.isGrpcContentType(GrpcCall.singleHeader(headers, Http.Header.CONTENT_TYPE))) {
+            return Mono.error(new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.BAD_REQUEST)));
         }
         return chain.apply(exchange);
     }

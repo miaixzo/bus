@@ -55,7 +55,16 @@ public class Dameng extends AbstractDialect {
      * Dameng keywords that need delimiters when used as mapped physical column names.
      */
     private static final Set<String> DELIMITED_COLUMNS = Set.of(
-            "CATEGORY", "COMMENT", "COMMITTED", "DOMAIN", "NEXT", "ONCE", "OVERLAY", "POLICY", "REFERENCE", "SCHEMA");
+            "CATEGORY",
+            "COMMENT",
+            "COMMITTED",
+            "DOMAIN",
+            "NEXT",
+            "ONCE",
+            "OVERLAY",
+            "POLICY",
+            "REFERENCE",
+            "SCHEMA");
 
     /**
      * Temporal types whose comparison may depend on the server mode.
@@ -359,12 +368,14 @@ public class Dameng extends AbstractDialect {
 
     /**
      * Changes nullability without redefining the existing type, length or precision.
+     *
+     * @param table        table containing the column
+     * @param column       mapped column with the desired nullability
+     * @param actualColumn existing column snapshot, unused for a nullability-only alteration
+     * @return Dameng ALTER TABLE statement for the requested nullability
      */
     @Override
-    public String modifyColumnNullable(
-            TableMeta table,
-            ColumnMeta column,
-            org.miaixz.bus.mapper.feature.schema.ColumnSnapshot actualColumn) {
+    public String modifyColumnNullable(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
         String nullable = nullableSql(column);
         return ALTER_TABLE + Symbol.SPACE + tableName(table) + " MODIFY (" + identifier(column.column())
                 + (nullable.isEmpty() ? " NULL" : nullable) + Symbol.PARENTHESE_RIGHT;
@@ -431,8 +442,17 @@ public class Dameng extends AbstractDialect {
      */
     private static final class DamengType extends SqlTypeDescriptor {
 
+        /**
+         * Compatibility mode observed on the connection that supplied this column, or {@code null} if unknown.
+         */
         private final Mode mode;
 
+        /**
+         * Copies the observed column type and associates it with the server's compatibility mode.
+         *
+         * @param source physical type reported for the column
+         * @param mode   detected compatibility mode, or {@code null} if unavailable
+         */
         private DamengType(SqlTypeDescriptor source, Mode mode) {
             this.mode = mode;
             jdbcType(source.jdbcType()).typeName(source.typeName()).length(source.length())
@@ -447,14 +467,46 @@ public class Dameng extends AbstractDialect {
      */
     public enum Mode {
 
-        NATIVE(0), ORACLE(2), MYSQL(4), POSTGRESQL(7);
+        /**
+         * Native Dameng semantics.
+         */
+        NATIVE(0),
 
+        /**
+         * Oracle compatibility.
+         */
+        ORACLE(2),
+
+        /**
+         * MySQL compatibility.
+         */
+        MYSQL(4),
+
+        /**
+         * PostgreSQL compatibility.
+         */
+        POSTGRESQL(7);
+
+        /**
+         * Numeric setting reported by the server.
+         */
         private final int value;
 
+        /**
+         * Associates this mode with a server setting.
+         *
+         * @param value numeric {@code COMPATIBLE_MODE} setting
+         */
         Mode(int value) {
             this.value = value;
         }
 
+        /**
+         * Resolves a server setting without assuming a default for unrecognized values.
+         *
+         * @param value numeric {@code COMPATIBLE_MODE} setting
+         * @return matching mode, or {@code null} if unsupported
+         */
         private static Mode fromValue(int value) {
             for (Mode mode : values()) {
                 if (mode.value == value) {
@@ -465,6 +517,8 @@ public class Dameng extends AbstractDialect {
         }
 
         /**
+         * Returns the configuration value used to identify this mode.
+         *
          * @return the numeric value of the server's {@code COMPATIBLE_MODE} parameter
          */
         public int value() {

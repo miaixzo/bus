@@ -43,7 +43,7 @@ import org.miaixz.bus.auth.Identity.Evidence;
 import org.miaixz.bus.auth.Scheme.Options;
 import org.miaixz.bus.auth.cache.ExpiringValue;
 import org.miaixz.bus.auth.cache.StateCache;
-import org.miaixz.bus.auth.guard.ReplayGuard;
+import org.miaixz.bus.auth.guard.verify.ReplayGuard;
 import org.miaixz.bus.auth.resolver.KeyMaterial;
 import org.miaixz.bus.auth.source.SourceServices;
 import org.miaixz.bus.auth.source.SourceWorkflow;

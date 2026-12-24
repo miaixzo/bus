@@ -22,11 +22,13 @@ package org.miaixz.bus.vortex.registry;
 import java.net.URI;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.web.server.ResponseStatusException;
 
+import org.miaixz.bus.auth.guard.access.AccessRequest.Policy;
 import org.miaixz.bus.core.center.function.PredicateX;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
@@ -44,8 +46,8 @@ import org.miaixz.bus.cortex.builtin.RegistryGenerator;
 import org.miaixz.bus.cortex.registry.RegistryAssets;
 import org.miaixz.bus.cortex.registry.ServiceRoutes;
 import org.miaixz.bus.errors.ClassifiedException;
+import org.miaixz.bus.errors.transport.http.RouteFailure;
 import org.miaixz.bus.logger.Logger;
-import org.miaixz.bus.vortex.Args;
 import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.Registry;
 import org.miaixz.bus.vortex.magic.Limiter;
@@ -194,7 +196,7 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
         if (item == null) {
             return;
         }
-        Signing.of(item.getSigning());
+        validateAccess(item);
         if (isMcp(item)) {
             String method = normalizeMcpRouteMethod(item.getMethod());
             if (method == null || StringKit.isBlank(item.getUrl())) {
@@ -241,6 +243,7 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
      *
      * @param key  runtime route key
      * @param item route definition
+     * @throws IllegalArgumentException if the authorization policy or signing profile is invalid for the route
      */
     @Override
     public synchronized void register(String key, Assets item) {
@@ -249,6 +252,10 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
             target.register(key, item);
             return;
         }
+        if (item == null) {
+            return;
+        }
+        validateAccess(item);
         storeRoute(key, item);
     }
 
@@ -281,6 +288,21 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
     }
 
     /**
+     * Rejects unsupported policy and protocol combinations before registry mutation.
+     *
+     * @param asset candidate routing metadata
+     * @throws IllegalArgumentException if the required checks cannot be performed
+     */
+    private static void validateAccess(Assets asset) {
+        var signing = Signing.of(asset.getSigning());
+        var protocol = asset.getProtocol();
+        if (Policy.of(asset.getPolicy()) == null || signing != Signing.NONE && !Family.REST.matches(protocol)
+                && (signing != Signing.LEGACY || !Family.SLUG.matches(protocol) && !Family.MCP.matches(protocol))) {
+            throw new IllegalArgumentException("Invalid access policy or unsupported signing profile");
+        }
+    }
+
+    /**
      * Updates an asset by replacing any existing registration associated with the supplied key.
      * <p>
      * A stable canonical key and alias chain allows in-place replacement of the runtime definition. The native gRPC
@@ -301,7 +323,7 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
             return;
         }
         synchronized (instancePoolLock) {
-            Signing.of(item.getSigning());
+            validateAccess(item);
             String resolvedPrimary = resolvePrimary(key);
             if (resolvedPrimary == null) {
                 return;
@@ -672,17 +694,20 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
     public GrpcTarget confirmGrpc(GrpcResolution expected) {
         synchronized (instancePoolLock) {
             if (expected.target() == null) {
-                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "No ready gRPC upstream");
+                throw new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.SERVICE_UNAVAILABLE),
+                        "No ready gRPC upstream");
             }
             var match = grpcRegistry.lookup(expected.route().key());
             if (match == null || !match.primary().equals(expected.primary()) || !match.route().equals(expected.route())
                     || expected.publication() != grpcPublication()) {
-                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "gRPC route changed");
+                throw new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.SERVICE_UNAVAILABLE),
+                        "gRPC route changed");
             }
             Assets current = super.get(match.primary());
             GrpcTarget selected = expected.target();
-            if (!sameGrpcPolicy(expected.asset(), current) || !validGrpcTarget(current, expected, selected)) {
-                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "gRPC target changed");
+            if (!samePolicy(expected.asset(), current) || !validGrpcTarget(current, expected, selected)) {
+                throw new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.SERVICE_UNAVAILABLE),
+                        "gRPC target changed");
             }
             return selected;
         }
@@ -759,14 +784,62 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
     }
 
     /**
+     * Freezes the matched operation and rechecks the published definition without selecting another instance.
+     *
+     * @param spec  original route coordinates
+     * @param match selected route and remaining path
+     * @return check to run before committing admission and before dispatch
+     */
+    public Runnable confirmation(Keying.RegistrySpec spec, RouteMatch match) {
+        return confirmation(match.assets(), () -> {
+            var current = get(spec);
+            return current != null && Objects.equals(match.remainingPath(), current.remainingPath()) ? current.assets()
+                    : null;
+        });
+    }
+
+    /**
+     * Captures the selected target independently of the mutable registry and the request asset.
+     *
+     * @param selected bound operation
+     * @param lookup   read-only lookup of the current operation
+     * @return a check rejecting changes to policy, target or membership of the selected instance
+     */
+    public static Runnable confirmation(Assets selected, Supplier<Assets> lookup) {
+        var expected = RegistryAssets.copy(selected);
+        URI address = selected.getInstances() == null ? null : ServiceRoutes.resolve(selected);
+        return () -> {
+            var current = lookup.get();
+            if (!samePolicy(expected, selected) || !samePolicy(expected, current)
+                    || (address == null) != (current.getInstances() == null)
+                    || (address == null) != (selected.getInstances() == null)) {
+                throw RouteFailure.unavailable();
+            }
+            if (address != null) {
+                long now = DateKit.current();
+                if (!address.equals(ServiceRoutes.resolve(selected)) || current.getInstances().stream().noneMatch(
+                        instance -> ServiceRoutes.eligible(current, instance, now)
+                                && address.equals(ServiceRoutes.resolve(ServiceRoutes.bind(current, instance, now))))) {
+                    throw RouteFailure.unavailable();
+                }
+            }
+        };
+    }
+
+    /**
      * Compares asset identity, authorization inputs and quota fields across the authorization boundary.
      *
      * @param expected asset used for the authorization decision
      * @param current  asset observed before binding the outgoing target
      * @return whether the relevant fields still match
      */
-    private static boolean sameGrpcPolicy(Assets expected, Assets current) {
-        return Objects.equals(expected.getId(), current.getId())
+    private static boolean samePolicy(Assets expected, Assets current) {
+        return current != null && Objects.equals(expected.getId(), current.getId())
+                && Objects.equals(expected.getType(), current.getType())
+                && Objects.equals(expected.getProtocol(), current.getProtocol())
+                && Objects.equals(expected.getSigning(), current.getSigning())
+                && Objects.equals(expected.getVerb(), current.getVerb())
+                && Objects.equals(expected.getUrl(), current.getUrl())
                 && Objects.equals(expected.getApp_id(), current.getApp_id())
                 && Objects.equals(expected.getTenant_id(), current.getTenant_id())
                 && Objects.equals(expected.getStatus(), current.getStatus())
@@ -918,7 +991,8 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
                 .toList();
         InstancePool pool = assignPool(definition, scheme, eligible);
         if (eligible.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "No ready service instance");
+            throw new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.SERVICE_UNAVAILABLE),
+                    "No ready service instance");
         }
         if (pool == null) {
             return ServiceRoutes.bind(definition, eligible.getFirst(), now);
@@ -1044,7 +1118,7 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
                     || (request.typePart() != null && request.typePart() != candidate.typePart())
                     || !Objects.equals(request.versionPart(), candidate.versionPart())
                     || !Objects.equals(method.verb(), candidate.verbPart())
-                    || !Args.Policy.ANONYMOUS.matches(asset.getPolicy())
+                    || !Policy.ANONYMOUS.matches(asset.getPolicy())
                     || !Objects.equals(Signing.NONE.code(), asset.getSigning()) || !accepts.test(asset)) {
                 continue;
             }

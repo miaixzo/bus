@@ -21,18 +21,15 @@ package org.miaixz.bus.vortex.filter;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.WebFilter;
 import org.springframework.web.server.WebFilterChain;
 
-import org.miaixz.bus.auth.guard.GuardConfig;
-import org.miaixz.bus.auth.guard.GuardEvaluator;
+import org.miaixz.bus.auth.guard.verify.CallerValidator;
 import org.miaixz.bus.core.Order;
-import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
@@ -68,42 +65,14 @@ public class PrimaryFilter extends AbstractFilter {
     private final IdentityGuard identities;
 
     /**
-     * Effective client request checks for this listener.
-     */
-    private final GuardConfig guard;
-
-    /**
-     * Constructs a new {@code PrimaryFilter}.
+     * Creates the gateway ingress with the configured strategy chain and identity adapter.
      *
-     * @param factory The strategy factory, which must not be {@code null}. It provides the appropriate chain of
-     *                strategies for each request.
-     */
-    public PrimaryFilter(StrategyFactory factory) {
-        this(factory, new IdentityGuard(GuardEvaluator.disabled(), appId -> null));
-    }
-
-    /**
-     * Creates the gateway request filter with its scoped identity evaluator.
-     *
-     * @param factory    gateway strategy chain factory
-     * @param identities shared service identity adapter
+     * @param factory    strategy registry
+     * @param identities shared identity adapter
      */
     public PrimaryFilter(StrategyFactory factory, IdentityGuard identities) {
-        this(factory, identities, new GuardConfig());
-    }
-
-    /**
-     * Creates the gateway request filter with its service identity adapter and client Guard configuration.
-     *
-     * @param factory    gateway strategy chain factory
-     * @param identities shared service identity adapter
-     * @param guard      client request check configuration
-     */
-    public PrimaryFilter(StrategyFactory factory, IdentityGuard identities, GuardConfig guard) {
-        Assert.notNull(factory, "StrategyFactory must not be null");
-        this.factory = factory;
-        this.identities = identities;
-        this.guard = Assert.notNull(guard, "GuardConfig must not be null");
+        this.factory = Assert.notNull(factory, "StrategyFactory must not be null");
+        this.identities = Assert.notNull(identities, "IdentityGuard must not be null");
     }
 
     /**
@@ -113,8 +82,8 @@ public class PrimaryFilter extends AbstractFilter {
      * <ol>
      * <li><b>Strategy Selection:</b> It queries the {@link StrategyFactory} to obtain the correct list of
      * {@link Strategy} instances for the current request.</li>
-     * <li><b>Context Initialization:</b> It creates a new {@link Context} object and populates it with essential
-     * initial data from the request, such as headers and the HTTP method.</li>
+     * <li><b>Context Initialization:</b> It calls {@link CallerValidator#validate} before copying single-value headers
+     * and the HTTP method into the request {@link Context}.</li>
      * <li><b>Context Fallback Registration:</b> It stores the newly created {@code Context} in the
      * {@code ServerWebExchange} attributes. This serves as a "black box" fallback, ensuring the context is accessible
      * to the global {@link ErrorsHandler} even if the reactive stream is disrupted by an error.</li>
@@ -129,7 +98,11 @@ public class PrimaryFilter extends AbstractFilter {
      */
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
+        var started = new AtomicBoolean();
         return Mono.defer(() -> {
+            if (!started.compareAndSet(false, true)) {
+                return Mono.error(RouteFailure.unavailable());
+            }
             String path = exchange.getRequest().getPath().pathWithinApplication().value();
             ServerWebExchange sanitized = identities.ingress(exchange);
 
@@ -152,19 +125,16 @@ public class PrimaryFilter extends AbstractFilter {
 
             List<Strategy> strategies = factory.getStrategiesFor(sanitized);
             if (strategies == null || strategies.isEmpty()) {
-                throw new RouteFailure(ErrorCode._BLOCKED, HttpStatus.NOT_FOUND, HttpHeaders.EMPTY);
+                throw RouteFailure.notFound(ErrorCode._BLOCKED);
             }
-            boolean grpc = GrpcCall.isCandidate(sanitized);
-            Context context = new Context(guard.getBearer(), grpc ? new GuardConfig.ApiKey(false) : guard.getApiKey(),
-                    !grpc && guard.isSigningEnabled());
+            Context context = identities.context(sanitized);
             context.setX_request_id(sanitized.getRequest().getId());
             context.setTimestamp(DateKit.current());
             var headers = sanitized.getRequest().getHeaders();
-            if (!grpc && headers.getOrEmpty(Http.Header.AUTHORIZATION).size() > 1) {
-                throw new ValidateException(Errors.Entry
-                        .of(Http.Status.UNAUTHORIZED, ErrorCode._100160.getKey(), ErrorCode._100160.getValue()));
-            }
             context.setHeaders(headers.toSingleValueMap());
+            headers.headerNames().stream()
+                    .filter(name -> Args.isAuthorizationParameter(name) && !CallerValidator.isApiKeyHeader(name))
+                    .forEach(context::removeHeader);
             try {
                 context.setHttpMethod(Http.Method.of(sanitized.getRequest().getMethod().name()));
             } catch (IllegalArgumentException e) {
@@ -182,7 +152,8 @@ public class PrimaryFilter extends AbstractFilter {
                     strategies.stream().map(strategy -> strategy.getClass().getSimpleName())
                             .collect(Collectors.joining(" -> ")));
 
-            return new Chain(strategies, chain).apply(sanitized).contextWrite(ctx -> ctx.put(Context.class, context));
+            return Mono.defer(() -> new Chain(strategies, chain).apply(sanitized))
+                    .contextWrite(ctx -> ctx.put(Context.class, context)).doFinally(signal -> context.releaseAccess());
         }).doOnTerminate(() -> identities.discard(exchange)).doOnCancel(() -> identities.discard(exchange));
     }
 
@@ -198,11 +169,11 @@ public class PrimaryFilter extends AbstractFilter {
         var incoming = exchange.getRequest().getHeaders();
         String authorization = context.getHeaders().get(Http.Header.AUTHORIZATION);
         if (Objects.equals(authorization, incoming.getFirst(Http.Header.AUTHORIZATION))
-                && incoming.headerNames().stream().noneMatch(Args::isPrivateCredentialHeader)) {
+                && incoming.headerNames().stream().noneMatch(Args::isPrivateHeader)) {
             return exchange;
         }
         return exchange.mutate().request(request -> request.headers(headers -> {
-            headers.headerNames().stream().filter(Args::isPrivateCredentialHeader).toList().forEach(headers::remove);
+            headers.headerNames().stream().filter(Args::isPrivateHeader).toList().forEach(headers::remove);
             if (authorization == null) {
                 headers.remove(Http.Header.AUTHORIZATION);
             } else {
@@ -301,6 +272,7 @@ public class PrimaryFilter extends AbstractFilter {
             }
             return Mono.defer(() -> {
                 Context context = exchange.getRequiredAttribute(Context.$);
+                context.dispatch();
                 ServerWebExchange qualified = GrpcCall.isCandidate(exchange) ? exchange
                         : identities.outbound(exchange, context);
                 return this.chain.filter(authorized(qualified, context));

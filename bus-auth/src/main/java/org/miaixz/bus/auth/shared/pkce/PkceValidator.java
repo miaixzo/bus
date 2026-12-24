@@ -22,7 +22,7 @@ package org.miaixz.bus.auth.shared.pkce;
 import java.util.Arrays;
 import java.util.Set;
 
-import org.miaixz.bus.auth.guard.SecretGuard;
+import org.miaixz.bus.auth.guard.verify.SecretGuard;
 import org.miaixz.bus.core.codec.binary.Base64;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Charset;

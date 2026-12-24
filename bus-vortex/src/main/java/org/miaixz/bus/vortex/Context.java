@@ -26,14 +26,23 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import lombok.AccessLevel;
 import lombok.Getter;
 
 import org.springframework.http.codec.multipart.Part;
 
-import org.miaixz.bus.auth.guard.CallerValidator;
-import org.miaixz.bus.auth.guard.GuardConfig;
+import org.miaixz.bus.auth.Outcome;
+import org.miaixz.bus.auth.Timeout;
+import org.miaixz.bus.auth.guard.GuardEvaluator;
+import org.miaixz.bus.auth.guard.access.AccessClaims;
+import org.miaixz.bus.auth.guard.access.AccessGrant;
+import org.miaixz.bus.auth.guard.access.AccessRequest;
+import org.miaixz.bus.auth.guard.access.AccessRequest.Policy;
+import org.miaixz.bus.auth.guard.access.AccessRequest.Target;
+import org.miaixz.bus.auth.guard.service.inbound.InboundDecision;
+import org.miaixz.bus.auth.guard.verify.SignValidator.RequestMode;
 import org.miaixz.bus.core.basic.entity.Tracer;
 import org.miaixz.bus.core.center.function.BiConsumerX;
 import org.miaixz.bus.core.center.function.FunctionX;
@@ -42,14 +51,19 @@ import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.url.UrlQuery;
+import org.miaixz.bus.core.xyz.MapKit;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.core.xyz.UrlKit;
 import org.miaixz.bus.cortex.Assets;
+import org.miaixz.bus.cortex.Signing;
+import org.miaixz.bus.errors.transport.http.RouteFailure;
 import org.miaixz.bus.extra.json.JsonKit;
 import org.miaixz.bus.extra.json.JsonValue;
 import org.miaixz.bus.vortex.filter.PrimaryFilter;
 import org.miaixz.bus.vortex.handler.ErrorsHandler;
 import org.miaixz.bus.vortex.magic.Parameter;
+
+import reactor.core.publisher.Mono;
 
 /**
  * Represents the request context, a stateful object that is created at the beginning of a request and enriched as it
@@ -142,7 +156,7 @@ public class Context extends Tracer {
     /**
      * The selected access token, including a token issued after a successful API key exchange.
      */
-    private String bearer;
+    private transient String bearer;
 
     /**
      * The resolved route asset that matches the incoming request dimensions. This object contains the runtime
@@ -180,61 +194,281 @@ public class Context extends Tracer {
     private Http.Method httpMethod;
 
     /**
-     * Whether direct client Bearer authentication is enabled for this listener.
+     * Application evaluator bound at ingress.
      */
-    private final boolean bearerEnabled;
+    @Getter(AccessLevel.NONE)
+    private final transient GuardEvaluator guard;
 
     /**
-     * Whether client API key authentication is enabled for this listener.
+     * Client material captured before request header normalization.
      */
-    private final boolean apiKeyEnabled;
+    @Getter(AccessLevel.NONE)
+    private transient Http.Auth.Credential candidate;
 
     /**
-     * Maximum Bearer credential length for V1 request signing.
+     * Service decision captured with the route before protocol checks.
      */
-    private final int bearerMaxLength;
+    @Getter(AccessLevel.NONE)
+    private transient InboundDecision admission;
 
     /**
-     * Maximum API key length for V1 request signing.
+     * Signature requirement of the admitted operation.
      */
-    private final int apiKeyMaxLength;
+    @Getter(AccessLevel.NONE)
+    private transient Integer signing;
 
     /**
-     * Whether the client's request signature is verified when required by the asset.
+     * Selected operation captured before authorization.
      */
-    private final boolean signingEnabled;
+    @Getter(AccessLevel.NONE)
+    private transient Assets selectedAsset;
 
     /**
-     * Creates an empty request context.
+     * Immutable facts belonging to the admitted request.
      */
-    public Context() {
-        this(true, true, true);
+    @Getter(AccessLevel.NONE)
+    private transient AccessRequest prepared;
+
+    /**
+     * Whether the committed grant contains a subject.
+     */
+    private transient boolean authenticated;
+
+    /**
+     * Frozen resource for this exchange.
+     */
+    @Getter(AccessLevel.NONE)
+    private transient Target accessTarget;
+
+    /**
+     * Shared completion without the original issuer response.
+     */
+    @Getter(AccessLevel.NONE)
+    private transient Mono<Outcome<AccessGrant>> access;
+
+    /**
+     * Read-only check against the current registry before dispatch.
+     */
+    @Getter(AccessLevel.NONE)
+    private transient Runnable confirmation;
+
+    /**
+     * Detached attributes supplied by the authority.
+     */
+    @Getter(AccessLevel.NONE)
+    private transient Map<String, String> projection;
+
+    /**
+     * Prevents a second subscription to the actual forwarding operation.
+     */
+    @Getter(AccessLevel.NONE)
+    private transient boolean dispatched;
+
+    /**
+     * Installs the route-owner check for this selection.
+     *
+     * @param confirmation check to execute without selecting a new instance
+     */
+    public synchronized void confirmWith(Runnable confirmation) {
+        if (this.confirmation != null || access != null) {
+            throw RouteFailure.unavailable();
+        }
+        this.confirmation = Objects.requireNonNull(confirmation);
     }
 
     /**
-     * Creates an empty request context using the client's effective Guard switches.
+     * Captures the operation used for authorization and subsequent target checks.
      *
-     * @param bearerEnabled  whether direct client Bearer authentication is enabled
-     * @param apiKeyEnabled  whether client API key authentication is enabled
-     * @param signingEnabled whether client request-signature verification is enabled
+     * @param asset selected route
+     * @return immutable operation coordinates
      */
-    public Context(boolean bearerEnabled, boolean apiKeyEnabled, boolean signingEnabled) {
-        this(new GuardConfig.Bearer(bearerEnabled), new GuardConfig.ApiKey(apiKeyEnabled), signingEnabled);
+    private static Target target(Assets asset) {
+        return new Target(asset.getApp_id(), asset.getId(), asset.getProtocol(),
+                Family.GRPC.matches(asset.getProtocol()) ? asset.getUrl() : asset.getMethod(), asset.getVersion(),
+                asset.getVerb(), asset.getScope(), Policy.of(asset.getPolicy()), asset.getTenant_id());
     }
 
     /**
-     * Creates a request context with the listener's client credential and signing settings.
+     * Binds the successful service decision to the operation before any asynchronous validation.
      *
-     * @param bearerGuard    direct Bearer authentication settings
-     * @param apiKeyGuard    API key authentication settings
-     * @param signingEnabled whether client request-signature verification is enabled
+     * @param asset    selected route
+     * @param decision application admission decision
      */
-    public Context(GuardConfig.Bearer bearerGuard, GuardConfig.ApiKey apiKeyGuard, boolean signingEnabled) {
-        this.bearerEnabled = bearerGuard.enabled();
-        this.apiKeyEnabled = apiKeyGuard.enabled();
-        this.bearerMaxLength = bearerGuard.maxLength();
-        this.apiKeyMaxLength = apiKeyGuard.maxLength();
-        this.signingEnabled = signingEnabled;
+    public synchronized void admit(Assets asset, InboundDecision decision) {
+        if (dispatched || admission != null || asset == null || decision == null
+                || decision.status() != InboundDecision.Status.ACCEPTED || assets != null && assets != asset) {
+            throw RouteFailure.unavailable();
+        }
+        admission = decision;
+        selectedAsset = asset;
+        accessTarget = target(asset);
+        signing = asset.getSigning();
+    }
+
+    /**
+     * Freezes the request data for the admitted operation.
+     *
+     * @param decision original service decision
+     * @param timeout  remaining budget
+     * @param input    immutable request data
+     * @return the only request eligible for qualification
+     */
+    public synchronized AccessRequest prepare(InboundDecision decision, Timeout timeout, AccessRequest.Input input) {
+        if (!valid() || decision != admission) {
+            throw RouteFailure.unavailable();
+        }
+        if (prepared == null) {
+            prepared = new AccessRequest(getX_request_id(), accessTarget, channel.getType(), candidate,
+                    decision.verified(), timeout, input);
+        }
+        return prepared;
+    }
+
+    /**
+     * Checks that the request still owns the selected operation.
+     *
+     * @return whether the current route matches the immutable authorization target
+     */
+    private boolean valid() {
+        return !dispatched && admission != null && assets == selectedAsset
+                && Objects.equals(signing, assets.getSigning()) && accessTarget.equals(target(assets));
+    }
+
+    /**
+     * Shares a single deferred authorization and commits only its successful result.
+     *
+     * @param request exact snapshot produced by this context
+     * @return shared outcome for transport mapping
+     */
+    public synchronized Mono<Outcome<AccessGrant>> qualify(AccessRequest request) {
+        if (request == null || request != prepared || !valid()) {
+            return Mono.error(RouteFailure.unavailable());
+        }
+        if (access == null) {
+            var started = new AtomicBoolean();
+            access = Mono.defer(() -> {
+                synchronized (this) {
+                    if (!started.compareAndSet(false, true) || !valid()) {
+                        return Mono.<Outcome<AccessGrant>>error(RouteFailure.unavailable());
+                    }
+                }
+                return Mono.fromCompletionStage(() -> guard.authorize(request));
+            }).doOnNext(result -> {
+                if (result instanceof Outcome.Succeeded<AccessGrant> success) {
+                    commit(success.value(), request.credential());
+                }
+            }).doOnCancel(this::releaseAccess).share();
+        }
+        return access;
+    }
+
+    /**
+     * Publishes the verified result after the last registry check.
+     *
+     * @param grant    bounded issuer grant
+     * @param selected original bearer for protocols that permit relay
+     */
+    private synchronized void commit(AccessGrant grant, Http.Auth.Credential selected) {
+        if (!valid() || access == null || projection != null) {
+            throw RouteFailure.unavailable();
+        }
+        if (confirmation != null) {
+            confirmation.run();
+        }
+        var user = grant.subject();
+        authenticated = user != null;
+        boolean internal = assets != null && assets.getInstances() != null;
+        boolean business = internal && Family.REST.matches(assets.getProtocol());
+        projection = business ? AccessClaims.project(user) : MapKit.empty();
+        headers.remove(Http.Header.AUTHORIZATION);
+        if (user != null) {
+            setX_tenant_id(user.getX_tenant_id());
+            var forward = grant.forward();
+            if (internal && forward != null) {
+                if (StringKit.isNotBlank(forward.partition())) {
+                    query.remove(Args.DATA_DOMAIN);
+                    parameters.put(Args.DATA_DOMAIN, forward.partition());
+                }
+                if (StringKit.isNotBlank(forward.bearer())) {
+                    bearer = forward.bearer();
+                    setHeader(Http.Header.AUTHORIZATION, Http.Auth.BEARER_PREFIX + bearer);
+                }
+                if (getX_request_domain() != null) {
+                    if (accessTarget.appId() != null && accessTarget.appId().equals(forward.issuerAppId())) {
+                        setHeader(Http.Header.HOST, getX_request_domain());
+                    }
+                    setHeader(Http.Header.X_FORWARDED_HOST, getX_request_domain());
+                }
+            }
+            if (internal && bearer == null && selected != null
+                    && Http.Auth.BEARER.equalsIgnoreCase(selected.scheme())) {
+                bearer = selected.value();
+                setHeader(Http.Header.AUTHORIZATION, Http.Auth.BEARER_PREFIX + bearer);
+            }
+        }
+        projectIdentity();
+    }
+
+    /**
+     * Checks the final target and admits the business transport only once.
+     */
+    public synchronized void dispatch() {
+        if (!valid() || projection == null) {
+            throw RouteFailure.unavailable();
+        }
+        if (confirmation != null) {
+            confirmation.run();
+        }
+        dispatched = true;
+        projectIdentity();
+    }
+
+    /**
+     * Reapplies only server-owned identity fields after request enrichment.
+     */
+    public void projectIdentity() {
+        parameters.keySet().removeIf(Args::isAuthorizationParameter);
+        query.keySet().removeIf(Args::isAuthorizationParameter);
+        if (projection != null) {
+            parameters.putAll(projection);
+        }
+    }
+
+    /**
+     * Releases credentials when the exchange terminates.
+     */
+    public synchronized void releaseAccess() {
+        candidate = null;
+        prepared = null;
+        selectedAsset = null;
+        admission = null;
+        signing = null;
+        accessTarget = null;
+        authenticated = false;
+        bearer = null;
+        headers.keySet().removeIf(
+                name -> Args.isPrivateCredentialHeader(name) || Http.Header.AUTHORIZATION.equalsIgnoreCase(name)
+                        || Http.Auth.SERVICE_TOKEN_HEADER.equalsIgnoreCase(name));
+        parameters.keySet().removeIf(Args::isAuthorizationParameter);
+        setX_tenant_id(null);
+        projection = null;
+        confirmation = null;
+        access = null;
+        outboundIdentity = null;
+        dispatched = true;
+    }
+
+    /**
+     * Binds the ingress evaluator and client material to the request.
+     *
+     * @param guard     application evaluator
+     * @param candidate client credential, if supplied
+     * @param grpc      whether only bearer credentials are supported
+     */
+    public Context(GuardEvaluator guard, Http.Auth.Credential candidate, boolean grpc) {
+        this.guard = Objects.requireNonNull(guard);
+        this.candidate = grpc && candidate != null && !Http.Auth.BEARER.equalsIgnoreCase(candidate.scheme()) ? null
+                : candidate;
     }
 
     /**
@@ -261,7 +495,7 @@ public class Context extends Tracer {
                 throw new IllegalStateException("Outbound service identity was already evaluated");
             resolver = outboundIdentity;
             if (resolver == null)
-                return headers.asStringMap().get(Http.Auth.SERVICE_TOKEN_HEADER);
+                return null;
             outboundIdentity = null;
             outboundIdentityUsed = true;
         }
@@ -269,18 +503,49 @@ public class Context extends Tracer {
     }
 
     /**
-     * Selects the first presented, enabled client authentication method.
+     * Resolves the signing profile for the currently selected operation.
      *
-     * @return the enabled Bearer or API key credential, or {@code null} if neither is available
+     * @param supportsV1 whether the protocol implements credential-bound signatures
+     * @return effective profile
      */
-    public Http.Auth.Credential clientCredential() {
-        return CallerValidator.credential(getHeaders(), bearerEnabled, apiKeyEnabled);
+    public RequestMode requestMode(boolean supportsV1) {
+        if (assets == null) {
+            throw RouteFailure.unavailable();
+        }
+        try {
+            var mode = guard.requestMode(Signing.of(assets.getSigning()).key(), supportsV1);
+            if (mode != RequestMode.DISABLED) {
+                return mode;
+            }
+        } catch (IllegalArgumentException invalid) {
+            throw RouteFailure.unavailable();
+        }
+        throw RouteFailure.unavailable();
     }
 
     /**
-     * Returns a read-only live view of the business parameters.
+     * Reads signing material without consulting mutable forwarding headers.
      *
-     * @return An unmodifiable parameter map view.
+     * @return matching frozen credential or null
+     */
+    public Http.Auth.Credential signingCredential() {
+        return guard.signingCredential(Policy.of(assets.getPolicy()), candidate);
+    }
+
+    /**
+     * Returns the limit used by the application evaluator.
+     *
+     * @param bearer whether the channel is bearer authentication
+     * @return configured maximum credential length
+     */
+    public int limit(boolean bearer) {
+        return guard.limit(bearer);
+    }
+
+    /**
+     * Returns the current request headers after gateway normalization.
+     *
+     * @return read-only view of the single-value request headers
      */
     public Map<String, String> getHeaders() {
         return this.headers.asStringMap();
@@ -325,9 +590,9 @@ public class Context extends Tracer {
     }
 
     /**
-     * Returns a read-only live view of the business parameters.
+     * Exposes the request parameters that strategies enrich before dispatch.
      *
-     * @return The controlled parameter map.
+     * @return live parameter map with controlled writes
      */
     public Map<String, Object> getParameters() {
         return this.parameters;
@@ -354,6 +619,7 @@ public class Context extends Tracer {
      * @return downstream JSON object, or null when the body used a different request format
      */
     public JsonValue.ObjectValue forwardJsonRequestBody() {
+        projectIdentity();
         if (jsonRequestBody == null) {
             return null;
         }
@@ -479,6 +745,39 @@ public class Context extends Tracer {
     }
 
     /**
+     * Checks only the DTO binding positions of an immutable JSON payload. Nested business objects and the signed bytes
+     * remain unchanged.
+     *
+     * @param root parsed object or array of business records
+     * @throws RouteFailure if a bindable record contains a reserved field or the root is invalid
+     */
+    public static void checkOriginal(JsonValue root) {
+        if (root instanceof JsonValue.ArrayValue array) {
+            for (JsonValue item : array.values()) {
+                if (item instanceof JsonValue.ObjectValue object
+                        && object.values().keySet().stream().anyMatch(Args::isAuthorizationParameter)) {
+                    throw RouteFailure.badRequest(null);
+                }
+            }
+        } else if (!(root instanceof JsonValue.ObjectValue object)
+                || object.values().keySet().stream().anyMatch(Args::isAuthorizationParameter)) {
+            throw RouteFailure.badRequest(null);
+        }
+    }
+
+    /**
+     * Rejects a configured target that attempts to inject server-owned fields.
+     *
+     * @param endpoint effective target before the client query is appended
+     */
+    public static void rejectFixedClaims(String endpoint) {
+        if (StringKit.contains(endpoint, Symbol.C_QUESTION_MARK) && UrlQuery.of(endpoint, Charset.UTF_8).getQueryMap()
+                .keySet().stream().anyMatch(name -> Args.isAuthorizationParameter(name.toString()))) {
+            throw RouteFailure.unavailable();
+        }
+    }
+
+    /**
      * Appends the encoded business query to a resolved upstream address. Configured query pairs remain encoded. For GET
      * and array requests the qualified parameters supersede the original client fields.
      *
@@ -487,6 +786,8 @@ public class Context extends Tracer {
      * @return upstream URI with each business value encoded separately
      */
     public URI forwardUri(String endpoint, boolean projected) {
+        rejectFixedClaims(endpoint);
+        projectIdentity();
         UrlQuery fields = UrlQuery.of(UrlQuery.EncodeMode.STRICT);
         query.forEachValue((name, value) -> {
             if (!Args.isForwardingControlParameter(name) && !Args.isAuthorizationParameter(name)
@@ -515,6 +816,7 @@ public class Context extends Tracer {
      * @param consumer destination for each business field
      */
     public void forEachParameter(BiConsumerX<String, String> consumer) {
+        projectIdentity();
         parameters.forEachValue(consumer);
     }
 
@@ -567,20 +869,14 @@ public class Context extends Tracer {
     }
 
     /**
-     * Stores the bearer token or API key extracted from the request.
-     *
-     * @param bearer bearer credential value
-     */
-    public void setBearer(String bearer) {
-        this.bearer = bearer;
-    }
-
-    /**
      * Stores the matched route asset for downstream processing.
      *
      * @param assets resolved route asset
      */
     public synchronized void setAssets(Assets assets) {
+        if (selectedAsset != null && assets != selectedAsset) {
+            throw RouteFailure.unavailable();
+        }
         if (this.assets != assets) {
             this.outboundIdentity = null;
             this.outboundIdentityUsed = false;
@@ -593,7 +889,10 @@ public class Context extends Tracer {
      *
      * @param remainingPath remaining path, or an empty string for an exact route match
      */
-    public void setRemainingPath(String remainingPath) {
+    public synchronized void setRemainingPath(String remainingPath) {
+        if (prepared != null && !Objects.equals(this.remainingPath, remainingPath)) {
+            throw RouteFailure.unavailable();
+        }
         this.remainingPath = remainingPath;
     }
 

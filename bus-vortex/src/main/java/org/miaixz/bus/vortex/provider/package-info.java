@@ -26,8 +26,6 @@
  * <ul>
  * <li>{@link org.miaixz.bus.vortex.provider.AudienceResolver}: Resolves the audience of an outbound service identity
  * token.</li>
- * <li>{@link org.miaixz.bus.vortex.provider.AuthorizeProvider}: Defines the contract for authenticating and authorizing
- * requests.</li>
  * <li>{@link org.miaixz.bus.vortex.provider.ProcessProvider}: Defines the contract for managing the lifecycle of
  * external processes.</li>
  * <li>{@link org.miaixz.bus.vortex.provider.MetricsProvider}: Defines the contract for fetching performance metrics of

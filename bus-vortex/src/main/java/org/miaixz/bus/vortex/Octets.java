@@ -28,12 +28,15 @@ import java.util.concurrent.TimeoutException;
 import lombok.experimental.Delegate;
 
 import org.springframework.core.io.buffer.*;
-import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.server.reactive.ServerHttpRequest;
+import org.springframework.http.server.reactive.ServerHttpRequestDecorator;
 import org.springframework.web.reactive.function.server.ServerResponse;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
 
 import org.miaixz.bus.core.center.function.FunctionX;
+import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.vortex.guard.AsyncByteBudget;
 
 import reactor.core.publisher.Flux;
@@ -92,14 +95,9 @@ public class Octets {
             int maxBytes,
             AsyncByteBudget budget,
             long expectedLength) {
-        if (body == null || budget == null || maxBytes <= 0) {
-            return Mono.error(new IllegalArgumentException("body, positive maxBytes and budget are required"));
-        }
-        if (expectedLength < -1) {
-            return Mono.error(new IllegalArgumentException("expectedLength must be -1 or non-negative"));
-        }
-        if (expectedLength > maxBytes) {
-            return Mono.error(new DataBufferLimitException("Exceeded buffered body limit of " + maxBytes + " bytes"));
+        Mono<Void> validation = validateLength(body, maxBytes, budget, expectedLength);
+        if (validation != null) {
+            return validation.then(Mono.empty());
         }
         if (expectedLength < 0) {
             return awaitBufferingCapacity().then(readIncrementalSegmented(body, maxBytes, budget));
@@ -134,11 +132,7 @@ public class Octets {
         long reservationBytes = expectedLength >= 0 ? expectedLength : maxBytes;
         return awaitBufferingCapacity().then(budget.acquire(reservationBytes))
                 .timeout(Duration.ofSeconds(Holder.get().getBufferAcquireTimeoutSeconds()))
-                .onErrorMap(
-                        TimeoutException.class,
-                        error -> new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                                "Buffered-byte capacity wait timed out", error))
-                .flatMap(
+                .onErrorMap(TimeoutException.class, Octets::capacityTimeout).flatMap(
                         lease -> expectedLength < 0 ? readReservedSegmented(body, maxBytes, expectedLength, lease)
                                 : Mono.defer(() -> {
                                     byte[] bytes = new byte[Math.toIntExact(expectedLength)];
@@ -288,6 +282,17 @@ public class Octets {
     }
 
     /**
+     * Maps a buffering capacity timeout to the gateway's service unavailable response.
+     *
+     * @param cause timeout while waiting for capacity
+     * @return HTTP failure retaining the original cause
+     */
+    private static ResponseStatusException capacityTimeout(TimeoutException cause) {
+        return new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.SERVICE_UNAVAILABLE),
+                "Buffered-byte capacity wait timed out", cause);
+    }
+
+    /**
      * Acquires logical buffering capacity using the configured bounded wait.
      *
      * @param budget byte budget
@@ -296,10 +301,7 @@ public class Octets {
      */
     private static Mono<AsyncByteBudget.Lease> acquire(AsyncByteBudget budget, long bytes) {
         return budget.acquire(bytes).timeout(Duration.ofSeconds(Holder.get().getBufferAcquireTimeoutSeconds()))
-                .onErrorMap(
-                        TimeoutException.class,
-                        error -> new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                                "Buffered-byte capacity wait timed out", error));
+                .onErrorMap(TimeoutException.class, Octets::capacityTimeout);
     }
 
     /**
@@ -442,6 +444,13 @@ public class Octets {
          * Whether the reservation has released its leases.
          */
         private boolean closed;
+
+        /**
+         * Creates an empty reservation that acquires leases as body segments arrive.
+         */
+        private SegmentedReservation() {
+            // No initialization required.
+        }
 
         /**
          * Returns the current reserved-byte count.
@@ -729,6 +738,31 @@ public class Octets {
                 }
                 return result;
             }
+        }
+
+        /**
+         * Restores the request body after the original stream has been consumed. Each subscription receives a fresh
+         * buffer backed by the cached bytes. The caller retains the byte-budget lease until {@link #close()}.
+         *
+         * @param exchange         exchange supplying the request metadata and response buffer factory
+         * @param discardAfterRead whether to discard cached bytes when the first body subscription terminates
+         * @return decorated request that retains the original headers and URI
+         */
+        public ServerHttpRequest replay(ServerWebExchange exchange, boolean discardAfterRead) {
+            return new ServerHttpRequestDecorator(exchange.getRequest()) {
+
+                /**
+                 * Wraps the body on subscription so form readers and signed requests can read it independently.
+                 *
+                 * @return one buffer per subscription while the bytes are retained
+                 */
+                @Override
+                public Flux<DataBuffer> getBody() {
+                    var content = Mono.fromSupplier(() -> exchange.getResponse().bufferFactory().wrap(bytes())).flux();
+                    return discardAfterRead ? content.doFinally(signal -> discardBytes()) : content;
+                }
+
+            };
         }
 
         /**

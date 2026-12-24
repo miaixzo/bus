@@ -32,7 +32,7 @@ import org.miaixz.bus.auth.FabricX.Response;
 import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.FabricX.UrlBuilder;
 import org.miaixz.bus.auth.Identity.Evidence;
-import org.miaixz.bus.auth.guard.ReplayGuard;
+import org.miaixz.bus.auth.guard.verify.ReplayGuard;
 import org.miaixz.bus.auth.shared.SecretLease;
 import org.miaixz.bus.auth.source.SourceServices;
 import org.miaixz.bus.auth.source.SourceWorkflow;

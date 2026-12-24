@@ -32,7 +32,7 @@ import java.util.*;
 
 import javax.crypto.SecretKey;
 
-import org.miaixz.bus.auth.guard.AlgorithmGuard;
+import org.miaixz.bus.auth.guard.verify.AlgorithmGuard;
 import org.miaixz.bus.core.codec.binary.Base64;
 import org.miaixz.bus.core.lang.*;
 import org.miaixz.bus.core.lang.exception.ValidateException;

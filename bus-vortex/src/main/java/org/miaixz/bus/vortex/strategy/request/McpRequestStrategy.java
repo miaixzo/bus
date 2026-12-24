@@ -73,7 +73,7 @@ public class McpRequestStrategy extends RequestStrategy {
             Logger.info(
                     true,
                     "Vortex",
-                    "MCP request passed through without body parsing: strategy=mcp-request, clientIp={}, path={}",
+                    "MCP original body reserved for signature and field checks: strategy=mcp-request, clientIp={}, path={}",
                     context.getX_request_ip(),
                     mutate.getRequest().getURI().getPath());
             return chain.apply(mutate);

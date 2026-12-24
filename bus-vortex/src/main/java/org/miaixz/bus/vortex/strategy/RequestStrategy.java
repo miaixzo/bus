@@ -19,20 +19,22 @@
 */
 package org.miaixz.bus.vortex.strategy;
 
+import static org.springframework.http.MediaType.APPLICATION_FORM_URLENCODED;
+import static org.springframework.http.MediaType.MULTIPART_FORM_DATA;
+
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferLimitException;
-import org.springframework.http.MediaType;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.codec.FormHttpMessageReader;
 import org.springframework.http.codec.multipart.FilePart;
 import org.springframework.http.codec.multipart.FormFieldPart;
 import org.springframework.http.codec.multipart.Part;
 import org.springframework.http.server.reactive.ServerHttpRequest;
-import org.springframework.http.server.reactive.ServerHttpRequestDecorator;
 import org.springframework.web.reactive.function.server.ServerRequest;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.ServerWebExchangeDecorator;
 
@@ -41,16 +43,18 @@ import org.miaixz.bus.core.center.map.multiple.ListValueMap;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
+import org.miaixz.bus.core.net.MediaType;
+import org.miaixz.bus.errors.transport.http.RouteFailure;
 import org.miaixz.bus.extra.json.JsonKit;
 import org.miaixz.bus.extra.json.JsonValue;
 import org.miaixz.bus.logger.Logger;
+import org.miaixz.bus.vortex.Args;
 import org.miaixz.bus.vortex.Context;
 import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.Holder;
 import org.miaixz.bus.vortex.Octets;
 import org.miaixz.bus.vortex.magic.ErrorCode;
 
-import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 /**
@@ -79,9 +83,7 @@ public class RequestStrategy extends AbstractStrategy {
      */
     @Override
     public boolean supports(Family family) {
-        Integer declared = protocol();
-        return declared != null ? family.matches(declared)
-                : family == Family.MQ || family == Family.WS || family == Family.LLM;
+        return supports(family, protocol());
     }
 
     /**
@@ -149,18 +151,18 @@ public class RequestStrategy extends AbstractStrategy {
         if (context.getHttpMethod() == Http.Method.GET) {
             return handleGetRequest(exchange, chain, context);
         }
-        MediaType contentType = request.getHeaders().getContentType();
+        var contentType = request.getHeaders().getContentType();
         if (contentType == null) {
             return handleFormRequest(exchange, chain, context);
-        } else if (org.miaixz.bus.core.net.MediaType.isJson(contentType.toString())) {
-            return handleJsonRequest(exchange, chain, context);
-        } else if (MediaType.MULTIPART_FORM_DATA.isCompatibleWith(contentType)) {
+        } else if (MediaType.isJson(contentType.toString())) {
+            return handleJsonRequest(exchange, chain, context, false);
+        } else if (MULTIPART_FORM_DATA.isCompatibleWith(contentType)) {
             long contentLength = request.getHeaders().getContentLength();
             if (contentLength > Holder.getMaxMultipartRequestSize()) {
                 throw new ValidateException(ErrorCode._100530);
             }
             return handleMultipartRequest(exchange, chain, context);
-        } else if (MediaType.APPLICATION_FORM_URLENCODED.isCompatibleWith(contentType)) {
+        } else if (APPLICATION_FORM_URLENCODED.isCompatibleWith(contentType)) {
             return handleFormRequest(exchange, chain, context);
         }
         return handleFormRequest(exchange, chain, context);
@@ -217,6 +219,27 @@ public class RequestStrategy extends AbstractStrategy {
     }
 
     /**
+     * Checks bindable raw requests before exposing an exact byte replay to downstream strategies.
+     *
+     * @param exchange prepared exchange
+     * @param chain    remaining strategies
+     * @param context  request state
+     * @return continuation with the original bytes, or a bounded input rejection
+     */
+    protected final Mono<Void> passthrough(ServerWebExchange exchange, Chain chain, Context context) {
+        var headers = exchange.getRequest().getHeaders();
+        if (headers.getContentLength() == 0 || headers.getContentLength() < 0
+                && !headers.containsHeader(Http.Header.TRANSFER_ENCODING) && !context.getHttpMethod().permitsBody()) {
+            return chain.apply(exchange);
+        }
+        var media = headers.getContentType();
+        if (media == null || !MediaType.isJson(media.toString())) {
+            return Mono.error(new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.UNSUPPORTED_MEDIA_TYPE)));
+        }
+        return handleJsonRequest(exchange, chain, context, true);
+    }
+
+    /**
      * Handles a bounded {@code application/json} request after acquiring its exact logical-byte budget.
      * <p>
      * Buffered request modes require Content-Length. The resulting lease remains active through downstream request
@@ -225,17 +248,18 @@ public class RequestStrategy extends AbstractStrategy {
      * @param exchange The current server exchange.
      * @param chain    The next strategy in the chain.
      * @param context  The request context.
+     * @param raw      whether the original body is forwarded without reconstruction
      * @return A {@code Mono<Void>} that signals the completion of processing.
      */
-    private Mono<Void> handleJsonRequest(ServerWebExchange exchange, Chain chain, Context context) {
+    private Mono<Void> handleJsonRequest(ServerWebExchange exchange, Chain chain, Context context, boolean raw) {
         return Octets
                 .readForParsing(
                         exchange.getRequest().getBody(),
                         Math.toIntExact(Holder.get().getMaxBufferedRequestSize()),
                         Holder.requestBufferBudget(),
                         exchange.getRequest().getHeaders().getContentLength())
-                .onErrorMap(DataBufferLimitException.class, error -> new ValidateException(ErrorCode._100530))
-                .flatMap(body -> processJsonData(exchange, chain, context, body).doFinally(signal -> body.close()));
+                .onErrorMap(DataBufferLimitException.class, RouteFailure::contentTooLarge).flatMap(
+                        body -> processJsonData(exchange, chain, context, body, raw).doFinally(signal -> body.close()));
     }
 
     /**
@@ -249,19 +273,25 @@ public class RequestStrategy extends AbstractStrategy {
      * @param chain    The next strategy in the chain.
      * @param context  The request context to be populated.
      * @param body     bounded request body and its logical-byte lease
+     * @param raw      whether the original body is forwarded without reconstruction
      * @return A {@code Mono<Void>} that signals the completion of processing.
      */
     private Mono<Void> processJsonData(
             ServerWebExchange exchange,
             Chain chain,
             Context context,
-            Octets.BufferedBody body) {
+            Octets.BufferedBody body,
+            boolean raw) {
 
         return Mono.fromCallable(() -> {
             byte[] bytes = body.bytes();
             try {
                 JsonValue json = JsonKit.readValue(bytes, Normal._64, true);
-                if (json instanceof JsonValue.ArrayValue) {
+                if (raw) {
+                    Context.checkOriginal(json);
+                    exchange.getAttributes().put(Context.RAW_BODY_PASSTHROUGH_ATTRIBUTE, Boolean.TRUE);
+                } else if (json instanceof JsonValue.ArrayValue) {
+                    Context.checkOriginal(json);
                     context.getParameters().putAll(context.getQueryValues());
                     exchange.getAttributes().put(Context.JSON_ARRAY_BODY_ATTRIBUTE, Boolean.TRUE);
                 } else if (json instanceof JsonValue.ObjectValue object) {
@@ -272,7 +302,7 @@ public class RequestStrategy extends AbstractStrategy {
             } catch (ValidateException exception) {
                 throw exception;
             } catch (RuntimeException exception) {
-                throw new ValidateException(ErrorCode._100302.getKey(), ErrorCode._100302.getValue(), exception);
+                throw RouteFailure.badRequest(exception);
             }
             Logger.debug(
                     true,
@@ -288,23 +318,7 @@ public class RequestStrategy extends AbstractStrategy {
                     context.getX_request_ip(),
                     context.getParameters().keySet());
 
-            ServerHttpRequest newRequest = new ServerHttpRequestDecorator(exchange.getRequest()) {
-
-                /**
-                 * Returns the cached request body as a Flux of DataBuffer.
-                 * <p>
-                 * The wrapped array is retained by the emitted buffer. This container drops its own byte references
-                 * after publication, while the outer request lifecycle retains the logical-byte lease.
-                 *
-                 * @return A Flux emitting a single DataBuffer containing the cached body
-                 */
-                @Override
-                public Flux<DataBuffer> getBody() {
-                    return Mono.fromSupplier(() -> exchange.getResponse().bufferFactory().wrap(body.bytes())).flux()
-                            .doFinally(signal -> body.discardBytes());
-                }
-
-            };
+            ServerHttpRequest newRequest = body.replay(exchange, true);
 
             Logger.info(
                     true,
@@ -350,7 +364,7 @@ public class RequestStrategy extends AbstractStrategy {
                         Math.toIntExact(Holder.get().getMaxBufferedRequestSize()),
                         Holder.requestBufferBudget(),
                         exchange.getRequest().getHeaders().getContentLength())
-                .onErrorMap(DataBufferLimitException.class, error -> new ValidateException(ErrorCode._100530))
+                .onErrorMap(DataBufferLimitException.class, RouteFailure::contentTooLarge)
                 .flatMap(body -> processFormData(exchange, chain, context, body).doFinally(signal -> body.close()));
     }
 
@@ -373,33 +387,18 @@ public class RequestStrategy extends AbstractStrategy {
             Octets.BufferedBody body) {
 
         return Mono.defer(() -> {
-            ServerHttpRequest newRequest = new ServerHttpRequestDecorator(exchange.getRequest()) {
-
-                /**
-                 * Returns the cached request body as a Flux of DataBuffer.
-                 * <p>
-                 * The emitted buffer retains the array after this container drops its own byte references. The
-                 * logical-byte lease remains attached to the complete request lifecycle.
-                 *
-                 * @return A Flux emitting a single DataBuffer containing the cached body
-                 */
-                @Override
-                public Flux<DataBuffer> getBody() {
-                    return Mono.fromSupplier(() -> exchange.getResponse().bufferFactory().wrap(body.bytes())).flux();
-                }
-
-            };
+            ServerHttpRequest newRequest = body.replay(exchange, false);
 
             FormHttpMessageReader reader = new FormHttpMessageReader();
             reader.setMaxInMemorySize(Math.toIntExact(Holder.get().getMaxBufferedRequestSize()));
-            MediaType contentType = newRequest.getHeaders().getContentType();
+            var contentType = newRequest.getHeaders().getContentType();
             if (contentType != null && contentType.getCharset() != null) {
                 reader.setDefaultCharset(contentType.getCharset());
             }
             // Select the form reader for fallback requests without changing the headers seen by the chain.
             var replay = ServerRequest.from(ServerRequest.create(exchange, List.of(reader)))
-                    .headers(headers -> headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED))
-                    .body(newRequest.getBody()).build().exchange();
+                    .headers(headers -> headers.setContentType(APPLICATION_FORM_URLENCODED)).body(newRequest.getBody())
+                    .build().exchange();
             ServerWebExchange newExchange = new ServerWebExchangeDecorator(replay) {
 
                 /**
@@ -520,6 +519,9 @@ public class RequestStrategy extends AbstractStrategy {
                 if (part instanceof FormFieldPart field) {
                     formMap.putValue(name, field.value());
                 } else if (part instanceof FilePart) {
+                    if (Args.isAuthorizationParameter(name)) {
+                        throw RouteFailure.badRequest(null);
+                    }
                     fileMap.putValue(name, part);
                 }
             }));

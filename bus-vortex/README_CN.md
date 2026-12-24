@@ -171,15 +171,31 @@ public Keying<Keying.RegistrySpec> registryKeying() {
 
 #### 4. 实现 `AuthorizeProvider` Bean 进行身份验证
 
-```java
-
-@Component
-public class AuthProviderImpl implements AuthorizeProvider {
-    // 按需覆写 token / apiKey / license
-}
-```
+仅注册一个 `org.miaixz.bus.auth.guard.access.AuthorizeProvider` 实现。按需覆盖 `token` 和 `apiKey`，返回 `CompletionStage<Outcome<AccessGrant>>`。未实现的凭证类型默认拒绝。
 
 #### 5. 在 `application.yml` 中配置
+
+Vortex 通过同一 `GuardEvaluator` 执行服务准入、用户授权和出站签发。关闭服务入站和出站后，`policy=1` 仍要求有效凭证，`policy=2/3` 还要求目标权限。匿名路由不转发客户端自报的身份。路由要求签名时，关闭签名能力会返回 503。旧版平铺键和以下分组键不能混用。
+
+```yaml
+bus:
+  auth:
+    enabled: true
+    guard:
+      service:
+        inbound:
+          enabled: false
+        outbound:
+          enabled: false
+      access:
+        bearer:
+          enabled: true
+        api-key:
+          enabled: true
+        signing:
+          enabled: true
+```
+
 
 ### 扩展性
 

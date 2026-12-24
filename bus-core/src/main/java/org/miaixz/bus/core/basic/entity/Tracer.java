@@ -25,6 +25,7 @@ import jakarta.persistence.Transient;
 
 import lombok.Getter;
 import lombok.Setter;
+import lombok.experimental.FieldNameConstants;
 import lombok.experimental.SuperBuilder;
 
 /**
@@ -37,6 +38,7 @@ import lombok.experimental.SuperBuilder;
 @Getter
 @Setter
 @SuperBuilder
+@FieldNameConstants
 public class Tracer extends Authorize {
 
     @Serial
@@ -69,13 +71,13 @@ public class Tracer extends Authorize {
     protected String x_child_id;
 
     /**
-     * Remote IPv4 address of the client making the request. Identifies the client's network origin.
+     * Client address used by consumers that do not distinguish IPv4 from IPv6.
      */
     @Transient
     protected String x_request_ip;
 
     /**
-     * Local IPv6 address of the service handling the request. Used to identify the server processing the request.
+     * IPv6 address associated with the requesting client, when available.
      */
     @Transient
     protected String x_request_ipv6;

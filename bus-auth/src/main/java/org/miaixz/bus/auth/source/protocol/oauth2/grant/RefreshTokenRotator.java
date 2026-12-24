@@ -34,7 +34,7 @@ import org.miaixz.bus.auth.Timeout;
 import org.miaixz.bus.auth.cache.AuthorizationCache;
 import org.miaixz.bus.auth.cache.ExpiringValue;
 import org.miaixz.bus.auth.cache.RefreshTokenCache;
-import org.miaixz.bus.auth.guard.ScopeValidator;
+import org.miaixz.bus.auth.guard.verify.ScopeValidator;
 import org.miaixz.bus.auth.resolver.ConsumerMetadata;
 import org.miaixz.bus.auth.source.SourceServices;
 import org.miaixz.bus.auth.source.protocol.oauth2.*;

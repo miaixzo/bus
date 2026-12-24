@@ -30,9 +30,11 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.server.reactive.HttpHandler;
 import org.springframework.http.server.reactive.ServerHttpResponse;
 import org.springframework.http.server.reactive.ServerHttpResponseDecorator;
+import org.springframework.web.server.WebFilter;
 
 import org.miaixz.bus.core.basic.normal.Consts;
 import org.miaixz.bus.core.center.function.BiFunctionX;
+import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.lang.reflect.method.MethodInvoker;
 import org.miaixz.bus.core.xyz.MethodKit;
 import org.miaixz.bus.errors.ErrorBoundary;
@@ -43,7 +45,7 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 /**
- * Prevents an unapproved gateway HTTP error from writing its original body or headers.
+ * Prevents an unapproved HTTP error from writing its original body or headers.
  *
  * @author Kimi Liu
  */
@@ -65,14 +67,9 @@ public final class ReactiveResponseGuard extends ServerHttpResponseDecorator {
     private static final String FLUSH = "writeAndFlushWith";
 
     /**
-     * Correlation ID assigned by the reactive server.
+     * Renders a verified status through the owning HTTP boundary when a handler writes an unapproved error.
      */
-    private final String requestId;
-
-    /**
-     * Error policy used for a write that bypassed the normal handlers.
-     */
-    private final ErrorBoundary boundary;
+    private final FunctionX<HttpStatusCode, Mono<Void>> fallback;
 
     /**
      * Whether the common boundary owns the current error response.
@@ -93,16 +90,14 @@ public final class ReactiveResponseGuard extends ServerHttpResponseDecorator {
     /**
      * Wraps one server response for the lifetime of its HTTP exchange.
      *
-     * @param response  server-owned response
-     * @param requestId server-generated request ID
-     * @param boundary  error boundary for the server response, absent on a formatting layer
-     * @param writer    ordinary body writer, absent on the error boundary
+     * @param response server-owned response
+     * @param fallback status renderer for a guarded response, absent on a formatting layer
+     * @param writer   ordinary body writer, absent on the error boundary
      */
-    private ReactiveResponseGuard(ServerHttpResponse response, String requestId, ErrorBoundary boundary,
+    private ReactiveResponseGuard(ServerHttpResponse response, FunctionX<HttpStatusCode, Mono<Void>> fallback,
             BiFunctionX<ServerHttpResponse, Flux<? extends DataBuffer>, Mono<Void>> writer) {
         super(response);
-        this.requestId = requestId;
-        this.boundary = boundary;
+        this.fallback = fallback;
         this.writer = writer;
         this.output = (ServerHttpResponse) Proxy.newProxyInstance(
                 ServerHttpResponse.class.getClassLoader(),
@@ -135,8 +130,29 @@ public final class ReactiveResponseGuard extends ServerHttpResponseDecorator {
      * @return guarded HTTP handler
      */
     public static HttpHandler guard(HttpHandler handler, ErrorBoundary boundary) {
-        return (request, response) -> handler
-                .handle(request, new ReactiveResponseGuard(response, request.getId(), boundary, null));
+        return (request, response) -> handler.handle(request, new ReactiveResponseGuard(response, status -> {
+            var context = new ErrorContext(Consts.VORTEX, Consts.UNAPPROVED_ERROR_RESPONSE, ErrorContext.Phase.OPEN);
+            var operation = boundary.open();
+            var decision = operation
+                    .decide(context, new FailureFacts(FailureFacts.Source.LOCAL, null, status.value()), null);
+            return completeSafely(response, status).doFinally(
+                    signal -> operation.observe(context, decision, true, null, request.getId(), signal.name()));
+        }, null));
+    }
+
+    /**
+     * Protects application responses before a controller can commit an arbitrary HTTP error body. Approved writes
+     * retain the application error handler's status, headers and serialization.
+     *
+     * @param errors application error handler
+     * @return filter guarding one response per exchange
+     */
+    public static WebFilter guard(ReactiveErrorHandler errors) {
+        return (exchange, chain) -> {
+            var response = new ReactiveResponseGuard(exchange.getResponse(),
+                    status -> errors.fallback(exchange, status), null);
+            return chain.filter(exchange.mutate().response(response).build());
+        };
     }
 
     /**
@@ -150,7 +166,7 @@ public final class ReactiveResponseGuard extends ServerHttpResponseDecorator {
     public static ServerHttpResponseDecorator decorate(
             ServerHttpResponse response,
             BiFunctionX<ServerHttpResponse, Flux<? extends DataBuffer>, Mono<Void>> writer) {
-        return new ReactiveResponseGuard(response, null, null, writer);
+        return new ReactiveResponseGuard(response, null, writer);
     }
 
     /**
@@ -269,18 +285,12 @@ public final class ReactiveResponseGuard extends ServerHttpResponseDecorator {
     }
 
     /**
-     * Reports the unauthorized write and publishes only its verified status.
+     * Discards unapproved response metadata and renders only the verified error status.
      *
-     * @return completion of the empty safe response
+     * @return completion of the safe error response
      */
     private Mono<Void> reject() {
-        var status = getStatusCode();
-        var context = new ErrorContext(Consts.VORTEX, Consts.UNAPPROVED_ERROR_RESPONSE, ErrorContext.Phase.OPEN);
-        var operation = this.boundary.open();
-        var decision = operation
-                .decide(context, new FailureFacts(FailureFacts.Source.LOCAL, null, status.value()), null);
-        return completeSafely(super.getDelegate(), status)
-                .doFinally(signal -> operation.observe(context, decision, true, null, this.requestId, signal.name()));
+        return fallback.apply(getStatusCode());
     }
 
 }

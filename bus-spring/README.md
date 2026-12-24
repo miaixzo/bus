@@ -343,7 +343,9 @@ Product features such as cache, mapper, sensitive, storage, or Vortex are separa
 
 ## Extension guidance
 
-- Implement `ContextProvider` to contribute authorization state; use Spring ordering for deterministic precedence.
+- MVC and WebFlux use `ContextResolver.source(decision)`. Remove the old `Ingress` attribute and two-argument calls.
+- With inbound service checks off and no required rules, `UPSTREAM` accepts identity from gateway and direct requests without caller configuration. A direct caller can assert any complete identity. Missing identity is anonymous, incomplete user or tenant IDs return 401, and duplicate, aliased or malformed fields return 400.
+- Active service checks with `identity-source` accept delegation only from that verified direct caller. Without a delegation source, `LOCAL` can invoke ordered `ContextProvider` beans. Delegation never repeats a session lookup. Setting `bus.auth.enabled=false` in grouped configuration disables identity binding.
 - Implement a Bus `Provider` and let `ProviderRegistry` resolve it within the owning context.
 - Reuse converter, resolver, advice, routing, or wrapper primitives from a Starter configuration rather than adding
   activation metadata here.

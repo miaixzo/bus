@@ -23,7 +23,6 @@ import java.net.URI;
 
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.PooledDataBuffer;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -36,6 +35,7 @@ import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.cortex.Assets;
 import org.miaixz.bus.cortex.registry.ServiceRoutes;
+import org.miaixz.bus.errors.transport.http.RouteFailure;
 import org.miaixz.bus.errors.transport.reactive.ReactiveErrorHandler;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.*;
@@ -95,11 +95,11 @@ public class SlugExecutor implements Executor<ServerRequest, ServerResponse> {
                 .request(HttpMethod.valueOf(context.getHttpMethod().value()), target);
         bodySpec.headers(headers -> {
             Egress.Http.headers(request.headers().asHttpHeaders(), context.getHeaders(), headers);
-            headers.remove(HttpHeaders.HOST);
-            headers.remove(HttpHeaders.TRANSFER_ENCODING);
-            headers.remove(HttpHeaders.CONTENT_LENGTH);
+            headers.remove(Http.Header.HOST);
+            headers.remove(Http.Header.TRANSFER_ENCODING);
+            headers.remove(Http.Header.CONTENT_LENGTH);
             if (StringKit.isNotBlank(context.getX_request_domain())) {
-                headers.set(HttpHeaders.HOST, context.getX_request_domain());
+                headers.set(Http.Header.HOST, context.getX_request_domain());
                 headers.set(Http.Header.X_FORWARDED_HOST, context.getX_request_domain());
             }
         });
@@ -122,9 +122,9 @@ public class SlugExecutor implements Executor<ServerRequest, ServerResponse> {
                     ServerResponse.BodyBuilder responseBuilder = ServerResponse.status(responseEntity.getStatusCode());
                     responseBuilder.headers(headers -> {
                         headers.addAll(responseEntity.getHeaders());
-                        headers.remove(HttpHeaders.HOST);
-                        headers.remove(HttpHeaders.TRANSFER_ENCODING);
-                        headers.remove(HttpHeaders.CONTENT_LENGTH);
+                        headers.remove(Http.Header.HOST);
+                        headers.remove(Http.Header.TRANSFER_ENCODING);
+                        headers.remove(Http.Header.CONTENT_LENGTH);
                     });
                     Flux<DataBuffer> body = responseEntity.getBody() == null ? Flux.empty()
                             : responseEntity.getBody().doOnDiscard(PooledDataBuffer.class, Octets::release);
@@ -162,6 +162,12 @@ public class SlugExecutor implements Executor<ServerRequest, ServerResponse> {
             throw new ValidateException(ErrorCode._100800);
         }
         URI renderedUri = SlugRouteMatcher.operation(match, request.path());
+        Context.rejectFixedClaims(renderedUri.toASCIIString());
+        if (renderedUri.getUserInfo() != null || renderedUri.getFragment() != null
+                || renderedUri.isAbsolute() && !ServiceRoutes.origin(renderedUri)
+                        .equals(ServiceRoutes.origin(ServiceRoutes.resolve(match.assets())))) {
+            throw RouteFailure.unavailable();
+        }
         String path = SlugRouteMatcher.stripQueryAndFragment(renderedUri.toASCIIString());
         String target = renderedUri.isAbsolute() ? path : SlugRouteMatcher.joinPath(base(match.assets()), path);
 

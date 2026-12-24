@@ -20,30 +20,44 @@
 package org.miaixz.bus.vortex.guard;
 
 import java.net.URI;
+import java.time.Duration;
+import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 
-import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
 
+import org.miaixz.bus.auth.FabricX.Clock;
+import org.miaixz.bus.auth.Outcome;
+import org.miaixz.bus.auth.Timeout;
 import org.miaixz.bus.auth.guard.GuardEvaluator;
 import org.miaixz.bus.auth.guard.GuardEvaluator.Mode;
 import org.miaixz.bus.auth.guard.GuardEvaluator.Target;
-import org.miaixz.bus.auth.guard.inbound.InboundDecision;
+import org.miaixz.bus.auth.guard.access.AccessGrant;
+import org.miaixz.bus.auth.guard.access.AccessRequest;
+import org.miaixz.bus.auth.guard.service.inbound.InboundDecision;
+import org.miaixz.bus.core.basic.normal.ErrorCode;
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.cortex.Assets;
 import org.miaixz.bus.cortex.registry.MetadataCodec;
 import org.miaixz.bus.cortex.registry.ServiceRoutes;
+import org.miaixz.bus.errors.transport.http.RouteFailure;
+import org.miaixz.bus.extra.json.JsonKit;
 import org.miaixz.bus.vortex.Context;
 import org.miaixz.bus.vortex.Family;
+import org.miaixz.bus.vortex.magic.GrpcCall;
 import org.miaixz.bus.vortex.registry.AssetsRegistry.GrpcTarget;
 import org.miaixz.bus.vortex.routing.slug.SlugRouteMatcher;
 
 import io.netty.handler.codec.http.HttpHeaders;
+import reactor.core.publisher.Mono;
 
 /**
  * Applies service identity to Vortex routes. The shared ingress path collects service tokens, and route qualification
@@ -81,15 +95,78 @@ public final class IdentityGuard {
     }
 
     /**
+     * Resolves client credentials once, before reducing the request to single-value headers.
+     *
+     * @param exchange sanitized exchange
+     * @return request state bound to this evaluator
+     */
+    public Context context(ServerWebExchange exchange) {
+        try {
+            var candidate = identity.resolve(exchange.getRequest().getHeaders().asMultiValueMap());
+            return new Context(identity, candidate, GrpcCall.isCandidate(exchange));
+        } catch (IllegalArgumentException failure) {
+            throw RouteFailure.badRequest(failure);
+        }
+    }
+
+    /**
+     * Captures the selected operation and maps the shared authorization outcome to the transport.
+     *
+     * @param context  request state created at ingress
+     * @param decision successful admission for this operation
+     * @return completion of the authorized operation or a transport error
+     */
+    public Mono<Void> authorize(Context context, InboundDecision decision) {
+        return Mono.defer(() -> {
+            var asset = context.getAssets();
+            if (asset == null || decision == null) {
+                return Mono.error(RouteFailure.unavailable());
+            }
+            Context.rejectFixedClaims(asset.getUrl());
+            context.projectIdentity();
+            var clock = Clock.system();
+            var limit = Duration.ofSeconds(asset.timeoutSeconds());
+            var settings = new Timeout.Settings(limit, limit, limit, limit, Duration.ZERO, Duration.ZERO);
+            var timeout = new Timeout(clock, clock.now().plus(limit), settings);
+            var input = new AccessRequest.Input(context.getX_request_domain(), context.getX_request_ipv4(),
+                    context.getX_request_ipv6(),
+                    context.getHttpMethod() == null ? null : context.getHttpMethod().verb(),
+                    JsonKit.toObject(context.getQueryValues()), context.forwardJsonRequestBody(),
+                    JsonKit.toObject(context.getParameters()), context.getFilePartValues().values().stream()
+                            .flatMap(Collection::stream).map(part -> part.name()).toList());
+            var request = context.prepare(decision, timeout, input);
+            return context.qualify(request).flatMap(result -> {
+                if (result instanceof Outcome.Succeeded<AccessGrant>) {
+                    return Mono.empty();
+                }
+                boolean rejected = result instanceof Outcome.Rejected<AccessGrant>;
+                boolean denied = result instanceof Outcome.Rejected<AccessGrant> refusal
+                        && ErrorCode._403.getKey().equals(refusal.failure().error().getKey());
+                int status = !rejected ? Http.Status.SERVICE_UNAVAILABLE
+                        : denied ? Http.Status.FORBIDDEN : Http.Status.UNAUTHORIZED;
+                if (Family.GRPC.matches(asset.getProtocol())) {
+                    return Mono.error(new ResponseStatusException(HttpStatusCode.valueOf(status)));
+                }
+                Errors error = !rejected ? ErrorCode._503 : denied ? ErrorCode._100800 : ErrorCode._100160;
+                return Mono.error(new ValidateException(Errors.Entry.of(status, error.getKey(), error.getValue())));
+            });
+        });
+    }
+
+    /**
      * Removes the external credential from the request and retains it only when inbound verification is enabled.
      *
      * @param exchange actual ingress exchange
      * @return exchange with the reserved header removed, or the original exchange when no header was supplied
+     * @throws ResponseStatusException if a gRPC request supplies multiple service credentials
      */
     public ServerWebExchange ingress(ServerWebExchange exchange) {
         var headers = exchange.getRequest().getHeaders();
         if (!headers.containsHeader(Http.Auth.SERVICE_TOKEN_HEADER))
             return exchange;
+        if (GrpcCall.isCandidate(exchange) && headers.get(Http.Auth.SERVICE_TOKEN_HEADER).size() > Normal._1) {
+            throw new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.UNAUTHORIZED));
+        }
         String path = exchange.getRequest().getPath().pathWithinApplication().value();
         var received = identity.receive(path, fixedInbound(path), true, headers::get);
         if (!received.values().isEmpty())
@@ -107,6 +184,7 @@ public final class IdentityGuard {
      */
     public void discard(ServerWebExchange exchange) {
         exchange.getAttributes().remove(TOKENS);
+        exchange.getAttributes().remove(InboundDecision.ATTRIBUTE);
     }
 
     /**
@@ -127,24 +205,18 @@ public final class IdentityGuard {
      * @param exchange exchange with the service token header removed
      * @param path     full RPC path
      * @param asset    matched asset
-     * @return verified identity, or {@code null} when the rule allows an anonymous call
+     * @return accepted decision including any verified caller
      */
-    public GuardEvaluator.Verified verifyGrpcInbound(ServerWebExchange exchange, String path, Assets asset) {
-        return verifyGrpcInbound(path, asset, takeTokens(exchange));
-    }
-
-    /**
-     * Verifies a captured native gRPC service identity and applies the asset subject restrictions.
-     *
-     * @param path   full RPC path
-     * @param asset  matched asset
-     * @param tokens collected service token header values
-     * @return verified identity, or {@code null} when the rule allows an anonymous call
-     */
-    GuardEvaluator.Verified verifyGrpcInbound(String path, Assets asset, List<String> tokens) {
-        return requireAccepted(
-                identity.acceptGateway(path, tokens, null, policy(asset, true, false), asset.getVisible(), false, true))
-                        .verified();
+    public InboundDecision verifyGrpcInbound(ServerWebExchange exchange, String path, Assets asset) {
+        var decision = identity.acceptGateway(
+                path,
+                takeTokens(exchange),
+                null,
+                policy(asset, true, false),
+                asset.getVisible(),
+                false,
+                true);
+        return admit(exchange, asset, decision);
     }
 
     /**
@@ -191,23 +263,35 @@ public final class IdentityGuard {
         boolean control = Family.SDC.matchesPath(path);
         boolean sdcAsset = assets != null && Family.SDC.matches(assets.getProtocol());
         if (assets != null && control != sdcAsset) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+            throw new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.FORBIDDEN));
         }
 
-        boolean rest = Family.REST.matchesPath(path);
         Integer visible = assets == null ? null : assets.getVisible();
-        GuardEvaluator.Asset assetPolicy = assets != null
-                && (rest || sdcAsset || GuardEvaluator.isPrivateAsset(visible)) ? policy(assets, true, false) : null;
-        boolean restrictedCaller = sdcAsset && (assetPolicy != null || !Family.SDC.path().equals(path));
-        InboundDecision decision = identity.acceptGateway(
-                path,
-                takeTokens(exchange),
-                fixedInbound(path),
-                assetPolicy,
-                visible,
-                restrictedCaller,
-                false);
-        exchange.getAttributes().put(InboundDecision.ATTRIBUTE, requireAccepted(decision));
+        GuardEvaluator.Asset assetPolicy = assets == null ? null : policy(assets, true, false);
+        InboundDecision decision = identity
+                .acceptGateway(path, takeTokens(exchange), fixedInbound(path), assetPolicy, visible, sdcAsset, false);
+        admit(exchange, assets, decision);
+    }
+
+    /**
+     * Associates the selected route with this exchange's service decision.
+     *
+     * @param exchange gateway exchange
+     * @param asset    matched asset or null on a route miss
+     * @param decision application service decision
+     * @return accepted decision
+     */
+    private static InboundDecision admit(ServerWebExchange exchange, Assets asset, InboundDecision decision) {
+        requireAccepted(decision);
+        if (asset != null) {
+            Context context = exchange.getAttribute(Context.$);
+            if (context == null) {
+                throw RouteFailure.unavailable();
+            }
+            context.admit(asset, decision);
+        }
+        exchange.getAttributes().put(InboundDecision.ATTRIBUTE, decision);
+        return decision;
     }
 
     /**
@@ -224,7 +308,7 @@ public final class IdentityGuard {
             return !inbound && !outbound ? null
                     : GuardEvaluator.asset(MetadataCodec.serviceIdentity(assets.getMetadata()), inbound, outbound);
         } catch (IllegalArgumentException invalid) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
+            throw new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.SERVICE_UNAVAILABLE));
         }
     }
 
@@ -236,12 +320,10 @@ public final class IdentityGuard {
      * @throws ResponseStatusException if authentication fails, the caller is forbidden, or verification is unavailable
      */
     private static InboundDecision requireAccepted(InboundDecision result) {
-        return switch (result.status()) {
-            case REJECTED -> throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
-            case FORBIDDEN -> throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-            case UNAVAILABLE -> throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
-            case ACCEPTED -> result;
-        };
+        if (result.status() != InboundDecision.Status.ACCEPTED) {
+            throw new ResponseStatusException(HttpStatusCode.valueOf(result.httpStatus()));
+        }
+        return result;
     }
 
     /**
@@ -252,7 +334,10 @@ public final class IdentityGuard {
      */
     private static GuardEvaluator.Verified verified(ServerWebExchange exchange) {
         InboundDecision decision = exchange.getAttribute(InboundDecision.ATTRIBUTE);
-        return decision == null ? null : decision.verified();
+        if (decision == null || decision.status() != InboundDecision.Status.ACCEPTED) {
+            throw RouteFailure.unavailable();
+        }
+        return decision.verified();
     }
 
     /**
@@ -294,7 +379,7 @@ public final class IdentityGuard {
         String token = issued(decision);
         if (token != null
                 && (Family.MQ.matchesPath(route) || exchange.getAttribute(SlugRouteMatcher.MATCH_ATTRIBUTE) != null)) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
+            throw new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.SERVICE_UNAVAILABLE));
         }
         return forward(exchange, context, token);
     }
@@ -308,8 +393,9 @@ public final class IdentityGuard {
     private static String issued(GuardEvaluator.OutboundDecision decision) {
         return switch (decision.status()) {
             case READY -> decision.token();
-            case REJECTED -> throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
-            case UNAVAILABLE -> throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
+            case REJECTED -> throw new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.UNAUTHORIZED));
+            case UNAVAILABLE -> throw new ResponseStatusException(
+                    HttpStatusCode.valueOf(Http.Status.SERVICE_UNAVAILABLE));
         };
     }
 

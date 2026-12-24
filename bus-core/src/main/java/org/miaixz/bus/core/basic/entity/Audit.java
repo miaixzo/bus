@@ -25,6 +25,7 @@ import jakarta.persistence.Column;
 
 import lombok.Getter;
 import lombok.Setter;
+import lombok.experimental.FieldNameConstants;
 import lombok.experimental.SuperBuilder;
 
 import org.miaixz.bus.core.lang.annotation.Logical;
@@ -37,35 +38,11 @@ import org.miaixz.bus.core.lang.annotation.Logical;
 @Getter
 @Setter
 @SuperBuilder
+@FieldNameConstants
 public class Audit extends Entity {
 
     @Serial
     private static final long serialVersionUID = 2535295951883L;
-
-    /**
-     * Name of the {@link #status} property.
-     */
-    public static final String FIELD_STATUS = "status";
-
-    /**
-     * Name of the {@link #creator} property.
-     */
-    public static final String FIELD_CREATOR = "creator";
-
-    /**
-     * Name of the {@link #created} property.
-     */
-    public static final String FIELD_CREATED = "created";
-
-    /**
-     * Name of the {@link #modifier} property.
-     */
-    public static final String FIELD_MODIFIER = "modifier";
-
-    /**
-     * Name of the {@link #modified} property.
-     */
-    public static final String FIELD_MODIFIED = "modified";
 
     /**
      * Logical data status:

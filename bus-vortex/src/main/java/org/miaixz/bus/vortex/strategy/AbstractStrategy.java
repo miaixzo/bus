@@ -30,6 +30,7 @@ import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.http.server.reactive.ServerHttpRequestDecorator;
 import org.springframework.web.server.ServerWebExchange;
 
+import org.miaixz.bus.core.basic.entity.Tracer;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.ValidateException;
@@ -39,6 +40,7 @@ import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.Context;
+import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.Strategy;
 import org.miaixz.bus.vortex.magic.ErrorCode;
 import org.miaixz.bus.vortex.magic.Parameter;
@@ -59,6 +61,19 @@ public abstract class AbstractStrategy implements Strategy {
      */
     public AbstractStrategy() {
         // No initialization required.
+    }
+
+    /**
+     * Shares the {@link #supports(Family)} rule for request and qualifier strategies. Generic stages handle message
+     * queues, WebSocket connections and language model requests.
+     *
+     * @param family   requested gateway family
+     * @param declared protocol code, or {@code null} for a generic stage
+     * @return whether the stage handles the requested family
+     */
+    protected boolean supports(Family family, Integer declared) {
+        return declared != null ? family.matches(declared)
+                : family == Family.MQ || family == Family.WS || family == Family.LLM;
     }
 
     /**
@@ -240,21 +255,21 @@ public abstract class AbstractStrategy implements Strategy {
             x_request_id = context.getX_request_id();
             context.setX_request_id(x_request_id);
         }
-        context.getParameters().put("x_request_id", x_request_id);
+        context.getParameters().put(Tracer.Fields.x_request_id, x_request_id);
 
         String x_request_ipv4 = context.getX_request_ip();
         if (StringKit.isEmpty(x_request_ipv4)) {
             x_request_ipv4 = this.getClientIp(exchange.getRequest());
             context.setX_request_ipv4(x_request_ipv4);
         }
-        context.getParameters().put("x_request_ipv4", x_request_ipv4);
+        context.getParameters().put(Tracer.Fields.x_request_ipv4, x_request_ipv4);
 
         String x_request_domain = context.getX_request_domain();
         if (StringKit.isEmpty(x_request_domain)) {
             x_request_domain = this.determineRequestDomain(exchange.getRequest());
             context.setX_request_domain(x_request_domain);
         }
-        context.getParameters().put("x_request_domain", x_request_domain);
+        context.getParameters().put(Tracer.Fields.x_request_domain, x_request_domain);
         Logger.info(
                 true,
                 "Vortex",

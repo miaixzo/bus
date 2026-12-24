@@ -38,12 +38,17 @@ bus:
       url: ""
       max-retries: 3
       source: ""
-    guard:
-      enabled: true
     audit:
       enabled: false
     release:
       enabled: false
+  auth:
+    guard:
+      service:
+        inbound:
+          enabled: false
+        outbound:
+          enabled: false
 ```
 
 ## Configuration properties
@@ -71,7 +76,7 @@ Starter assembles setting services conditionally from host-provided Stores. Curr
 
 `SettingProvider` supplies invocation coordinates and current process data without authenticating callers. Host implementations enforce tenant isolation, process-session consistency, CAS and atomic commits. `FlowStore` validates flow policies and records stage decisions atomically with rollout state updates. `SettingStore` commits current definitions and relationships together; `RolloutStore.submit` atomically validates the frozen read-set; `PublicationStore` commits successful snapshots and publication state.
 
-Service identity is configured under `bus.auth.guard`. Auth supplies service token signing, verification, and key rotation. Register custom `ServiceTokenProvider` or `ServiceKeyProvider` beans using the interfaces in `org.miaixz.bus.auth.guard.token`. Cortex extracts asset identity metadata from the registry for Auth to interpret.
+Service identity is configured under `bus.auth.guard.service`. Auth supplies service token signing, verification, and key rotation. Register custom `ServiceTokenProvider` or `ServiceKeyProvider` beans using the interfaces in `org.miaixz.bus.auth.guard.service`. Cortex extracts asset identity metadata from the registry for Auth to interpret.
 
 Applications own resource and operation permissions. Tenant matching, edition checks, flow state, frozen checksums, receipt idempotency, and secret protection are part of service execution. Idempotent mutations require a request, and recording a flow stage decision also requires an actor.
 

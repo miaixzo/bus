@@ -34,8 +34,10 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpStatus;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.codec.ServerCodecConfigurer;
 import org.springframework.http.codec.multipart.DefaultPartHttpMessageReader;
 import org.springframework.http.codec.multipart.MultipartHttpMessageReader;
@@ -49,8 +51,8 @@ import org.springframework.web.server.adapter.ForwardedHeaderTransformer;
 import org.springframework.web.server.adapter.WebHttpHandlerBuilder;
 
 import org.miaixz.bus.auth.guard.GuardEvaluator;
-import org.miaixz.bus.core.basic.entity.Message;
-import org.miaixz.bus.core.basic.normal.ErrorCode;
+import org.miaixz.bus.auth.guard.access.AuthorizeProvider;
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.net.Http;
@@ -67,6 +69,7 @@ import org.miaixz.bus.spring.boot.condition.ConditionalOnEnabled;
 import org.miaixz.bus.starter.GeniusBuilder;
 import org.miaixz.bus.starter.annotation.EnableVortex;
 import org.miaixz.bus.starter.auth.AuthProperties;
+import org.miaixz.bus.starter.auth.GuardCondition;
 import org.miaixz.bus.starter.cortex.CortexConfiguration;
 import org.miaixz.bus.starter.errors.ErrorsConfiguration;
 import org.miaixz.bus.starter.errors.ErrorsProperties;
@@ -86,11 +89,8 @@ import org.miaixz.bus.vortex.filter.PrimaryFilter;
 import org.miaixz.bus.vortex.guard.IdentityGuard;
 import org.miaixz.bus.vortex.handler.ErrorsHandler;
 import org.miaixz.bus.vortex.handler.VortexHandler;
-import org.miaixz.bus.vortex.magic.Delegate;
 import org.miaixz.bus.vortex.magic.GrpcCall;
-import org.miaixz.bus.vortex.magic.Principal;
 import org.miaixz.bus.vortex.provider.AudienceResolver;
-import org.miaixz.bus.vortex.provider.AuthorizeProvider;
 import org.miaixz.bus.vortex.registry.AssetsRegistry;
 import org.miaixz.bus.vortex.registry.LimiterRegistry;
 import org.miaixz.bus.vortex.routing.GrpcRouter;
@@ -121,7 +121,6 @@ import org.miaixz.bus.vortex.strategy.vetting.GrpcVettingStrategy;
 
 import io.netty.channel.ChannelOption;
 import io.netty.channel.WriteBufferWaterMark;
-import reactor.core.publisher.Mono;
 import reactor.netty.http.HttpProtocol;
 import reactor.netty.http.server.HttpServer;
 
@@ -159,7 +158,7 @@ import reactor.netty.http.server.HttpServer;
  * @see Executor
  * @see Strategy
  */
-@EnableConfigurationProperties({ VortexProperties.class, AuthProperties.Transport.class })
+@EnableConfigurationProperties(VortexProperties.class)
 @ImportAutoConfiguration({ CortexConfiguration.class, ErrorsConfiguration.class })
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnClass(name = { "org.miaixz.bus.vortex.Context", "reactor.netty.http.server.HttpServer" })
@@ -243,10 +242,14 @@ public class VortexConfiguration {
      * @throws IllegalStateException if multiple routers claim a protocol or a required router is missing
      */
     @Bean
+    @Lazy(false)
     public Factory vortexServerFactory(
             List<Filter> filters,
             List<Handler> handlers,
             List<Router<ServerRequest, ?>> candidates) {
+        if (filters.stream().filter(PrimaryFilter.class::isInstance).count() != Normal._1) {
+            throw new IllegalStateException("Expected exactly one gateway ingress filter");
+        }
         Map<Integer, Router<ServerRequest, ?>> routers = new LinkedHashMap<>();
         for (Router<ServerRequest, ?> router : candidates) {
             Family family = router.family();
@@ -305,7 +308,7 @@ public class VortexConfiguration {
                 String path = exchange.getRequest().getURI().getRawPath();
                 if (path.equals(RETIRED_GRPC_PATH) || path.startsWith(RETIRED_GRPC_PATH + Symbol.SLASH)
                         || GrpcCall.markCandidate(exchange) && !grpc.isEnabled()) {
-                    exchange.getResponse().setStatusCode(HttpStatus.NOT_FOUND);
+                    exchange.getResponse().setStatusCode(HttpStatusCode.valueOf(Http.Status.NOT_FOUND));
                     return exchange.getResponse().setComplete();
                 }
                 return chain.filter(exchange);
@@ -384,16 +387,12 @@ public class VortexConfiguration {
      *
      * @param registry   shared registry and instance selector
      * @param identities shared service identity adapter
-     * @param provider   shared client credential provider
      * @return configured native qualification strategy
      */
     @Bean
-    public GrpcQualifierStrategy grpcQualifierStrategy(
-            AssetsRegistry registry,
-            IdentityGuard identities,
-            AuthorizeProvider provider) {
+    public GrpcQualifierStrategy grpcQualifierStrategy(AssetsRegistry registry, IdentityGuard identities) {
         var grpc = properties.getGrpc();
-        return new GrpcQualifierStrategy(registry, identities, provider, grpc.getMaxConcurrentAuthorization(),
+        return new GrpcQualifierStrategy(registry, identities, grpc.getMaxConcurrentAuthorization(),
                 grpc.getAuthorizationTimeout());
     }
 
@@ -653,34 +652,27 @@ public class VortexConfiguration {
     }
 
     /**
-     * Provides a fail-closed authorization provider when applications do not supply one.
-     * <p>
-     * Anonymous routes with {@code policy=0} do not invoke this provider. Protected routes require applications to
-     * provide a real {@link AuthorizeProvider}; otherwise authorization fails instead of silently allowing access.
+     * Selects the unique gateway authentication provider during startup.
      *
-     * @return A conservative default authorization provider.
+     * @param providers application authentication providers
+     * @param auth      effective authentication capabilities
+     * @return supplier of the sole provider or the default denial policy
+     * @throws IllegalStateException when multiple providers are present
      */
     @Bean
-    @ConditionalOnMissingBean(AuthorizeProvider.class)
-    public AuthorizeProvider authorizeProvider() {
-        return new AuthorizeProvider() {
-
-            /**
-             * Rejects protected routes when no application-specific authorization provider is configured.
-             *
-             * @param principal The principal to authorize.
-             * @return A classified authorization rejection.
-             */
-            @Override
-            public Mono<Delegate> authorize(Principal principal) {
-                return Mono.just(
-                        Delegate.builder().message(
-                                Message.<Void>builder().status(Http.Status.UNAUTHORIZED)
-                                        .code(ErrorCode._100160.getKey()).desc(ErrorCode._100160.getValue()).build())
-                                .build());
-            }
-
-        };
+    @Lazy(false)
+    public SupplierX<AuthorizeProvider> vortexAuthorizeProviderSupplier(
+            ObjectProvider<AuthorizeProvider> providers,
+            AuthProperties auth) {
+        if (!auth.isGuardAvailable()) {
+            return () -> AuthorizeProvider.DENY;
+        }
+        var candidates = providers.stream().limit(Normal._2).toList();
+        if (candidates.size() > Normal._1) {
+            throw new IllegalStateException("Multiple gateway authentication providers");
+        }
+        var provider = candidates.isEmpty() ? AuthorizeProvider.DENY : candidates.getFirst();
+        return () -> provider;
     }
 
     /**
@@ -825,17 +817,23 @@ public class VortexConfiguration {
     }
 
     /**
-     * Creates the gateway identity adapter with the shared rule evaluator and trusted audience resolver.
+     * Binds gateway admission and issuance to the sole application evaluator.
      *
-     * @param identity         shared service identity evaluator
-     * @param audienceResolver resolver for outbound audiences of registered applications
-     * @return gateway service identity adapter
+     * @param identity         framework evaluator
+     * @param identities       application evaluators
+     * @param audienceResolver resolver for registered service audiences
+     * @param transport        normalized transport settings
+     * @return gateway identity adapter
      */
     @Bean
-    @ConditionalOnMissingBean(IdentityGuard.class)
+    @Lazy(false)
     public IdentityGuard vortexIdentityGuard(
-            GuardEvaluator identity,
-            ObjectProvider<AudienceResolver> audienceResolver) {
+            @Qualifier("authGuardEvaluator") GuardEvaluator identity,
+            ObjectProvider<GuardEvaluator> identities,
+            ObjectProvider<AudienceResolver> audienceResolver,
+            AuthProperties.Transport transport) {
+        GuardCondition.unique(identity, identities);
+        transport.active(identity);
         return new IdentityGuard(identity, audienceResolver.getIfAvailable(() -> appId -> null)::resolve);
     }
 
@@ -851,8 +849,7 @@ public class VortexConfiguration {
      * @return gateway client that sends signed requests without following redirects
      */
     @Bean
-    @ConditionalOnProperty(prefix = GeniusBuilder.AUTH_GUARD, name = "enabled", havingValue = "true")
-    @ConditionalOnProperty(prefix = GeniusBuilder.AUTH_GUARD, name = "outbound.gateway-endpoint")
+    @Conditional(GuardCondition.class)
     WebClient cortexGatewayWebClient(GuardEvaluator identity, AuthProperties auth, AuthProperties.Transport transport) {
         URI gateway = transport.outbound().endpoint();
         if (gateway.getRawQuery() != null) {
@@ -903,69 +900,53 @@ public class VortexConfiguration {
      * Provides the REST qualifier strategy bean. This strategy resolves REST/API route assets and applies authorization
      * before REST vetting.
      *
-     * @param authorizeProvider The AuthorizeProvider for handling authorization logic.
-     * @param assetsRegistry    The AssetsRegistry for accessing API asset information.
-     * @param identities        The service identity adapter for the resolved REST asset.
+     * @param assetsRegistry The AssetsRegistry for accessing API asset information.
+     * @param identities     The service identity adapter for the resolved REST asset.
      * @return A new instance of RestQualifierStrategy.
      */
     @Bean
     @ConditionalOnMissingBean(RestQualifierStrategy.class)
-    public RestQualifierStrategy restQualifierStrategy(
-            AuthorizeProvider authorizeProvider,
-            AssetsRegistry assetsRegistry,
-            IdentityGuard identities) {
-        return new RestQualifierStrategy(authorizeProvider, assetsRegistry, identities);
+    public RestQualifierStrategy restQualifierStrategy(AssetsRegistry assetsRegistry, IdentityGuard identities) {
+        return new RestQualifierStrategy(assetsRegistry, identities);
     }
 
     /**
      * Provides the CST qualifier strategy bean. This strategy resolves URL-based CST route assets.
      *
-     * @param authorizeProvider The AuthorizeProvider for handling authorization logic.
-     * @param assetsRegistry    The AssetsRegistry for accessing API asset information.
-     * @param identities        Shared gateway service identity adapter.
+     * @param assetsRegistry The AssetsRegistry for accessing API asset information.
+     * @param identities     Shared gateway service identity adapter.
      * @return A new instance of CstQualifierStrategy.
      */
     @Bean
     @ConditionalOnMissingBean(CstQualifierStrategy.class)
-    public CstQualifierStrategy cstQualifierStrategy(
-            AuthorizeProvider authorizeProvider,
-            AssetsRegistry assetsRegistry,
-            IdentityGuard identities) {
-        return new CstQualifierStrategy(authorizeProvider, assetsRegistry, identities);
+    public CstQualifierStrategy cstQualifierStrategy(AssetsRegistry assetsRegistry, IdentityGuard identities) {
+        return new CstQualifierStrategy(assetsRegistry, identities);
     }
 
     /**
      * Provides the MCP qualifier strategy bean. This strategy resolves MCP ingress route assets and applies
      * authorization before MCP vetting.
      *
-     * @param authorizeProvider The AuthorizeProvider for handling authorization logic.
-     * @param assetsRegistry    The AssetsRegistry for accessing API asset information.
-     * @param identities        Shared gateway service identity adapter.
+     * @param assetsRegistry The AssetsRegistry for accessing API asset information.
+     * @param identities     Shared gateway service identity adapter.
      * @return A new instance of McpQualifierStrategy.
      */
     @Bean
     @ConditionalOnMissingBean(McpQualifierStrategy.class)
-    public McpQualifierStrategy mcpQualifierStrategy(
-            AuthorizeProvider authorizeProvider,
-            AssetsRegistry assetsRegistry,
-            IdentityGuard identities) {
-        return new McpQualifierStrategy(authorizeProvider, assetsRegistry, identities);
+    public McpQualifierStrategy mcpQualifierStrategy(AssetsRegistry assetsRegistry, IdentityGuard identities) {
+        return new McpQualifierStrategy(assetsRegistry, identities);
     }
 
     /**
      * Qualifies the SDC request against registered API assets.
      *
-     * @param authorizeProvider shared authorization provider
-     * @param assetsRegistry    runtime asset registry
-     * @param identities        shared gateway service identity adapter
+     * @param assetsRegistry runtime asset registry
+     * @param identities     shared gateway service identity adapter
      * @return SDC qualification strategy
      */
     @Bean
-    public SdcQualifierStrategy sdcQualifierStrategy(
-            AuthorizeProvider authorizeProvider,
-            AssetsRegistry assetsRegistry,
-            IdentityGuard identities) {
-        return new SdcQualifierStrategy(authorizeProvider, assetsRegistry, identities);
+    public SdcQualifierStrategy sdcQualifierStrategy(AssetsRegistry assetsRegistry, IdentityGuard identities) {
+        return new SdcQualifierStrategy(assetsRegistry, identities);
     }
 
     /**
@@ -987,18 +968,14 @@ public class VortexConfiguration {
     /**
      * Provides the public slug qualifier strategy bean.
      *
-     * @param matcher           The slug route matcher.
-     * @param authorizeProvider The AuthorizeProvider for handling authorization logic.
-     * @param identities        Shared gateway service identity adapter.
+     * @param matcher    The slug route matcher.
+     * @param identities Shared gateway service identity adapter.
      * @return A new instance of SlugQualifierStrategy.
      */
     @Bean
     @ConditionalOnMissingBean(SlugQualifierStrategy.class)
-    public SlugQualifierStrategy slugQualifierStrategy(
-            SlugRouteMatcher matcher,
-            AuthorizeProvider authorizeProvider,
-            IdentityGuard identities) {
-        return new SlugQualifierStrategy(matcher, authorizeProvider, identities);
+    public SlugQualifierStrategy slugQualifierStrategy(SlugRouteMatcher matcher, IdentityGuard identities) {
+        return new SlugQualifierStrategy(matcher, identities);
     }
 
     /**
@@ -1016,37 +993,35 @@ public class VortexConfiguration {
     /**
      * Assembles the configured strategy chains with a default qualifier for shared protocols.
      *
-     * @param strategies        available strategy beans
-     * @param authorizeProvider authorizer for the shared qualifier
-     * @param assetsRegistry    runtime asset registry for the shared qualifier
-     * @param identities        service identity guard for the shared qualifier
+     * @param strategies     available strategy beans
+     * @param assetsRegistry runtime asset registry for the shared qualifier
+     * @param identities     service identity guard for the shared qualifier
      * @return factory for the assembled chains
      */
     @Bean
     @ConditionalOnMissingBean(StrategyFactory.class)
     public StrategyFactory strategyFactory(
             List<Strategy> strategies,
-            AuthorizeProvider authorizeProvider,
             AssetsRegistry assetsRegistry,
             IdentityGuard identities) {
-        return new StrategyFactory(strategies, new QualifierStrategy(authorizeProvider, assetsRegistry, identities));
+        return new StrategyFactory(strategies, new QualifierStrategy(assetsRegistry, identities));
     }
 
     /**
-     * Defines the PrimaryFilter bean. This filter acts as the main entry point and dispatcher for a dynamic chain of
-     * strategies. Spring will inject the {@link StrategyFactory} bean into the constructor. Since PrimaryFilter
-     * implements {@link org.springframework.web.server.WebFilter} and is annotated with {@code @Order}, Spring Boot
-     * will automatically register it in the WebFlux filter chain.
+     * Binds the gateway request chain to the framework's sole identity adapter.
      *
-     * @param strategyFactory The StrategyFactory instance.
-     * @param identities      The service identity adapter for inbound and outbound requests.
-     * @param auth            The configuration of client Guard checks.
-     * @return A new instance of PrimaryFilter.
+     * @param strategyFactory ordered protocol strategies
+     * @param identity        framework identity adapter
+     * @param identities      application identity adapters
+     * @return gateway ingress
      */
     @Bean
-    @ConditionalOnMissingBean(PrimaryFilter.class)
-    public PrimaryFilter primaryFilter(StrategyFactory strategyFactory, IdentityGuard identities, AuthProperties auth) {
-        return new PrimaryFilter(strategyFactory, identities, auth.getGuard());
+    @Lazy(false)
+    public PrimaryFilter primaryFilter(
+            StrategyFactory strategyFactory,
+            @Qualifier("vortexIdentityGuard") IdentityGuard identity,
+            ObjectProvider<IdentityGuard> identities) {
+        return new PrimaryFilter(strategyFactory, GuardCondition.unique(identity, identities));
     }
 
 }

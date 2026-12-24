@@ -177,15 +177,31 @@ public Keying<Keying.RegistrySpec> registryKeying() {
 
 #### 4. Implement an `AuthorizeProvider` Bean for Authentication
 
-```java
-
-@Component
-public class AuthProviderImpl implements AuthorizeProvider {
-    // Override token/apiKey/license as needed
-}
-```
+Register a single `org.miaixz.bus.auth.guard.access.AuthorizeProvider` bean. Override `token` and `apiKey` as needed, returning `CompletionStage<Outcome<AccessGrant>>`. Unimplemented credential types are denied by default.
 
 #### 5. Configure in `application.yml`
+
+Vortex uses one `GuardEvaluator` for service admission, user authorization and outbound issuance. With both service directions off, policy 1 still requires a valid credential and policies 2 and 3 require permission for the selected target. Anonymous routes discard client-supplied identity. A required signature with verification disabled returns 503. Replace the entire flat configuration when adopting these groups.
+
+```yaml
+bus:
+  auth:
+    enabled: true
+    guard:
+      service:
+        inbound:
+          enabled: false
+        outbound:
+          enabled: false
+      access:
+        bearer:
+          enabled: true
+        api-key:
+          enabled: true
+        signing:
+          enabled: true
+```
+
 
 ### Extensibility
 

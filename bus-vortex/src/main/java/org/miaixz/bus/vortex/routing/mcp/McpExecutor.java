@@ -33,7 +33,7 @@ import org.springframework.core.io.buffer.DefaultDataBufferFactory;
 import org.springframework.core.io.buffer.PooledDataBuffer;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -130,32 +130,38 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
         final String ip = context == null ? null : context.getX_request_ip();
 
         if (context == null || context.getAssets() == null) {
-            return buildErrorResponse(HttpStatus.BAD_REQUEST, ErrorCode._100800.getKey(), "MCP route asset is missing");
+            return buildErrorResponse(
+                    HttpStatusCode.valueOf(Http.Status.BAD_REQUEST),
+                    ErrorCode._100800.getKey(),
+                    "MCP route asset is missing");
         }
         Assets target = context.getAssets();
         if (target == null || !Type.MCP.is(RegistryAssets.typeOf(target)) || !Family.MCP.matches(target.getProtocol())
                 || StringKit.isBlank(target.getMethod()) || StringKit.isBlank(target.getUrl())
                 || (target.getStatus() != null && !Integer.valueOf(1).equals(target.getStatus()))) {
             return buildErrorResponse(
-                    HttpStatus.BAD_GATEWAY,
+                    HttpStatusCode.valueOf(Http.Status.BAD_GATEWAY),
                     ErrorCode._100800.getKey(),
                     "MCP route asset is not registered");
         }
 
         URI targetUri = buildTargetUri(target, context, context.getRemainingPath(), request);
         if (targetUri == null) {
-            return buildErrorResponse(HttpStatus.BAD_GATEWAY, ErrorCode._100800.getKey(), "MCP target URL is invalid");
+            return buildErrorResponse(
+                    HttpStatusCode.valueOf(Http.Status.BAD_GATEWAY),
+                    ErrorCode._100800.getKey(),
+                    "MCP target URL is invalid");
         }
         String serviceToken = context.outboundIdentity(targetUri);
         Logger.info(
                 true,
                 "Vortex",
-                "MCP proxy started: clientIp={}, method={}, path={}, routePrefix={}, targetUrl={}",
+                "MCP proxy started: clientIp={}, method={}, path={}, routePrefix={}, requestId={}",
                 ip,
                 method,
                 path,
                 target.getMethod(),
-                targetUri);
+                context.getX_request_id());
 
         WebClient.RequestBodySpec bodySpec = Egress.Http
                 .request(HttpMethod.valueOf(context.getHttpMethod().value()), targetUri);
@@ -307,6 +313,7 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
         if (assets == null || StringKit.isBlank(assets.getUrl()) || remainingPath == null) {
             return null;
         }
+        Context.rejectFixedClaims(assets.getUrl());
         try {
             URI routeUri = UrlKit.toURI(assets.getUrl());
             if (routeUri.getRawQuery() != null) {
@@ -351,12 +358,14 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
      */
     private String buildForwardQuery(ServerRequest request) {
         boolean hasControlParameter = request.queryParams().keySet().stream()
-                .anyMatch(Args::isForwardingControlParameter);
+                .anyMatch(name -> Args.isForwardingControlParameter(name) || Args.isAuthorizationParameter(name));
         if (!hasControlParameter) {
             return request.uri().getRawQuery();
         }
         return request.queryParams().entrySet().stream()
-                .filter(entry -> !Args.isForwardingControlParameter(entry.getKey()))
+                .filter(
+                        entry -> !Args.isForwardingControlParameter(entry.getKey())
+                                && !Args.isAuthorizationParameter(entry.getKey()))
                 .flatMap(
                         entry -> entry.getValue().stream().map(
                                 value -> UrlKit.toQuery(
@@ -465,9 +474,9 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
 
                     responseBuilder.headers(headers -> {
                         headers.addAll(responseEntity.getHeaders());
-                        headers.remove(HttpHeaders.HOST);
-                        headers.remove(HttpHeaders.TRANSFER_ENCODING);
-                        headers.remove(HttpHeaders.CONTENT_LENGTH);
+                        headers.remove(Http.Header.HOST);
+                        headers.remove(Http.Header.TRANSFER_ENCODING);
+                        headers.remove(Http.Header.CONTENT_LENGTH);
                     });
 
                     Flux<DataBuffer> bodyFlux = responseEntity.getBody() == null ? Flux.empty()
@@ -707,7 +716,7 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
         }
         buffered.close();
         return ReactiveErrorHandler.render(
-                org.springframework.http.HttpStatusCode.valueOf(status),
+                HttpStatusCode.valueOf(status),
                 Errors.Type.DEPENDENCY_UNAVAILABLE,
                 null,
                 RPC_ERROR,
@@ -856,9 +865,9 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
                     ServerResponse.BodyBuilder responseBuilder = ServerResponse.status(responseEntity.getStatusCode());
                     responseBuilder.headers(headers -> {
                         headers.addAll(responseEntity.getHeaders());
-                        headers.remove(HttpHeaders.HOST);
-                        headers.remove(HttpHeaders.TRANSFER_ENCODING);
-                        headers.remove(HttpHeaders.CONTENT_LENGTH);
+                        headers.remove(Http.Header.HOST);
+                        headers.remove(Http.Header.TRANSFER_ENCODING);
+                        headers.remove(Http.Header.CONTENT_LENGTH);
                     });
 
                     Flux<DataBuffer> bodyFlux = responseEntity.getBody() == null ? Flux.empty()
@@ -933,7 +942,7 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
      * @param desc   The gateway error message.
      * @return A {@link Mono} emitting the error {@link ServerResponse}.
      */
-    private Mono<ServerResponse> buildErrorResponse(HttpStatus status, String code, String desc) {
+    private Mono<ServerResponse> buildErrorResponse(HttpStatusCode status, String code, String desc) {
         Errors.Type type = status.is5xxServerError() ? Errors.Type.CONFIGURATION_FAILURE : Errors.Type.INVALID_REQUEST;
         return ReactiveErrorHandler.render(
                 status,

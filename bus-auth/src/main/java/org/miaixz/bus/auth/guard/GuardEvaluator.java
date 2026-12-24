@@ -22,28 +22,51 @@ package org.miaixz.bus.auth.guard;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
-import org.miaixz.bus.auth.guard.inbound.InboundDecision;
-import org.miaixz.bus.auth.guard.inbound.InboundEvaluator;
-import org.miaixz.bus.auth.guard.inbound.InboundEvaluator.Received;
-import org.miaixz.bus.auth.guard.inbound.InboundPolicy;
-import org.miaixz.bus.auth.guard.outbound.OutboundIssuer;
-import org.miaixz.bus.auth.guard.outbound.OutboundPolicy;
-import org.miaixz.bus.auth.guard.token.DerivedKeyProvider;
-import org.miaixz.bus.auth.guard.token.Hs256TokenProvider;
-import org.miaixz.bus.auth.guard.token.ServiceKeyProvider;
-import org.miaixz.bus.auth.guard.token.ServiceTokenProvider;
+import org.miaixz.bus.auth.Outcome;
+import org.miaixz.bus.auth.guard.access.AccessClaims;
+import org.miaixz.bus.auth.guard.access.AccessGrant;
+import org.miaixz.bus.auth.guard.access.AccessRequest;
+import org.miaixz.bus.auth.guard.access.AccessRequest.Policy;
+import org.miaixz.bus.auth.guard.access.ApiKeyResolver;
+import org.miaixz.bus.auth.guard.access.AuthorizeProvider;
+import org.miaixz.bus.auth.guard.access.BearerResolver;
+import org.miaixz.bus.auth.guard.service.DerivedKeyProvider;
+import org.miaixz.bus.auth.guard.service.Hs256TokenProvider;
+import org.miaixz.bus.auth.guard.service.ServiceKeyProvider;
+import org.miaixz.bus.auth.guard.service.ServiceTokenProvider;
+import org.miaixz.bus.auth.guard.service.ServiceTokenResolver;
+import org.miaixz.bus.auth.guard.service.inbound.InboundDecision;
+import org.miaixz.bus.auth.guard.service.inbound.InboundPolicy;
+import org.miaixz.bus.auth.guard.service.outbound.OutboundPolicy;
+import org.miaixz.bus.auth.guard.verify.CallerValidator;
+import org.miaixz.bus.auth.guard.verify.SignValidator;
+import org.miaixz.bus.core.basic.entity.Authorize;
+import org.miaixz.bus.core.basic.normal.ErrorCode;
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.center.function.BiConsumerX;
+import org.miaixz.bus.core.center.function.BiFunctionX;
 import org.miaixz.bus.core.center.function.ConsumerX;
 import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.lang.exception.AuthorizedException;
 import org.miaixz.bus.core.net.Http;
+import org.miaixz.bus.core.xyz.BeanKit;
+import org.miaixz.bus.core.xyz.MapKit;
+import org.miaixz.bus.core.xyz.ObjectKit;
 import org.miaixz.bus.core.xyz.StringKit;
+import org.miaixz.bus.extra.json.JsonValue.ObjectValue;
 
 /**
- * Coordinates inbound service identity, outbound token issuance, and shared HTTP header handling.
+ * Coordinates service admission, client authorization and outbound issuance for one application. Client authorization
+ * uses the immutable request supplied to {@link #authorize(AccessRequest)}. Validating a service credential alone never
+ * authenticates the end user.
  *
  * @author Kimi Liu
  */
@@ -58,6 +81,11 @@ public final class GuardEvaluator {
      * Resolves the next-hop policy and issues the outbound token.
      */
     private final OutboundIssuer outbound;
+
+    /**
+     * Shared client policy and provider bindings.
+     */
+    private final Access access;
 
     /**
      * Creates a shared identity configured for one or both directions.
@@ -84,6 +112,27 @@ public final class GuardEvaluator {
      */
     public GuardEvaluator(InboundPolicy inbound, OutboundPolicy outbound, ServiceKeyProvider keys,
             ServiceTokenProvider tokens) {
+        this(inbound, outbound, keys, tokens, new GuardConfig(), () -> AuthorizeProvider.DENY, true, List::of);
+    }
+
+    /**
+     * Initializes the service policies and normalized client options together.
+     *
+     * @param inbound   inbound service policy
+     * @param outbound  outbound service policy
+     * @param keys      service keys
+     * @param tokens    service token provider
+     * @param config    normalized options
+     * @param provider  application provider supplier
+     * @param available effective component availability
+     * @param local     ordered local identity adapters
+     * @throws IllegalStateException when an enabled direction lacks an active key
+     */
+    GuardEvaluator(InboundPolicy inbound, OutboundPolicy outbound, ServiceKeyProvider keys, ServiceTokenProvider tokens,
+            GuardConfig config, SupplierX<AuthorizeProvider> provider, boolean available,
+            SupplierX<List<BiFunctionX<String, Http.Auth.Credential, Authorize>>> local) {
+        this.access = new Access(config.getBearer(), config.getApiKey(), config.getSigning(), available,
+                Objects.requireNonNull(provider), Objects.requireNonNull(local));
         this.inbound = new InboundEvaluator(inbound, keys, tokens);
         this.outbound = new OutboundIssuer(outbound, keys, tokens);
         if (inbound.enabled() || outbound.enabled()) {
@@ -123,7 +172,7 @@ public final class GuardEvaluator {
         if (values == null)
             return new Received(false, List.of());
         boolean retain = assetPending || inbound.mode(path, fixed) != Mode.OFF;
-        return new Received(true, retain ? values : List.of());
+        return new Received(true, retain ? serviceValues(values) : List.of());
     }
 
     /**
@@ -136,7 +185,7 @@ public final class GuardEvaluator {
      */
     public InboundDecision acceptHeaders(String path, String header, FunctionX<String, List<String>> read) {
         List<String> values = read.apply(headerName(header));
-        return accept(path, values == null ? List.of() : values, null, null);
+        return accept(path, values == null ? List.of() : serviceValues(values), null, null);
     }
 
     /**
@@ -768,6 +817,330 @@ public final class GuardEvaluator {
          */
         public Verified(String subject, String audience, String origin) {
             this(subject, audience, origin, null);
+        }
+
+    }
+
+    /**
+     * Request-local result of collecting the gateway's ingress service header.
+     *
+     * @param present whether the transport supplied the reserved header
+     * @param values  preserved credential values for the identity check
+     */
+    public record Received(boolean present, List<String> values) {
+
+        /**
+         * Copies the values before the adapter changes its HTTP header view.
+         *
+         * @param present whether the transport supplied the reserved header
+         * @param values  credential values to preserve
+         */
+        public Received {
+            values = List.copyOf(values);
+        }
+
+        /**
+         * Returns a safe description for diagnostics.
+         *
+         * @return header presence without credential values
+         */
+        @Override
+        public String toString() {
+            return "Received[present=" + present + Symbol.BRACKET_RIGHT;
+        }
+
+    }
+
+    /**
+     * Preserves the service header values under the canonical header name.
+     *
+     * @param values original multi-value header
+     * @return all values without joining tokens
+     */
+    private static List<String> serviceValues(List<String> values) {
+        return ServiceTokenResolver.INSTANCE.resolve(Map.of(Http.Auth.SERVICE_TOKEN_HEADER, values));
+    }
+
+    /**
+     * Extracts the only client credential before a transport flattens its headers.
+     *
+     * @param headers unmodified client headers
+     * @return the parsed candidate, or null when absent or malformed
+     * @throws IllegalArgumentException for ambiguous or missing header maps
+     */
+    public Http.Auth.Credential resolve(Map<String, ? extends List<String>> headers) {
+        CallerValidator.validate(headers);
+        return headers.keySet().stream().anyMatch(BearerResolver.INSTANCE::supports)
+                ? BearerResolver.INSTANCE.resolve(headers)
+                : ApiKeyResolver.INSTANCE.resolve(headers);
+    }
+
+    /**
+     * Applies the configured authentication channels and limits to a frozen candidate.
+     *
+     * @param candidate parsed credential
+     * @return the usable credential or null
+     */
+    public Http.Auth.Credential select(Http.Auth.Credential candidate) {
+        return access.available ? CallerValidator.select(
+                candidate,
+                access.bearer.enabled(),
+                access.apiKey.enabled(),
+                access.bearer.maxLength(),
+                access.apiKey.maxLength()) : null;
+    }
+
+    /**
+     * Preserves original signing material on anonymous routes and applies channel limits on protected routes.
+     *
+     * @param policy    selected client policy
+     * @param candidate original credential
+     * @return eligible signing material or null
+     */
+    public Http.Auth.Credential signingCredential(Policy policy, Http.Auth.Credential candidate) {
+        return policy == Policy.ANONYMOUS ? candidate : select(candidate);
+    }
+
+    /**
+     * Selects the signature profile required by the registered asset.
+     *
+     * @param signing    validated protocol signing key
+     * @param supportsV1 whether credential-bound signatures are supported
+     * @return the required mode, including disabled for a required but unavailable verifier
+     */
+    public SignValidator.RequestMode requestMode(String signing, boolean supportsV1) {
+        var mode = SignValidator.requestMode(true, () -> signing, supportsV1);
+        return mode == SignValidator.RequestMode.SKIP || access.available && access.signing.enabled() ? mode
+                : SignValidator.RequestMode.DISABLED;
+    }
+
+    /**
+     * Returns the configured credential length for signature verification.
+     *
+     * @param bearer whether the credential is a bearer token
+     * @return the maximum accepted character count
+     */
+    public int limit(boolean bearer) {
+        return bearer ? access.bearer.maxLength() : access.apiKey.maxLength();
+    }
+
+    /**
+     * Evaluates client policy once using the application provider bound at construction.
+     *
+     * @param request immutable operation and client facts
+     * @return asynchronous grant, denial or operational failure
+     */
+    public CompletionStage<Outcome<AccessGrant>> authorize(AccessRequest request) {
+        return access.evaluate(request, select(request.credential()));
+    }
+
+    /**
+     * Checks for local providers only after the caller excludes delegated identity sources.
+     *
+     * @return whether local authentication is available
+     */
+    public boolean hasLocalProviders() {
+        return access.available && !access.local.get().isEmpty();
+    }
+
+    /**
+     * Resolves an independent application's local identity without consulting the gateway.
+     *
+     * @param requestId request correlation identifier
+     * @param candidate client credential, if present
+     * @return the detached identity or null when no provider recognizes the request
+     * @throws AuthorizedException for a disabled credential or conflicting subjects
+     */
+    public Authorize local(String requestId, Http.Auth.Credential candidate) {
+        if (!access.available) {
+            return null;
+        }
+        if (candidate != null && select(candidate) == null) {
+            throw new AuthorizedException(ErrorCode._401);
+        }
+        Authorize selected = null;
+        for (var provider : access.local.get()) {
+            var user = provider.apply(requestId, candidate);
+            if (user != null) {
+                if (selected == null) {
+                    selected = ObjectKit.clone(user);
+                } else if (!equivalent(selected, user)) {
+                    throw new AuthorizedException(ErrorCode._401);
+                }
+            }
+        }
+        return selected;
+    }
+
+    /**
+     * Compares only the declared identity fields projected by the binder.
+     *
+     * @param left  subject selected from an earlier provider
+     * @param right subject returned by the current provider
+     * @return whether the normalized identity fields agree
+     */
+    private static boolean equivalent(Authorize left, Authorize right) {
+        for (var property : BeanKit.getBeanDesc(Authorize.class).getProps()) {
+            if (property.getField() == null || property.getField().getDeclaringClass() != Authorize.class) {
+                continue;
+            }
+            if (!Objects.deepEquals(
+                    normalizedValue(property.getValue(left, false)),
+                    normalizedValue(property.getValue(right, false)))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Normalizes text before provider-result comparison while retaining non-text values unchanged.
+     *
+     * @param value field value to normalize
+     * @return normalized comparison value
+     */
+    private static Object normalizedValue(Object value) {
+        return value instanceof String string ? StringKit.trimToNull(string) : value;
+    }
+
+    /**
+     * Evaluates one credential against the selected target under a shared deadline.
+     *
+     * @param bearer    bearer options
+     * @param apiKey    API key options
+     * @param signing   request signature options
+     * @param available component availability
+     * @param issuer    selected application provider
+     * @param local     independent application adapters
+     */
+    private record Access(GuardConfig.Bearer bearer, GuardConfig.ApiKey apiKey, GuardConfig.Signing signing,
+            boolean available, SupplierX<AuthorizeProvider> issuer,
+            SupplierX<List<BiFunctionX<String, Http.Auth.Credential, Authorize>>> local) {
+
+        /**
+         * Evaluates one immutable request. A timeout or cancellation closes the result before cancelling the source.
+         *
+         * @param request    frozen route and credential
+         * @param credential candidate accepted by the configured channel
+         * @return bounded decision with no fallback to another credential
+         */
+        private CompletionStage<Outcome<AccessGrant>> evaluate(AccessRequest request, Http.Auth.Credential credential) {
+            var target = request.target();
+            if (target.policy() == null || request.timeout().expired()) {
+                return CompletableFuture.completedFuture(unavailable());
+            }
+            if (target.policy() == Policy.ANONYMOUS) {
+                return CompletableFuture.completedFuture(Outcome.succeeded(AccessGrant.anonymous()));
+            }
+            if (!available) {
+                return CompletableFuture.completedFuture(unavailable());
+            }
+            if (credential == null) {
+                return CompletableFuture.completedFuture(AccessGrant.unauthenticated());
+            }
+            if (target.policy() != Policy.CREDENTIAL && !target.complete()) {
+                return CompletableFuture.completedFuture(forbidden());
+            }
+            try {
+                var provider = issuer.get();
+                if (request.timeout().expired()) {
+                    return CompletableFuture.completedFuture(unavailable());
+                }
+                var stage = switch (credential.type()) {
+                    case TOKEN -> provider.token(request);
+                    case API_KEY -> provider.apiKey(request);
+                    default -> null;
+                };
+                if (stage == null) {
+                    return CompletableFuture.completedFuture(unavailable());
+                }
+                var result = new CompletableFuture<Outcome<AccessGrant>>();
+                var timeout = unavailable();
+                result.whenComplete((decision, error) -> {
+                    if ((result.isCancelled() || decision == timeout) && stage instanceof Future<?> source) {
+                        source.cancel(true);
+                    }
+                });
+                result.completeOnTimeout(timeout, request.timeout().remaining().toMillis(), TimeUnit.MILLISECONDS);
+                stage.whenComplete((outcome, error) -> {
+                    if (!result.isDone()) {
+                        try {
+                            var decision = error == null && !request.timeout().expired() ? check(request, outcome)
+                                    : unavailable();
+                            result.complete(request.timeout().expired() ? unavailable() : decision);
+                        } catch (RuntimeException invalid) {
+                            result.complete(unavailable());
+                        }
+                    }
+                });
+                return result;
+            } catch (RuntimeException failure) {
+                return CompletableFuture.completedFuture(unavailable());
+            }
+        }
+
+        /**
+         * Discards issuer diagnostics and verifies that the returned grant applies to this route.
+         *
+         * @param request selected route
+         * @param outcome untrusted provider response
+         * @return normalized result
+         */
+        private static Outcome<AccessGrant> check(AccessRequest request, Outcome<AccessGrant> outcome) {
+            if (outcome instanceof Outcome.Rejected<AccessGrant> rejection) {
+                String code = rejection.failure().error().getKey();
+                if (ErrorCode._401.getKey().equals(code)) {
+                    return AccessGrant.unauthenticated();
+                }
+                if (ErrorCode._403.getKey().equals(code)) {
+                    return forbidden();
+                }
+                return unavailable();
+            }
+            if (!(outcome instanceof Outcome.Succeeded<AccessGrant> success) || success.value() == null) {
+                return unavailable();
+            }
+            var grant = success.value();
+            var user = grant.subject();
+            if (!AccessClaims.complete(user)) {
+                return unavailable();
+            }
+            var target = request.target();
+            if (StringKit.isNotBlank(target.tenantId()) && !target.tenantId().equals(user.getX_tenant_id())) {
+                return forbidden();
+            }
+            if (grant.approvedTarget() == null) {
+                return target.policy() == Policy.CREDENTIAL ? success : forbidden();
+            }
+            return target.complete() && target.equals(grant.approvedTarget()) ? success : forbidden();
+        }
+
+        /**
+         * Denies access to a resource without exposing policy details.
+         *
+         * @return permission rejection
+         */
+        private static Outcome<AccessGrant> forbidden() {
+            return Outcome.rejected(failure(ErrorCode._403));
+        }
+
+        /**
+         * Reports a failed or inconsistent issuer call.
+         *
+         * @return operational failure
+         */
+        private static Outcome<AccessGrant> unavailable() {
+            return Outcome.failed(failure(ErrorCode._503));
+        }
+
+        /**
+         * Builds a failure using only public framework values.
+         *
+         * @param error public error
+         * @return safe description without issuer data
+         */
+        private static Outcome.Failure failure(Errors error) {
+            return new Outcome.Failure(error, error.getValue(), new ObjectValue(MapKit.empty()));
         }
 
     }

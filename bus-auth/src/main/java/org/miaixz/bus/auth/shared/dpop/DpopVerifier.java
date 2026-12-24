@@ -27,8 +27,8 @@ import java.util.Set;
 
 import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.Timeout;
-import org.miaixz.bus.auth.guard.SecretGuard;
-import org.miaixz.bus.auth.guard.TimeGuard;
+import org.miaixz.bus.auth.guard.verify.SecretGuard;
+import org.miaixz.bus.auth.guard.verify.TimeGuard;
 import org.miaixz.bus.auth.shared.jose.JoseHeader;
 import org.miaixz.bus.auth.shared.jose.JwaAlgorithm;
 import org.miaixz.bus.auth.shared.jose.Jwk;

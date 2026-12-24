@@ -164,20 +164,20 @@ public class PopulateHandler<T> extends ScopedProviderHandler<T, PopulateConfig,
 
         boolean created = Boolean.parseBoolean(
                 properties.getProperty(
-                        dsPrefix + Audit.FIELD_CREATED,
-                        properties.getProperty(sharedPrefix + Audit.FIELD_CREATED, Normal.TRUE)));
+                        dsPrefix + Audit.Fields.created,
+                        properties.getProperty(sharedPrefix + Audit.Fields.created, Normal.TRUE)));
         boolean modified = Boolean.parseBoolean(
                 properties.getProperty(
-                        dsPrefix + Audit.FIELD_MODIFIED,
-                        properties.getProperty(sharedPrefix + Audit.FIELD_MODIFIED, Normal.TRUE)));
+                        dsPrefix + Audit.Fields.modified,
+                        properties.getProperty(sharedPrefix + Audit.Fields.modified, Normal.TRUE)));
         boolean creator = Boolean.parseBoolean(
                 properties.getProperty(
-                        dsPrefix + Audit.FIELD_CREATOR,
-                        properties.getProperty(sharedPrefix + Audit.FIELD_CREATOR, Normal.TRUE)));
+                        dsPrefix + Audit.Fields.creator,
+                        properties.getProperty(sharedPrefix + Audit.Fields.creator, Normal.TRUE)));
         boolean modifier = Boolean.parseBoolean(
                 properties.getProperty(
-                        dsPrefix + Audit.FIELD_MODIFIER,
-                        properties.getProperty(sharedPrefix + Audit.FIELD_MODIFIER, Normal.TRUE)));
+                        dsPrefix + Audit.Fields.modifier,
+                        properties.getProperty(sharedPrefix + Audit.Fields.modifier, Normal.TRUE)));
 
         return PopulateConfig.builder().created(created).modified(modified).creator(creator).modifier(modifier)
                 .provider(provider).build();

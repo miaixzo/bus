@@ -31,7 +31,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.regex.Pattern;
 
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.reactive.JdkClientHttpConnector;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
@@ -56,6 +56,8 @@ import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.net.Http.Auth;
+import org.miaixz.bus.core.net.Http.Header;
+import org.miaixz.bus.core.net.Http.Status;
 import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.core.text.NamingCase;
 import org.miaixz.bus.core.xyz.ExceptionKit;
@@ -109,6 +111,8 @@ public class Egress {
 
     /**
      * Creates the shared Reactor Netty HTTP client from the gateway runtime resources.
+     *
+     * @return client using the configured connection pool and event loops
      */
     private static HttpClient reactorClient() {
         return HttpClient.create(Holder.connectionProvider()).runOn(Holder.loopResources(), false)
@@ -236,7 +240,7 @@ public class Egress {
         String scheme = target.getScheme();
         if (!(Protocol.HTTP.toString().equalsIgnoreCase(scheme) || Protocol.HTTPS.toString().equalsIgnoreCase(scheme))
                 || target.getHost() == null || target.getUserInfo() != null || target.getFragment() != null) {
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
+            throw new ResponseStatusException(HttpStatusCode.valueOf(Status.BAD_GATEWAY));
         }
     }
 
@@ -302,9 +306,9 @@ public class Egress {
          * @return standard Authorization value for the configured upstream
          */
         public static String relay(org.springframework.http.HttpHeaders headers) {
-            List<String> values = headers.getOrEmpty(org.springframework.http.HttpHeaders.AUTHORIZATION);
+            List<String> values = headers.getOrEmpty(Header.AUTHORIZATION);
             if (values.size() != 1 || !BEARER.matcher(values.getFirst()).matches()) {
-                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+                throw new ResponseStatusException(HttpStatusCode.valueOf(Status.UNAUTHORIZED));
             }
             return values.getFirst();
         }
@@ -321,8 +325,7 @@ public class Egress {
                 org.springframework.http.HttpHeaders headers,
                 TokenExchange exchange,
                 long timeoutSeconds) {
-            String subject = Auth
-                    .bearerToken(Map.of(org.springframework.http.HttpHeaders.AUTHORIZATION, relay(headers)));
+            String subject = Auth.bearerToken(Map.of(Header.AUTHORIZATION, relay(headers)));
             URI endpoint = URI.create(exchange.tokenEndpoint());
 
             validateHttpTarget(endpoint);
@@ -344,13 +347,18 @@ public class Egress {
                                             response -> response.statusCode().is2xxSuccessful()
                                                     ? response.bodyToMono(byte[].class)
                                                             .map(body -> exchanged(body, subject))
-                                                    : Mono.error(new ResponseStatusException(HttpStatus.BAD_GATEWAY)))
-                                    .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.BAD_GATEWAY))),
+                                                    : Mono.error(
+                                                            new ResponseStatusException(
+                                                                    HttpStatusCode.valueOf(Status.BAD_GATEWAY))))
+                                    .switchIfEmpty(
+                                            Mono.error(
+                                                    new ResponseStatusException(
+                                                            HttpStatusCode.valueOf(Status.BAD_GATEWAY)))),
                             timeoutSeconds)
                     .onErrorMap(
                             error -> new ResponseStatusException(
-                                    error instanceof TimeoutException ? HttpStatus.GATEWAY_TIMEOUT
-                                            : HttpStatus.BAD_GATEWAY));
+                                    error instanceof TimeoutException ? HttpStatusCode.valueOf(Status.GATEWAY_TIMEOUT)
+                                            : HttpStatusCode.valueOf(Status.BAD_GATEWAY)));
         }
 
         /**
@@ -373,7 +381,7 @@ public class Egress {
                     return value;
                 }
             }
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
+            throw new ResponseStatusException(HttpStatusCode.valueOf(Status.BAD_GATEWAY));
         }
 
         /**
@@ -544,14 +552,12 @@ public class Egress {
         public static WebClient.RequestBodySpec authorizedRequest(URI target, String apiKey, String authorization) {
             if (authorization != null) {
                 validateHttpTarget(target);
-                return requestOnce(HttpMethod.POST, target)
-                        .header(org.springframework.http.HttpHeaders.AUTHORIZATION, authorization);
+                return requestOnce(HttpMethod.POST, target).header(Header.AUTHORIZATION, authorization);
             }
             if (StringKit.isBlank(apiKey)) {
-                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+                throw new ResponseStatusException(HttpStatusCode.valueOf(Status.UNAUTHORIZED));
             }
-            return request(HttpMethod.POST, target)
-                    .header(org.springframework.http.HttpHeaders.AUTHORIZATION, Auth.BEARER_PREFIX + apiKey);
+            return request(HttpMethod.POST, target).header(Header.AUTHORIZATION, Auth.BEARER_PREFIX + apiKey);
         }
 
         /**
@@ -674,12 +680,13 @@ public class Egress {
                 Map<String, String> qualified,
                 org.springframework.http.HttpHeaders outgoing) {
             outgoing.addAll(incoming);
+            outgoing.remove(Auth.SERVICE_TOKEN_HEADER);
             qualified.forEach((name, value) -> {
                 if (StringKit.isNotBlank(name) && value != null && !value.equals(outgoing.getFirst(name))) {
                     outgoing.set(name, value);
                 }
             });
-            outgoing.headerNames().stream().filter(Args::isPrivateCredentialHeader).toList().forEach(outgoing::remove);
+            outgoing.headerNames().stream().filter(Args::isPrivateHeader).toList().forEach(outgoing::remove);
         }
 
         /**
@@ -896,6 +903,14 @@ public class Egress {
      * Owns message broker producers and the worker pool used for blocking sends.
      */
     public static final class Mq extends MqExecutor.Transport {
+
+        /**
+         * Creates the outbound message transport managed by the gateway.
+         */
+        public Mq() {
+            // No initialization required.
+        }
+
     }
 
 }

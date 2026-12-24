@@ -22,9 +22,7 @@ package org.miaixz.bus.vortex.strategy.qualifier;
 import java.util.LinkedHashSet;
 import java.util.Objects;
 
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ServerWebExchange;
 
 import org.miaixz.bus.core.Order;
@@ -40,12 +38,8 @@ import org.miaixz.bus.vortex.Context;
 import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.Formats;
 import org.miaixz.bus.vortex.guard.IdentityGuard;
-import org.miaixz.bus.vortex.magic.ErrorCode;
-import org.miaixz.bus.vortex.provider.AuthorizeProvider;
 import org.miaixz.bus.vortex.registry.AssetsRegistry;
 import org.miaixz.bus.vortex.strategy.QualifierStrategy;
-
-import reactor.core.publisher.Mono;
 
 /**
  * Qualifies the SDC route from the in-memory route assets after verifying the service identity.
@@ -56,24 +50,13 @@ import reactor.core.publisher.Mono;
 public class SdcQualifierStrategy extends QualifierStrategy {
 
     /**
-     * Creates the SDC qualification stage.
-     *
-     * @param provider shared authorization provider
-     * @param registry shared runtime asset registry
-     */
-    public SdcQualifierStrategy(AuthorizeProvider provider, AssetsRegistry registry) {
-        super(provider, registry);
-    }
-
-    /**
      * Creates the SDC qualifier with the gateway identity adapter.
      *
-     * @param provider   credential validation provider
      * @param registry   runtime asset registry
      * @param identities shared service identity adapter
      */
-    public SdcQualifierStrategy(AuthorizeProvider provider, AssetsRegistry registry, IdentityGuard identities) {
-        super(provider, registry, identities);
+    public SdcQualifierStrategy(AssetsRegistry registry, IdentityGuard identities) {
+        super(registry, identities);
     }
 
     /**
@@ -130,11 +113,9 @@ public class SdcQualifierStrategy extends QualifierStrategy {
             }
         }
         if (allowed.isEmpty()) {
-            return new RouteFailure(ErrorCode._503, HttpStatus.SERVICE_UNAVAILABLE, HttpHeaders.EMPTY);
+            return RouteFailure.unavailable();
         }
-        var headers = new HttpHeaders();
-        headers.setAllow(allowed);
-        return new RouteFailure(legacy, HttpStatus.METHOD_NOT_ALLOWED, headers);
+        return RouteFailure.methodNotAllowed(legacy, allowed);
     }
 
     /**
@@ -148,17 +129,6 @@ public class SdcQualifierStrategy extends QualifierStrategy {
     protected String version(ServerWebExchange exchange, Context context) {
         String version = value(context, Args.VERSION);
         return version == null || version.isBlank() ? Args.DEFAULT_VERSION : version;
-    }
-
-    /**
-     * Completes authorization for a request whose service identity was verified during route qualification.
-     *
-     * @param context qualified SDC context
-     * @return completion of the credential stage
-     */
-    @Override
-    protected Mono<Void> authorize(Context context) {
-        return Mono.empty();
     }
 
 }

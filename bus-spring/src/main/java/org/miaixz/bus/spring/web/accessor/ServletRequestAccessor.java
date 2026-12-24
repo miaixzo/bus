@@ -33,6 +33,7 @@ import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.util.WebUtils;
 
+import org.miaixz.bus.auth.guard.access.AccessClaims;
 import org.miaixz.bus.core.center.function.PredicateX;
 import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.center.map.CaseInsensitiveMap;
@@ -109,6 +110,21 @@ public class ServletRequestAccessor {
      */
     public static void clearFormAccess(ServletRequest request) {
         request.removeAttribute(RAW_FORM_ATTRIBUTE);
+    }
+
+    /**
+     * Retains header cardinality until credential validation has completed.
+     *
+     * @param request current dispatch
+     * @return all request headers including repeated values
+     */
+    public Map<String, List<String>> headerValues(HttpServletRequest request) {
+        Map<String, List<String>> headers = new LinkedHashMap<>();
+        var names = request.getHeaderNames();
+        if (names != null) {
+            names.asIterator().forEachRemaining(name -> headers.put(name, Collections.list(request.getHeaders(name))));
+        }
+        return headers;
     }
 
     /**
@@ -213,6 +229,12 @@ public class ServletRequestAccessor {
              */
             private Request values;
 
+            /**
+             * Resolves the view for the current dispatch and caches it per request wrapper.
+             *
+             * @return the current immutable request view
+             * @throws RelevantException if the request view cannot be read
+             */
             @Override
             public Request getting() throws RelevantException {
                 var attributes = RequestContextHolder.getRequestAttributes();
@@ -259,11 +281,7 @@ public class ServletRequestAccessor {
      * @throws RelevantException when strict decoding of the cached JSON document fails
      */
     private Request read(HttpServletRequest request, int depth, boolean strict) throws RelevantException {
-        Map<String, List<String>> headers = new LinkedHashMap<>();
-        var names = request.getHeaderNames();
-        if (names != null) {
-            names.asIterator().forEachRemaining(name -> headers.put(name, Collections.list(request.getHeaders(name))));
-        }
+        var headers = headerValues(request);
         Map<String, List<String>> parameters = new LinkedHashMap<>();
         Map<String, String> multipart = new LinkedHashMap<>();
         if (!preservesFormBody(request)) {
@@ -271,7 +289,10 @@ public class ServletRequestAccessor {
             if (multipart(request.getContentType())) {
                 try {
                     for (var part : request.getParts()) {
-                        if (part.getSubmittedFileName() == null && part.getContentType() == null) {
+                        if (part.getSubmittedFileName() != null && AccessClaims.canonical(part.getName()) != null) {
+                            throw RouteFailure.badRequest(null);
+                        }
+                        if (part.getSubmittedFileName() == null) {
                             try (var input = part.getInputStream()) {
                                 multipart.putIfAbsent(part.getName(), new String(input.readAllBytes(), Charset.UTF_8));
                             }

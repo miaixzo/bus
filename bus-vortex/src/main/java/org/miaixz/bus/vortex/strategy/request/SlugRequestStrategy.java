@@ -21,7 +21,6 @@ package org.miaixz.bus.vortex.strategy.request;
 
 import java.util.Set;
 
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ServerWebExchange;
@@ -111,12 +110,9 @@ public class SlugRequestStrategy extends RequestStrategy {
             Set<HttpMethod> methods = exchange.getAttribute(ALLOWED_METHODS);
             if (methods != null) {
                 if (!ReactiveErrorHandler.usesNativeStatus(exchange, HttpStatus.METHOD_NOT_ALLOWED)) {
-                    return Mono.error(
-                            new RouteFailure(ErrorCode._BLOCKED, HttpStatus.METHOD_NOT_ALLOWED, HttpHeaders.EMPTY));
+                    return Mono.error(RouteFailure.methodNotAllowed(ErrorCode._BLOCKED, Set.of()));
                 }
-                HttpHeaders headers = new HttpHeaders();
-                headers.setAllow(methods);
-                return Mono.error(new RouteFailure(ErrorCode._100800, HttpStatus.METHOD_NOT_ALLOWED, headers));
+                return Mono.error(RouteFailure.methodNotAllowed(ErrorCode._100800, methods));
             }
             if (this.matcher.match(exchange) == null) {
                 return Mono.error(new ValidateException(ErrorCode._100800));
@@ -131,7 +127,7 @@ public class SlugRequestStrategy extends RequestStrategy {
                     context.getX_request_ip(),
                     exchange.getRequest().getURI().getPath(),
                     context.getParameters().keySet());
-            return chain.apply(prepared);
+            return passthrough(prepared, chain, context);
         });
     }
 

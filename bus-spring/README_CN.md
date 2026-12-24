@@ -322,7 +322,9 @@ logging.pattern.console=%d %-5level %logger - %msg%n
 
 ## 扩展指导
 
-- 实现`ContextProvider`贡献授权状态；使用 Spring 排序来实现确定性优先级。
+- MVC 和 WebFlux 都调用 `ContextResolver.source(decision)`。移除原有的 `Ingress` 标记与双参数入口。
+- 默认情况下，服务入站关闭且无强制规则时采用 `UPSTREAM`。直连请求和网关请求均可提供身份，无需配置调用方。完全缺失时匿名，缺少用户或租户 ID 返回 401，重复、别名和结构冲突返回 400。这种模式无法证明直连者的身份。
+- 开启服务入站并配置 `identity-source` 后，只接受已验证的直接委托方。不配置委托方时，可由 `LOCAL` 调用有序的 `ContextProvider`。已委托身份不重复查询会话。新配置下关闭 `bus.auth.enabled` 得到 `DISABLED`，不绑定用户。
 - 实现Bus `Provider` 并让 `ProviderRegistry` 在所属上下文中解析它。
 - 重用 Starter 配置中的转换器、解析器、建议、路由或包装器原语，而不是添加 此处激活元数据。
 - 请勿引入静态 `ApplicationContext` 支架。

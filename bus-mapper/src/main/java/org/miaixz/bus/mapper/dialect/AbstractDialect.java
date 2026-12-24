@@ -1685,8 +1685,8 @@ public abstract class AbstractDialect implements Dialect {
         }
         if (String.class == column.javaType() && column.column() != null) {
             String name = column.column().toLowerCase(Locale.ROOT);
-            if ("id".equals(name) || name.endsWith("_id") || Audit.FIELD_CREATOR.equals(name)
-                    || Audit.FIELD_MODIFIER.equals(name)) {
+            if ("id".equals(name) || name.endsWith("_id") || Audit.Fields.creator.equals(name)
+                    || Audit.Fields.modifier.equals(name)) {
                 return Normal._36;
             }
         }

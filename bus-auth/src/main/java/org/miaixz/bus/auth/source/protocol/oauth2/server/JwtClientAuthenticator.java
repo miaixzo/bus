@@ -26,9 +26,9 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 
 import org.miaixz.bus.auth.*;
-import org.miaixz.bus.auth.guard.AlgorithmGuard;
-import org.miaixz.bus.auth.guard.ReplayGuard;
-import org.miaixz.bus.auth.guard.TimeGuard;
+import org.miaixz.bus.auth.guard.verify.AlgorithmGuard;
+import org.miaixz.bus.auth.guard.verify.ReplayGuard;
+import org.miaixz.bus.auth.guard.verify.TimeGuard;
 import org.miaixz.bus.auth.resolver.ConsumerMetadata;
 import org.miaixz.bus.auth.resolver.FederationMetadata;
 import org.miaixz.bus.auth.resolver.KeyMaterial;

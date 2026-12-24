@@ -27,10 +27,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.web.server.ResponseStatusException;
 
 import org.miaixz.bus.auth.guard.GuardEvaluator;
+import org.miaixz.bus.auth.guard.access.AccessRequest.Policy;
 import org.miaixz.bus.core.basic.normal.Consts;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
@@ -41,7 +42,6 @@ import org.miaixz.bus.cortex.Signing;
 import org.miaixz.bus.cortex.Type;
 import org.miaixz.bus.cortex.registry.MetadataCodec;
 import org.miaixz.bus.extra.json.JsonValue;
-import org.miaixz.bus.vortex.Args;
 import org.miaixz.bus.vortex.Egress;
 
 /**
@@ -126,7 +126,8 @@ public final class GrpcRegistry {
             return null;
         }
         if (matching.size() != Normal._1) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Ambiguous gRPC route");
+            throw new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.SERVICE_UNAVAILABLE),
+                    "Ambiguous gRPC route");
         }
         String primary = matching.iterator().next();
         return new Match(primary, routes.get(primary));
@@ -159,14 +160,14 @@ public final class GrpcRegistry {
                 || asset.getId().isBlank() || asset.getApp_id() == null || asset.getApp_id().isBlank()) {
             throw new IllegalArgumentException("gRPC asset requires a registered API and an exact POST RPC path");
         }
-        Args.Policy policy = Args.Policy.of(asset.getPolicy());
+        Policy policy = Policy.of(asset.getPolicy());
         boolean privateRoute = Consts.FALSE.equals(asset.getVisible());
-        if ((!privateRoute && !Consts.TRUE.equals(asset.getVisible())) || policy == null
-                || policy == Args.Policy.CREDENTIAL || !Integer.valueOf(Signing.NONE.code()).equals(asset.getSigning())
+        if ((!privateRoute && !Consts.TRUE.equals(asset.getVisible())) || policy == null || policy == Policy.CREDENTIAL
+                || !Integer.valueOf(Signing.NONE.code()).equals(asset.getSigning())
                 || asset.getMock() != null && asset.getMock() != Normal._0) {
             throw new IllegalArgumentException("Invalid gRPC visibility, policy, signing or mock");
         }
-        if (policy != Args.Policy.ANONYMOUS
+        if (policy != Policy.ANONYMOUS
                 && (asset.getScope() == null || !asset.getScope().matches("[a-z][a-z0-9._:-]{0,63}"))) {
             throw new IllegalArgumentException("Protected gRPC routes require an action scope");
         }
@@ -174,7 +175,7 @@ public final class GrpcRegistry {
         if (identity != null && identity.inbound() != null && identity.inbound() != GuardEvaluator.Mode.REQUIRED) {
             throw new IllegalArgumentException("gRPC assets can only require service identity");
         }
-        if (policy == Args.Policy.ANONYMOUS && !privateRoute
+        if (policy == Policy.ANONYMOUS && !privateRoute
                 || privateRoute && (identity == null || !identity.requiresRestrictedCaller())) {
             throw new IllegalArgumentException("Private gRPC routes require a restricted service caller");
         }

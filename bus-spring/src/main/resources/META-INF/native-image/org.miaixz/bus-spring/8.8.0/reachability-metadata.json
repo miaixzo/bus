@@ -68,28 +68,7 @@
         {
           "name": "<init>",
           "parameterTypes": [
-            "java.util.List"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.util.List",
-            "org.miaixz.bus.spring.web.accessor.ServletRequestAccessor"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.util.List",
-            "org.miaixz.bus.spring.web.accessor.ServletRequestAccessor",
-            "long"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.util.List",
+            "org.miaixz.bus.spring.context.resolver.ContextResolver",
             "org.miaixz.bus.spring.web.accessor.ServletRequestAccessor",
             "long",
             "java.util.Set",

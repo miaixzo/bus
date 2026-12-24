@@ -20,7 +20,6 @@
 package org.miaixz.bus.starter.context;
 
 import java.util.EnumSet;
-import java.util.List;
 
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.Filter;
@@ -40,7 +39,7 @@ import org.springframework.core.Ordered;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
 
 import org.miaixz.bus.core.lang.Normal;
-import org.miaixz.bus.spring.context.spi.ContextProvider;
+import org.miaixz.bus.spring.context.resolver.ContextResolver;
 import org.miaixz.bus.spring.context.web.ContextBindingFilter;
 import org.miaixz.bus.spring.web.accessor.ServletRequestAccessor;
 import org.miaixz.bus.spring.web.binding.RequestBindingOptions;
@@ -95,19 +94,19 @@ public class WebConfiguration {
      * The filter obtains or creates the dispatch state, installs it before invoking the filter chain, captures the
      * final state for a later dispatch, and restores the worker thread state when processing finishes.
      *
-     * @param contextProviders ordered authenticated-context providers
-     * @param accessor         request accessor used to resolve credentials once per request
-     * @param limits           optional application request binding limits
+     * @param resolver shared downstream identity resolver
+     * @param accessor request accessor used to resolve credentials once per request
+     * @param limits   optional application request binding limits
      * @return a filter that manages runtime context state around the Servlet filter chain
      */
     @Bean
     @ConditionalOnMissingBean(ContextBindingFilter.class)
     @ConditionalOnProperty(prefix = GeniusBuilder.CONTEXT_WEB, name = Normal.ENABLED, havingValue = Normal.TRUE, matchIfMissing = true)
     ContextBindingFilter contextBindingFilter(
-            List<ContextProvider> contextProviders,
+            ContextResolver resolver,
             ServletRequestAccessor accessor,
             ObjectProvider<RequestBindingOptions> limits) {
-        return new ContextBindingFilter(contextProviders, accessor,
+        return new ContextBindingFilter(resolver, accessor,
                 properties.requestBodyLimit(limits.getIfAvailable(RequestBindingOptions::new)),
                 properties.getParameters(), properties.getMaxJsonDepth());
     }

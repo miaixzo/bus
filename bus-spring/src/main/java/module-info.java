@@ -35,6 +35,7 @@ module bus.spring {
     requires java.management;
     requires java.sql;
 
+    requires bus.auth;
     requires bus.core;
     requires bus.cortex;
     requires bus.errors;

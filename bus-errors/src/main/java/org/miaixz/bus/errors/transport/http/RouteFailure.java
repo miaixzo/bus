@@ -21,8 +21,10 @@ package org.miaixz.bus.errors.transport.http;
 
 import java.io.Serial;
 import java.util.Objects;
+import java.util.Set;
 
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 
 import org.miaixz.bus.core.basic.normal.ErrorCode;
@@ -96,6 +98,38 @@ public final class RouteFailure extends ValidateException {
      */
     public static RouteFailure contentTooLarge(Throwable cause) {
         return new RouteFailure(ErrorCode._413, HttpStatus.CONTENT_TOO_LARGE, HttpHeaders.EMPTY, cause);
+    }
+
+    /**
+     * Reports an unmatched route without exposing its registration.
+     *
+     * @param error public route error
+     * @return a failure with status 404
+     */
+    public static RouteFailure notFound(Errors error) {
+        return new RouteFailure(error, HttpStatus.NOT_FOUND, HttpHeaders.EMPTY);
+    }
+
+    /**
+     * Reports the verbs registered for a visible route.
+     *
+     * @param error   public route error
+     * @param methods allowed methods for the selected route
+     * @return a failure with status 405 and the verified Allow header
+     */
+    public static RouteFailure methodNotAllowed(Errors error, Set<HttpMethod> methods) {
+        var headers = new HttpHeaders();
+        headers.setAllow(methods);
+        return new RouteFailure(error, HttpStatus.METHOD_NOT_ALLOWED, headers);
+    }
+
+    /**
+     * Reports an unavailable route definition.
+     *
+     * @return a failure with status 503
+     */
+    public static RouteFailure unavailable() {
+        return new RouteFailure(ErrorCode._503, HttpStatus.SERVICE_UNAVAILABLE, HttpHeaders.EMPTY);
     }
 
     /**

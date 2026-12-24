@@ -114,11 +114,12 @@ public class RequestBinding {
      *
      * @param method      HTTP request method
      * @param contentType request content type, including optional parameters
-     * @return {@code true} for JSON POST, PUT and PATCH requests
+     * @return {@code true} for JSON POST, PUT, PATCH and DELETE requests
      */
     public static boolean jsonBody(String method, String contentType) {
         return (Http.Method.POST.value().equals(method) || Http.Method.PUT.value().equals(method)
-                || Http.Method.PATCH.value().equals(method)) && MediaType.isJson(contentType);
+                || Http.Method.PATCH.value().equals(method) || Http.Method.DELETE.value().equals(method))
+                && MediaType.isJson(contentType);
     }
 
     /**

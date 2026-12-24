@@ -21,7 +21,7 @@ package org.miaixz.bus.auth.shared.jwt;
 
 import java.util.Set;
 
-import org.miaixz.bus.auth.guard.AlgorithmGuard;
+import org.miaixz.bus.auth.guard.verify.AlgorithmGuard;
 import org.miaixz.bus.auth.shared.jose.JwaAlgorithm;
 import org.miaixz.bus.auth.shared.jose.JwsService;
 import org.miaixz.bus.core.lang.Assert;

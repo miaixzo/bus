@@ -24,21 +24,20 @@ import java.util.Optional;
 import java.util.concurrent.Semaphore;
 
 import org.springframework.core.annotation.Order;
-import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
 
-import org.miaixz.bus.core.basic.normal.Consts;
+import org.miaixz.bus.auth.guard.verify.SignValidator.RequestMode;
+import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.cortex.registry.RegistryAssets;
-import org.miaixz.bus.vortex.Args;
+import org.miaixz.bus.errors.transport.http.RouteFailure;
 import org.miaixz.bus.vortex.Context;
 import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.Strategy;
 import org.miaixz.bus.vortex.guard.AdmissionGate;
 import org.miaixz.bus.vortex.guard.IdentityGuard;
 import org.miaixz.bus.vortex.magic.GrpcCall;
-import org.miaixz.bus.vortex.magic.Principal;
-import org.miaixz.bus.vortex.provider.AuthorizeProvider;
 import org.miaixz.bus.vortex.registry.AssetsRegistry;
 
 import reactor.core.publisher.Mono;
@@ -62,10 +61,6 @@ public final class GrpcQualifierStrategy implements Strategy {
      */
     private final IdentityGuard identities;
     /**
-     * Client credential provider shared with HTTP.
-     */
-    private final AuthorizeProvider provider;
-    /**
      * Concurrent credential authorization permits for this listener.
      */
     private final Semaphore authorizations;
@@ -79,15 +74,13 @@ public final class GrpcQualifierStrategy implements Strategy {
      *
      * @param registry                   registry used to resolve the asset and choose its target
      * @param identities                 inbound service identity verifier
-     * @param provider                   shared client credential provider
      * @param maxConcurrentAuthorization maximum concurrent credential checks
      * @param timeout                    timeout for a credential check
      */
-    public GrpcQualifierStrategy(AssetsRegistry registry, IdentityGuard identities, AuthorizeProvider provider,
-            int maxConcurrentAuthorization, Duration timeout) {
+    public GrpcQualifierStrategy(AssetsRegistry registry, IdentityGuard identities, int maxConcurrentAuthorization,
+            Duration timeout) {
         this.registry = registry;
         this.identities = identities;
-        this.provider = provider;
         this.authorizations = new Semaphore(maxConcurrentAuthorization);
         this.timeout = timeout;
     }
@@ -118,49 +111,27 @@ public final class GrpcQualifierStrategy implements Strategy {
             return Mono.fromCallable(() -> Optional.ofNullable(registry.resolveGrpc(call.key())))
                     .subscribeOn(Schedulers.boundedElastic()).flatMap(result -> {
                         if (result.isEmpty()) {
-                            return Mono.error(new ResponseStatusException(HttpStatus.FORBIDDEN));
+                            return Mono
+                                    .error(new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.FORBIDDEN)));
                         }
                         var selection = result.get();
                         var asset = RegistryAssets.copy(selection.asset());
                         context.setAssets(asset);
-                        var caller = identities.verifyGrpcInbound(exchange, call.key().path(), asset);
-                        return authorize(context).then(Mono.defer(() -> {
-                            call.qualified(selection, caller);
-                            return chain.apply(exchange);
-                        }));
+                        var decision = identities.verifyGrpcInbound(exchange, call.key().path(), asset);
+                        if (context.requestMode(false) != RequestMode.SKIP) {
+                            return Mono.error(RouteFailure.unavailable());
+                        }
+                        return AdmissionGate
+                                .withPermit(
+                                        authorizations,
+                                        () -> identities.authorize(context, decision)
+                                                .timeout(timeout, Mono.error(RouteFailure.unavailable())))
+                                .then(Mono.defer(() -> {
+                                    call.qualified(selection, decision.verified());
+                                    return chain.apply(exchange);
+                                }));
                     });
         });
-    }
-
-    /**
-     * Applies the asset's client credential policy after service identity verification. Policy zero skips the bearer
-     * check.
-     *
-     * @param context request context containing the matched asset and inbound credential
-     * @return empty completion on allow, or the corresponding gateway failure
-     */
-    private Mono<Void> authorize(Context context) {
-        Args.Policy policy = Args.Policy.of(context.getAssets().getPolicy());
-        if (policy == null) {
-            return Mono.error(new ResponseStatusException(HttpStatus.UNAUTHORIZED));
-        }
-        if (policy == Args.Policy.ANONYMOUS) {
-            return Mono.empty();
-        }
-        var credential = context.clientCredential();
-        if (credential == null || credential.value().length() > context.getBearerMaxLength()) {
-            return Mono.error(new ResponseStatusException(HttpStatus.UNAUTHORIZED));
-        }
-        context.setBearer(credential.value());
-        var principal = Principal.builder().context(context).channel(context.getChannel().getType()).type(Consts.ONE)
-                .value(credential.value()).build();
-        return AdmissionGate.withPermit(authorizations, () -> provider.evaluate(principal).flatMap(decision -> {
-            Integer status = decision.getMessage().status();
-            if (status == null) {
-                return Mono.empty();
-            }
-            return Mono.error(new ResponseStatusException(HttpStatus.valueOf(status)));
-        }).then().timeout(timeout, Mono.error(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE))));
     }
 
 }

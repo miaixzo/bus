@@ -26,7 +26,7 @@ import java.util.concurrent.CompletionStage;
 import org.miaixz.bus.auth.Context;
 import org.miaixz.bus.auth.Outcome;
 import org.miaixz.bus.auth.Timeout;
-import org.miaixz.bus.auth.guard.IssuerValidator;
+import org.miaixz.bus.auth.guard.verify.IssuerValidator;
 import org.miaixz.bus.auth.source.protocol.oauth2.AuthorizationCodeResponse;
 import org.miaixz.bus.auth.source.protocol.oauth2.AuthorizationErrorResponse;
 import org.miaixz.bus.auth.source.protocol.oauth2.AuthorizationResponse;

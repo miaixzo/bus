@@ -19,6 +19,8 @@
 */
 package org.miaixz.bus.vortex.strategy.qualifier;
 
+import java.util.Objects;
+
 import org.springframework.web.server.ServerWebExchange;
 
 import org.miaixz.bus.core.Order;
@@ -31,7 +33,7 @@ import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.guard.IdentityGuard;
 import org.miaixz.bus.vortex.guard.SignatureVerifier;
 import org.miaixz.bus.vortex.magic.ErrorCode;
-import org.miaixz.bus.vortex.provider.AuthorizeProvider;
+import org.miaixz.bus.vortex.registry.AssetsRegistry;
 import org.miaixz.bus.vortex.routing.slug.SlugRouteMatcher;
 import org.miaixz.bus.vortex.strategy.QualifierStrategy;
 
@@ -51,25 +53,13 @@ public class SlugQualifierStrategy extends QualifierStrategy {
     private final SlugRouteMatcher matcher;
 
     /**
-     * Creates a slug qualifier strategy.
-     *
-     * @param matcher  slug route matcher
-     * @param provider credential validation provider
-     */
-    public SlugQualifierStrategy(SlugRouteMatcher matcher, AuthorizeProvider provider) {
-        super(provider, null);
-        this.matcher = matcher;
-    }
-
-    /**
      * Creates the slug qualifier with the gateway identity adapter.
      *
      * @param matcher    public slug asset matcher
-     * @param provider   credential validation provider
      * @param identities shared service identity adapter
      */
-    public SlugQualifierStrategy(SlugRouteMatcher matcher, AuthorizeProvider provider, IdentityGuard identities) {
-        super(provider, null, identities);
+    public SlugQualifierStrategy(SlugRouteMatcher matcher, IdentityGuard identities) {
+        super(null, identities);
         this.matcher = matcher;
     }
 
@@ -102,21 +92,38 @@ public class SlugQualifierStrategy extends QualifierStrategy {
             exchange.getAttributes().put(SlugRouteMatcher.MATCH_ATTRIBUTE, match);
             Assets assets = match.assets();
             context.setAssets(assets);
+            context.confirmWith(AssetsRegistry.confirmation(assets, () -> {
+                var current = matcher.match(exchange);
+                return current != null && Objects.equals(match.prefix(), current.prefix())
+                        && Objects.equals(match.slug(), current.slug())
+                        && Objects.equals(match.template(), current.template()) ? current.assets() : null;
+            }));
             Logger.info(
                     true,
                     "Vortex",
-                    "Public slug asset resolved: clientIp={}, method={}, version={}, verb={}, policy={}, signing={}, instances={}, url={}",
+                    "Public slug asset resolved: clientIp={}, method={}, version={}, verb={}, policy={}, signing={}, instances={}",
                     context.getX_request_ip(),
                     assets.getMethod(),
                     assets.getVersion(),
                     assets.getVerb(),
                     assets.getPolicy(),
                     assets.getSigning(),
-                    assets.getInstances() == null ? Normal._0 : assets.getInstances().size(),
-                    assets.getUrl());
-            return validateOperation(context, assets).then(SignatureVerifier.verifySlug(context, assets))
-                    .then(authorize(context)).then(finalizeParameters(exchange, context)).then(chain.apply(exchange));
+                    assets.getInstances() == null ? Normal._0 : assets.getInstances().size());
+            return validateOperation(context, assets).then(authorize(exchange, context))
+                    .then(Mono.defer(() -> chain.apply(exchange)));
         });
+    }
+
+    /**
+     * Verifies the original Slug parameters before authorization.
+     *
+     * @param context current request state
+     * @param assets  selected Slug asset
+     * @return signature verification completion
+     */
+    @Override
+    protected Mono<Void> signature(Context context, Assets assets) {
+        return SignatureVerifier.verifySlug(context, assets);
     }
 
 }

@@ -30,10 +30,10 @@ import javax.crypto.spec.SecretKeySpec;
 
 import org.miaixz.bus.auth.FabricX;
 import org.miaixz.bus.auth.FabricX.Clock;
-import org.miaixz.bus.auth.guard.AlgorithmGuard;
-import org.miaixz.bus.auth.guard.AudienceValidator;
-import org.miaixz.bus.auth.guard.IssuerValidator;
-import org.miaixz.bus.auth.guard.TimeGuard;
+import org.miaixz.bus.auth.guard.verify.AlgorithmGuard;
+import org.miaixz.bus.auth.guard.verify.AudienceValidator;
+import org.miaixz.bus.auth.guard.verify.IssuerValidator;
+import org.miaixz.bus.auth.guard.verify.TimeGuard;
 import org.miaixz.bus.auth.shared.jose.JoseHeader;
 import org.miaixz.bus.auth.shared.jose.JwaAlgorithm;
 import org.miaixz.bus.auth.shared.jose.JwsService;

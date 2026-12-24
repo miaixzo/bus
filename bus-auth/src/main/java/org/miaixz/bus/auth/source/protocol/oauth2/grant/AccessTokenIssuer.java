@@ -33,7 +33,7 @@ import org.miaixz.bus.auth.Context;
 import org.miaixz.bus.auth.Outcome;
 import org.miaixz.bus.auth.Timeout;
 import org.miaixz.bus.auth.cache.*;
-import org.miaixz.bus.auth.guard.ScopeValidator;
+import org.miaixz.bus.auth.guard.verify.ScopeValidator;
 import org.miaixz.bus.auth.resolver.ConsumerMetadata;
 import org.miaixz.bus.auth.resolver.ProtectedResource;
 import org.miaixz.bus.auth.shared.pkce.CodeChallenge;

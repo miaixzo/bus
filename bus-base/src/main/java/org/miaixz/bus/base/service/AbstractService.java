@@ -26,6 +26,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 import org.miaixz.bus.base.mapper.SharedMapper;
 import org.miaixz.bus.core.basic.entity.Audit;
+import org.miaixz.bus.core.basic.entity.Authorize;
 import org.miaixz.bus.core.basic.entity.Entity;
 import org.miaixz.bus.core.basic.entity.Result;
 import org.miaixz.bus.core.basic.normal.Consts;
@@ -922,10 +923,10 @@ public abstract class AbstractService<T, I extends Serializable, M extends Share
         this.setUpdate(audit);
         for (ColumnMeta column : table.updateColumns()) {
             if (!command.assigns(column)) {
-                if (Audit.FIELD_MODIFIED.equals(column.property())) {
+                if (Audit.Fields.modified.equals(column.property())) {
                     Object value = audit == null ? DateKit.current() : getFieldValue(audit, column.property());
                     command.getSetValues().add(new Criterion(column.column(), value, column));
-                } else if (Audit.FIELD_MODIFIER.equals(column.property())) {
+                } else if (Audit.Fields.modifier.equals(column.property())) {
                     Object value = audit == null ? String.valueOf(Normal.__1) : getFieldValue(audit, column.property());
                     command.getSetValues().add(new Criterion(column.column(), value, column));
                 }
@@ -1137,7 +1138,8 @@ public abstract class AbstractService<T, I extends Serializable, M extends Share
             if (selected.contains(column.property()) && !column.updatable()) {
                 throw new IllegalArgumentException("Column is not updatable: " + column.property());
             }
-            if (column.updatable() && Set.of(Audit.FIELD_MODIFIER, Audit.FIELD_MODIFIED).contains(column.property())) {
+            if (column.updatable()
+                    && Set.of(Audit.Fields.modifier, Audit.Fields.modified).contains(column.property())) {
                 selected.add(column.property());
             }
         }
@@ -1154,12 +1156,12 @@ public abstract class AbstractService<T, I extends Serializable, M extends Share
     private Fn.FnArray<T> removalFields(T entity) {
         Assert.notNull(entity, "Entity cannot be null");
         TableMeta table = MapperFactory.of(entityClass());
-        if (table.updateColumns().stream().noneMatch(column -> Audit.FIELD_STATUS.equals(column.property()))) {
+        if (table.updateColumns().stream().noneMatch(column -> Audit.Fields.status.equals(column.property()))) {
             throw new IllegalArgumentException("Logical removal requires an updatable status field");
         }
         String[] fields = table.updateColumns().stream()
                 .filter(
-                        column -> Set.of(Audit.FIELD_STATUS, Audit.FIELD_MODIFIER, Audit.FIELD_MODIFIED)
+                        column -> Set.of(Audit.Fields.status, Audit.Fields.modifier, Audit.Fields.modified)
                                 .contains(column.property()))
                 .map(ColumnMeta::property).toArray(String[]::new);
         return Fn.of(entityClass(), fields);
@@ -1194,21 +1196,21 @@ public abstract class AbstractService<T, I extends Serializable, M extends Share
         if (!hasFieldValue(entity, "id")) {
             setFieldValue(entity, "id", ID.objectId());
         }
-        if (!hasFieldValue(entity, Audit.FIELD_STATUS)) {
-            setFieldValue(entity, Audit.FIELD_STATUS, Consts.ONE);
+        if (!hasFieldValue(entity, Audit.Fields.status)) {
+            setFieldValue(entity, Audit.Fields.status, Consts.ONE);
         }
-        if (!hasFieldValue(entity, Audit.FIELD_CREATOR)) {
+        if (!hasFieldValue(entity, Audit.Fields.creator)) {
             userId = operatorId(entity);
-            setFieldValue(entity, Audit.FIELD_CREATOR, userId);
+            setFieldValue(entity, Audit.Fields.creator, userId);
         }
-        setFieldValue(entity, Audit.FIELD_CREATED, now);
-        if (!hasFieldValue(entity, Audit.FIELD_MODIFIER)) {
+        setFieldValue(entity, Audit.Fields.created, now);
+        if (!hasFieldValue(entity, Audit.Fields.modifier)) {
             if (userId == null) {
                 userId = operatorId(entity);
             }
-            setFieldValue(entity, Audit.FIELD_MODIFIER, userId);
+            setFieldValue(entity, Audit.Fields.modifier, userId);
         }
-        setFieldValue(entity, Audit.FIELD_MODIFIED, now);
+        setFieldValue(entity, Audit.Fields.modified, now);
         return CastKit.cast(getFieldValue(entity, "id"));
     }
 
@@ -1225,11 +1227,11 @@ public abstract class AbstractService<T, I extends Serializable, M extends Share
         if (entity == null) {
             return;
         }
-        if (FieldKit.hasField(entity.getClass(), Audit.FIELD_MODIFIED)) {
-            setFieldValue(entity, Audit.FIELD_MODIFIED, DateKit.current());
+        if (FieldKit.hasField(entity.getClass(), Audit.Fields.modified)) {
+            setFieldValue(entity, Audit.Fields.modified, DateKit.current());
         }
-        if (FieldKit.hasField(entity.getClass(), Audit.FIELD_MODIFIER)) {
-            setFieldValue(entity, Audit.FIELD_MODIFIER, operatorId(entity));
+        if (FieldKit.hasField(entity.getClass(), Audit.Fields.modifier)) {
+            setFieldValue(entity, Audit.Fields.modifier, operatorId(entity));
         }
     }
 
@@ -1242,7 +1244,7 @@ public abstract class AbstractService<T, I extends Serializable, M extends Share
         if (entity == null) {
             return;
         }
-        setFieldValue(entity, Audit.FIELD_STATUS, Consts.MINUS_ONE);
+        setFieldValue(entity, Audit.Fields.status, Consts.MINUS_ONE);
         this.setUpdate(entity);
     }
 
@@ -1253,7 +1255,7 @@ public abstract class AbstractService<T, I extends Serializable, M extends Share
      * @return the current operator identifier
      */
     protected String operatorId(T entity) {
-        Object userId = firstFieldValue(entity, "x_user_id", "X_User_Id", "X_USER_ID");
+        Object userId = firstFieldValue(entity, Authorize.Fields.x_user_id, "X_User_Id", "X_USER_ID");
         return ObjectKit.isEmpty(userId) ? String.valueOf(Normal.__1) : String.valueOf(userId);
     }
 

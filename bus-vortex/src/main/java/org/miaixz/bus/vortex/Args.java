@@ -20,7 +20,6 @@
 package org.miaixz.bus.vortex;
 
 import java.util.Collection;
-import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -30,10 +29,11 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.SuperBuilder;
 
+import org.miaixz.bus.auth.guard.access.AccessClaims;
 import org.miaixz.bus.core.basic.entity.Authorize;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.net.Http;
-import org.miaixz.bus.core.xyz.BeanKit;
+import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.vortex.strategy.RequestStrategy;
 import org.miaixz.bus.vortex.strategy.qualifier.McpQualifierStrategy;
 import org.miaixz.bus.vortex.strategy.qualifier.RestQualifierStrategy;
@@ -85,7 +85,7 @@ public class Args {
     /**
      * The parameter name for selecting the application-specific route scope.
      */
-    public static final String APP_ID = "x_app_id";
+    public static final String APP_ID = Authorize.Fields.x_app_id;
 
     /**
      * The parameter name for selecting the numeric or legacy textual registry type scope.
@@ -129,15 +129,6 @@ public class Args {
             .map(Args::normalizeName).collect(Collectors.toUnmodifiableSet());
 
     /**
-     * Top-level request fields owned by the framework's verified identity projection.
-     */
-    private static final Set<String> AUTHORIZATION_PARAMETERS = BeanKit.getBeanDesc(Authorize.class).getProps().stream()
-            .filter(
-                    property -> property.getField() != null
-                            && property.getField().getDeclaringClass() == Authorize.class)
-            .map(property -> normalizeName(property.getField().getName())).collect(Collectors.toUnmodifiableSet());
-
-    /**
      * Creates an empty gateway argument contract holder.
      */
     public Args() {
@@ -153,8 +144,7 @@ public class Args {
      * @return {@code true} when the parameter should be removed before forwarding
      */
     public static boolean isForwardingControlParameter(String name) {
-        return name != null && (METHOD.equalsIgnoreCase(name) || VERSION.equalsIgnoreCase(name)
-                || SIGN.equalsIgnoreCase(name) || FORMAT.equalsIgnoreCase(name));
+        return StringKit.equalsAnyIgnoreCase(name, METHOD, VERSION, SIGN, FORMAT);
     }
 
     /**
@@ -168,13 +158,24 @@ public class Args {
     }
 
     /**
+     * Identifies gateway credentials and identity fields that must be removed from HTTP headers before dispatch. The
+     * standard Authorization and service token headers are handled by their respective transports.
+     *
+     * @param name HTTP header name
+     * @return whether the gateway must remove this field before forwarding
+     */
+    public static boolean isPrivateHeader(String name) {
+        return isPrivateCredentialHeader(name) || isAuthorizationParameter(name);
+    }
+
+    /**
      * Identifies a parameter supplied by the verified identity projection.
      *
      * @param name request parameter name
      * @return whether only the authorization provider can supply this field
      */
     public static boolean isAuthorizationParameter(String name) {
-        return name != null && AUTHORIZATION_PARAMETERS.contains(normalizeName(name));
+        return AccessClaims.canonical(name) != null;
     }
 
     /**
@@ -184,84 +185,13 @@ public class Args {
      * @return comparable field name
      */
     private static String normalizeName(String name) {
-        return name.toLowerCase(Locale.ROOT).replace(Symbol.C_UNDERLINE, Symbol.C_MINUS);
+        return StringKit.replace(StringKit.toLowerCase(name), Symbol.UNDERLINE, Symbol.MINUS);
     }
 
     /**
-     * Persisted route authorization policies shared by the qualification and transport stages.
+     * Business partition confirmed by the authentication provider.
      */
-    public enum Policy {
-
-        /**
-         * Allows access without a caller credential.
-         */
-        ANONYMOUS(0),
-
-        /**
-         * Requires a valid caller credential.
-         */
-        CREDENTIAL(1),
-
-        /**
-         * Requires authorization for the selected resource.
-         */
-        PERMISSION(2),
-
-        /**
-         * Identifies a permission-protected resource stored under the legacy policy code.
-         */
-        LEGACY_PERMISSION(3);
-
-        /**
-         * Policy code stored in the route asset.
-         */
-        private final int code;
-
-        /**
-         * Associates an authorization policy with its persisted route value.
-         *
-         * @param code policy code stored in the route asset
-         */
-        Policy(int code) {
-            this.code = code;
-        }
-
-        /**
-         * Resolves a declared API policy.
-         *
-         * @param code persisted API policy
-         * @return known policy, or null for an invalid value
-         */
-        public static Policy of(Integer code) {
-            for (Policy policy : values()) {
-                if (policy.matches(code)) {
-                    return policy;
-                }
-            }
-            return null;
-        }
-
-        /**
-         * Checks a persisted policy without converting missing values into anonymous access.
-         *
-         * @param code persisted API policy
-         * @return whether this policy owns the code
-         */
-        public boolean matches(Integer code) {
-            return code != null && this.code == code;
-        }
-
-        /**
-         * Determines whether the application must authorize access to the selected resource.
-         *
-         * @param code persisted policy code
-         * @return whether the policy requires a resource permission check
-         */
-        public static boolean requiresPermission(Integer code) {
-            return PERMISSION.matches(code) || LEGACY_PERMISSION.matches(code);
-        }
-
-    }
+    public static final String DATA_DOMAIN = "data_domain";
 
     /**
      * A configuration properties model for rate limiting settings, typically bound from application properties under a

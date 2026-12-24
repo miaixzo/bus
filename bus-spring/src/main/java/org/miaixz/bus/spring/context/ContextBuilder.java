@@ -19,9 +19,12 @@
 */
 package org.miaixz.bus.spring.context;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.miaixz.bus.auth.guard.access.AccessClaims;
 import org.miaixz.bus.core.basic.entity.Authorize;
 import org.miaixz.bus.core.convert.Convert;
 import org.miaixz.bus.core.lang.EnumValue;
@@ -256,7 +259,9 @@ public final class ContextBuilder {
      */
     public static Map<String, String> getParameters() {
         var request = request();
-        return request.first(request.parameters());
+        var result = new LinkedHashMap<>(businessFields(request.first(request.parameters())));
+        result.putAll(AccessClaims.project(getAuthorize()));
+        return Collections.unmodifiableMap(result);
     }
 
     /**
@@ -266,6 +271,10 @@ public final class ContextBuilder {
      * @return all parameter values in received order or an empty list
      */
     public static List<String> getParameterValues(String name) {
+        if (AccessClaims.canonical(name) != null) {
+            String value = claim(name);
+            return value == null ? List.of() : List.of(value);
+        }
         return name == null ? List.of() : request().parameters().getOrDefault(name, List.of());
     }
 
@@ -286,7 +295,7 @@ public final class ContextBuilder {
      * @return immutable cookie values
      */
     public static Map<String, String> getCookies() {
-        return request().cookies();
+        return businessFields(request().cookies());
     }
 
     /**
@@ -305,7 +314,7 @@ public final class ContextBuilder {
      * @return immutable path variable values
      */
     public static Map<String, String> getPathVariables() {
-        return request().variables().get();
+        return businessFields(request().variables().get());
     }
 
     /**
@@ -324,7 +333,18 @@ public final class ContextBuilder {
      * @return immutable JSON object or an empty map for unavailable bodies
      */
     public static Map<String, Object> getJsonBody() {
-        return request().json();
+        var fields = request().json();
+        var view = businessFields(fields);
+        if (view == fields) {
+            return view;
+        }
+        var result = new LinkedHashMap<>(view);
+        AccessClaims.project(getAuthorize()).forEach((name, value) -> {
+            if (fields.containsKey(name)) {
+                result.put(name, value);
+            }
+        });
+        return Collections.unmodifiableMap(result);
     }
 
     /**
@@ -334,6 +354,9 @@ public final class ContextBuilder {
      * @return JSON member as text or null if absent
      */
     public static String getJsonValue(String name) {
+        if (AccessClaims.canonical(name) != null) {
+            return claim(name);
+        }
         Object value = name == null ? null : getJsonBody().get(name);
         return value == null ? null : value instanceof String text ? text : JsonKit.toJsonString(value);
     }
@@ -345,6 +368,9 @@ public final class ContextBuilder {
      * @return text part or null for a file or missing part
      */
     public static String getMultipartParameterValue(String name) {
+        if (AccessClaims.canonical(name) != null) {
+            return claim(name);
+        }
         return name == null ? null : request().multipart().get(name);
     }
 
@@ -378,6 +404,9 @@ public final class ContextBuilder {
      * @return value from the selected source or null if unavailable
      */
     public static String getValue(String name, EnumValue.Params source) {
+        if (AccessClaims.canonical(name) != null) {
+            return claim(name);
+        }
         if (StringKit.isEmpty(name)) {
             return null;
         }
@@ -470,6 +499,32 @@ public final class ContextBuilder {
      */
     private static String normalize(String value) {
         return StringKit.isBlank(value) ? null : value.trim();
+    }
+
+    /**
+     * Removes reserved names from a business field view before binding server values.
+     *
+     * @param fields raw field projection
+     * @param <T>    field value type
+     * @return a read-only projection containing no client claims
+     */
+    private static <T> Map<String, T> businessFields(Map<String, T> fields) {
+        if (fields.keySet().stream().noneMatch(name -> AccessClaims.canonical(name) != null)) {
+            return fields;
+        }
+        var sanitized = new LinkedHashMap<>(fields);
+        sanitized.keySet().removeIf(name -> AccessClaims.canonical(name) != null);
+        return Collections.unmodifiableMap(sanitized);
+    }
+
+    /**
+     * Supplies an effective user field without falling back to a request-supplied value.
+     *
+     * @param name recognized identity name
+     * @return value from the current verified state or null
+     */
+    private static String claim(String name) {
+        return AccessClaims.project(getAuthorize()).get(AccessClaims.canonical(name));
     }
 
 }

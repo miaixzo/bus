@@ -26,7 +26,7 @@ import java.util.concurrent.CompletionStage;
 import org.miaixz.bus.auth.Context;
 import org.miaixz.bus.auth.Outcome;
 import org.miaixz.bus.auth.Timeout;
-import org.miaixz.bus.auth.guard.ReplayGuard;
+import org.miaixz.bus.auth.guard.verify.ReplayGuard;
 import org.miaixz.bus.auth.source.protocol.saml.Assertion;
 import org.miaixz.bus.auth.source.protocol.saml.Conditions;
 import org.miaixz.bus.auth.source.protocol.saml.Response;

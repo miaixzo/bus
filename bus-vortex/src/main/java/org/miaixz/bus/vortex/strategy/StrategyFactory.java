@@ -219,10 +219,10 @@ public class StrategyFactory {
         if (family == Family.GRPC) {
             return chain.stream().anyMatch(GrpcRequestStrategy.class::isInstance)
                     && chain.stream().anyMatch(GrpcVettingStrategy.class::isInstance)
-                    && chain.stream().anyMatch(GrpcQualifierStrategy.class::isInstance);
+                    && chain.stream().filter(GrpcQualifierStrategy.class::isInstance).count() == 1;
         }
         return chain.stream().anyMatch(RequestStrategy.class::isInstance)
-                && chain.stream().anyMatch(QualifierStrategy.class::isInstance)
+                && chain.stream().filter(QualifierStrategy.class::isInstance).count() == 1
                 && (family == Family.LLM || chain.stream().anyMatch(VettingStrategy.class::isInstance))
                 && (family != Family.SDC || chain.stream().anyMatch(LimiterStrategy.class::isInstance)
                         && chain.stream().anyMatch(ResponseStrategy.class::isInstance));
@@ -274,14 +274,17 @@ public class StrategyFactory {
                 continue;
             }
             Family family = Family.of(protocol);
-            dynamic.put(
-                    protocol,
-                    family == null
-                            ? strategies.stream().filter(
+            List<Strategy> selected = family == null
+                    ? strategies.stream()
+                            .filter(
                                     stage -> protocol.equals(stage.protocol()) || stage instanceof LimiterStrategy
                                             || stage instanceof ResponseStrategy)
-                                    .toList()
-                            : chains.getOrDefault(family, List.of()));
+                            .toList()
+                    : chains.getOrDefault(family, List.of());
+            if (family == null && selected.stream().filter(QualifierStrategy.class::isInstance).count() != 1) {
+                throw new IllegalStateException("Dynamic route requires exactly one qualifier");
+            }
+            dynamic.put(protocol, selected);
         }
         return Collections.unmodifiableMap(dynamic);
     }

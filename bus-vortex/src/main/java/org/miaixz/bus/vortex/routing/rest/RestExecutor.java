@@ -27,7 +27,7 @@ import org.springframework.core.io.buffer.DataBufferLimitException;
 import org.springframework.core.io.buffer.PooledDataBuffer;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.MultipartBodyBuilder;
 import org.springframework.web.reactive.function.BodyInserters;
@@ -117,7 +117,8 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
                 assets,
                 context,
                 baseUrl,
-                Boolean.TRUE.equals(request.exchange().getAttribute(Context.JSON_ARRAY_BODY_ATTRIBUTE)));
+                Boolean.TRUE.equals(request.exchange().getAttribute(Context.JSON_ARRAY_BODY_ATTRIBUTE)) || Boolean.TRUE
+                        .equals(request.exchange().getAttribute(Context.RAW_BODY_PASSTHROUGH_ATTRIBUTE)));
         Logger.info(
                 true,
                 "Vortex",
@@ -128,11 +129,10 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
 
         HttpMethod downstreamMethod = HttpMethod.valueOf(context.getHttpMethod().value());
         if (RetiredForwarding.declared(assets)) {
-            return Mono.error(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE));
+            return Mono.error(new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.SERVICE_UNAVAILABLE)));
         }
         String serviceToken = context.outboundIdentity(targetUri);
-        boolean single = assets.getPolicy() != null && assets.getPolicy() > Normal._0
-                && !Egress.Http.isRetrySafe(downstreamMethod.name());
+        boolean single = context.isAuthenticated() && !Egress.Http.isRetrySafe(downstreamMethod.name());
         WebClient.RequestBodySpec bodySpec = single ? Egress.Http.requestOnce(downstreamMethod, targetUri)
                 : Egress.Http.request(downstreamMethod, targetUri);
         Logger.info(
@@ -829,9 +829,9 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
     private void copyResponseHeaders(ServerResponse.BodyBuilder responseBuilder, HttpHeaders source) {
         responseBuilder.headers(headers -> {
             headers.addAll(source);
-            headers.remove(HttpHeaders.HOST);
-            headers.remove(HttpHeaders.TRANSFER_ENCODING);
-            headers.remove(HttpHeaders.CONTENT_LENGTH);
+            headers.remove(Http.Header.HOST);
+            headers.remove(Http.Header.TRANSFER_ENCODING);
+            headers.remove(Http.Header.CONTENT_LENGTH);
             headers.remove(Http.Auth.FORWARD_PROOF_HEADER);
         });
     }

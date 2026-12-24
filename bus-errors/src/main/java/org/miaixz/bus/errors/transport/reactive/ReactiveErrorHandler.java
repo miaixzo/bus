@@ -494,6 +494,37 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
     }
 
     /**
+     * Handles an unapproved application response using the same status-only facts as the Servlet fallback. The original
+     * error body, cookies and application headers are never copied to the public response.
+     *
+     * @param exchange original application exchange
+     * @param status   HTTP error status selected by the handler
+     * @return completion of the single approved write
+     */
+    Mono<Void> fallback(ServerWebExchange exchange, HttpStatusCode status) {
+        var response = exchange.getResponse();
+        if (response.isCommitted()) {
+            return Mono.empty();
+        }
+        var context = context(exchange, policy, listener);
+        var operation = operation(exchange, boundary);
+        var decision = operation
+                .decide(context, new FailureFacts(FailureFacts.Source.LOCAL, null, status.value()), null);
+        if (!operation.claimTermination()) {
+            return Mono.empty();
+        }
+        return writeResponse(exchange, operation, context, decision, null, () -> {
+            var selected = HttpStatusCode.valueOf(decision.status());
+            if (writer == null || decision.action() != ErrorDecision.Action.RENDER) {
+                return ReactiveResponseGuard.completeSafely(response, selected);
+            }
+            response.setStatusCode(selected);
+            response.getHeaders().setCacheControl(Http.Cache.NO_STORE);
+            return writer.write(exchange, decision.publicError().getKey(), decision.publicError().getValue());
+        });
+    }
+
+    /**
      * Sends an ingress rejection through the same error boundary as a handler failure.
      *
      * @param exchange active exchange
@@ -525,7 +556,7 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
      */
     private Mono<Void> handleFailure(ServerWebExchange exchange, Throwable failure) {
         var response = exchange.getResponse();
-        if (response.isCommitted() && this.writer == null) {
+        if (response.isCommitted()) {
             return Mono.error(failure);
         }
         var context = context(exchange, this.policy, this.listener);

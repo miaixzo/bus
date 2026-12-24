@@ -19,7 +19,6 @@
 */
 package org.miaixz.bus.starter.wrapper;
 
-import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.springframework.beans.factory.BeanFactory;
@@ -33,6 +32,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -42,13 +42,14 @@ import org.springframework.http.server.reactive.ServerHttpRequestDecorator;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.server.WebFilter;
 
+import org.miaixz.bus.auth.guard.service.inbound.InboundDecision;
 import org.miaixz.bus.base.spring.BaseController;
 import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.data.id.ID;
 import org.miaixz.bus.core.lang.Normal;
-import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.errors.ErrorBoundary;
 import org.miaixz.bus.errors.transport.reactive.ReactiveErrorHandler;
+import org.miaixz.bus.errors.transport.reactive.ReactiveResponseGuard;
 import org.miaixz.bus.extra.json.JsonFactory;
 import org.miaixz.bus.extra.json.JsonProvider;
 import org.miaixz.bus.extra.json.JsonReadOptions;
@@ -56,7 +57,6 @@ import org.miaixz.bus.spring.context.ContextState;
 import org.miaixz.bus.spring.context.ContextTransfer;
 import org.miaixz.bus.spring.context.resolver.ContextResolver;
 import org.miaixz.bus.spring.context.resolver.ContextResolver.Request;
-import org.miaixz.bus.spring.context.spi.ContextProvider;
 import org.miaixz.bus.spring.context.task.ReactiveExecutor;
 import org.miaixz.bus.spring.web.accessor.ReactiveRequestAccessor;
 import org.miaixz.bus.spring.web.binding.RequestBindingOptions;
@@ -65,7 +65,7 @@ import org.miaixz.bus.spring.web.converter.ReactiveJsonReader;
 import org.miaixz.bus.spring.web.handler.ReactiveMessageHandler;
 import org.miaixz.bus.spring.web.resolver.ReactiveRequestResolver;
 import org.miaixz.bus.starter.GeniusBuilder;
-import org.miaixz.bus.starter.auth.AuthConfiguration.ReactiveGuard;
+import org.miaixz.bus.starter.auth.GuardCondition;
 import org.miaixz.bus.starter.context.WebProperties;
 import org.miaixz.bus.starter.wrapper.binding.RequestBindingProperties;
 import org.miaixz.bus.starter.wrapper.converter.MessageConverterProperties;
@@ -157,6 +157,13 @@ public class ReactiveWebConfiguration {
     @ConditionalOnProperty(prefix = GeniusBuilder.WRAPPER_REQUEST_BINDING, name = Normal.ENABLED, matchIfMissing = true)
     static class ReactiveModelAdvice extends ReactiveRequestResolver.ModelAdvice {
 
+        /**
+         * Creates the advice that protects identity fields during reactive model binding.
+         */
+        ReactiveModelAdvice() {
+            // No initialization required.
+        }
+
     }
 
     /**
@@ -166,6 +173,13 @@ public class ReactiveWebConfiguration {
     @EnableConfigurationProperties(WebProperties.class)
     @ConditionalOnProperty(prefix = GeniusBuilder.CONTEXT_WEB, name = Normal.ENABLED, matchIfMissing = true)
     public static class ContextConfiguration implements InitializingBean, DisposableBean {
+
+        /**
+         * Creates the configuration for request context binding and scheduler propagation.
+         */
+        public ContextConfiguration() {
+            // No initialization required.
+        }
 
         /**
          * Shared scheduler hook key, scoped to HTTP continuations.
@@ -220,35 +234,29 @@ public class ReactiveWebConfiguration {
         /**
          * Resolves credentials off the event loop and scopes request values to the downstream subscription.
          *
-         * @param providers ordered identity providers
+         * @param resolvers downstream identity resolver, absent at the gateway
          * @param web       selected request fields
          * @param reader    reactive request reader
-         * @param guards    optional authentication integration
          * @return request-scoped context filter
          */
         @Bean
         @Order(Ordered.HIGHEST_PRECEDENCE + Normal._30)
         WebFilter requestContextWebFilter(
-                List<ContextProvider> providers,
+                ObjectProvider<ContextResolver> resolvers,
                 WebProperties web,
-                ReactiveRequestAccessor reader,
-                ObjectProvider<ReactiveGuard> guards) {
-            var resolver = new ContextResolver(providers);
-            var guard = guards.getIfAvailable();
+                ReactiveRequestAccessor reader) {
+            var resolver = resolvers.getIfAvailable();
             var names = web.getParameters();
-            return (exchange, chain) -> Mono.fromCallable(() -> {
-                var headers = exchange.getRequest().getHeaders().toSingleValueMap();
-                return resolver.resolve(
-                        ID.objectId(),
-                        Http.Auth.bearerCredential(headers),
-                        Http.Auth.apiKeyCredential(headers));
-            }).subscribeOn(Schedulers.boundedElastic()).flatMap(initial -> {
-                boolean restricted = guard != null && guard.restricted();
-                boolean verified = restricted && guard.accepts(exchange);
-                boolean permitted = !restricted || verified;
-                boolean select = permitted && resolver.needsFields(names, verified);
-                return reader.read(exchange, permitted, select).flatMap(snapshot -> {
-                    var state = select ? resolver.bind(initial, names, snapshot.request(), verified) : initial;
+            return (exchange, chain) -> Mono.defer(() -> {
+                if (resolver == null) {
+                    var state = ContextState.of(ID.objectId(), null, null, null);
+                    exchange.getAttributes().put(ContextState.class.getName(), state);
+                    return chain.filter(exchange).contextWrite(context -> context.put(ContextState.class, state));
+                }
+                var source = resolver.source(exchange.getAttribute(InboundDecision.ATTRIBUTE));
+                return reader.read(exchange, true, resolver.needsFields(names, source)).flatMap(snapshot -> {
+                    var state = resolver
+                            .resolve(ID.objectId(), snapshot.request().headers(), source, snapshot.request(), names);
                     exchange.getAttributes().put(ContextState.class.getName(), state);
                     var active = new AtomicReference<>(snapshot.request());
                     SupplierX<Request> lookup = active::get;
@@ -311,12 +319,32 @@ public class ReactiveWebConfiguration {
     }
 
     /**
+     * Applies the application response boundary to WebFlux services. Vortex installs its own HTTP handler guard.
+     *
+     * @param errors application error handler
+     * @return filter protecting raw and grouped error writes
+     */
+    @Bean
+    @Order(Ordered.HIGHEST_PRECEDENCE)
+    @Conditional(GuardCondition.Downstream.class)
+    WebFilter reactiveResponseGuard(ReactiveErrorHandler errors) {
+        return ReactiveResponseGuard.guard(errors);
+    }
+
+    /**
      * Keeps Reactor's bounded elastic scheduler as the default for applications without base controllers.
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(BaseController.class)
     @EnableConfigurationProperties(ExecutionProperties.class)
     static class ExecutionConfiguration {
+
+        /**
+         * Creates the configuration for blocking controller execution.
+         */
+        ExecutionConfiguration() {
+            // No initialization required.
+        }
 
         /**
          * Restores the request state for each blocking operation and releases it on the same worker thread.

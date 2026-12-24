@@ -66,75 +66,399 @@
       "defaultValue": "COMPATIBLE"
     },
     {
-      "name": "bus.auth.guard.enabled",
-      "type": "java.lang.Boolean",
-      "description": "Installs the Servlet service identity filter and configured gateway clients.",
-      "defaultValue": false
-    },
-    {
-      "name": "bus.auth.guard.secret",
+      "name": "bus.auth.guard.service.secret",
       "type": "java.lang.String",
       "description": "Base64-encoded root for service token key derivation. Supply it through the deployment environment when a Guard direction is enabled."
     },
     {
-      "name": "bus.auth.guard.rotate",
+      "name": "bus.auth.guard.service.rotate",
       "type": "java.lang.Long",
       "description": "Service token key rotation period in seconds.",
       "defaultValue": 86400
     },
     {
-      "name": "bus.auth.guard.label",
+      "name": "bus.auth.guard.service.label",
       "type": "java.lang.String",
       "description": "Domain separation label used to derive service token signing keys.",
       "defaultValue": "miaixz-bus-anchor-v1:"
     },
     {
-      "name": "bus.auth.guard.inbound.enabled",
+      "name": "bus.auth.guard.service.inbound.enabled",
       "type": "java.lang.Boolean",
       "description": "Whether the Auth Guard reads and verifies inbound service tokens.",
       "defaultValue": false
     },
     {
-      "name": "bus.auth.guard.outbound.enabled",
+      "name": "bus.auth.guard.service.outbound.enabled",
       "type": "java.lang.Boolean",
       "description": "Whether the Auth Guard issues outbound service tokens.",
       "defaultValue": false
     },
     {
-      "name": "bus.auth.guard.bearer.enabled",
+      "name": "bus.auth.guard.access.bearer.enabled",
       "type": "java.lang.Boolean",
       "description": "Whether direct client Authorization Bearer authentication is enabled.",
       "defaultValue": true
     },
     {
-      "name": "bus.auth.guard.bearer.max-length",
+      "name": "bus.auth.guard.access.bearer.max-length",
       "type": "java.lang.Integer",
       "description": "Maximum Bearer credential length for V1 request signing.",
       "defaultValue": 8192
     },
     {
-      "name": "bus.auth.guard.api-key.enabled",
+      "name": "bus.auth.guard.access.api-key.enabled",
       "type": "java.lang.Boolean",
       "description": "Whether client API key authentication is enabled.",
       "defaultValue": true
     },
     {
-      "name": "bus.auth.guard.api-key.max-length",
+      "name": "bus.auth.guard.access.api-key.max-length",
       "type": "java.lang.Integer",
       "description": "Maximum API key credential length for V1 request signing.",
       "defaultValue": 512
     },
     {
-      "name": "bus.auth.guard.signing.enabled",
+      "name": "bus.auth.guard.access.signing.enabled",
       "type": "java.lang.Boolean",
       "description": "Whether to verify client request signatures required by gateway assets.",
       "defaultValue": true
     },
     {
-      "name": "bus.auth.guard.signing.skew-minutes",
+      "name": "bus.auth.guard.access.signing.skew-minutes",
       "type": "java.lang.Integer",
       "description": "Maximum allowed difference in minutes between the REST request timestamp and the server clock.",
       "defaultValue": 30
+    },
+    {
+      "name": "bus.auth.guard.service.identity-source",
+      "type": "java.lang.String",
+      "description": "Direct caller allowed to delegate identity when inbound verification is active."
+    },
+    {
+      "name": "bus.auth.guard.service.inbound.subjects",
+      "type": "java.lang.String",
+      "description": "Comma-separated list of authorized caller codes.",
+      "defaultValue": ""
+    },
+    {
+      "name": "bus.auth.guard.service.inbound.audience",
+      "type": "java.lang.String",
+      "description": "Audience of this service.",
+      "defaultValue": ""
+    },
+    {
+      "name": "bus.auth.guard.service.inbound.skew",
+      "type": "java.lang.Integer",
+      "description": "Service token clock tolerance in seconds.",
+      "defaultValue": 5
+    },
+    {
+      "name": "bus.auth.guard.service.inbound.rules",
+      "type": "java.util.List<org.miaixz.bus.auth.guard.GuardConfig$Incoming>",
+      "description": "Inbound path and service requirements.",
+      "defaultValue": []
+    },
+    {
+      "name": "bus.auth.guard.service.outbound.subject",
+      "type": "java.lang.String",
+      "description": "Issuing service code.",
+      "defaultValue": ""
+    },
+    {
+      "name": "bus.auth.guard.service.outbound.ttl",
+      "type": "java.lang.Integer",
+      "description": "Issued service token lifetime in seconds.",
+      "defaultValue": 300
+    },
+    {
+      "name": "bus.auth.guard.service.outbound.rules",
+      "type": "java.util.List<org.miaixz.bus.auth.guard.GuardConfig$Outgoing>",
+      "description": "Outbound route, path and audience constraints.",
+      "defaultValue": []
+    },
+    {
+      "name": "bus.auth.guard.service.outbound.gateway",
+      "type": "java.lang.String",
+      "description": "Target audience for the dedicated gateway client.",
+      "defaultValue": ""
+    },
+    {
+      "name": "bus.auth.guard.service.outbound.gateway-endpoint",
+      "type": "java.lang.String",
+      "description": "Base URI of the dedicated gateway client."
+    },
+    {
+      "name": "bus.auth.guard.service.outbound.gateway-timeout",
+      "type": "java.lang.Long",
+      "description": "Fabric gateway request timeout in seconds.",
+      "defaultValue": 30
+    },
+    {
+      "name": "bus.auth.guard.service.outbound.gateway-response-bytes",
+      "type": "java.lang.Integer",
+      "description": "Reactive gateway response limit in bytes.",
+      "defaultValue": 16777216
+    },
+    {
+      "name": "bus.auth.guard.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Installs the Servlet service identity filter and configured gateway clients.",
+      "defaultValue": false,
+      "deprecation": {
+        "level": "warning",
+        "reason": "Migrate the inbound filter and dedicated gateway client to their service directions independently."
+      }
+    },
+    {
+      "name": "bus.auth.guard.secret",
+      "type": "java.lang.String",
+      "description": "Base64-encoded root for service token key derivation. Supply it through the deployment environment when a Guard direction is enabled.",
+      "deprecation": {
+        "level": "warning",
+        "reason": "Migrate the entire guard group together.",
+        "replacement": "bus.auth.guard.service.secret"
+      }
+    },
+    {
+      "name": "bus.auth.guard.rotate",
+      "type": "java.lang.Long",
+      "description": "Service token key rotation period in seconds.",
+      "defaultValue": 86400,
+      "deprecation": {
+        "level": "warning",
+        "reason": "Migrate the entire guard group together.",
+        "replacement": "bus.auth.guard.service.rotate"
+      }
+    },
+    {
+      "name": "bus.auth.guard.label",
+      "type": "java.lang.String",
+      "description": "Domain separation label used to derive service token signing keys.",
+      "defaultValue": "miaixz-bus-anchor-v1:",
+      "deprecation": {
+        "level": "warning",
+        "reason": "Migrate the entire guard group together.",
+        "replacement": "bus.auth.guard.service.label"
+      }
+    },
+    {
+      "name": "bus.auth.guard.inbound.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Whether the Auth Guard reads and verifies inbound service tokens.",
+      "defaultValue": false,
+      "deprecation": {
+        "level": "warning",
+        "reason": "Migrate the entire guard group together.",
+        "replacement": "bus.auth.guard.service.inbound.enabled"
+      }
+    },
+    {
+      "name": "bus.auth.guard.outbound.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Whether the Auth Guard issues outbound service tokens.",
+      "defaultValue": false,
+      "deprecation": {
+        "level": "warning",
+        "reason": "Migrate the entire guard group together.",
+        "replacement": "bus.auth.guard.service.outbound.enabled"
+      }
+    },
+    {
+      "name": "bus.auth.guard.bearer.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Whether direct client Authorization Bearer authentication is enabled.",
+      "defaultValue": true,
+      "deprecation": {
+        "level": "warning",
+        "reason": "Migrate the entire guard group together.",
+        "replacement": "bus.auth.guard.access.bearer.enabled"
+      }
+    },
+    {
+      "name": "bus.auth.guard.bearer.max-length",
+      "type": "java.lang.Integer",
+      "description": "Maximum Bearer credential length for V1 request signing.",
+      "defaultValue": 8192,
+      "deprecation": {
+        "level": "warning",
+        "reason": "Migrate the entire guard group together.",
+        "replacement": "bus.auth.guard.access.bearer.max-length"
+      }
+    },
+    {
+      "name": "bus.auth.guard.api-key.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Whether client API key authentication is enabled.",
+      "defaultValue": true,
+      "deprecation": {
+        "level": "warning",
+        "reason": "Migrate the entire guard group together.",
+        "replacement": "bus.auth.guard.access.api-key.enabled"
+      }
+    },
+    {
+      "name": "bus.auth.guard.api-key.max-length",
+      "type": "java.lang.Integer",
+      "description": "Maximum API key credential length for V1 request signing.",
+      "defaultValue": 512,
+      "deprecation": {
+        "level": "warning",
+        "reason": "Migrate the entire guard group together.",
+        "replacement": "bus.auth.guard.access.api-key.max-length"
+      }
+    },
+    {
+      "name": "bus.auth.guard.signing.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Whether to verify client request signatures required by gateway assets.",
+      "defaultValue": true,
+      "deprecation": {
+        "level": "warning",
+        "reason": "Migrate the entire guard group together.",
+        "replacement": "bus.auth.guard.access.signing.enabled"
+      }
+    },
+    {
+      "name": "bus.auth.guard.signing.skew-minutes",
+      "type": "java.lang.Integer",
+      "description": "Maximum allowed difference in minutes between the REST request timestamp and the server clock.",
+      "defaultValue": 30,
+      "deprecation": {
+        "level": "warning",
+        "reason": "Migrate the entire guard group together.",
+        "replacement": "bus.auth.guard.access.signing.skew-minutes"
+      }
+    },
+    {
+      "name": "bus.auth.guard.identity-source",
+      "type": "java.lang.String",
+      "description": "Direct caller allowed to delegate identity when inbound verification is active.",
+      "deprecation": {
+        "level": "warning",
+        "reason": "Migrate the entire guard group together.",
+        "replacement": "bus.auth.guard.service.identity-source"
+      }
+    },
+    {
+      "name": "bus.auth.guard.inbound.subjects",
+      "type": "java.lang.String",
+      "description": "Comma-separated list of authorized caller codes.",
+      "defaultValue": "",
+      "deprecation": {
+        "level": "warning",
+        "reason": "Migrate the entire guard group together.",
+        "replacement": "bus.auth.guard.service.inbound.subjects"
+      }
+    },
+    {
+      "name": "bus.auth.guard.inbound.audience",
+      "type": "java.lang.String",
+      "description": "Audience of this service.",
+      "defaultValue": "",
+      "deprecation": {
+        "level": "warning",
+        "reason": "Migrate the entire guard group together.",
+        "replacement": "bus.auth.guard.service.inbound.audience"
+      }
+    },
+    {
+      "name": "bus.auth.guard.inbound.skew",
+      "type": "java.lang.Integer",
+      "description": "Service token clock tolerance in seconds.",
+      "defaultValue": 5,
+      "deprecation": {
+        "level": "warning",
+        "reason": "Migrate the entire guard group together.",
+        "replacement": "bus.auth.guard.service.inbound.skew"
+      }
+    },
+    {
+      "name": "bus.auth.guard.inbound.rules",
+      "type": "java.util.List<org.miaixz.bus.auth.guard.GuardConfig$Incoming>",
+      "description": "Inbound path and service requirements.",
+      "defaultValue": [],
+      "deprecation": {
+        "level": "warning",
+        "reason": "Migrate the entire guard group together.",
+        "replacement": "bus.auth.guard.service.inbound.rules"
+      }
+    },
+    {
+      "name": "bus.auth.guard.outbound.subject",
+      "type": "java.lang.String",
+      "description": "Issuing service code.",
+      "defaultValue": "",
+      "deprecation": {
+        "level": "warning",
+        "reason": "Migrate the entire guard group together.",
+        "replacement": "bus.auth.guard.service.outbound.subject"
+      }
+    },
+    {
+      "name": "bus.auth.guard.outbound.ttl",
+      "type": "java.lang.Integer",
+      "description": "Issued service token lifetime in seconds.",
+      "defaultValue": 300,
+      "deprecation": {
+        "level": "warning",
+        "reason": "Migrate the entire guard group together.",
+        "replacement": "bus.auth.guard.service.outbound.ttl"
+      }
+    },
+    {
+      "name": "bus.auth.guard.outbound.rules",
+      "type": "java.util.List<org.miaixz.bus.auth.guard.GuardConfig$Outgoing>",
+      "description": "Outbound route, path and audience constraints.",
+      "defaultValue": [],
+      "deprecation": {
+        "level": "warning",
+        "reason": "Migrate the entire guard group together.",
+        "replacement": "bus.auth.guard.service.outbound.rules"
+      }
+    },
+    {
+      "name": "bus.auth.guard.outbound.gateway",
+      "type": "java.lang.String",
+      "description": "Target audience for the dedicated gateway client.",
+      "defaultValue": "",
+      "deprecation": {
+        "level": "warning",
+        "reason": "Migrate the entire guard group together.",
+        "replacement": "bus.auth.guard.service.outbound.gateway"
+      }
+    },
+    {
+      "name": "bus.auth.guard.outbound.gateway-endpoint",
+      "type": "java.lang.String",
+      "description": "Base URI of the dedicated gateway client.",
+      "deprecation": {
+        "level": "warning",
+        "reason": "Migrate the entire guard group together.",
+        "replacement": "bus.auth.guard.service.outbound.gateway-endpoint"
+      }
+    },
+    {
+      "name": "bus.auth.guard.outbound.gateway-timeout",
+      "type": "java.lang.Long",
+      "description": "Fabric gateway request timeout in seconds.",
+      "defaultValue": 30,
+      "deprecation": {
+        "level": "warning",
+        "reason": "Migrate the entire guard group together.",
+        "replacement": "bus.auth.guard.service.outbound.gateway-timeout"
+      }
+    },
+    {
+      "name": "bus.auth.guard.outbound.gateway-response-bytes",
+      "type": "java.lang.Integer",
+      "description": "Reactive gateway response limit in bytes.",
+      "defaultValue": 16777216,
+      "deprecation": {
+        "level": "warning",
+        "reason": "Migrate the entire guard group together.",
+        "replacement": "bus.auth.guard.service.outbound.gateway-response-bytes"
+      }
     },
     {
       "name": "bus.cache.enabled",

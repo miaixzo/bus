@@ -32,7 +32,6 @@ import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.guard.IdentityGuard;
 import org.miaixz.bus.vortex.guard.SignatureVerifier;
 import org.miaixz.bus.vortex.magic.ErrorCode;
-import org.miaixz.bus.vortex.provider.AuthorizeProvider;
 import org.miaixz.bus.vortex.registry.AssetsRegistry;
 import org.miaixz.bus.vortex.strategy.QualifierStrategy;
 
@@ -50,24 +49,13 @@ import reactor.core.publisher.Mono;
 public class McpQualifierStrategy extends QualifierStrategy {
 
     /**
-     * Creates an MCP qualifier strategy.
-     *
-     * @param provider credential validation provider
-     * @param registry asset registry
-     */
-    public McpQualifierStrategy(AuthorizeProvider provider, AssetsRegistry registry) {
-        super(provider, registry);
-    }
-
-    /**
      * Creates the MCP qualifier with the gateway identity adapter.
      *
-     * @param provider   credential validation provider
      * @param registry   runtime asset registry
      * @param identities shared service identity adapter
      */
-    public McpQualifierStrategy(AuthorizeProvider provider, AssetsRegistry registry, IdentityGuard identities) {
-        super(provider, registry, identities);
+    public McpQualifierStrategy(AssetsRegistry registry, IdentityGuard identities) {
+        super(registry, identities);
     }
 
     /**
@@ -90,8 +78,7 @@ public class McpQualifierStrategy extends QualifierStrategy {
      */
     @Override
     protected String version(ServerWebExchange exchange, Context context) {
-        String version = value(context, Args.VERSION);
-        return StringKit.isBlank(version) ? Args.DEFAULT_VERSION : version;
+        return StringKit.defaultIfBlank(super.version(exchange, context), Args.DEFAULT_VERSION);
     }
 
     /**
@@ -127,6 +114,7 @@ public class McpQualifierStrategy extends QualifierStrategy {
             })).flatMap(match -> {
                 Assets assets = match.assets();
                 context.setAssets(assets);
+                context.confirmWith(registry.confirmation(requestRoute, match));
                 context.setRemainingPath(match.remainingPath());
                 Logger.info(
                         true,
@@ -141,26 +129,14 @@ public class McpQualifierStrategy extends QualifierStrategy {
                         assets.getPolicy(),
                         assets.getSigning(),
                         match.remainingPath());
-                Mono<Void> validationMono = this.validateOperation(context, assets);
-                Mono<Void> authMono = !Args.Policy.ANONYMOUS.matches(assets.getPolicy()) ? this.authorize(context)
-                        : Mono.empty();
-                return validationMono.then(authMono).then(
-                        SignatureVerifier.verifyMcp(
-                                exchange,
-                                context,
-                                assets,
-                                validatedExchange -> finalizeParameters(validatedExchange, context).then(
-                                        Mono.fromRunnable(
-                                                () -> Logger.info(
-                                                        true,
-                                                        "Vortex",
-                                                        "MCP qualifier completed: strategy=mcp-qualifier, clientIp={}, type={}, appId={}, method={}, version={}",
-                                                        context.getX_request_ip(),
-                                                        type,
-                                                        appId,
-                                                        method,
-                                                        version)))
-                                        .then(chain.apply(validatedExchange))));
+                return method(context, assets).then(
+                        Mono.defer(
+                                () -> SignatureVerifier.verifyMcp(
+                                        exchange,
+                                        context,
+                                        assets,
+                                        validated -> authorize(validated, context)
+                                                .then(Mono.defer(() -> chain.apply(validated))))));
             });
         });
     }
