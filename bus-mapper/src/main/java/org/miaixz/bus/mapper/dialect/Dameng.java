@@ -54,8 +54,8 @@ public class Dameng extends AbstractDialect {
     /**
      * Dameng keywords that need delimiters when used as mapped physical column names.
      */
-    private static final Set<String> DELIMITED_COLUMNS = Set
-            .of("COMMENT", "NEXT", "OVERLAY", "POLICY", "REFERENCE", "SCHEMA");
+    private static final Set<String> DELIMITED_COLUMNS = Set.of(
+            "CATEGORY", "COMMENT", "COMMITTED", "DOMAIN", "NEXT", "ONCE", "OVERLAY", "POLICY", "REFERENCE", "SCHEMA");
 
     /**
      * Temporal types whose comparison may depend on the server mode.

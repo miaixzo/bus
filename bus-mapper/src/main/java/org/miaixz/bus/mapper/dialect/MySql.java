@@ -24,11 +24,14 @@ import java.sql.SQLException;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.StringJoiner;
 import java.util.regex.Pattern;
 
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.mapper.Charter.Behavior;
 import org.miaixz.bus.mapper.feature.paging.Pageable;
 import org.miaixz.bus.mapper.feature.schema.SqlTypeDescriptor;
@@ -45,6 +48,11 @@ import org.miaixz.bus.mapper.parsing.*;
  * @author Kimi Liu
  */
 public class MySql extends AbstractDialect {
+
+    /**
+     * MySQL keywords that need delimiters when used as mapped physical column names.
+     */
+    private static final Set<String> DELIMITED_COLUMNS = Set.of("KEYS", "SCHEMA");
 
     /**
      * Reads properties omitted by JDBC and the expression of a single-part functional unique index.
@@ -90,6 +98,40 @@ public class MySql extends AbstractDialect {
      */
     public MySql() {
         super("MySQL", "jdbc:mysql:");
+    }
+
+    /**
+     * Delimits mapped MySQL keywords while preserving the configured spelling.
+     *
+     * @param name physical column name
+     * @return the rendered column name
+     */
+    @Override
+    public String column(String name) {
+        return name != null && DELIMITED_COLUMNS.contains(StringKit.toUpperCase(name, Locale.ROOT))
+                ? Symbol.BACKTICK + name + Symbol.BACKTICK
+                : name;
+    }
+
+    /**
+     * Enables keyword delimiters when the framework generates mapper SQL.
+     *
+     * @return true for MySQL
+     */
+    @Override
+    public boolean rendersColumns() {
+        return true;
+    }
+
+    /**
+     * Applies the same identifier delimiters to generated schema statements.
+     *
+     * @param identifier physical identifier
+     * @return the rendered identifier
+     */
+    @Override
+    protected String identifier(String identifier) {
+        return column(identifier);
     }
 
     /**
