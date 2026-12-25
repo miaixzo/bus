@@ -53,7 +53,7 @@ const modules = fs.readdirSync(root).filter(m => m.startsWith('bus-') && fs.exis
 
 // Keep all semantic mismatches, per-artifact evidence and source metadata rows.
 // The rows later define the native coverage that bus-all must retain.
-const errors = [], artifacts = [], sourceRows = [];
+const errors = [], artifacts = [], sourceRows = [], presetFiles = new Set();
 
 /**
  * Compute a content digest for an entire file or an uncompressed archive entry.
@@ -307,9 +307,17 @@ for (const module of modules) {
     // Collect JSON rows for semantic aggregate checks: shading may merge source
     // documents while preserving every required registration.
     const source = path.join(root, module, 'src/main/resources/META-INF/native-image');
+    const nativeFiles = new Set();
     for (const f of walk(source).filter(f => path.basename(f) !== '.DS_Store')) {
         const name = 'META-INF/native-image/' + path.relative(source, f).split(path.sep).join('/'),
             actual = zip.data(name);
+        nativeFiles.add(name);
+        if (module === 'bus-preset') {
+            presetFiles.add(name);
+            const packaged = all.data(name);
+            if (!packaged || !actual || hash(packaged) !== hash(actual))
+                errors.push('bus-all changed or lost preset ' + name);
+        }
         if (!actual || hash(actual) !== hash(fs.readFileSync(f)))
             errors.push(module + ': component native metadata differs: ' + name);
         metadataFiles++;
@@ -325,6 +333,11 @@ for (const module of modules) {
                         });
         }
     }
+
+    if (module !== 'bus-all')
+        for (const name of zip.entries.keys())
+            if (name.startsWith('META-INF/native-image/') && !name.endsWith('/') && !nativeFiles.has(name))
+                errors.push(module + ': unexpected native metadata: ' + name);
 
     // Retain per-module evidence in the report and close this component reader.
     artifacts.push({
@@ -343,8 +356,10 @@ for (const module of modules) {
 const exported = new Map(), exportedResources = [], exportedProps = [];
 let exportedFiles = 0;
 for (const name of all.entries.keys()) {
-    if (!name.includes('META-INF/native-image/'))
+    if (!name.startsWith('META-INF/native-image/') || name.endsWith('/'))
         continue;
+    if (!name.startsWith('META-INF/native-image/org.miaixz/bus-all/') && !presetFiles.has(name))
+        errors.push('bus-all retained unexpected native metadata ' + name);
     if (name.endsWith('/native-image.properties'))
         exportedProps.push(all.data(name).toString('utf8'));
     if (!name.endsWith('/reachability-metadata.json'))
@@ -385,9 +400,9 @@ function sameMember(a, b) {
     return a.name === b.name && key(a.parameterTypes || []) === key(b.parameterTypes || []) && Object.entries(b).every(([k, v]) => typeof v !== 'boolean' || !v || a[k] === true);
 }
 
-// Only modules listed for aggregation require bus-all coverage. An unconditional
-// type registration covers a conditional source row; otherwise the condition
-// must match exactly. Required members and true capability flags must survive.
+// Aggregation must preserve optional dependency conditions. An unconditional
+// registration can cause a missing optional library to break image generation.
+// Required members and true capability flags must survive.
 // Resource sections require an exact normalized row, including conditions;
 // coverage by a broader glob is not inferred by this verifier.
 for (const {module, section, row} of sourceRows) {
@@ -402,9 +417,9 @@ for (const {module, section, row} of sourceRows) {
         // with serializable=true in unified reachability metadata.
         const registrations = exported.get(section + ':' + key(row.type || row.name)) || [];
         const normalized = section === 'serialization' ? (exported.get('reflection:' + key(row.type || row.name)) || []).filter(c => c.serializable === true) : [];
-        const candidates = [...registrations, ...normalized].filter(c => !c.condition || key(c.condition) === key(row.condition));
+        const candidates = [...registrations, ...normalized].filter(c => key(c.condition) === key(row.condition));
         if (!candidates.length) {
-            errors.push('bus-all lost type ' + key(row.type || row.name));
+            errors.push('bus-all lost registration ' + key(row.type || row.name) + ' under ' + key(row.condition || {}));
             continue;
         }
         // Accept explicit members or broad allDeclared/allPublic flags under
@@ -427,16 +442,27 @@ for (const {module, section, row} of sourceRows) {
         errors.push('bus-all lost resource ' + key(row));
 }
 
-// Check property arguments separately: join continuation lines, then locate
-// initialization targets and -H: options in exported property text. Presence
-// checking does not detect initialization-mode conflicts or option equivalence.
+/**
+ * Collect initialization targets together with their mode across continued lines.
+ *
+ * @param {string} text Contents of a native-image.properties file.
+ * @returns {Set<string>} Exact build-time and run-time declarations.
+ */
+function initializations(text) {
+    const entries = new Set();
+    for (const match of text.matchAll(/--initialize-at-(build|run)-time=([^\s\\]+)/g))
+        for (const type of match[2].split(','))
+            entries.add(match[1] + ':' + type);
+    return entries;
+}
+
+const exportedInitializations = initializations(exportedProps.join('\n').replace(/\\\r?\n\s*/g, ' '));
 for (const module of aggregatedModules)
     for (const f of walk(path.join(root, module, 'src/main/resources/META-INF/native-image')).filter(f => f.endsWith('/native-image.properties'))) {
         const text = fs.readFileSync(f, 'utf8').replace(/\\\r?\n\s*/g, ' ');
-        for (const match of text.matchAll(/--initialize-at-(build|run)-time=([^\s]+)/g))
-            for (const type of match[2].split(','))
-                if (!exportedProps.some(p => p.includes(type)))
-                    errors.push('bus-all lost initialization ' + type);
+        for (const entry of initializations(text))
+            if (!exportedInitializations.has(entry))
+                errors.push('bus-all lost initialization ' + entry);
         for (const match of text.matchAll(/--features=([^\s]+)/g))
             for (const feature of match[1].split(','))
                 if (!exportedProps.some(p => p.includes(feature)))

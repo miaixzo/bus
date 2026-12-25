@@ -40,6 +40,20 @@ Bus 方法的签名即使包含第三方参数类型，也随声明该方法的�
 BC 的 Provider 注册和初始化由 `bus-crypto` 负责。已有的 `Holder` 在构建期初始化，供 JCA/JCE 捕获 Provider；`bus-preset`
 只保留被动的 BC 反射元数据，不强制未引入 BC 的应用加载它。
 
+## Web 应用和可选依赖
+
+应用自行选择 Web 服务器。容器专用的兼容处理由使用方构建或上游元数据仓库维护。Servlet API 定义标准接口。
+启用 Vortex 网关时，其监听器和 gRPC 传输使用 Reactor Netty。之前通过 `bus-vortex` 间接获得 Servlet API 的应用，
+如需 Servlet，请直接声明所需依赖。
+
+Spring 的 `BeanUtils.findEditorByConvention` 会尝试加载以 `Editor` 结尾的类。类不存在是预期结果之一。
+Native 严格模式下，这类查找只需要登记 `type`。登记随目标类型的所属库维护。
+`java.net.InetAddressEditor` 由 `spring-beans` 按约定查找，归入该组件。Bus 枚举的登记保留在定义枚举的组件中。
+
+`typeReached` 限制登记生效的时机。先验证启动早期和实际使用可选库的路径，再移除可选库复验。
+分别验证独立 MVC、独立 WebFlux 和混合依赖，使用引入和未引入 Bus 的应用对照普通与严格 Native 构建。
+只有全部受支持的组合移除补充项后均可通过，才清理该登记。若支持关闭上游元数据仓库，还需覆盖这一场景。
+
 ## 查找某个库的配置
 
 打开 [`src/main/resources/META-INF/native-image`](src/main/resources/META-INF/native-image/)，按依赖的 Maven groupId 和
@@ -74,6 +88,9 @@ META-INF/native-image/
 
 POI full 和 lite 共有的 schema 注册放在 `poi-ooxml-lite`，`poi-ooxml-full` 补充其独有类型。`bus-image` 和 `bus-office`
 可独立使用，因此各自保留 ImageIO 读写 SPI 注册。
+
+索引记录已经验证的组合。Native Image 会独立加载类路径上的配置文件，索引无法屏蔽旧配置。
+同一查找只保留所需的补充项，并核对打包结果中是否残留过期文件。
 
 ## 本地检查
 

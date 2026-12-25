@@ -296,6 +296,21 @@ function walk(dir, module) {
 for (const m of modules)
     walk(path.join(root, m, 'src/main/resources/META-INF/native-image'), m);
 
+// An unconditional name lookup also covers a conditional lookup of the same
+// name. Real property editors may legitimately need additional members.
+for (const [type, rows] of reflection) {
+    if (!type.endsWith('Editor') || rows.length < 2)
+        continue;
+    for (const lookup of rows) {
+        if (!Object.keys(lookup).every(k => k === 'type' || k === 'condition'))
+            continue;
+        if (rows.some(row => row !== lookup && (!row.condition || stringify(row.condition) === stringify(lookup.condition)))) {
+            errors.push(`Redundant editor lookup for ${type}`);
+            break;
+        }
+    }
+}
+
 // Only these two exact ImageIO SPI rows may appear once in bus-image and once
 // in bus-office: either component can be used independently. Every other exact
 // duplicate, including a repetition within one file, is an audit error.
@@ -334,8 +349,9 @@ for (const {file, doc} of indexes) {
     for (const entry of doc) {
         const version = entry['metadata-version'];
         versions.add(version);
-        if (!fs.existsSync(path.join(dir, version || 'missing')))
-            errors.push(`${file}: missing baseline ${version}`);
+        const baseline = path.join(dir, version || 'missing');
+        if (!['reachability-metadata.json', 'native-image.properties'].some(name => fs.existsSync(path.join(baseline, name))))
+            errors.push(`${file}: missing native configuration for baseline ${version}`);
         const tested = entry['tested-versions'];
         if (!Array.isArray(tested) || !tested.includes(version) || new Set(tested).size !== tested.length)
             errors.push(`${file}: invalid tested-versions`);

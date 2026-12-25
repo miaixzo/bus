@@ -45,6 +45,24 @@ Bouncy Castle provider registration and initialization belong to `bus-crypto`. I
 build time so JCA/JCE can capture the provider. `bus-preset` retains only passive BC reflection metadata and does not
 force BC into applications that omit it.
 
+## Web applications and optional libraries
+
+Applications select the web server. Keep server-specific workarounds in the consuming build or the upstream metadata
+repository. The Servlet API describes a standard contract. Vortex uses Reactor Netty for its listener and gRPC transport
+when that integration is active. Applications that previously obtained the Servlet API through `bus-vortex` should
+declare their Servlet dependency directly if they need it.
+
+Spring's `BeanUtils.findEditorByConvention` probes a class name ending in `Editor`. A missing class is an expected
+result. In a strict native image the lookup itself needs a reflection entry containing only `type`. Keep these
+entries with the library defining the target type. The `java.net.InetAddressEditor` probe belongs to `spring-beans`,
+which performs the convention lookup. Bus enums remain with the component that declares them.
+
+A `typeReached` condition limits when a registration is available. Verify both early initialization and the path
+that uses the optional library, then repeat without that library. Use separate MVC and WebFlux classpaths in addition
+to a mixed application. Compare normal and strict Native Image runs with and without Bus before attributing an error
+to a preset. Remove an entry once all supported combinations work without it, including builds without upstream
+metadata when those are supported.
+
 ## Find a library's configuration
 
 Open [`src/main/resources/META-INF/native-image`](src/main/resources/META-INF/native-image/) and follow the library's
@@ -84,6 +102,9 @@ The baseline uses the official release name. Netty retains `.Final`, and Bouncy 
 POI schema registrations shared by the full and lite artifacts live in `poi-ooxml-lite`. `poi-ooxml-full` adds only its
 extra types. The `bus-image` and `bus-office` ImageIO reader and writer SPI entries are intentionally separate because
 each component can run independently.
+
+The index records tested combinations. Native Image discovers configuration resources on the classpath independently
+of this index. Use one applicable supplement per lookup and check the packaged resources for stale versions.
 
 ## Run the checks
 

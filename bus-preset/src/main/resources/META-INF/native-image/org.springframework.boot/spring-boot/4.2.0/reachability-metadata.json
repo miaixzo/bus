@@ -1,6 +1,9 @@
 {
   "reflection": [
     {
+      "type": "org.springframework.boot.Banner$ModeEditor"
+    },
+    {
       "condition": {
         "typeReached": "org.apache.logging.log4j.core.config.plugins.util.PluginRegistry"
       },

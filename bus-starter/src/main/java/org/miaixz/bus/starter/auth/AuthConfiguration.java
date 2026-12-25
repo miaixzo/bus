@@ -140,19 +140,6 @@ public class AuthConfiguration {
     }
 
     /**
-     * Creates the argument resolver shared by Servlet and reactive controllers.
-     *
-     * @return authentication method-argument resolver
-     */
-    @Bean
-    @ConditionalOnMissingBean(AuthMethodResolver.class)
-    @Conditional(GuardCondition.Auth.class)
-    @ConditionalOnEnabled(annotation = EnableAuth.class, prefix = GeniusBuilder.AUTH, matchIfMissing = true)
-    public AuthMethodResolver authMethodResolver() {
-        return new AuthMethodResolver();
-    }
-
-    /**
      * Creates the context-owned executor used by authentication cache and Runtime operations.
      * <p>
      * Applications may replace it with an {@link Executor} bean named {@code authExecutor}.
@@ -465,6 +452,28 @@ public class AuthConfiguration {
         @Override
         public boolean matches(final ConditionContext context, final AnnotatedTypeMetadata metadata) {
             return context.getEnvironment().containsProperty(JWT_SECRET_PROPERTY);
+        }
+
+    }
+
+    /**
+     * Keeps the shared controller argument resolver isolated from applications without Spring Web.
+     */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(HandlerMethodArgumentResolver.class)
+    static class WebArguments {
+
+        /**
+         * Creates the argument resolver shared by Servlet and reactive controllers.
+         *
+         * @return authentication method-argument resolver
+         */
+        @Bean
+        @ConditionalOnMissingBean(AuthMethodResolver.class)
+        @Conditional(GuardCondition.Auth.class)
+        @ConditionalOnEnabled(annotation = EnableAuth.class, prefix = GeniusBuilder.AUTH, matchIfMissing = true)
+        public AuthMethodResolver authMethodResolver() {
+            return new AuthMethodResolver();
         }
 
     }

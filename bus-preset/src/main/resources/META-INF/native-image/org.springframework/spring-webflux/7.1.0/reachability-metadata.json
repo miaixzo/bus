@@ -1,0 +1,10 @@
+{
+  "reflection": [
+    {
+      "type": "org.springframework.web.reactive.HandlerMappingEditor"
+    },
+    {
+      "type": "org.springframework.web.reactive.accept.ApiVersionStrategyEditor"
+    }
+  ]
+}

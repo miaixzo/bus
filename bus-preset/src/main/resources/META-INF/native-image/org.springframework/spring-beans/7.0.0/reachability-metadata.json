@@ -1,6 +1,9 @@
 {
   "reflection": [
     {
+      "type": "java.net.InetAddressEditor"
+    },
+    {
       "type": "org.springframework.beans.factory.xml.DefaultBeanDefinitionDocumentReader",
       "condition": {
         "typeReached": "org.springframework.beans.factory.xml.XmlBeanDefinitionReader"

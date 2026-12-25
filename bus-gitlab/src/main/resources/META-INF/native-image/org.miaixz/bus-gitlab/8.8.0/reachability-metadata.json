@@ -42849,6 +42849,9 @@
     },
     {
       "type": "org.miaixz.bus.gitlab.support.JacksonJson$DateOnlySerializer",
+      "condition": {
+        "typeReached": "jakarta.ws.rs.ext.ContextResolver"
+      },
       "methods": [
         {
           "name": "<init>",
@@ -42891,6 +42894,9 @@
     },
     {
       "type": "org.miaixz.bus.gitlab.support.JacksonJson$JsonDateDeserializer",
+      "condition": {
+        "typeReached": "jakarta.ws.rs.ext.ContextResolver"
+      },
       "methods": [
         {
           "name": "<init>",
@@ -42907,6 +42913,9 @@
     },
     {
       "type": "org.miaixz.bus.gitlab.support.JacksonJson$JsonDateSerializer",
+      "condition": {
+        "typeReached": "jakarta.ws.rs.ext.ContextResolver"
+      },
       "methods": [
         {
           "name": "<init>",
@@ -42932,6 +42941,9 @@
     },
     {
       "type": "org.miaixz.bus.gitlab.support.JacksonJson$UserListDeserializer",
+      "condition": {
+        "typeReached": "jakarta.ws.rs.ext.ContextResolver"
+      },
       "methods": [
         {
           "name": "<init>",
@@ -42948,6 +42960,9 @@
     },
     {
       "type": "org.miaixz.bus.gitlab.support.JacksonJson$UserListSerializer",
+      "condition": {
+        "typeReached": "jakarta.ws.rs.ext.ContextResolver"
+      },
       "methods": [
         {
           "name": "<init>",

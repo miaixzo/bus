@@ -10911,6 +10911,9 @@
     },
     {
       "type": "org.miaixz.bus.health.mac.jna.CoreFoundation$CFDateFormatterStyle",
+      "condition": {
+        "typeReached": "com.sun.jna.platform.mac.CoreFoundation"
+      },
       "fields": [
         {
           "name": "$VALUES"
@@ -17431,6 +17434,9 @@
     },
     {
       "type": "org.miaixz.bus.health.unix.shared.jna.AixLibc$AixLwpsInfo",
+      "condition": {
+        "typeReached": "com.sun.jna.platform.unix.LibCAPI"
+      },
       "fields": [
         {
           "name": "pr_addr"
@@ -17483,6 +17489,9 @@
     },
     {
       "type": "org.miaixz.bus.health.unix.shared.jna.AixLibc$AixPsInfo",
+      "condition": {
+        "typeReached": "com.sun.jna.platform.unix.LibCAPI"
+      },
       "fields": [
         {
           "name": "pr__pad"
@@ -17577,6 +17586,9 @@
     },
     {
       "type": "org.miaixz.bus.health.unix.shared.jna.AixLibc$Timestruc",
+      "condition": {
+        "typeReached": "com.sun.jna.platform.unix.LibCAPI"
+      },
       "fields": [
         {
           "name": "pad"
@@ -17816,6 +17828,9 @@
     },
     {
       "type": "org.miaixz.bus.health.unix.shared.jna.CLibrary$BsdIp6stat",
+      "condition": {
+        "typeReached": "com.sun.jna.platform.unix.LibCAPI"
+      },
       "fields": [
         {
           "name": "ip6s_localout"
@@ -17833,6 +17848,9 @@
     },
     {
       "type": "org.miaixz.bus.health.unix.shared.jna.CLibrary$BsdIpstat",
+      "condition": {
+        "typeReached": "com.sun.jna.platform.unix.LibCAPI"
+      },
       "fields": [
         {
           "name": "ips_badhlen"
@@ -17865,6 +17883,9 @@
     },
     {
       "type": "org.miaixz.bus.health.unix.shared.jna.CLibrary$BsdTcpstat",
+      "condition": {
+        "typeReached": "com.sun.jna.platform.unix.LibCAPI"
+      },
       "fields": [
         {
           "name": "tcps_accepts"
@@ -17909,6 +17930,9 @@
     },
     {
       "type": "org.miaixz.bus.health.unix.shared.jna.CLibrary$BsdUdpstat",
+      "condition": {
+        "typeReached": "com.sun.jna.platform.unix.LibCAPI"
+      },
       "fields": [
         {
           "name": "udps_badlen"
@@ -18469,6 +18493,9 @@
     },
     {
       "type": "org.miaixz.bus.health.unix.shared.jna.SolarisLibc$SolarisLwpsInfo",
+      "condition": {
+        "typeReached": "com.sun.jna.platform.unix.LibCAPI"
+      },
       "fields": [
         {
           "name": "pr_addr"
@@ -18554,6 +18581,9 @@
     },
     {
       "type": "org.miaixz.bus.health.unix.shared.jna.SolarisLibc$SolarisPrUsage",
+      "condition": {
+        "typeReached": "com.sun.jna.platform.unix.LibCAPI"
+      },
       "fields": [
         {
           "name": "filler"
@@ -18657,6 +18687,9 @@
     },
     {
       "type": "org.miaixz.bus.health.unix.shared.jna.SolarisLibc$SolarisPsInfo",
+      "condition": {
+        "typeReached": "com.sun.jna.platform.unix.LibCAPI"
+      },
       "fields": [
         {
           "name": "pr_addr"
@@ -18822,6 +18855,9 @@
     },
     {
       "type": "org.miaixz.bus.health.unix.shared.jna.SolarisLibc$Timestruc",
+      "condition": {
+        "typeReached": "com.sun.jna.platform.unix.LibCAPI"
+      },
       "fields": [
         {
           "name": "tv_nsec"
@@ -24039,6 +24075,9 @@
     },
     {
       "type": "org.miaixz.bus.health.windows.jna.Kernel32$ProcessorFeature",
+      "condition": {
+        "typeReached": "com.sun.jna.platform.win32.Kernel32"
+      },
       "fields": [
         {
           "name": "$VALUES"
@@ -24772,6 +24811,9 @@
     },
     {
       "type": "org.miaixz.bus.health.windows.jna.PowrProf$BATTERY_QUERY_INFORMATION_LEVEL",
+      "condition": {
+        "typeReached": "com.sun.jna.platform.win32.PowrProf"
+      },
       "fields": [
         {
           "name": "$VALUES"

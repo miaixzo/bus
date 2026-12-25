@@ -1,6 +1,9 @@
 {
   "reflection": [
     {
+      "type": "org.springframework.web.accept.ApiVersionStrategyEditor"
+    },
+    {
       "type": "org.springframework.web.bind.annotation.CrossOrigin"
     },
     {

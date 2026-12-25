@@ -26,6 +26,16 @@
           "parameterTypes": []
         }
       ]
+    },
+    {
+      "type": {
+        "lambda": {
+          "declaringClass": "org.miaixz.bus.errors.transport.reactive.ReactiveResponseGuard",
+          "interfaces": [
+            "org.springframework.web.server.WebFilter"
+          ]
+        }
+      }
     }
   ]
 }

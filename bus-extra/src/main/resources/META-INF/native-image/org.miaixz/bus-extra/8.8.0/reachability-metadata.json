@@ -4197,6 +4197,9 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.extra.json.provider.JacksonProvider$FilterMixIn"
+    },
+    {
       "type": "org.miaixz.bus.extra.mail.GlobalMailAccount",
       "fields": [
         {

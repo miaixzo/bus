@@ -1,0 +1,7 @@
+{
+  "reflection": [
+    {
+      "type": "org.springframework.web.servlet.HandlerMappingEditor"
+    }
+  ]
+}

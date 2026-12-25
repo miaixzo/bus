@@ -32,6 +32,12 @@
       "type": "org.miaixz.bus.auth.guard.GuardEvaluator$ModeEditor"
     },
     {
+      "type": "org.miaixz.bus.auth.guard.service.DerivedKeyProvider"
+    },
+    {
+      "type": "org.miaixz.bus.auth.guard.service.Hs256TokenProvider"
+    },
+    {
       "type": "org.miaixz.bus.auth.source.protocol.ldap.LdapConnector",
       "methods": [
         {

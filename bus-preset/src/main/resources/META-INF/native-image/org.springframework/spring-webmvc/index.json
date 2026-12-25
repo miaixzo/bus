@@ -1,0 +1,10 @@
+[
+  {
+    "latest": true,
+    "metadata-version": "7.1.0",
+    "description": "Spring Web MVC",
+    "tested-versions": [
+      "7.1.0"
+    ]
+  }
+]
