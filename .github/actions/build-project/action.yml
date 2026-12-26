@@ -1,3 +1,40 @@
+#############################################################################
+#                                                                           #
+# Copyright (c) 2015-2026 miaixz.org and other contributors.                #
+#                                                                           #
+# Licensed under the Apache License, Version 2.0 (the "License");           #
+# you may not use this file except in compliance with the License.          #
+# You may obtain a copy of the License at                                   #
+#                                                                           #
+#      https://www.apache.org/licenses/LICENSE-2.0                          #
+#                                                                           #
+# Unless required by applicable law or agreed to in writing, software       #
+# distributed under the License is distributed on an "AS IS" BASIS,         #
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  #
+# See the License for the specific language governing permissions and       #
+# limitations under the License.                                            #
+#                                                                           #
+#############################################################################
+
+# Build selected Maven modules and verify their installed artifacts for CI or release.
+#
+# The caller checks out the repository and configures Java. This action pins Maven. Leave modules empty
+# to build every module. For a partial build, the plan adds local prerequisites in dependency
+# order. Those prerequisites are installed locally and excluded from the selected module output.
+#
+# All builds use the checked-out commit time for reproducible archive entries unless
+# the caller supplies a Maven output timestamp. Use a fixed value for exported source trees.
+# The action audits Native Image resources for the entire plan and verifies locally installed
+# prerequisites separately. Include install in the goals to check selected artifacts too.
+# Only selected modules enter the ZIP. Release mode requires clean
+# install with signing disabled. It preserves the normalized release POM for a selected parent
+# before installing the original parent POM for dependent modules.
+#
+# Normal CI installs each project once. Release preparation installs an implicit parent
+# unchanged. A selected parent gets both the normalized and original installations.
+# Complete selections include every discovered directory, even with explicit inputs.
+# In release mode, transfer the unsigned archive and its SHA-256 digest to the signing job.
+
 name: Build Project
 description: 'Builds Bus modules in dependency order'
 
@@ -7,54 +44,27 @@ inputs:
     required: false
     default: ''
   modules:
-    description: 'Whitespace-separated module list in build order.'
+    description: 'Space-separated module directories. Leave empty to build all modules.'
     required: false
-    default: >-
-      bus-bom
-      bus-parent
-      bus-core
-      bus-preset
-      bus-logger
-      bus-opencv
-      bus-errors
-      bus-crypto
-      bus-gitlab
-      bus-mapper
-      bus-office
-      bus-proxy
-      bus-setting
-      bus-shade
-      bus-tracer
-      bus-validate
-      bus-base
-      bus-extra
-      bus-fabric
-      bus-health
-      bus-cache
-      bus-image
-      bus-sensitive
-      bus-tempus
-      bus-auth
-      bus-limiter
-      bus-metrics
-      bus-notify
-      bus-pay
-      bus-storage
-      bus-cortex
-      bus-spring
-      bus-vortex
-      bus-starter
-      bus-all
+    default: ''
+  release:
+    description: 'Prepare verified unsigned artifacts for Maven Central.'
+    required: false
+    default: 'false'
+  tag:
+    description: 'Optional release tag to match against VERSION.'
+    required: false
+    default: ''
   maven-args:
     description: 'Additional Maven arguments.'
     required: false
     default: '-B -ntp'
   compiler-release:
-    description: 'Maven compiler release target. Leave empty to use Maven defaults.'
+    description: 'Maven compiler release target. An empty input also targets Java 21.'
     required: false
     default: '21'
   goals:
-    description: 'Maven goals to execute for every module. Include install to verify installed artifacts.'
+    description: 'Maven goals for selected modules. Prerequisites always run clean install. Include install to verify installed artifacts.'
     required: false
     default: 'clean install'
   gpg-skip:
@@ -63,6 +73,15 @@ inputs:
     default: 'true'
 
 outputs:
+  complete:
+    description: 'True when the selection includes every discovered module.'
+    value: ${{ steps.metadata.outputs.complete }}
+  archive:
+    description: 'Verified release archive.'
+    value: ${{ steps.verify.outputs.archive }}
+  sha256:
+    description: 'Digest of the unsigned release archive.'
+    value: ${{ steps.verify.outputs.sha256 }}
   version:
     description: 'Resolved project version.'
     value: ${{ steps.metadata.outputs.version }}
@@ -70,20 +89,35 @@ outputs:
     description: 'Whether the resolved version is a pre-release.'
     value: ${{ steps.metadata.outputs.is-prerelease }}
   modules:
-    description: 'Normalized module list.'
+    description: 'Selected modules in build order, excluding implicit prerequisites.'
     value: ${{ steps.metadata.outputs.modules }}
 
 runs:
   using: composite
   steps:
-    - name: Print Logo
+    - name: Set Up Node.js
+      uses: actions/setup-node@v5
+      with:
+        node-version: '22'
+
+    # Verify the pinned distribution before adding it to the runner path.
+    # Every build must use the same Maven version across runner image updates.
+    - name: Set Up Maven
       shell: bash
+      env:
+        MAVEN_VERSION: '3.9.16'
+        MAVEN_SHA512: '831a8591fe20c8243b1dbe7d71e3244f31d1665b0804b2e825e38cbbe5ce0cafb8338851f90780735568773e0a6cd07bbec107cda0b896b008b861075358b6f6'
       run: |
         set -euo pipefail
 
-        if [ -x ".github/scripts/logo.sh" ]; then
-          .github/scripts/logo.sh
-        fi
+        MAVEN_ARCHIVE="$RUNNER_TEMP/apache-maven-$MAVEN_VERSION-bin.tar.gz"
+        MAVEN_URL="https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/$MAVEN_VERSION/apache-maven-$MAVEN_VERSION-bin.tar.gz"
+
+        curl --fail --silent --show-error --location --retry 3 --connect-timeout 15 --max-time 180 "$MAVEN_URL" --output "$MAVEN_ARCHIVE"
+        echo "$MAVEN_SHA512  $MAVEN_ARCHIVE" | sha512sum --check --strict
+        tar --extract --gzip --file "$MAVEN_ARCHIVE" --directory "$RUNNER_TEMP"
+        echo "$RUNNER_TEMP/apache-maven-$MAVEN_VERSION/bin" >> "$GITHUB_PATH"
+        "$RUNNER_TEMP/apache-maven-$MAVEN_VERSION/bin/mvn" --version
 
     - name: Validate Modules and Versions
       id: metadata
@@ -91,193 +125,24 @@ runs:
       env:
         INPUT_VERSION: ${{ inputs.version }}
         INPUT_MODULES: ${{ inputs.modules }}
+        RELEASE: ${{ inputs.release }}
+        TAG: ${{ inputs.tag }}
       run: |
         set -euo pipefail
+        mode=build
+        if [[ "$RELEASE" == true ]]; then mode=release; fi
+        node .github/scripts/artifact.cjs --check-tools "$mode" --install-missing
+        node .github/scripts/bundle.cjs version "$mode" "$INPUT_VERSION" "$TAG" >> "$GITHUB_OUTPUT"
 
-        MODULES="$(printf '%s\n' "$INPUT_MODULES" | xargs)"
-        if [ -z "$MODULES" ]; then
-          echo "::error::No modules configured"
-          exit 1
-        fi
-
-        if [ ! -f VERSION ]; then
-          echo "::error file=VERSION::VERSION file is required"
-          exit 1
-        fi
-
-        VERSION_FILE="$(tr -d '[:space:]' < VERSION)"
-        if [ -z "$VERSION_FILE" ]; then
-          echo "::error file=VERSION::VERSION file is empty"
-          exit 1
-        fi
-
-        VERSION="$INPUT_VERSION"
-        if [ -z "$VERSION" ]; then
-          VERSION="$VERSION_FILE"
-        fi
-
-        if [ -z "$VERSION" ]; then
-          echo "::error::Unable to resolve project version"
-          exit 1
-        fi
-
-        if [ "$VERSION_FILE" != "$VERSION" ]; then
-          echo "::error file=VERSION::VERSION '$VERSION_FILE' does not match requested version '$VERSION'"
-          exit 1
-        fi
-
-        if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z]+)*$ ]]; then
-          echo "::error::Invalid project version: $VERSION"
-          exit 1
-        fi
-
-        failed=0
-
-        for module in $MODULES; do
-          case "$module" in
-            bus-*) ;;
-            *)
-              echo "::error::Non-Bus module '$module' is not supported by the Bus build action"
-              failed=1
-              ;;
-          esac
-        done
-
-        for pom in bus-*/pom.xml; do
-          module="${pom%/pom.xml}"
-          case " $MODULES " in
-            *" $module "*) ;;
-            *)
-              echo "::error file=$pom::Module is not listed in build order"
-              failed=1
-              ;;
-          esac
-        done
-
-        export MODULES
-        if ! ruby <<'RUBY'
-          require 'rexml/document'
-
-          modules = ENV.fetch('MODULES').split
-          module_index = modules.each_with_index.to_h
-          module_set = module_index.keys.to_h { |module_name| [module_name, true] }
-
-          failed = false
-
-          dependencies_for = lambda do |module_name|
-            pom = "#{module_name}/pom.xml"
-            document = REXML::Document.new(File.read(pom))
-            dependencies = []
-
-            REXML::XPath.each(document, '/project/parent/artifactId') do |element|
-              artifact_id = element.text
-              next unless module_set[artifact_id]
-              next if artifact_id == module_name
-
-              dependencies << artifact_id
-            end
-
-            REXML::XPath.each(document, '/project/dependencies/dependency/artifactId') do |element|
-              artifact_id = element.text
-              next unless module_set[artifact_id]
-              next if artifact_id == module_name
-
-              dependencies << artifact_id
-            end
-
-            dependencies.uniq
-          end
-
-          modules.each do |module_name|
-            pom = "#{module_name}/pom.xml"
-
-            dependencies_for.call(module_name).each do |dependency|
-              if module_index[dependency] > module_index[module_name]
-                warn "::error file=#{pom}::#{module_name} must be built after dependency #{dependency}"
-                failed = true
-              end
-            end
-          end
-
-          derived_order = []
-          remaining = modules.dup
-          built = {}
-
-          until remaining.empty?
-            ready = remaining.select do |module_name|
-              dependencies_for.call(module_name).all? { |dependency| built[dependency] }
-            end.sort
-
-            if ready.empty?
-              warn '::error::Unable to derive dependency order; dependency cycle may exist'
-              failed = true
-              break
-            end
-
-            ready.each do |module_name|
-              derived_order << module_name
-              built[module_name] = true
-              remaining.delete(module_name)
-            end
-          end
-
-          if modules != derived_order
-            warn "::error::Module order must follow dependencies and alphabetical order"
-            warn "Expected: #{derived_order.join(' ')}"
-            warn "Actual:   #{modules.join(' ')}"
-            failed = true
-          end
-
-          exit(failed ? 1 : 0)
-        RUBY
-        then
-          failed=1
-        fi
-
-        for module in $MODULES; do
-          pom="$module/pom.xml"
-
-          if [ ! -f "$pom" ]; then
-            echo "::error file=$pom::Missing module POM"
-            failed=1
-            continue
-          fi
-
-          project_version="$(ruby -r rexml/document -e '
-            document = REXML::Document.new(File.read(ARGV.fetch(0)))
-            version = document.root.elements["version"]
-            print version.text.to_s.strip if version
-          ' "$pom")"
-
-          if [ -n "$project_version" ] && [ "$project_version" != "$VERSION" ] && [ "$project_version" != "\${revision}" ]; then
-            echo "::error file=$pom::POM version '$project_version' does not match $VERSION"
-            failed=1
-          fi
-
-          if grep -q "<bus.version>" "$pom" \
-              && ! grep -q "<bus.version>${VERSION}</bus.version>" "$pom" \
-              && ! grep -q "<bus.version>\\${revision}</bus.version>" "$pom"; then
-            echo "::error file=$pom::bus.version does not match $VERSION"
-            failed=1
-          fi
-        done
-
-        if [[ "$VERSION" == *-* ]]; then
-          IS_PRERELEASE=true
-        else
-          IS_PRERELEASE=false
-        fi
-
-        echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-        echo "is-prerelease=$IS_PRERELEASE" >> "$GITHUB_OUTPUT"
-        echo "modules=$MODULES" >> "$GITHUB_OUTPUT"
-
-        exit "$failed"
+        echo "Build order (last column identifies local prerequisites)"
+        node .github/scripts/bundle.cjs plan --github ${INPUT_MODULES:+"$INPUT_MODULES"}
 
     - name: Build Modules
+      id: build
       shell: bash
       env:
-        MODULES: ${{ steps.metadata.outputs.modules }}
+        RELEASE: ${{ inputs.release }}
+        PLAN: ${{ steps.metadata.outputs.plan }}
         BUS_BUILD_REVISION: ${{ steps.metadata.outputs.version }}
         MAVEN_ARGS: ${{ inputs.maven-args }}
         COMPILER_RELEASE: ${{ inputs.compiler-release }}
@@ -286,32 +151,108 @@ runs:
       run: |
         set -euo pipefail
 
-        COMPILER_ARGS=""
-        if [ -n "$COMPILER_RELEASE" ]; then
-          COMPILER_ARGS="-Dmaven.compiler.release=$COMPILER_RELEASE"
+        read -r -a options <<< "$MAVEN_ARGS"
+        if [[ " $MAVEN_ARGS " != *" -Dproject.build.outputTimestamp="* ]]; then
+          if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+            timestamp="$(git log -1 --format=%ct HEAD)"
+          else
+            timestamp="$(git log -1 --format=%ct HEAD 2>/dev/null || echo 315619200)"
+          fi
+          [[ "$timestamp" =~ ^[0-9]+$ ]]
+          options+=("-Dproject.build.outputTimestamp=$timestamp")
+        fi
+        first=${PLAN%%[[:space:]]*}
+        MAVEN_REPO_LOCAL="$(node .github/scripts/artifact.cjs --repository "$first")"
+        export MAVEN_REPO_LOCAL
+        echo "repository=$MAVEN_REPO_LOCAL" >> "$GITHUB_OUTPUT"
+        unset MAVEN_ARGS
+        read -r -a goals <<< "$GOALS"
+        # Keep clean builds tied to the checked-out revision. The inherited
+        # formatting execution is bound to clean and can otherwise rewrite inputs.
+        options+=(-Dspotless.skip=true "-Drevision=$BUS_BUILD_REVISION" "-Dmaven.repo.local=$MAVEN_REPO_LOCAL")
+        options+=("-Dmaven.compiler.release=${COMPILER_RELEASE:-21}")
+        if [[ "$GPG_SKIP" == true ]]; then
+          options+=(-Dgpg.skip=true)
         fi
 
-        for module in $MODULES; do
-          echo "::group::Build $module"
-          if [ "$GPG_SKIP" = "true" ]; then
-            mvn $MAVEN_ARGS $COMPILER_ARGS -Drevision="$BUS_BUILD_REVISION" -Dgpg.skip=true -f "$module/pom.xml" $GOALS
-          else
-            mvn $MAVEN_ARGS $COMPILER_ARGS -Drevision="$BUS_BUILD_REVISION" -f "$module/pom.xml" $GOALS
+        if [[ "$RELEASE" == true ]]; then
+          [[ "$GOALS" == 'clean install' && "$GPG_SKIP" == true ]]
+          options+=(-Dgroom.updatePomFile=true -DskipUpload=true)
+          release_dir="$(mktemp -d)"
+          echo "directory=$release_dir" >> "$GITHUB_OUTPUT"
+        fi
+        while read -r module group artifact packaging kind scope; do
+          echo "::group::Build $module ($scope)"
+          module_options=("${options[@]}")
+          module_goals=("${goals[@]}")
+          if [[ "$scope" == prepare ]]; then
+            if [[ "$GPG_SKIP" != true ]]; then module_options+=(-Dgpg.skip=true); fi
+            module_goals=(clean install)
           fi
+          if [[ "$kind" == parent && "$RELEASE" == true ]]; then
+            pom="$module/pom.xml"
+            installed="$MAVEN_REPO_LOCAL/${group//.//}/$artifact/$BUS_BUILD_REVISION/$artifact-$BUS_BUILD_REVISION.pom"
+            if [[ "$scope" == selected ]]; then
+              mvn "${options[@]}" -Dgroom.pomElements.buildPlugins=remove -f "$pom" clean install
+              node .github/scripts/bundle.cjs verify-parent "$BUS_BUILD_REVISION" "$installed" "$pom" "$release_dir/$module.pom"
+            fi
+            mvn "${options[@]}" -Dgroom.skip=true -f "$pom" clean install
+            cmp "$pom" "$installed"
+            echo "::endgroup::"
+            continue
+          fi
+          mvn "${module_options[@]}" -f "$module/pom.xml" "${module_goals[@]}"
           echo "::endgroup::"
-        done
+        done <<< "$PLAN"
+
+        if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          git diff --exit-code HEAD -- .
+          # A build can also add untracked inputs. Respect ignored Maven output directories.
+          git ls-files --others --exclude-standard -- . > "$work/untracked"
+          if [[ -s "$work/untracked" ]]; then
+            echo "::error::Build created untracked files"
+            cat "$work/untracked"
+            exit 1
+          fi
+        fi
 
     - name: Audit Native Metadata
       shell: bash
-      run: node .github/scripts/native.cjs
+      env:
+        MODULES: ${{ steps.metadata.outputs.modules }}
+        PREREQUISITES: ${{ steps.metadata.outputs.prerequisites }}
+      run: node .github/scripts/native.cjs "$PREREQUISITES $MODULES"
 
     - name: Verify Installed Artifacts
+      id: verify
       shell: bash
       env:
+        MODULES: ${{ steps.metadata.outputs.modules }}
+        PREREQUISITES: ${{ steps.metadata.outputs.prerequisites }}
+        MAVEN_ARGS: ${{ inputs.maven-args }}
         GOALS: ${{ inputs.goals }}
+        COMPILER_RELEASE: ${{ inputs.compiler-release }}
+        MAVEN_REPO_LOCAL: ${{ steps.build.outputs.repository }}
+        RELEASE_DIR: ${{ steps.build.outputs.directory }}
       run: |
         set -euo pipefail
-
-        if [[ "$GOALS" =~ (^|[[:space:]])install($|[[:space:]]) ]]; then
-          node .github/scripts/artifact.cjs
+        # A parent prepared for a release remains installed as source. Only the selected
+        # parent has a separate normalized POM to preserve in the release archive.
+        # Share verified JAR inventories while keeping prerequisite files out of the selected bundle.
+        verify=(node .github/scripts/artifact.cjs)
+        if [[ -n "$PREREQUISITES" ]]; then
+          verify+=(--prerequisites "$PREREQUISITES")
+        fi
+        if [[ -n "$RELEASE_DIR" ]]; then
+          "${verify[@]}" --release "$RELEASE_DIR" "$MODULES" | tee "$RELEASE_DIR/report.json"
+          echo "archive=$RELEASE_DIR/unsigned.zip" >> "$GITHUB_OUTPUT"
+          digest="$(node -p 'require(process.argv[1]).sha256' "$RELEASE_DIR/report.json")"
+          [[ "$digest" =~ ^[a-f0-9]{64}$ ]]
+          echo "sha256=$digest" >> "$GITHUB_OUTPUT"
+        elif [[ "$GOALS" =~ (^|[[:space:]])install($|[[:space:]]) ]]; then
+          "${verify[@]}" "$MODULES"
+        elif [[ -n "$PREREQUISITES" ]]; then
+          node .github/scripts/artifact.cjs "$PREREQUISITES"
         fi

@@ -1,8 +1,41 @@
+#############################################################################
+#                                                                           #
+# Copyright (c) 2015-2026 miaixz.org and other contributors.                #
+#                                                                           #
+# Licensed under the Apache License, Version 2.0 (the "License");           #
+# you may not use this file except in compliance with the License.          #
+# You may obtain a copy of the License at                                   #
+#                                                                           #
+#      https://www.apache.org/licenses/LICENSE-2.0                          #
+#                                                                           #
+# Unless required by applicable law or agreed to in writing, software       #
+# distributed under the License is distributed on an "AS IS" BASIS,         #
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  #
+# See the License for the specific language governing permissions and       #
+# limitations under the License.                                            #
+#                                                                           #
+#############################################################################
+
+# Check that Bus modules build and install across the supported JDK matrix.
+#
+# Pushes and pull requests targeting main use the full module selection. A manual run can
+# restrict the build to module directories and supply an expected version to check against
+# VERSION. The build action resolves and installs any required local prerequisites.
+#
+# Each JDK job uses the same Maven version and compiler target from the build action.
+# Each job audits Native Image resources and checks installed artifacts. A failed matrix entry leaves the other JDK checks running.
+# This workflow ends after verification and does not sign or publish a release.
+
 name: Build Project
 
 on:
   workflow_dispatch:
     inputs:
+      modules:
+        description: 'Space-separated module directories. Leave empty for all modules.'
+        required: false
+        default: ''
+        type: string
       version:
         description: 'Version to validate. Leave empty to read VERSION.'
         required: false
@@ -17,9 +50,6 @@ on:
     tags-ignore:
       - '*'
 
-env:
-  COMPILER_RELEASE: '21'
-
 permissions:
   contents: read
 
@@ -28,7 +58,8 @@ jobs:
     name: Build Modules (JDK ${{ matrix.java }})
     runs-on: ubuntu-latest
     concurrency:
-      group: ${{ github.workflow }}-${{ github.ref }}-${{ matrix.java }}
+      # Manual module selections are independent even when they share a branch and JDK.
+      group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}-${{ matrix.java }}
       cancel-in-progress: true
     strategy:
       fail-fast: false
@@ -37,6 +68,9 @@ jobs:
     steps:
       - name: Check Out Code
         uses: actions/checkout@v5
+
+      - name: Print Banner
+        run: cat .github/scripts/banner.txt
 
       - name: Set Up Java
         uses: actions/setup-java@v5
@@ -48,5 +82,5 @@ jobs:
       - name: Build Project
         uses: ./.github/actions/build-project
         with:
+          modules: ${{ inputs.modules || '' }}
           version: ${{ inputs.version || '' }}
-          compiler-release: ${{ env.COMPILER_RELEASE }}

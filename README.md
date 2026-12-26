@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://www.miaixz.org"><img src="LOGO.svg" width="39%"></a>
+  <a href="https://www.miaixz.org"><img src="LOGO.svg" alt="Bus" width="150"></a>
 </p>
 <p align="center">
   <a target="_blank" href="https://search.maven.org/search?q=org.miaixz">
@@ -30,15 +30,19 @@
 
 ### ✨ Project Description
 
-Bus (Enterprise Application/Service Bus) is a foundational framework and service suite; a lightweight enterprise-level
-application/service framework built on Java 17+, providing standardized service suites and distributed middleware
-solutions.
+Bus (Enterprise Application/Service Bus) is a lightweight Java framework for enterprise applications and services.
+It provides standardized service components and distributed middleware that you can adopt individually and combine
+as needed.
 
-Everyone is welcome to visit and explore. Life is short! Write less repetitive code! Please give us a star as a reward~
+Welcome! Life is too short to write the same code twice. If Bus helps you out, give us a star!
 
-The goal is to create a comprehensive full-stack technical solution that rapidly implements business requirements,
-covering foundational frameworks - distributed microservices architecture - continuous integration - automated
-deployment - system monitoring, and more.
+Bus brings large language models (LLMs), the Model Context Protocol (MCP), and prompt management into enterprise
+service governance. With support for model integration, service orchestration, request routing, and observability,
+teams can bring AI into their existing business workflows.
+
+From core frameworks to distributed microservices, from traditional enterprise applications to AI-powered ones,
+Bus focuses on developer productivity, software quality, and long-term value. Our goal is to simplify development,
+make services smarter, and keep systems easy to maintain.
 
 ### ✨ Version Selection
 

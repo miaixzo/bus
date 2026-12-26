@@ -94,12 +94,12 @@ POI full 和 lite 共有的 schema 注册放在 `poi-ooxml-lite`，`poi-ooxml-fu
 
 ## 本地检查
 
-在仓库根目录运行以下命令。
+使用 Node.js 22 和 bsdtar（Ubuntu 的 libarchive-tools）在仓库根目录运行以下命令，无需安装 npm 包。
 
 | 命令                                | 检查内容                                                                                                    |
 |-------------------------------------|-------------------------------------------------------------------------------------------------------------|
-| `node .github/scripts/native.cjs`   | 检查源配置归属、重复项和版本索引，并单独报告两项共享的 ImageIO SPI 注册。                                   |
-| `node .github/scripts/artifact.cjs` | 全量 `clean install` 后，核对字节码、源码 JAR、打包后的元数据、本地安装 JAR 的哈希和 `bus-all` 的配置覆盖。 |
+| `node .github/scripts/native.cjs`   | 检查元数据归属、重复项、版本索引、初始化参数和 SPI 注册。 |
+| `node .github/scripts/artifact.cjs` | 在 `clean install` 后检查安装的制品、字节码、源码及 Native 资源，聚合模块还会检查实际依赖的注册项是否完整。 |
 
-CI 在全部 Bus
-模块安装完成后运行两项检查。任一检查失败都会阻止后续发布任务。[构建动作](../.github/actions/build-project/action.yml) · [Maven Central 发布流程](../.github/workflows/maven-central.yml)
+两个命令均可追加模块目录名，省略时检查全部模块。可先运行 `node .github/scripts/artifact.cjs --check-tools` 检查所需工具。
+CI 只校验选中的模块，任一检查失败都会阻止后续发布。[构建动作](../.github/actions/build-project/action.yml) · [Maven Central 发布流程](../.github/workflows/maven-central.yml)

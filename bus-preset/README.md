@@ -108,12 +108,13 @@ of this index. Use one applicable supplement per lookup and check the packaged r
 
 ## Run the checks
 
-Run these commands from the repository root.
+Run these commands from the repository root with Node.js 22 and bsdtar (libarchive-tools on Ubuntu). No npm install is required.
 
 | Command                             | Checks                                                                                                                                              |
 |-------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|
-| `node .github/scripts/native.cjs`   | Source configuration ownership, duplicate entries and version indexes. The two shared ImageIO SPI entries are reported separately.                  |
-| `node .github/scripts/artifact.cjs` | After a full `clean install`, compares compiled classes, source JARs, packaged metadata and installed JAR hashes, and checks coverage in `bus-all`. |
+| `node .github/scripts/native.cjs`   | Checks ownership, duplicates, version indexes, initialization options and SPI registrations. |
+| `node .github/scripts/artifact.cjs` | After `clean install`, compares installed artifacts, bytecode, sources and Native resources. For aggregates it checks coverage of resolved inputs. |
 
-CI runs both checks after installing all Bus modules. A failure blocks the downstream release
-jobs. [Build action](../.github/actions/build-project/action.yml) · [Maven Central workflow](../.github/workflows/maven-central.yml)
+Append module directory names to either command to select modules. Omit them to check all modules.
+Run `node .github/scripts/artifact.cjs --check-tools` to check prerequisites.
+CI checks the selected modules and blocks publication if a check fails. [Build action](../.github/actions/build-project/action.yml) · [Maven Central workflow](../.github/workflows/maven-central.yml)

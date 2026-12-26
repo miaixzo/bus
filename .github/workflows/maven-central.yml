@@ -1,8 +1,63 @@
+#############################################################################
+#                                                                           #
+# Copyright (c) 2015-2026 miaixz.org and other contributors.                #
+#                                                                           #
+# Licensed under the Apache License, Version 2.0 (the "License");           #
+# you may not use this file except in compliance with the License.          #
+# You may obtain a copy of the License at                                   #
+#                                                                           #
+#      https://www.apache.org/licenses/LICENSE-2.0                          #
+#                                                                           #
+# Unless required by applicable law or agreed to in writing, software       #
+# distributed under the License is distributed on an "AS IS" BASIS,         #
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  #
+# See the License for the specific language governing permissions and       #
+# limitations under the License.                                            #
+#                                                                           #
+#############################################################################
+
+# Publish Bus artifacts from a version tag or a manual module selection.
+#
+# The build job validates the revision, installs local prerequisites and verifies the selected
+# modules with the pinned Maven distribution. It transfers one unsigned ZIP through the workflow
+# artifact store and passes the expected SHA-256 digest separately as a job output.
+# Use the commit time for reproducible JAR entries and generated documentation
+# so a later tag can compare its artifacts with earlier independent builds.
+#
+# The release environment supplies signing and publishing credentials only to the publish job.
+# That job checks the build digest, signs the verified files and submits one bundle. A dependency
+# required by consumers but omitted from the bundle must already be available on Maven Central.
+#
+# Independent builds may run together. Queue uploads by resolved version so a new
+# module selection cannot replace another pending publication. Only complete,
+# successful tag publications can create the corresponding GitHub release.
+# A complete tag reconciles earlier batches against the same commit and unsigned bytes.
+# Only missing modules are signed. A fully covered tag rechecks visibility without uploading.
+# Preserve the original build for retries for the repository retention period.
+# Retry only failed jobs to reuse the original unsigned archive and deployment ID.
+# The publish job reads retained submission evidence across runs. Only the separate
+# GitHub release job needs write permission after all three publication checks pass.
+# If Central published a batch but its receipt was lost, dispatch the same commit
+# and module selection with the original run ID and deployment ID. Recovery verifies
+# retained evidence and repository bytes without signing or uploading a new bundle.
+# A missing or expired intent cannot prove that a POST was skipped. Stop retries and
+# reconcile the originating run, Portal deployment and public file digests before proceeding.
+
 name: Maven Central
 
 on:
   workflow_dispatch:
     inputs:
+      modules:
+        description: 'Space-separated module directories. Leave empty for all modules.'
+        required: false
+        default: ''
+        type: string
+      recovery:
+        description: 'Recover a published batch with a missing receipt. Enter RUN_ID:DEPLOYMENT_ID or leave empty.'
+        required: false
+        default: ''
+        type: string
       version:
         description: 'Version to publish. Leave empty to read VERSION.'
         required: false
@@ -14,88 +69,27 @@ on:
 
 env:
   JAVA_VERSION: '25'
-  COMPILER_RELEASE: '21'
-  MAVEN_VERSION: '3.9.16'
-  MAVEN_SHA512: '831a8591fe20c8243b1dbe7d71e3244f31d1665b0804b2e825e38cbbe5ce0cafb8338851f90780735568773e0a6cd07bbec107cda0b896b008b861075358b6f6'
 
 permissions:
   contents: read
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
 
 jobs:
   build:
     name: Build Release Modules
     runs-on: ubuntu-latest
     outputs:
-      version: ${{ steps.release.outputs.version }}
-      is-prerelease: ${{ steps.release.outputs.is-prerelease }}
+      version: ${{ steps.build.outputs.version }}
+      sha256: ${{ steps.build.outputs.sha256 }}
+      is-prerelease: ${{ steps.build.outputs.is-prerelease }}
       modules: ${{ steps.build.outputs.modules }}
     steps:
       - name: Check Out Code
         uses: actions/checkout@v5
         with:
-          fetch-depth: 0
+          persist-credentials: false
 
-      - name: Resolve Release Version
-        id: release
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          REF_TYPE: ${{ github.ref_type }}
-          REF_NAME: ${{ github.ref_name }}
-          INPUT_VERSION: ${{ inputs.version || '' }}
-        run: |
-          set -euo pipefail
-
-          if [ "$EVENT_NAME" = "push" ] && [ "$REF_TYPE" = "tag" ]; then
-            VERSION="${REF_NAME#v}"
-          else
-            VERSION="$INPUT_VERSION"
-          fi
-
-          if [ ! -f VERSION ]; then
-            echo "::error file=VERSION::VERSION file is required"
-            exit 1
-          fi
-
-          VERSION_FILE="$(tr -d '[:space:]' < VERSION)"
-          if [ -z "$VERSION_FILE" ]; then
-            echo "::error file=VERSION::VERSION file is empty"
-            exit 1
-          fi
-
-          if [ -z "$VERSION" ]; then
-            VERSION="$VERSION_FILE"
-          fi
-
-          if [ "$VERSION_FILE" != "$VERSION" ]; then
-            echo "::error file=VERSION::VERSION '$VERSION_FILE' does not match release version '$VERSION'"
-            exit 1
-          fi
-
-          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z]+)*$ ]]; then
-            echo "::error::Invalid release version: $VERSION"
-            exit 1
-          fi
-
-          if [[ "$VERSION" == *SNAPSHOT* ]]; then
-            echo "::error::SNAPSHOT versions cannot be published: $VERSION"
-            exit 1
-          fi
-
-          if [[ "$VERSION" == *-* ]]; then
-            IS_PRERELEASE=true
-          else
-            IS_PRERELEASE=false
-          fi
-
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "is-prerelease=$IS_PRERELEASE" >> "$GITHUB_OUTPUT"
-
-          echo "Version: $VERSION"
-          echo "Pre-release: $IS_PRERELEASE"
+      - name: Print Banner
+        run: cat .github/scripts/banner.txt
 
       - name: Set Up Java
         uses: actions/setup-java@v5
@@ -108,73 +102,95 @@ jobs:
         id: build
         uses: ./.github/actions/build-project
         with:
-          version: ${{ steps.release.outputs.version }}
-          compiler-release: ${{ env.COMPILER_RELEASE }}
+          modules: ${{ inputs.modules || '' }}
+          version: ${{ inputs.version || '' }}
+          tag: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          release: 'true'
+
+      - name: Transfer Verified Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-${{ steps.build.outputs.sha256 }}
+          path: ${{ steps.build.outputs.archive }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 0
+          overwrite: true
 
   publish:
-    name: Publish One Bundle to Maven Central
+    # Bind recovery to the same labels GitHub reports for earlier attempts.
+    name: &central-job Publish One Bundle to Maven Central
     needs: build
+    permissions:
+      contents: read
+      actions: read
     if: ${{ github.repository == 'miaixzo/bus' }}
     runs-on: ubuntu-latest
     concurrency:
       group: maven-central-${{ needs.build.outputs.version }}
-      cancel-in-progress: false
+      queue: max
+    outputs:
+      deployment-id: ${{ steps.publish.outputs.deployment-id }}
+      published: ${{ steps.publish.outputs.published }}
+      available: ${{ steps.publish.outputs.available }}
+      complete: ${{ steps.publish.outputs.complete }}
     environment:
       name: release
       url: https://central.sonatype.com/publishing/deployments
-    env:
-      MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
     steps:
       - name: Check Out Code
         uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
-      - name: Set Up Java and Release Signing
+      - name: Print Banner
+        run: cat .github/scripts/banner.txt
+
+      - name: Import Release Signing Key
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
           gpg-private-key: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
           gpg-passphrase: MAVEN_GPG_PASSPHRASE
 
-      - name: Set Up XML Validation
-        shell: bash
-        run: |
-          set -euo pipefail
-          if ! command -v xmllint >/dev/null; then
-            sudo apt-get update
-            sudo apt-get install -y libxml2-utils
-          fi
+      - name: Set Up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
 
-      # Maven 3.10.0 writes maven-metadata-local.xml into the Central staging
-      # directory, which Sonatype rejects because it has no version-level POM.
-      - name: Set Up Maven
-        shell: bash
-        run: |
-          set -euo pipefail
+      - name: Check Publishing Tools
+        run: node .github/scripts/artifact.cjs --check-tools publish --install-missing
 
-          MAVEN_ARCHIVE="$RUNNER_TEMP/apache-maven-$MAVEN_VERSION-bin.tar.gz"
-          MAVEN_URL="https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/$MAVEN_VERSION/apache-maven-$MAVEN_VERSION-bin.tar.gz"
+      - name: Download Verified Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: unsigned-${{ needs.build.outputs.sha256 }}
+          path: ${{ runner.temp }}/release
 
-          curl --fail --silent --show-error --location "$MAVEN_URL" --output "$MAVEN_ARCHIVE"
-          echo "$MAVEN_SHA512  $MAVEN_ARCHIVE" | sha512sum --check --strict
-          tar --extract --gzip --file "$MAVEN_ARCHIVE" --directory "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/apache-maven-$MAVEN_VERSION/bin" >> "$GITHUB_PATH"
-          "$RUNNER_TEMP/apache-maven-$MAVEN_VERSION/bin/mvn" --version
-
-      - name: Build and Publish Central Bundle
+      - name: &central-step Build and Publish Central Bundle
+        id: publish
         uses: ./.github/actions/maven-central
         with:
+          recovery: ${{ inputs.recovery || '' }}
           modules: ${{ needs.build.outputs.modules }}
-          compiler-release: ${{ env.COMPILER_RELEASE }}
+          archive: ${{ runner.temp }}/release/unsigned.zip
+          sha256: ${{ needs.build.outputs.sha256 }}
+          version: ${{ needs.build.outputs.version }}
         env:
+          CENTRAL_JOB: *central-job
+          CENTRAL_STEP: *central-step
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
           MAVEN_CENTRAL_TOKEN_USERNAME: ${{ secrets.MAVEN_CENTRAL_TOKEN_USERNAME }}
           MAVEN_CENTRAL_TOKEN_PASSWORD: ${{ secrets.MAVEN_CENTRAL_TOKEN_PASSWORD }}
 
   github-release:
     name: Create GitHub Release
     needs: [ build, publish ]
-    if: ${{ github.ref_type == 'tag' && needs.publish.result == 'success' }}
+    if: >-
+      ${{ github.ref_type == 'tag' && needs.publish.result == 'success' &&
+          needs.publish.outputs.published == 'true' && needs.publish.outputs.available == 'true' &&
+          needs.publish.outputs.complete == 'true' }}
     permissions:
       contents: write
     uses: ./.github/workflows/create-release.yml
@@ -182,4 +198,3 @@ jobs:
       tag: ${{ github.ref_name }}
       version: ${{ needs.build.outputs.version }}
       prerelease: ${{ needs.build.outputs.is-prerelease == 'true' }}
-    secrets: inherit

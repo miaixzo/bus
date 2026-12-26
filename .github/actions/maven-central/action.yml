@@ -1,174 +1,235 @@
+#############################################################################
+#                                                                           #
+# Copyright (c) 2015-2026 miaixz.org and other contributors.                #
+#                                                                           #
+# Licensed under the Apache License, Version 2.0 (the "License");           #
+# you may not use this file except in compliance with the License.          #
+# You may obtain a copy of the License at                                   #
+#                                                                           #
+#      https://www.apache.org/licenses/LICENSE-2.0                          #
+#                                                                           #
+# Unless required by applicable law or agreed to in writing, software       #
+# distributed under the License is distributed on an "AS IS" BASIS,         #
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  #
+# See the License for the specific language governing permissions and       #
+# limitations under the License.                                            #
+#                                                                           #
+#############################################################################
+
+# Sign a verified build archive and publish a single deployment to Maven Central.
+#
+# The caller supplies the selected modules, version, unsigned ZIP and SHA-256 digest from
+# the same build. The calling workflow prepares and checks the publishing tools.
+# Import the signing key first and provide its passphrase and Maven Central
+# credentials through the environment. No Maven compilation runs in this action.
+#
+# Before uploading, verify the archive digest, final POMs and required external dependencies.
+# Sign each release file and validate the signatures, checksums and combined ZIP.
+#
+# Check selected coordinates for existing publications before signing. Submit only once.
+# Version-scoped records bind the submission to the workflow run, commit, modules and digest.
+# Sign only the outstanding batch selected by bind. Persist both unsigned and signed
+# digests before submission. Keep evidence for the repository retention period.
+# A skipped step or an explicit local validation failure proves no upload was attempted.
+# Never infer this from a failed step alone. A submission reservation blocks replay.
+# Only a complete receipt appears at the upload path. Persist it even if the submit
+# step fails while writing the deployment ID to the runner output or summary.
+# A complete reservation can restore the receipt locally. An ambiguous upload
+# must remain blocked until the deployment has been reconciled.
+# Bind the historical inventory to the polling step even when only legacy batches exist.
+# Rerun a failed polling job to resume the original deployment. After a verified FAILED
+# result, dispatch a fresh run with exactly the rejected modules. Repository preflight
+# must still confirm every target is absent. Only a matching skipped-attempt proof
+# permits replacement of an orphan intent. Without retained evidence, prior job history
+# must prove the publish step never ran. Never resend a request of unknown outcome.
+# A full or final tagged batch must account for every project before creating release notes.
+
 name: Maven Central
-description: 'Packages all Bus modules and publishes one deployment to Maven Central'
+description: 'Packages selected modules and publishes one deployment to Maven Central'
 
 inputs:
+  recovery:
+    description: 'Original RUN_ID:DEPLOYMENT_ID for a published or verifiably rejected batch with a missing receipt.'
+    required: false
+    default: ''
   modules:
-    description: 'Whitespace-separated module list in deployment order.'
+    description: 'Space-separated module directories to publish.'
     required: true
-  maven-args:
-    description: 'Additional Maven arguments.'
-    required: false
-    default: '-B -ntp -DskipTests'
-  compiler-release:
-    description: 'Maven compiler release target. Leave empty to use Maven defaults.'
-    required: false
-    default: '21'
+  version:
+    description: 'Version verified by the build job.'
+    required: true
+  archive:
+    description: 'Unsigned archive from this workflow run.'
+    required: true
+  sha256:
+    description: 'Expected SHA-256 digest from the build job.'
+    required: true
+
+outputs:
+  deployment-id:
+    description: 'Central deployment ID recorded immediately after a successful submission.'
+    value: ${{ steps.submit.outputs.deployment-id }}
+  published:
+    description: 'Central reported PUBLISHED for this deployment ID.'
+    value: ${{ steps.publish.outputs.published }}
+  available:
+    description: 'All selected files are visible in the Maven repository.'
+    value: ${{ steps.publish.outputs.available }}
+  complete:
+    description: 'The selected deployment and all modules for this tag have been accounted for.'
+    value: ${{ steps.publish.outputs.complete }}
 
 runs:
   using: composite
   steps:
-    - name: Verify Maven Central Credentials
+    - name: Bind Submission to Verified Build
+      id: bind
       shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        CENTRAL_RECOVERY: ${{ inputs.recovery }}
+        MODULES: ${{ inputs.modules }}
+        ARCHIVE: ${{ inputs.archive }}
+        SHA256: ${{ inputs.sha256 }}
+        RELEASE_VERSION: ${{ inputs.version }}
       run: |
         set -euo pipefail
+        unset MAVEN_GPG_PASSPHRASE
+        node .github/scripts/bundle.cjs bind "$ARCHIVE" "$SHA256" "$MODULES"
 
-        : "${MAVEN_CENTRAL_TOKEN_USERNAME:?Missing MAVEN_CENTRAL_TOKEN_USERNAME secret}"
-        : "${MAVEN_CENTRAL_TOKEN_PASSWORD:?Missing MAVEN_CENTRAL_TOKEN_PASSWORD secret}"
-        : "${MAVEN_GPG_PASSPHRASE:?Missing MAVEN_GPG_PASSPHRASE secret}"
-
-        if ! command -v gpg >/dev/null 2>&1; then
-          echo "::error::gpg command is not available"
-          exit 1
-        fi
-
-        gpg --batch --list-secret-keys --keyid-format LONG
-
-    - name: Build Central Bundle
+    - name: Sign and Verify Central Bundle
+      if: steps.bind.outputs.resume == 'false'
       id: bundle
       shell: bash
       env:
-        MODULES: ${{ inputs.modules }}
-        INPUT_MAVEN_ARGS: ${{ inputs.maven-args }}
-        COMPILER_RELEASE: ${{ inputs.compiler-release }}
+        MODULES: ${{ steps.bind.outputs.modules }}
+        ARCHIVE: ${{ steps.bind.outputs.archive }}
+        CENTRAL_PRIOR_MODULES: ${{ steps.bind.outputs.covered }}
+        CENTRAL_CATALOG: ${{ steps.bind.outputs.catalog }}
+        SHA256: ${{ steps.bind.outputs.sha256 }}
+        RELEASE_VERSION: ${{ inputs.version }}
       run: |
         set -euo pipefail
-
-        read -r -a MAVEN_OPTIONS <<< "$INPUT_MAVEN_ARGS"
-        if [ -n "$COMPILER_RELEASE" ]; then
-          MAVEN_OPTIONS+=("-Dmaven.compiler.release=$COMPILER_RELEASE")
-        fi
-
-        BUS_RELEASE_VERSION="$(tr -d '[:space:]' < VERSION)"
-        if ! [[ "$BUS_RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z]+)*$ ]]; then
-          echo "::error::Invalid release version: $BUS_RELEASE_VERSION"
-          exit 1
-        fi
-        read -r -a RELEASE_MODULES <<< "$MODULES"
-        for module in "${RELEASE_MODULES[@]}"; do
-          if ! [[ "$module" =~ ^bus-[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
-            echo "::error::Invalid Bus module: $module"
-            exit 1
-          fi
-        done
-
-        WORK_DIR="$(mktemp -d)"
-        trap 'rm -rf "$WORK_DIR"' EXIT
-
-        echo "::group::Install bus-bom locally for parent preflight"
-        mvn "${MAVEN_OPTIONS[@]}" -Dgpg.skip=true -Dgroom.updatePomFile=true \
-          -f bus-bom/pom.xml clean install
-        echo "::endgroup::"
-
-        echo "::group::Prepare and verify bus-parent release bundle"
-        mvn "${MAVEN_OPTIONS[@]}" -Dgroom.updatePomFile=true -Dgroom.pomElements.buildPlugins=remove \
-          -DskipUpload=true -f bus-parent/pom.xml clean deploy
-        # Keep the exact verified bundle outside target because reinstall cleans it.
-        PARENT_BUNDLE="$WORK_DIR/bus-parent.zip"
-        cp bus-parent/target/central-publishing/central-bundle.zip "$PARENT_BUNDLE"
-        SOURCE_PARENT_POM="$WORK_DIR/source-parent.pom"
-        cp bus-parent/pom.xml "$SOURCE_PARENT_POM"
-        sh .github/scripts/bundle.sh verify-parent "$BUS_RELEASE_VERSION" \
-          "$PARENT_BUNDLE" "$SOURCE_PARENT_POM" "$WORK_DIR/release-parent.pom"
-        echo "::endgroup::"
-
-        echo "::group::Install and verify source bus-parent"
-        mvn "${MAVEN_OPTIONS[@]}" -Dgpg.skip=true -Dgroom.skip=true -f bus-parent/pom.xml \
-          clean install org.apache.maven.plugins:maven-help-plugin:3.5.2:evaluate \
-          -Dexpression=session.localRepository.basedir -Doutput="$WORK_DIR/local-repository"
-        LOCAL_REPOSITORY="$(cat "$WORK_DIR/local-repository")"
-        INSTALLED_PARENT_POM="$LOCAL_REPOSITORY/org/miaixz/bus-parent/$BUS_RELEASE_VERSION/bus-parent-$BUS_RELEASE_VERSION.pom"
-        # Match the source captured before reinstall, including every plugin execution.
-        if ! cmp -s "$SOURCE_PARENT_POM" "$INSTALLED_PARENT_POM"; then
-          echo "::error::Installed bus-parent POM differs from the source POM"
-          exit 1
-        fi
-        echo "bus-parent installed POM verification passed"
-        echo "::endgroup::"
-
-        for module in "${RELEASE_MODULES[@]}"; do
-          if [ "$module" = "bus-parent" ]; then
-            continue
-          fi
-          echo "::group::Package $module"
-          mvn "${MAVEN_OPTIONS[@]}" -Dgroom.updatePomFile=true -DskipUpload=true -f "$module/pom.xml" \
-            clean install org.apache.maven.plugins:maven-gpg-plugin:sign \
-            org.sonatype.central:central-publishing-maven-plugin:publish
-          cp "$module/target/central-publishing/central-bundle.zip" "$WORK_DIR/$module.zip"
-          echo "::endgroup::"
-        done
-
-        BUNDLE_PATH="target/central-publishing/bus-$BUS_RELEASE_VERSION-central.zip"
-        sh .github/scripts/bundle.sh merge "$BUS_RELEASE_VERSION" "$WORK_DIR" "$BUNDLE_PATH" \
-          "${RELEASE_MODULES[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+        : "${MAVEN_CENTRAL_TOKEN_USERNAME:?Missing MAVEN_CENTRAL_TOKEN_USERNAME secret}"
+        : "${MAVEN_CENTRAL_TOKEN_PASSWORD:?Missing MAVEN_CENTRAL_TOKEN_PASSWORD secret}"
+        : "${MAVEN_GPG_PASSPHRASE:?Missing MAVEN_GPG_PASSPHRASE secret}"
+        unset MAVEN_CENTRAL_TOKEN_USERNAME MAVEN_CENTRAL_TOKEN_PASSWORD
+        BUNDLE_PATH="target/central-publishing/${GITHUB_REPOSITORY##*/}-$RELEASE_VERSION-central.zip"
+        node .github/scripts/bundle.cjs sign --publish "$ARCHIVE" "$SHA256" "$BUNDLE_PATH" "$MODULES" | tee -a "$GITHUB_STEP_SUMMARY"
         echo "path=$BUNDLE_PATH" >> "$GITHUB_OUTPUT"
-        echo "version=$BUS_RELEASE_VERSION" >> "$GITHUB_OUTPUT"
 
-    - name: Publish Central Bundle
+    # Only a fresh manual recovery with a confirmed rejection can reach this step.
+    # Keep the proof after preflight and before reserving a replacement upload.
+    - name: Persist Verified Central Rejection
+      if: steps.bundle.outcome == 'success' && steps.bind.outputs.rejected != ''
+      uses: actions/upload-artifact@v4
+      with:
+        name: central-${{ inputs.version }}-recovery-${{ steps.bind.outputs.rejected }}
+        path: ${{ runner.temp }}/central-records/restored/receipt
+        if-no-files-found: error
+        retention-days: 0
+
+    - name: Persist Submission Intent
+      id: intent
+      if: steps.bind.outputs.resume == 'false'
+      uses: actions/upload-artifact@v4
+      with:
+        name: central-${{ inputs.version }}-intent
+        overwrite: ${{ steps.bind.outputs.replace == 'true' }}
+        path: ${{ runner.temp }}/central-records/intent
+        if-no-files-found: error
+        retention-days: 0
+
+    - name: Submit Once or Resume Existing Deployment
+      id: submit
       shell: bash
       env:
+        GH_TOKEN: ${{ github.ref_type == 'tag' && github.token || '' }}
+        RESUME: ${{ steps.bind.outputs.resume }}
         BUNDLE_PATH: ${{ steps.bundle.outputs.path }}
-        RELEASE_VERSION: ${{ steps.bundle.outputs.version }}
+        MODULES: ${{ steps.bind.outputs.modules }}
+        SHA256: ${{ steps.bind.outputs.sha256 }}
+        SIGNED_SHA256: ${{ steps.bundle.outputs.signed }}
+        INTENT_SHA256: ${{ steps.bundle.outputs.intent }}
+        INTENT_ARCHIVE: ${{ steps.intent.outputs.artifact-digest }}
       run: |
         set -euo pipefail
 
-        api="https://central.sonatype.com/api/v1/publisher"
-        token="$(printf '%s:%s' "$MAVEN_CENTRAL_TOKEN_USERNAME" "$MAVEN_CENTRAL_TOKEN_PASSWORD" | base64 | tr -d '\r\n')"
-        central_request() {
-          printf 'Authorization: Bearer %s\n' "$token" | \
-            curl --disable --fail-with-body --silent --show-error --connect-timeout 15 --header @- "$@"
-        }
-
-        # Submit the bundle once. A failed response may still have created a deployment.
-        if ! deployment_id="$(central_request --max-time 600 \
-            --form "bundle=@$BUNDLE_PATH;type=application/octet-stream" \
-            "$api/upload?publishingType=AUTOMATIC&name=bus-$RELEASE_VERSION")"; then
-          printf '%s\n' "$deployment_id"
-          echo "::error::Central upload failed. Check Deployments before rerunning."
-          exit 1
-        fi
-        if ! [[ "$deployment_id" =~ ^[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$ ]]; then
-          echo "::error::Maven Central did not return a valid deployment ID"
-          exit 1
-        fi
-        echo "Submitted Maven Central deployment $deployment_id"
-
-        status_file="$(mktemp)"
-        trap 'rm -f "$status_file"' EXIT
-        deadline=$((SECONDS + 1800))
-        while (( SECONDS < deadline )); do
-          if ! central_request --max-time 30 --retry 2 --retry-max-time 90 \
-              --output "$status_file" --request POST "$api/status?id=$deployment_id"; then
-            cat "$status_file"
-            echo "::error::Unable to check deployment $deployment_id. Check Deployments before rerunning."
-            exit 1
+        unset MAVEN_GPG_PASSPHRASE
+        receipt="$RUNNER_TEMP/central-records/receipt"
+        if [[ "$RESUME" == true ]]; then
+          deployment_id="$(cat "$receipt")"
+        else
+          if ! deployment_id="$(node .github/scripts/bundle.cjs submit "$BUNDLE_PATH")"; then
+            unset MAVEN_CENTRAL_TOKEN_USERNAME MAVEN_CENTRAL_TOKEN_PASSWORD
+            [[ ! -e "$receipt" && -s "$RUNNER_TEMP/central-records/reservation" ]] || exit 1
+            deployment_id="$(node .github/scripts/bundle.cjs recover "$deployment_id")"
           fi
-          state="$(jq -er '.deploymentState | strings' "$status_file")"
-          case "$state" in
-            PUBLISHED)
-              echo "Maven Central deployment $deployment_id published"
-              exit 0
-              ;;
-            PENDING|VALIDATING|VALIDATED|PUBLISHING) sleep 5 ;;
-            FAILED)
-              echo "::error::Maven Central rejected deployment $deployment_id"
-              jq -c '.errors // {}' "$status_file"
-              exit 1
-              ;;
-            *)
-              echo "::error::Unexpected Maven Central deployment state: $state"
-              exit 1
-              ;;
-          esac
-        done
-        echo "::error::Timed out waiting for Maven Central deployment $deployment_id to publish"
-        exit 1
+        fi
+        echo "deployment-id=$deployment_id" >> "$GITHUB_OUTPUT"
+        echo "Maven Central deployment $deployment_id" | tee -a "$GITHUB_STEP_SUMMARY"
+
+    - name: Persist Central Deployment ID
+      if: always() && steps.bind.outputs.resume == 'false' && steps.submit.outcome != 'skipped'
+      uses: actions/upload-artifact@v4
+      with:
+        name: central-${{ inputs.version }}-receipt
+        path: ${{ runner.temp }}/central-records/receipt
+        if-no-files-found: ${{ steps.submit.outcome == 'success' && 'error' || 'ignore' }}
+        retention-days: 0
+
+    - name: Confirm Published Coordinates
+      id: publish
+      shell: bash
+      env:
+        MODULES: ${{ steps.bind.outputs.modules }}
+        deployment_id: ${{ steps.submit.outputs.deployment-id }}
+        CENTRAL_PRIOR_MODULES: ${{ steps.bind.outputs.covered }}
+        CENTRAL_CATALOG: ${{ steps.bind.outputs.catalog }}
+        INTENT_SHA256: ${{ steps.bundle.outputs.intent }}
+        INTENT_ARCHIVE: ${{ steps.intent.outputs.artifact-digest }}
+      run: |
+        set -euo pipefail
+        unset MAVEN_GPG_PASSPHRASE
+        result="$(node .github/scripts/bundle.cjs poll "$deployment_id" "$MODULES")"
+        echo "$result" >> "$GITHUB_OUTPUT"
+        echo "Maven Central deployment $deployment_id verified"
+        if [[ "$result" == *complete=false && "$GITHUB_REF_TYPE" == tag ]]; then
+          echo "Partial tag. Publish the remaining modules before creating the GitHub release." >> "$GITHUB_STEP_SUMMARY"
+        fi
+
+    # Save the reconstructed receipt only after repository verification succeeded.
+    - name: Persist Reconciled Deployment
+      if: steps.publish.outcome == 'success' && steps.bind.outputs.restored != ''
+      uses: actions/upload-artifact@v4
+      with:
+        name: central-${{ inputs.version }}-recovery-${{ steps.bind.outputs.restored }}
+        path: ${{ runner.temp }}/central-records/restored/receipt
+        if-no-files-found: error
+        retention-days: 0
+
+    - name: Record Failure Before Submission
+      id: stopped
+      if: failure() && steps.bind.outputs.resume != 'true'
+      shell: bash
+      env:
+        SUBMIT_OUTCOME: ${{ steps.submit.outcome }}
+      run: |
+        set -euo pipefail
+        unset MAVEN_GPG_PASSPHRASE MAVEN_CENTRAL_TOKEN_USERNAME MAVEN_CENTRAL_TOKEN_PASSWORD
+        if [[ "$SUBMIT_OUTCOME" == skipped ]]; then
+          node .github/scripts/bundle.cjs stopped
+        fi
+        records="$RUNNER_TEMP/central-records"
+        if [[ -f "$records/stopped" && ! -e "$records/receipt" && ! -e "$records/reservation" ]]; then
+          echo "proven=true" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Persist Skipped Attempt
+      if: failure() && steps.stopped.outputs.proven == 'true'
+      uses: actions/upload-artifact@v4
+      with:
+        name: central-not-submitted-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/central-records/stopped
+        if-no-files-found: error
+        retention-days: 0
