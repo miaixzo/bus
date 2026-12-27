@@ -42,6 +42,7 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.RelevantException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
+import org.miaixz.bus.core.xyz.UrlKit;
 import org.miaixz.bus.gitlab.GitLabFailure;
 import org.miaixz.bus.logger.Logger;
 
@@ -201,7 +202,7 @@ public class AccessToken {
             // Step 2: Go to the /profile/personal_access_tokens page to fetch a * new authenticity token. *
             // *****************************************************************************
             String urlString = baseUrl + "/profile/personal_access_tokens";
-            URL url = new URL(urlString);
+            URL url = UrlKit.parseURL(urlString);
             HttpURLConnection connection = (HttpURLConnection) url.openConnection();
             connection.setRequestProperty(Http.Header.USER_AGENT, USER_AGENT);
             connection.setRequestProperty(Http.Header.COOKIE, cookies);
@@ -262,7 +263,7 @@ public class AccessToken {
 
             // Follow the redirect with the provided session cookie
             String redirectUrl = connection.getHeaderField(Http.Header.LOCATION);
-            url = new URL(redirectUrl);
+            url = UrlKit.parseURL(redirectUrl);
             connection = (HttpURLConnection) url.openConnection();
             connection.setRequestProperty(Http.Header.USER_AGENT, USER_AGENT);
             connection.setRequestProperty(Http.Header.COOKIE, cookies);
@@ -381,7 +382,7 @@ public class AccessToken {
             // Step 2: Go to the /profile/personal_access_tokens page and fetch the * authenticity token. *
             // *****************************************************************************
             String urlString = baseUrl + "/profile/personal_access_tokens";
-            URL url = new URL(urlString);
+            URL url = UrlKit.parseURL(urlString);
             HttpURLConnection connection = (HttpURLConnection) url.openConnection();
             connection.setRequestProperty(Http.Header.USER_AGENT, USER_AGENT);
             connection.setRequestProperty(Http.Header.COOKIE, cookies);
@@ -435,7 +436,7 @@ public class AccessToken {
             }
 
             String revokePath = matcher.group(1);
-            url = new URL(baseUrl + revokePath);
+            url = UrlKit.parseURL(baseUrl + revokePath);
             connection = (HttpURLConnection) url.openConnection();
             connection.setRequestProperty(Http.Header.USER_AGENT, USER_AGENT);
             connection.setRequestProperty(Http.Header.CONTENT_TYPE, MediaType.APPLICATION_FORM_URLENCODED);
@@ -464,7 +465,7 @@ public class AccessToken {
 
             // Follow the redirect with the provided session cookie
             String redirectUrl = connection.getHeaderField(Http.Header.LOCATION);
-            url = new URL(redirectUrl);
+            url = UrlKit.parseURL(redirectUrl);
             connection = (HttpURLConnection) url.openConnection();
             connection.setRequestProperty(Http.Header.USER_AGENT, USER_AGENT);
             connection.setRequestProperty(Http.Header.COOKIE, cookies);
@@ -544,7 +545,7 @@ public class AccessToken {
             // Step 2: Go to the /profile/personal_access_tokens page and fetch the * Feed token. *
             // *****************************************************************************
             String urlString = baseUrl + "/profile/personal_access_tokens";
-            URL url = new URL(urlString);
+            URL url = UrlKit.parseURL(urlString);
             HttpURLConnection connection = (HttpURLConnection) url.openConnection();
             connection.setRequestProperty(Http.Header.USER_AGENT, USER_AGENT);
             connection.setRequestProperty(Http.Header.COOKIE, cookies);
@@ -632,7 +633,7 @@ public class AccessToken {
             // Step 2: Go to the /admin/health_check page and fetch the * health check access token. *
             // *****************************************************************************
             String urlString = baseUrl + "/admin/health_check";
-            URL url = new URL(urlString);
+            URL url = UrlKit.parseURL(urlString);
             HttpURLConnection connection = (HttpURLConnection) url.openConnection();
             connection.setRequestProperty(Http.Header.USER_AGENT, USER_AGENT);
             connection.setRequestProperty(Http.Header.COOKIE, cookies);
@@ -714,7 +715,7 @@ public class AccessToken {
             // Step 1: Go to the login page to get a session cookie and an athuicity_token *
             // *****************************************************************************
             String urlString = baseUrl + "/users/sign_in";
-            URL url = new URL(urlString);
+            URL url = UrlKit.parseURL(urlString);
             HttpURLConnection connection = (HttpURLConnection) url.openConnection();
             connection.setRequestMethod(Http.Method.GET.value());
             connection.addRequestProperty(Http.Header.USER_AGENT, USER_AGENT);
@@ -779,7 +780,7 @@ public class AccessToken {
 
             // Follow the redirect with the provided session cookie
             String redirectUrl = connection.getHeaderField(Http.Header.LOCATION);
-            url = new URL(redirectUrl);
+            url = UrlKit.parseURL(redirectUrl);
             connection = (HttpURLConnection) url.openConnection();
             connection.setRequestProperty(Http.Header.USER_AGENT, USER_AGENT);
             connection.setRequestProperty(Http.Header.COOKIE, cookies);
@@ -832,7 +833,7 @@ public class AccessToken {
             }
 
             String urlString = baseUrl + "/users/sign_out";
-            URL url = new URL(urlString);
+            URL url = UrlKit.parseURL(urlString);
             HttpURLConnection connection = (HttpURLConnection) url.openConnection();
             connection.setRequestProperty(Http.Header.USER_AGENT, USER_AGENT);
             connection.setRequestProperty(Http.Header.COOKIE, cookies);

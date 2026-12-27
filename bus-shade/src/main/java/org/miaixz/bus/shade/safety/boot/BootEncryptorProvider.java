@@ -199,10 +199,11 @@ public class BootEncryptorProvider extends EntryEncryptorProvider<JarArchiveEntr
             AlwaysOutputStream nos = new AlwaysOutputStream(zos);
             JarEncryptorProvider xJarEncryptor = new JarEncryptorProvider(encryptorProvider, level, filter);
             JarArchiveEntry entry;
+            final Injector injector = new Injector();
             Manifest manifest = null;
-            while (null != (entry = zis.getNextJarEntry())) {
+            while (null != (entry = zis.getNextEntry())) {
                 // Skip internal xjar resources and directories
-                if (entry.getName().startsWith(Builder.XJAR_SRC_DIR) || entry.getName().endsWith(Builder.XJAR_INF_DIR)
+                if (injector.reserve(entry.getName(), manifest, nis) || entry.getName().endsWith(Builder.XJAR_INF_DIR)
                         || entry.getName().endsWith(Builder.XJAR_INF_DIR + Builder.XJAR_INF_IDX)) {
                     continue;
                 }
@@ -302,7 +303,7 @@ public class BootEncryptorProvider extends EntryEncryptorProvider<JarArchiveEntr
                     ? manifest.getMainAttributes().getValue("Main-Class")
                     : null;
             if (null != mainClass) {
-                Injector.inject(zos);
+                injector.finish(zos, mainClass);
             }
 
             zos.finish();

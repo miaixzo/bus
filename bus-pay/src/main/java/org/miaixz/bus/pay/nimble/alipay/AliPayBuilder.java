@@ -36,6 +36,7 @@ import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.crypto.Builder;
+import org.miaixz.bus.crypto.Keeper;
 import org.miaixz.bus.logger.Logger;
 
 /**
@@ -169,7 +170,7 @@ public class AliPayBuilder {
             String signType) {
         try {
             // Extract public key from certificate content
-            CertificateFactory cf = CertificateFactory.getInstance("X.509");
+            CertificateFactory cf = Keeper.getCertificateFactory("X.509", null);
             Certificate cert = cf.generateCertificate(new ByteArrayInputStream(alipayPublicCertContent.getBytes()));
             PublicKey publicKey = cert.getPublicKey();
 
@@ -182,7 +183,7 @@ public class AliPayBuilder {
 
             // Verify signature
             String algorithm = Algorithm.RSA2.getValue().equals(signType) ? "SHA256withRSA" : "SHA1withRSA";
-            Signature signature = Signature.getInstance(algorithm);
+            Signature signature = Builder.createSignature(algorithm, null);
             signature.initVerify(publicKey);
             signature.update(content.getBytes(charset != null ? charset : CHARSET_UTF8));
             return signature.verify(Base64.decode(sign));
@@ -211,9 +212,9 @@ public class AliPayBuilder {
         try {
             byte[] keyBytes = Base64.decode(privateKey);
             PKCS8EncodedKeySpec keySpec = new PKCS8EncodedKeySpec(keyBytes);
-            KeyFactory keyFactory = KeyFactory.getInstance("RSA");
+            KeyFactory keyFactory = Keeper.getKeyFactory("RSA", null);
             PrivateKey priKey = keyFactory.generatePrivate(keySpec);
-            Signature signature = Signature.getInstance(algorithm);
+            Signature signature = Builder.createSignature(algorithm, null);
             signature.initSign(priKey);
             signature.update(content.getBytes(CHARSET_UTF8));
             return Base64.encode(signature.sign());

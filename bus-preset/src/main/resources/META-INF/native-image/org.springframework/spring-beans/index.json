@@ -2,11 +2,17 @@
   {
     "latest": true,
     "metadata-version": "7.0.0",
-    "description": "Spring Beans",
+    "source-code-url": "https://repo.maven.apache.org/maven2/org/springframework/spring-beans/$version$/spring-beans-$version$-sources.jar",
+    "repository-url": "https://github.com/spring-projects/spring-framework",
+    "documentation-url": "https://repo.maven.apache.org/maven2/org/springframework/spring-beans/$version$/spring-beans-$version$-javadoc.jar",
+    "description": "Spring bean definitions, factories, property binding and XML configuration.",
     "tested-versions": [
       "7.0.0",
       "7.0.9",
       "7.1.0"
+    ],
+    "allowed-packages": [
+      "org.springframework.beans"
     ]
   }
 ]

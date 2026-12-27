@@ -36,6 +36,7 @@ import org.miaixz.bus.core.lang.*;
 import org.miaixz.bus.core.lang.exception.CryptoException;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.xyz.RandomKit;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.crypto.Keeper;
 import org.miaixz.bus.crypto.builtin.asymmetric.KeyType;
 import org.miaixz.bus.crypto.cipher.JceCipher;
@@ -228,7 +229,8 @@ public class JweService {
      */
     private static AlgorithmParameterSpec managementParameters(final String algorithm) {
         return switch (algorithm) {
-            case "RSA-OAEP" -> OAEPParameterSpec.DEFAULT;
+            case "RSA-OAEP" -> new OAEPParameterSpec(Algorithm.SHA1.getValue(), "MGF1", MGF1ParameterSpec.SHA1,
+                    PSource.PSpecified.DEFAULT);
             case "RSA-OAEP-256" -> new OAEPParameterSpec(Algorithm.SHA256.getValue(), "MGF1", MGF1ParameterSpec.SHA256,
                     PSource.PSpecified.DEFAULT);
             case "A128KW", "A192KW", "A256KW" -> null;
@@ -266,7 +268,7 @@ public class JweService {
         cipher.init(
                 mode,
                 new JceCipher.JceParameters(contentKey, new GCMParameterSpec(Normal._16 * Byte.SIZE, iv),
-                        mode == Algorithm.Type.ENCRYPT ? RandomKit.getSecureRandom() : null));
+                        mode == Algorithm.Type.ENCRYPT ? Holder.getSecureRandom() : null));
         cipher.updateAad(authenticatedData);
         return cipher.processFinal(mode == Algorithm.Type.ENCRYPT ? input : concatenate(input, tag));
     }
@@ -304,7 +306,7 @@ public class JweService {
      * @return newly allocated unpredictable bytes
      */
     private static byte[] secureBytes(final int length) {
-        return RandomKit.randomBytes(length, RandomKit.getSecureRandom());
+        return RandomKit.randomBytes(length, Holder.getSecureRandom());
     }
 
     /**
@@ -729,7 +731,7 @@ public class JweService {
             cipher.init(
                     Algorithm.Type.ENCRYPT,
                     new JceCipher.JceParameters(recipientKey, managementParameters(algorithm),
-                            RandomKit.getSecureRandom()));
+                            Holder.getSecureRandom()));
             return cipher.processFinal(contentKey.getEncoded());
         } catch (CryptoException | IllegalArgumentException cause) {
             throw new ValidateException("JWE content key wrapping failed", cause);

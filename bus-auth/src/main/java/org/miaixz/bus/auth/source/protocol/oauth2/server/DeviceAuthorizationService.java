@@ -47,6 +47,7 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.core.xyz.RandomKit;
 import org.miaixz.bus.crypto.Builder;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.extra.json.JsonValue;
 
 /**
@@ -118,7 +119,7 @@ public class DeviceAuthorizationService {
      */
     private static String userCode() {
         final StringBuilder value = new StringBuilder(Normal._8 + 1);
-        final SecureRandom random = RandomKit.getSecureRandom();
+        final SecureRandom random = Holder.getSecureRandom();
         for (int index = 0; index < Normal._8; index++) {
             if (index == Normal._4) {
                 value.append(Symbol.C_MINUS);
@@ -313,7 +314,7 @@ public class DeviceAuthorizationService {
      * @return high-entropy device code
      */
     private String deviceCode() {
-        final byte[] bytes = RandomKit.randomBytes(deviceCodeBytes, RandomKit.getSecureRandom());
+        final byte[] bytes = RandomKit.randomBytes(deviceCodeBytes, Holder.getSecureRandom());
         try {
             return Base64.encodeUrlSafe(bytes);
         } finally {

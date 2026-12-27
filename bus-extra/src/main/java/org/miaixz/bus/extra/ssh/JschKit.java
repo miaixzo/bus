@@ -28,6 +28,7 @@ import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.core.xyz.ByteKit;
 import org.miaixz.bus.extra.ssh.provider.jsch.ChannelType;
+import org.miaixz.bus.crypto.Keeper;
 import org.miaixz.bus.logger.Logger;
 
 /**
@@ -56,9 +57,13 @@ public class JschKit {
      * @throws InternalException if a {@link JSchException} occurs during session creation.
      */
     public static Session openSession(final Connector connector) {
+        final var hosts = Keeper.knownHosts(connector.getKnownHosts());
         final JSch jsch = new JSch();
         final Session session;
         try {
+            if (hosts != null) {
+                jsch.setKnownHosts(hosts.getPath());
+            }
             session = jsch.getSession(connector.getUser(), connector.getHost(), connector.getPort());
             session.setTimeout((int) connector.getTimeout());
         } catch (final JSchException e) {
@@ -75,8 +80,7 @@ public class JschKit {
         }
 
         session.setPassword(ByteKit.toBytes(connector.getPassword(), Charset.UTF_8));
-        // Set prompt for first login, possible values: (ask | yes | no)
-        session.setConfig("StrictHostKeyChecking", "no");
+        session.setConfig("StrictHostKeyChecking", hosts == null ? "no" : "yes");
 
         // Set preferred authentication methods, skipping Kerberos authentication for broader compatibility
         session.setConfig("PreferredAuthentications", "publickey,keyboard-interactive,password");

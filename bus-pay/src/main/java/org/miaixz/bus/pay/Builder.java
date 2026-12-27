@@ -26,7 +26,6 @@ import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.nio.file.Files;
 import java.security.*;
-import java.security.Provider;
 import java.security.cert.*;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
@@ -38,6 +37,7 @@ import javax.crypto.IllegalBlockSizeException;
 import javax.crypto.NoSuchPaddingException;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
+import javax.security.auth.x500.X500Principal;
 
 import org.miaixz.bus.core.center.date.DateTime;
 import org.miaixz.bus.core.codec.binary.Base64;
@@ -51,11 +51,13 @@ import org.miaixz.bus.core.xyz.DateKit;
 import org.miaixz.bus.core.xyz.IoKit;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.crypto.Holder;
+import org.miaixz.bus.crypto.Keeper;
 import org.miaixz.bus.crypto.builtin.Certificate;
-import org.miaixz.bus.crypto.nimble.BouncyCastleServiceProvider;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.pay.nimble.wechat.AuthType;
 import org.miaixz.bus.pay.nimble.wechat.WechatPayBuilder;
+
+import static org.miaixz.bus.crypto.Builder.createSignature;
 
 /**
  * Payment-related support class.
@@ -108,7 +110,7 @@ public class Builder {
      * @throws Exception If an error occurs.
      */
     public static PrivateKey getSmPrivateKey(byte[] encPrivate) throws Exception {
-        KeyFactory keyFact = KeyFactory.getInstance("EC", bouncyCastleProvider());
+        KeyFactory keyFact = Keeper.getKeyFactory("EC", Holder.requireProvider());
         return keyFact.generatePrivate(new PKCS8EncodedKeySpec(encPrivate));
     }
 
@@ -120,7 +122,7 @@ public class Builder {
      * @throws Exception If an error occurs.
      */
     public static PublicKey getSmPublicKey(byte[] encPublic) throws Exception {
-        KeyFactory keyFact = KeyFactory.getInstance("EC", bouncyCastleProvider());
+        KeyFactory keyFact = Keeper.getKeyFactory("EC", Holder.requireProvider());
         return keyFact.generatePublic(new X509EncodedKeySpec(encPublic));
     }
 
@@ -147,7 +149,7 @@ public class Builder {
      */
     public static String sm2SignWithSm3(PrivateKey privateKey, String content) throws Exception {
         // Generate SM2sign with sm3 signature algorithm instance
-        Signature signature = Signature.getInstance(SM2_SIGNATURE_ALGORITHM, bouncyCastleProvider());
+        Signature signature = createSignature(SM2_SIGNATURE_ALGORITHM, Holder.requireProvider());
         // Initialize the signature instance with the private key
         signature.initSign(privateKey);
         // Original text to be signed
@@ -167,7 +169,7 @@ public class Builder {
      * @throws Exception If an error occurs.
      */
     public static byte[] sm3Hash(String content) throws Exception {
-        MessageDigest digest = MessageDigest.getInstance(Algorithm.SM3.getValue(), bouncyCastleProvider());
+        MessageDigest digest = Holder.getMessageDigest(Algorithm.SM3.getValue(), Holder.requireProvider());
         byte[] contentDigest = digest.digest(content.getBytes(Charset.UTF_8));
         return Arrays.copyOf(contentDigest, 16);
     }
@@ -184,7 +186,7 @@ public class Builder {
      */
     public static String sm4DecryptToString(String key3, String cipherText, String nonce, String associatedData)
             throws Exception {
-        Cipher cipher = Cipher.getInstance("SM4/GCM/NoPadding", bouncyCastleProvider());
+        Cipher cipher = Holder.getCipher("SM4/GCM/NoPadding", Holder.requireProvider());
         byte[] keyByte = Builder.sm3Hash(key3);
         SecretKeySpec key = new SecretKeySpec(keyByte, "SM4");
         GCMParameterSpec spec = new GCMParameterSpec(128, nonce.getBytes(Charset.UTF_8));
@@ -217,7 +219,7 @@ public class Builder {
      * @throws Exception If an error occurs.
      */
     public static boolean sm4Verify(PublicKey publicKey, String data, String originalSignature) throws Exception {
-        Signature signature = Signature.getInstance(SM2_SIGNATURE_ALGORITHM, bouncyCastleProvider());
+        Signature signature = createSignature(SM2_SIGNATURE_ALGORITHM, Holder.requireProvider());
         signature.initVerify(publicKey);
         // Update the algorithm with the original data to be verified
         signature.update(data.getBytes(Charset.UTF_8));
@@ -579,7 +581,7 @@ public class Builder {
      */
     public static X509Certificate getCertificate(InputStream inputStream) {
         try {
-            CertificateFactory cf = CertificateFactory.getInstance("X.509", bouncyCastleProvider());
+            CertificateFactory cf = Keeper.getCertificateFactory("X.509");
             X509Certificate cert = (X509Certificate) cf.generateCertificate(inputStream);
             cert.checkValidity();
             return cert;
@@ -608,21 +610,6 @@ public class Builder {
                     e.getClass().getSimpleName());
             throw new RuntimeException("Invalid certificate", e);
         }
-    }
-
-    /**
-     * Returns the registered Bouncy Castle provider, falling back to JVM registration when necessary.
-     *
-     * @return Bouncy Castle provider
-     */
-    private static Provider bouncyCastleProvider() {
-        Provider provider = Holder.getProvider();
-        if (null != provider) {
-            return provider;
-        }
-        provider = new BouncyCastleServiceProvider().create();
-        org.miaixz.bus.crypto.Builder.addProvider(provider);
-        return provider;
     }
 
     /**
@@ -662,8 +649,8 @@ public class Builder {
             return null;
         }
 
-        return Certificate.builder().self(certificate).issuer(certificate.getIssuerDN())
-                .subject(certificate.getSubjectDN()).version(String.valueOf(certificate.getVersion()))
+        return Certificate.builder().self(certificate).issuer(certificate.getIssuerX500Principal())
+                .subject(certificate.getSubjectX500Principal()).version(String.valueOf(certificate.getVersion()))
                 .notBefore(certificate.getNotBefore()).notAfter(certificate.getNotAfter())
                 .serial(certificate.getSerialNumber().toString(16)).build();
     }
@@ -679,7 +666,8 @@ public class Builder {
     }
 
     /**
-     * Checks if the certificate is valid.
+     * Checks the certificate validity period, merchant identity and serial number. The display form of an X.500
+     * subject preserves the original quoting of common names containing separators.
      *
      * @param certificate The certificate details.
      * @param mchId       The merchant ID.
@@ -697,7 +685,11 @@ public class Builder {
         // Certificate CN field
         if (StringKit.isNotEmpty(mchId)) {
             Principal subjectDn = certificate.getSubject();
-            if (null == subjectDn || !subjectDn.getName().contains("CN=".concat(mchId.trim()))) {
+            if (subjectDn == null) {
+                return false;
+            }
+            String subject = subjectDn instanceof X500Principal ? subjectDn.toString() : subjectDn.getName();
+            if (!subject.contains("CN=".concat(mchId.trim()))) {
                 return false;
             }
         }
@@ -750,7 +742,7 @@ public class Builder {
      */
     public static String rsaEncryptOAEP(String data, X509Certificate certificate) throws Exception {
         try {
-            Cipher cipher = Cipher.getInstance("RSA/ECB/OAEPWithSHA-1AndMGF1Padding");
+            Cipher cipher = Holder.getCipher("RSA/ECB/OAEPWithSHA-1AndMGF1Padding");
             cipher.init(Cipher.ENCRYPT_MODE, certificate.getPublicKey());
 
             byte[] dataByte = data.getBytes(Charset.UTF_8);
@@ -797,7 +789,7 @@ public class Builder {
      */
     public static String rsaDecryptOAEP(String cipherText, PrivateKey privateKey) throws Exception {
         try {
-            Cipher cipher = Cipher.getInstance("RSA/ECB/OAEPWithSHA-1AndMGF1Padding");
+            Cipher cipher = Holder.getCipher("RSA/ECB/OAEPWithSHA-1AndMGF1Padding");
             cipher.init(Cipher.DECRYPT_MODE, privateKey);
             byte[] data = Base64.decode(cipherText);
             return new String(cipher.doFinal(data), Charset.UTF_8);

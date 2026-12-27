@@ -19,6 +19,8 @@
 */
 package org.miaixz.bus.auth.source.vendor.aliyun;
 
+import static org.miaixz.bus.crypto.Builder.secureString;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
@@ -1875,7 +1877,7 @@ public class AliyunRealmAdapter implements VendorAdapter {
         final String payloadHash = org.miaixz.bus.crypto.Builder.sha256Hex(Normal.EMPTY);
         final String timestamp = DateTimeFormatter.ISO_INSTANT
                 .format(FabricX.clock().now().truncatedTo(ChronoUnit.SECONDS));
-        final String nonce = RandomKit.randomString(Normal._32);
+        final String nonce = secureString(RandomKit.BASE_CHAR_NUMBER, Normal._32);
         final Map<String, String> headers = new LinkedHashMap<>();
         headers.put(HOST_HEADER, host);
         headers.put(ACTION_HEADER, requireText(action, "Alibaba Cloud RAM action"));

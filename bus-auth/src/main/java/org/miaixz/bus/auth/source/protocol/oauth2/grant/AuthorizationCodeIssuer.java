@@ -50,6 +50,7 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.xyz.RandomKit;
 import org.miaixz.bus.crypto.Builder;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.extra.json.JsonValue;
 
 /**
@@ -271,7 +272,7 @@ public class AuthorizationCodeIssuer {
      * @return unpadded Base64URL authorization code
      */
     private static String authorizationCode() {
-        final byte[] bytes = RandomKit.randomBytes(Normal._32, RandomKit.getSecureRandom());
+        final byte[] bytes = RandomKit.randomBytes(Normal._32, Holder.getSecureRandom());
         try {
             return Base64.encodeUrlSafe(bytes);
         } finally {

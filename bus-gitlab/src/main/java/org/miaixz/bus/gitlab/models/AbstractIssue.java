@@ -267,7 +267,7 @@ public abstract class AbstractIssue implements Serializable {
     public void setActualId(ValueNode id) {
         actualId = id;
         if (actualId instanceof StringNode) {
-            externalId = actualId.asText();
+            externalId = actualId.asString();
         } else if (actualId instanceof IntNode || actualId instanceof LongNode) {
             this.id = actualId.asLong();
         }

@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.xyz.ByteKit;
 import org.miaixz.bus.core.xyz.IoKit;
@@ -395,10 +396,11 @@ public class PDUDecoder extends PDVInputStream {
     }
 
     /**
-     * Gets the string.
+     * Reads one unsigned byte per character and consumes trailing zero padding.
      *
-     * @param len the len.
-     * @return the string.
+     * @param len field length in bytes, including padding
+     * @return the decoded field without trailing zero bytes
+     * @throws IndexOutOfBoundsException if the field extends beyond the PDU
      */
     private String getString(int len) {
         if (pos + len > pdulen + 6)
@@ -409,7 +411,7 @@ public class PDUDecoder extends PDVInputStream {
         while (len0 > 0 && buf[pos + len0 - 1] == 0) {
             len0--;
         }
-        s = new String(buf, 0, pos, len0);
+        s = new String(buf, pos, len0, Charset.ISO_8859_1);
         pos += len;
         return s;
     }

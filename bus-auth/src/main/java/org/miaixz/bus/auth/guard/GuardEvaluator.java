@@ -184,6 +184,9 @@ public final class GuardEvaluator {
      * @return inbound decision
      */
     public InboundDecision acceptHeaders(String path, String header, FunctionX<String, List<String>> read) {
+        if (!inboundEnabled()) {
+            return new InboundDecision(InboundDecision.Status.ACCEPTED, null);
+        }
         List<String> values = read.apply(headerName(header));
         return accept(path, values == null ? List.of() : serviceValues(values), null, null);
     }
@@ -241,7 +244,7 @@ public final class GuardEvaluator {
     }
 
     /**
-     * Evaluates configured inbound caller identity before business authorization.
+     * Evaluates downstream service identity. Unmatched paths require a token when verification is enabled.
      *
      * @param path   effective context-relative route path
      * @param tokens every instance of the service identity header
@@ -268,7 +271,8 @@ public final class GuardEvaluator {
     }
 
     /**
-     * Evaluates inbound service identity using the route and asset details supplied by the gateway.
+     * Evaluates service identity at the gateway. Public channels have no implicit service requirement. Fixed channels,
+     * restricted assets and configured rules can still require a verified service caller.
      *
      * @param path                  context-relative request path or full RPC path
      * @param tokens                all collected service token header values
@@ -287,7 +291,8 @@ public final class GuardEvaluator {
             Integer visible,
             boolean restrictedCaller,
             boolean separateAssetSubjects) {
-        return inbound.evaluate(path, tokens, fixed, asset, visible, restrictedCaller, separateAssetSubjects);
+        Mode boundary = fixed == null ? Mode.OFF : fixed;
+        return inbound.evaluate(path, tokens, boundary, asset, visible, restrictedCaller, separateAssetSubjects);
     }
 
     /**
@@ -330,6 +335,9 @@ public final class GuardEvaluator {
             SupplierX<Target> target,
             Verified caller,
             String assetId) {
+        if (!outboundEnabled()) {
+            return new OutboundDecision(OutboundDecision.Status.READY, null);
+        }
         try {
             Asset asset = selected ? policy.get() : null;
             Target destination = target.get();

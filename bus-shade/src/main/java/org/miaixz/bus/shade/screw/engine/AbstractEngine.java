@@ -132,7 +132,7 @@ public abstract class AbstractEngine implements TemplateEngine {
                                 "Opening template output directory: osName={}, outputDir={}",
                                 osName,
                                 getEngineConfig().getFileOutputDir());
-                        Runtime.getRuntime().exec("open " + getEngineConfig().getFileOutputDir());
+                        new ProcessBuilder("open", getEngineConfig().getFileOutputDir()).start();
                         Logger.debug(
                                 false,
                                 "Shade",
@@ -146,7 +146,7 @@ public abstract class AbstractEngine implements TemplateEngine {
                                 "Opening template output directory: osName={}, outputDir={}",
                                 osName,
                                 getEngineConfig().getFileOutputDir());
-                        Runtime.getRuntime().exec("cmd /c start " + getEngineConfig().getFileOutputDir());
+                        new ProcessBuilder("explorer.exe", getEngineConfig().getFileOutputDir()).start();
                         Logger.debug(
                                 false,
                                 "Shade",

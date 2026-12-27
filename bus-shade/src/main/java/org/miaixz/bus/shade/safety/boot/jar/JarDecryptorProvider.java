@@ -152,7 +152,7 @@ public class JarDecryptorProvider extends EntryDecryptorProvider<JarArchiveEntry
             AlwaysInputStream nis = new AlwaysInputStream(zis);
             AlwaysOutputStream nos = new AlwaysOutputStream(zos);
             JarArchiveEntry entry;
-            while (null != (entry = zis.getNextJarEntry())) {
+            while (null != (entry = zis.getNextEntry())) {
                 // Skip internal xjar resources and directories
                 if (entry.getName().startsWith(Builder.XJAR_SRC_DIR) || entry.getName().endsWith(Builder.XJAR_INF_DIR)
                         || entry.getName().endsWith(Builder.XJAR_INF_DIR + Builder.XJAR_INF_IDX)) {

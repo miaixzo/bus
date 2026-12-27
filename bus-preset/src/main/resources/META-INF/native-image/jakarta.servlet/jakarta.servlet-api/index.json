@@ -2,9 +2,15 @@
   {
     "latest": true,
     "metadata-version": "6.1.0",
-    "description": "Eclipse Enterprise for Java (EE4J) is an open source initiative to create standard APIs, implementations of those APIs, and technology compatibility kits for Java runtimes that enable development, deployment, and management of server-side and cloud-native applications.",
+    "source-code-url": "https://repo.maven.apache.org/maven2/jakarta/servlet/jakarta.servlet-api/$version$/jakarta.servlet-api-$version$-sources.jar",
+    "repository-url": "https://github.com/jakartaee/servlet",
+    "documentation-url": "https://repo.maven.apache.org/maven2/jakarta/servlet/jakarta.servlet-api/$version$/jakarta.servlet-api-$version$-javadoc.jar",
+    "description": "Jakarta Servlet interfaces for web requests, responses, filters and servlet lifecycles.",
     "tested-versions": [
       "6.1.0"
+    ],
+    "allowed-packages": [
+      "jakarta.servlet"
     ]
   }
 ]

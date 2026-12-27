@@ -23,7 +23,6 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 
-import org.miaixz.bus.auth.guard.GuardEvaluator.Mode;
 import org.miaixz.bus.auth.guard.GuardEvaluator.Rule;
 
 /**
@@ -33,7 +32,7 @@ import org.miaixz.bus.auth.guard.GuardEvaluator.Rule;
  * @param audience local service code
  * @param subjects default successful callers
  * @param skew     allowed time difference
- * @param rules    protected ingress paths
+ * @param rules    path exceptions to mandatory service verification
  *
  * @author Kimi Liu
  */
@@ -46,14 +45,13 @@ public record InboundPolicy(boolean enabled, String audience, Set<String> subjec
      * @param audience local service code
      * @param subjects default allowed caller codes
      * @param skew     tolerated clock difference
-     * @param rules    protected ingress paths
+     * @param rules    path exceptions to mandatory service verification
      * @throws IllegalArgumentException if the rules are invalid or enabled verification has incomplete settings
      */
     public InboundPolicy {
         subjects = Set.copyOf(subjects);
-        rules = Rule.validateRules(rules, false);
-        if (enabled && (audience == null || audience.isBlank() || skew.isNegative() || subjects.isEmpty()
-                && rules.stream().anyMatch(rule -> rule.mode() != Mode.OFF && rule.codes().isEmpty())))
+        rules = enabled && rules != null ? Rule.validateRules(rules, false) : List.of();
+        if (enabled && (audience == null || audience.isBlank() || skew.isNegative()))
             throw new IllegalArgumentException("Incomplete inbound service identity settings");
     }
 

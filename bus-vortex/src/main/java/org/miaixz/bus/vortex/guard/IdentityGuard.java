@@ -22,6 +22,7 @@ package org.miaixz.bus.vortex.guard;
 import java.net.URI;
 import java.time.Duration;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
 
@@ -102,7 +103,9 @@ public final class IdentityGuard {
      */
     public Context context(ServerWebExchange exchange) {
         try {
-            var candidate = identity.resolve(exchange.getRequest().getHeaders().asMultiValueMap());
+            var headers = new LinkedHashMap<String, List<String>>();
+            exchange.getRequest().getHeaders().forEach(headers::put);
+            var candidate = identity.resolve(headers);
             return new Context(identity, candidate, GrpcCall.isCandidate(exchange));
         } catch (IllegalArgumentException failure) {
             throw RouteFailure.badRequest(failure);
@@ -164,7 +167,8 @@ public final class IdentityGuard {
         var headers = exchange.getRequest().getHeaders();
         if (!headers.containsHeader(Http.Auth.SERVICE_TOKEN_HEADER))
             return exchange;
-        if (GrpcCall.isCandidate(exchange) && headers.get(Http.Auth.SERVICE_TOKEN_HEADER).size() > Normal._1) {
+        if (identity.inboundEnabled() && GrpcCall.isCandidate(exchange)
+                && headers.get(Http.Auth.SERVICE_TOKEN_HEADER).size() > Normal._1) {
             throw new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.UNAUTHORIZED));
         }
         String path = exchange.getRequest().getPath().pathWithinApplication().value();
@@ -303,7 +307,9 @@ public final class IdentityGuard {
      * @return declared service identity policy, or {@code null} when absent
      * @throws ResponseStatusException if the configured policy is invalid
      */
-    private static GuardEvaluator.Asset policy(Assets assets, boolean inbound, boolean outbound) {
+    private GuardEvaluator.Asset policy(Assets assets, boolean inbound, boolean outbound) {
+        inbound = inbound && identity.inboundEnabled();
+        outbound = outbound && identity.outboundEnabled();
         try {
             return !inbound && !outbound ? null
                     : GuardEvaluator.asset(MetadataCodec.serviceIdentity(assets.getMetadata()), inbound, outbound);

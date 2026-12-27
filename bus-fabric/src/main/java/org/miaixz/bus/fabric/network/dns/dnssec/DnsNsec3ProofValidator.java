@@ -29,6 +29,7 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.ProtocolException;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.xyz.StringKit;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.fabric.network.dns.cache.DnsValidationCache;
 import org.miaixz.bus.fabric.network.dns.cache.DnsValidationCache.Kind;
 import org.miaixz.bus.fabric.network.dns.message.*;
@@ -432,7 +433,7 @@ public class DnsNsec3ProofValidator {
         try {
             byte[] current = DnsName.wire(name);
             for (int round = 0; round <= proof.iterations(); round++) {
-                final MessageDigest digest = MessageDigest.getInstance("SHA-1");
+                final MessageDigest digest = Holder.getMessageDigest("SHA-1");
                 digest.update(current);
                 digest.update(proof.salt());
                 current = digest.digest();

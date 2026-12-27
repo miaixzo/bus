@@ -22,7 +22,6 @@ package org.miaixz.bus.image.plugin;
 import java.io.File;
 import java.io.IOException;
 import java.net.MalformedURLException;
-import java.net.URL;
 
 import javax.xml.transform.OutputKeys;
 import javax.xml.transform.Transformer;
@@ -34,6 +33,7 @@ import javax.xml.transform.stream.StreamResult;
 import javax.xml.transform.stream.StreamSource;
 
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.xyz.UrlKit;
 import org.miaixz.bus.image.galaxy.io.BasicBulkDataDescriptor;
 import org.miaixz.bus.image.galaxy.io.ImageInputStream;
 import org.miaixz.bus.image.galaxy.io.SAXWriter;
@@ -126,7 +126,7 @@ public class Dcm2Xml {
      */
     private static String toURL(String fileOrURL) {
         try {
-            new URL(fileOrURL);
+            UrlKit.parseURL(fileOrURL);
             return fileOrURL;
         } catch (MalformedURLException e) {
             return new File(fileOrURL).toURI().toString();

@@ -32,6 +32,7 @@
 module bus.crypto {
 
     requires java.xml;
+    requires java.xml.crypto;
 
     requires bus.core;
     requires bus.errors;

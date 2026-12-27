@@ -84,7 +84,7 @@ public class FreemarkerEngine extends AbstractEngine {
             // Set the default encoding
             configuration.setDefaultEncoding(Charset.DEFAULT_UTF_8);
             // Set the locale for internationalization
-            configuration.setLocale(new Locale(Builder.DEFAULT_LOCALE));
+            configuration.setLocale(Locale.of(Builder.DEFAULT_LOCALE));
             Logger.debug(
                     false,
                     "Shade",

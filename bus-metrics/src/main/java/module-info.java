@@ -35,6 +35,7 @@ module bus.metrics {
 
     requires bus.cache;
     requires bus.core;
+    requires bus.crypto;
     requires transitive bus.errors;
     requires bus.health;
     requires bus.logger;

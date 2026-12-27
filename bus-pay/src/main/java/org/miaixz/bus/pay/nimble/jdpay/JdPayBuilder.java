@@ -43,6 +43,8 @@ import org.miaixz.bus.core.xyz.ByteKit;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.core.xyz.XmlKit;
 import org.miaixz.bus.crypto.Builder;
+import org.miaixz.bus.crypto.Holder;
+import org.miaixz.bus.crypto.Keeper;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.pay.nimble.wechat.WechatPayBuilder;
 
@@ -344,9 +346,9 @@ public class JdPayBuilder {
     public static String sign(byte[] data, String privateKey) throws Exception {
         byte[] keyBytes = Base64.decode(privateKey);
         PKCS8EncodedKeySpec pkcs8KeySpec = new PKCS8EncodedKeySpec(keyBytes);
-        KeyFactory keyFactory = KeyFactory.getInstance("RSA");
+        KeyFactory keyFactory = Keeper.getKeyFactory("RSA", null);
         PrivateKey priKey = keyFactory.generatePrivate(pkcs8KeySpec);
-        Signature signature = Signature.getInstance("MD5withRSA");
+        Signature signature = Builder.createSignature("MD5withRSA", null);
         signature.initSign(priKey);
         signature.update(data);
         return Base64.encode(signature.sign());
@@ -515,9 +517,9 @@ public class JdPayBuilder {
     public static byte[] decryptByPublicKey(byte[] data, String key) {
         byte[] keyBytes = Base64.decode(key);
         X509EncodedKeySpec x509KeySpec = new X509EncodedKeySpec(keyBytes);
-        KeyFactory keyFactory = KeyFactory.getInstance("RSA");
+        KeyFactory keyFactory = Keeper.getKeyFactory("RSA", null);
         Key publicKey = keyFactory.generatePublic(x509KeySpec);
-        Cipher cipher = Cipher.getInstance("RSA/ECB/PKCS1Padding");
+        Cipher cipher = Holder.getCipher("RSA/ECB/PKCS1Padding");
         cipher.init(2, publicKey);
         return cipher.doFinal(data);
     }
@@ -533,9 +535,9 @@ public class JdPayBuilder {
     public static byte[] encryptByPrivateKey(byte[] data, String key) {
         byte[] keyBytes = Base64.decode(key);
         PKCS8EncodedKeySpec pkcs8KeySpec = new PKCS8EncodedKeySpec(keyBytes);
-        KeyFactory keyFactory = KeyFactory.getInstance("RSA");
+        KeyFactory keyFactory = Keeper.getKeyFactory("RSA", null);
         Key privateKey = keyFactory.generatePrivate(pkcs8KeySpec);
-        Cipher cipher = Cipher.getInstance("RSA/ECB/PKCS1Padding");
+        Cipher cipher = Holder.getCipher("RSA/ECB/PKCS1Padding");
         cipher.init(1, privateKey);
         return cipher.doFinal(data);
     }

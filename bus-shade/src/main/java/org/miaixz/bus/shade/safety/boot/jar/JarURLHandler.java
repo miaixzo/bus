@@ -30,6 +30,7 @@ import java.util.Enumeration;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
+import org.miaixz.bus.core.xyz.UrlKit;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.shade.safety.Builder;
 import org.miaixz.bus.shade.safety.algorithm.Key;
@@ -108,7 +109,7 @@ public class JarURLHandler extends URLStreamHandler {
      */
     @Override
     protected URLConnection openConnection(URL url) throws IOException {
-        URLConnection urlConnection = new URL(url.toString()).openConnection();
+        URLConnection urlConnection = UrlKit.parseURL(url.toString()).openConnection();
         if (indexes.contains(url.toString()) && urlConnection instanceof java.net.JarURLConnection) {
             Logger.trace(
                     true,

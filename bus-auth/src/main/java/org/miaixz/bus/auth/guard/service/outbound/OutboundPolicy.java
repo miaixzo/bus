@@ -30,7 +30,7 @@ import org.miaixz.bus.auth.guard.GuardEvaluator.Rule;
  * @param enabled whether outgoing credentials may be issued
  * @param subject local service code
  * @param ttl     lifetime of the issued token
- * @param rules   configured destinations
+ * @param rules   exceptions to signing for trusted internal destinations
  *
  * @author Kimi Liu
  */
@@ -42,13 +42,12 @@ public record OutboundPolicy(boolean enabled, String subject, Duration ttl, List
      * @param enabled whether outgoing credentials may be issued
      * @param subject local service code
      * @param ttl     lifetime of an issued token
-     * @param rules   configured destinations
+     * @param rules   exceptions to signing for trusted internal destinations
      * @throws IllegalArgumentException if the rules are invalid or enabled signing has incomplete settings
      */
     public OutboundPolicy {
-        rules = Rule.validateRules(rules, true);
-        if (enabled && (subject == null || subject.isBlank() || ttl.toSeconds() < 60 || ttl.toSeconds() > 900
-                || rules.isEmpty()))
+        rules = enabled && rules != null ? Rule.validateRules(rules, true) : List.of();
+        if (enabled && (subject == null || subject.isBlank() || ttl.toSeconds() < 60 || ttl.toSeconds() > 900))
             throw new IllegalArgumentException("Incomplete outbound service identity settings");
     }
 

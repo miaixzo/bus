@@ -118,9 +118,9 @@ public class NullCell implements Cell {
     }
 
     /**
-     * This operation is not supported for a NullCell.
+     * Implements the legacy POI cell contract. A null cell cannot be assigned a type.
      *
-     * @param cellType The type to set.
+     * @param cellType the requested cell type
      * @throws UnsupportedOperationException always
      */
     @Override

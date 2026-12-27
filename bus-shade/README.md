@@ -60,6 +60,16 @@ writable temporary directory.
 </dependency>
 ```
 
+### Executable archive requirements
+
+Run Maven through at least `process-classes` with a JDK that includes `jdeps`. The build traces
+launcher dependencies and writes the sorted class paths to `META-INF/bus-shade-launcher.idx`.
+Both JVM and Native writers use this index. Only `Holder.class` from `bus-crypto` is needed for
+platform cryptography before the application loads. Custom providers are not bundled with the launcher.
+Keep the index and the matching class resources together. Standalone Native writers need all charsets
+and the JAR URL protocol enabled. The executable manifest must precede any overlapping launcher class.
+Identical class files are emitted once. Conflicting bytes stop packaging before an unusable JAR is returned.
+
 ## 📝 Usage Examples
 
 ### Example 1: Encrypt Spring Boot JAR (Standard Mode)

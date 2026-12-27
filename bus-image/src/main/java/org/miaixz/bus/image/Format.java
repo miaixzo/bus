@@ -48,6 +48,7 @@ import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.StringKit;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.image.galaxy.data.Attributes;
 import org.miaixz.bus.image.galaxy.data.DatePrecision;
 
@@ -1970,7 +1971,7 @@ public class Format extends java.text.Format {
          */
         String getMD5String(String s) {
             try {
-                MessageDigest digest = MessageDigest.getInstance("MD5");
+                MessageDigest digest = Holder.getMessageDigest("MD5");
                 digest.update(s == null ? Normal.EMPTY_BYTE_ARRAY : s.getBytes(Charset.UTF_8));
                 return toString32(digest.digest());
             } catch (NoSuchAlgorithmException e) {

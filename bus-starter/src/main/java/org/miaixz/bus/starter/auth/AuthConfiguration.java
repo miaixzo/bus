@@ -347,14 +347,14 @@ public class AuthConfiguration {
     }
 
     /**
-     * Builds a Fabric exchange that signs requests for the configured Cortex gateway.
+     * Builds a Fabric exchange for the configured Cortex gateway with optional service signing.
      * <p>
      * Each request must match the configured gateway origin before a token is issued. The exchange replaces caller
      * service identity headers, disables redirects and retries, and closes unsuccessful responses.
      *
      * @param identity  shared service identity evaluator
      * @param transport gateway endpoint and timeout settings
-     * @return signed HTTP exchange whose successful responses must be closed by the caller
+     * @return HTTP exchange whose successful responses must be closed by the caller
      * @throws IllegalArgumentException if the configured gateway endpoint is invalid
      */
     @Bean
@@ -387,7 +387,7 @@ public class AuthConfiguration {
                 throw new IllegalArgumentException("The Cortex request must target the configured gateway");
             }
             String token = identity.outbound(null, audience, target.getRawPath(), Mode.REQUIRED, null);
-            if (StringKit.isBlank(token)) {
+            if (identity.outboundEnabled() && StringKit.isBlank(token)) {
                 throw new IllegalStateException("Required Cortex service identity is unavailable");
             }
             Headers headers = serviceHeaders(identity, request.headers(), token).without(Http.Header.HOST);

@@ -838,7 +838,7 @@ public class VortexConfiguration {
     }
 
     /**
-     * Creates the reactive client for the configured Cortex gateway and signs each outbound request.
+     * Creates the reactive client for the configured Cortex gateway with optional service signing.
      * <p>
      * The normalized origin and actual request path must satisfy the deployment endpoint and the outbound rules before
      * the client may attach a credential for the configured gateway.
@@ -846,7 +846,7 @@ public class VortexConfiguration {
      * @param identity  shared service identity evaluator
      * @param auth      bound Auth settings for the configured gateway audience
      * @param transport gateway endpoint and response buffering settings
-     * @return gateway client that sends signed requests without following redirects
+     * @return gateway client that never follows redirects
      */
     @Bean
     @Conditional(GuardCondition.class)
@@ -870,7 +870,7 @@ public class VortexConfiguration {
                     target.getRawPath(),
                     GuardEvaluator.Mode.REQUIRED,
                     null);
-            if (StringKit.isBlank(token)) {
+            if (identity.outboundEnabled() && StringKit.isBlank(token)) {
                 throw new IllegalStateException("The Cortex request requires outbound service identity");
             }
             var signed = ClientRequest.from(request).headers(headers -> {

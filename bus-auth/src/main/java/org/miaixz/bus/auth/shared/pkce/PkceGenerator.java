@@ -27,6 +27,7 @@ import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.xyz.RandomKit;
 import org.miaixz.bus.crypto.Builder;
+import org.miaixz.bus.crypto.Holder;
 
 /**
  * Generates a high-entropy verifier and its RFC 7636 S256 challenge under the shared security rules.
@@ -61,7 +62,7 @@ public class PkceGenerator {
      * @return immutable verifier/challenge pair
      */
     public Pair generate() {
-        final String value = Base64.encodeUrlSafe(RandomKit.randomBytes(bytes, RandomKit.getSecureRandom()));
+        final String value = Base64.encodeUrlSafe(RandomKit.randomBytes(bytes, Holder.getSecureRandom()));
         final CodeVerifier verifier = new CodeVerifier(value);
         final byte[] digest = Builder.sha256(value.getBytes(Charset.UTF_8));
         final CodeChallenge challenge = new CodeChallenge(Base64.encodeUrlSafe(digest), PkceMethod.S256);

@@ -62,6 +62,11 @@ public class Connector {
     private long timeout;
 
     /**
+     * Optional OpenSSH known_hosts file shared by both SSH clients.
+     */
+    private String knownHosts;
+
+    /**
      * Constructs a new, empty {@code Connector} instance.
      */
     public Connector() {
@@ -225,6 +230,26 @@ public class Connector {
      */
     public Connector setTimeout(final long timeout) {
         this.timeout = timeout;
+        return this;
+    }
+
+    /**
+     * Returns the host key trust file for new SSH connections.
+     *
+     * @return the file name, or {@code null} for the legacy host key policy
+     */
+    public String getKnownHosts() {
+        return knownHosts;
+    }
+
+    /**
+     * Requires the server key to match an entry in the supplied OpenSSH known_hosts file.
+     *
+     * @param knownHosts file name, or {@code null} to retain legacy behavior
+     * @return this connector
+     */
+    public Connector setKnownHosts(final String knownHosts) {
+        this.knownHosts = knownHosts;
         return this;
     }
 

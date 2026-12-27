@@ -192,7 +192,10 @@ public class OfdConverter {
         if ("svg".equalsIgnoreCase(imgType)) {
             odfToSvg(src, targetDir, ppm);
         }
-        try (final ImageExporter exporter = new ImageExporter(src, targetDir, imgType, ppm)) {
+        try (final CanvasImageExporter exporter = new CanvasImageExporter(src, targetDir, imgType, ppm)) {
+            exporter.setFilenamePattern("%d");
+            exporter.setFilenameIndexBase(IndexBase.SEQUENCE);
+            exporter.setMaxPixels(0);
             exporter.export();
         } catch (final IOException e) {
             Logger.error(
@@ -301,7 +304,7 @@ public class OfdConverter {
                 "OFD to PDF conversion started: sourceFile={}, targetFile={}",
                 src == null ? null : src.getFileName(),
                 targetPath == null ? null : targetPath.getFileName());
-        try (final OFDExporter exporter = new PDFExporterPDFBox(src, targetPath)) {
+        try (final OFDExporter exporter = new PDFExporter(src, targetPath)) {
             exporter.export();
         } catch (final IOException e) {
             Logger.error(
@@ -311,7 +314,7 @@ public class OfdConverter {
                     "OFD to PDF conversion failed: sourceFile={}, targetFile={}, exporter={}, exception={}",
                     src == null ? null : src.getFileName(),
                     targetPath == null ? null : targetPath.getFileName(),
-                    "PDFBox",
+                    "PDFExporter",
                     e.getClass().getSimpleName());
             throw new InternalException(e);
         } catch (final Exception e) {
@@ -319,13 +322,12 @@ public class OfdConverter {
                     false,
                     "Office",
                     e,
-                    "OFD to PDF conversion fallback requested: sourceFile={}, targetFile={}, failedExporter={}, exception={}",
+                    "OFD to PDF retry requested: sourceFile={}, targetFile={}, exporter={}, exception={}",
                     src == null ? null : src.getFileName(),
                     targetPath == null ? null : targetPath.getFileName(),
-                    "PDFBox",
+                    "PDFExporter",
                     e.getClass().getSimpleName());
-            // If PDF-BOX is not introduced by the user, try iText.
-            try (final OFDExporter exporter = new PDFExporterIText(src, targetPath)) {
+            try (final OFDExporter exporter = new PDFExporter(src, targetPath)) {
                 exporter.export();
             } catch (final IOException e2) {
                 Logger.error(
@@ -335,7 +337,7 @@ public class OfdConverter {
                         "OFD to PDF conversion failed: sourceFile={}, targetFile={}, exporter={}, exception={}",
                         src == null ? null : src.getFileName(),
                         targetPath == null ? null : targetPath.getFileName(),
-                        "IText",
+                        "PDFExporter",
                         e2.getClass().getSimpleName());
                 throw new InternalException(e);
             }

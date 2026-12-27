@@ -19,6 +19,8 @@
 */
 package org.miaixz.bus.auth.source.vendor.okta;
 
+import static org.miaixz.bus.crypto.Builder.secureString;
+
 import java.math.BigDecimal;
 import java.security.interfaces.RSAPrivateKey;
 import java.time.Duration;
@@ -1667,7 +1669,8 @@ public class OktaRealmAdapter implements VendorAdapter {
             claims.put(JwtClaims.AUDIENCE, new JsonValue.StringValue(targets.token().getOrNull().url().toString()));
             claims.put(JwtClaims.ISSUED_AT, number(now.getEpochSecond()));
             claims.put(JwtClaims.EXPIRATION, number(now.plus(Builder.UPSTREAM_ASSERTION_LIFETIME).getEpochSecond()));
-            claims.put(JwtClaims.JWT_ID, new JsonValue.StringValue(RandomKit.randomString(Normal._32)));
+            claims.put(JwtClaims.JWT_ID,
+                    new JsonValue.StringValue(secureString(RandomKit.BASE_CHAR_NUMBER, Normal._32)));
             payload = JsonKit.writeValue(new JsonValue.ObjectValue(claims));
             final JwsService.Signature signature = jwsService
                     .sign(JoseHeader.protectedOnly(new JsonValue.ObjectValue(headers)), payload, privateKey);

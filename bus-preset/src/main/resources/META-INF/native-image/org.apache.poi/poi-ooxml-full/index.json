@@ -4,8 +4,8 @@
     "metadata-version": "6.0.0",
     "source-code-url": "https://repo.maven.apache.org/maven2/org/apache/poi/poi-ooxml-full/$version$/poi-ooxml-full-$version$-sources.jar",
     "repository-url": "https://github.com/apache/poi",
-    "documentation-url": "https://repo.maven.apache.org/maven2/org/apache/poi/poi-ooxml-full/$version$/poi-ooxml-full-$version$-javadoc.jar",
-    "description": "XmlBeans generated from the Ecma supplied xsds (since POI 5.0.0, the 5th edition is used): https://www.ecma-international.org/publications/standards/Ecma-376.htm",
+    "documentation-url": "https://poi.apache.org/help/faq.html",
+    "description": "XMLBeans classes and schema resources for the full Office Open XML schema set.",
     "tested-versions": [
       "6.0.0"
     ],

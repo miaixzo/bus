@@ -36,7 +36,8 @@ import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.logger.Logger;
 
-import redis.clients.jedis.JedisCluster;
+import redis.clients.jedis.RedisClusterClient;
+import redis.clients.jedis.UnifiedJedis;
 import redis.clients.jedis.params.ScanParams;
 import redis.clients.jedis.params.SetParams;
 import redis.clients.jedis.resps.ScanResult;
@@ -45,7 +46,7 @@ import redis.clients.jedis.resps.ScanResult;
  * A Redis Cluster implementation of {@link CacheX} using the Jedis client.
  * <p>
  * This class provides a distributed caching solution for a Redis Cluster environment. It handles serialization and
- * deserialization of cache values. The lifecycle of the {@link JedisCluster} connection is managed via the
+ * deserialization of cache values. The lifecycle of the supplied cluster client is managed via the
  * {@link PreDestroy} annotation.
  * </p>
  *
@@ -63,7 +64,7 @@ public class RedisClusterCache<K, V> implements CacheX<K, V>, AutoCloseable {
     /**
      * The Jedis Cluster client instance.
      */
-    private final JedisCluster jedisCluster;
+    private final UnifiedJedis jedisCluster;
 
     /**
      * Optional caller-owned executor that enables atomic asynchronous operations.
@@ -94,33 +95,50 @@ public class RedisClusterCache<K, V> implements CacheX<K, V>, AutoCloseable {
      * Constructs a {@code RedisClusterCache} with a given Jedis cluster client and a default
      * {@link Hessian2Serializer}.
      *
-     * @param jedisCluster The configured {@link JedisCluster}.
+     * @param jedisCluster client configured for Redis Cluster and owned by this cache
      */
-    public RedisClusterCache(JedisCluster jedisCluster) {
+    public RedisClusterCache(UnifiedJedis jedisCluster) {
         this(jedisCluster, new Hessian2Serializer());
     }
 
     /**
      * Constructs a {@code RedisClusterCache} with a given Jedis cluster client and a custom serializer.
      *
-     * @param jedisCluster The configured {@link JedisCluster}.
+     * @param jedisCluster client configured for Redis Cluster and owned by this cache
      * @param serializer   The {@link Serializer} to use for value serialization.
      */
-    public RedisClusterCache(JedisCluster jedisCluster, Serializer serializer) {
+    public RedisClusterCache(UnifiedJedis jedisCluster, Serializer serializer) {
         this(jedisCluster, serializer, null);
     }
 
     /**
-     * Constructs a Redis Cluster cache with atomic commands executed by a caller-owned executor.
+     * Constructs a cache for a client configured for Redis Cluster. Supply an executor to enable atomic commands.
      *
      * @param jedisCluster configured cluster client owned by this cache
      * @param serializer   serializer used for values
-     * @param executor     caller-owned executor for blocking cluster commands
+     * @param executor     caller-owned executor for blocking cluster commands, or {@code null} for synchronous access
      */
-    public RedisClusterCache(JedisCluster jedisCluster, Serializer serializer, Executor executor) {
+    public RedisClusterCache(UnifiedJedis jedisCluster, Serializer serializer, Executor executor) {
         this.jedisCluster = jedisCluster;
         this.serializer = serializer;
         this.executor = executor;
+    }
+
+    /**
+     * Creates a cache backed by a Redis cluster client.
+     *
+     * @param client     cluster client owned by the cache
+     * @param serializer serializer for cached values
+     * @param executor   caller-owned executor, or {@code null} for synchronous access
+     * @param <K>        key type
+     * @param <V>        value type
+     * @return a cache that closes the supplied cluster client on shutdown
+     */
+    public static <K, V> RedisClusterCache<K, V> of(
+            RedisClusterClient client,
+            Serializer serializer,
+            Executor executor) {
+        return new RedisClusterCache<>(client, serializer, executor);
     }
 
     /**
@@ -173,7 +191,7 @@ public class RedisClusterCache<K, V> implements CacheX<K, V>, AutoCloseable {
     /**
      * Writes a single key-value pair to the cache with a specified expiration.
      * <p>
-     * Uses {@code PSETEX} (millisecond precision) for consistency with {@link RedisCache}. When {@code expire} is
+     * Uses {@code SET} with {@code PX} for millisecond precision. When {@code expire} is
      * {@link CacheExpire#FOREVER} a plain {@code SET} without expiry is issued instead.
      * </p>
      *
@@ -187,7 +205,7 @@ public class RedisClusterCache<K, V> implements CacheX<K, V>, AutoCloseable {
         if (expire == CacheExpire.FOREVER) {
             jedisCluster.set(key.toString().getBytes(), bytes);
         } else {
-            jedisCluster.psetex(key.toString().getBytes(), expire, bytes);
+            jedisCluster.set(key.toString().getBytes(), bytes, SetParams.setParams().px(expire));
         }
     }
 
@@ -214,7 +232,7 @@ public class RedisClusterCache<K, V> implements CacheX<K, V>, AutoCloseable {
      * Writes multiple key-value pairs to the cache in a batch.
      * <p>
      * If `expire` is {@link CacheExpire#FOREVER}, this method attempts to use `MSET`, which is not supported across
-     * different slots in Redis Cluster and will fail. Otherwise, it iterates and performs a `SETEX` for each key
+     * different slots in Redis Cluster and will fail. Otherwise, it iterates and performs a {@code SET} with {@code PX} for each key
      * individually.
      * </p>
      *
@@ -286,11 +304,8 @@ public class RedisClusterCache<K, V> implements CacheX<K, V>, AutoCloseable {
     /**
      * Scans and returns all key-value pairs whose keys start with the given prefix.
      * <p>
-     * Uses {@code JedisCluster.scan()} which in cluster mode advances the cursor within the shard selected by the
-     * initial cursor. A full cross-node scan is not possible through the standard {@code JedisCluster} API in Jedis 6;
-     * this implementation performs a best-effort cursor loop that covers the shard reachable from cursor {@code "0"}.
-     * For deployments where complete coverage across all shards is required, consider routing requests through a
-     * namespace hash tag (e.g. {@code {ns}:key}) so all keys land on the same slot.
+     * The cursor starts at {@code 0}. Coverage depends on the cluster client's routing of {@code SCAN}.
+     * This operation does not explicitly enumerate all primary nodes.
      * </p>
      *
      * @param prefix the key prefix to match
@@ -459,7 +474,7 @@ public class RedisClusterCache<K, V> implements CacheX<K, V>, AutoCloseable {
     }
 
     /**
-     * Closes the {@link JedisCluster} connection, releasing all resources.
+     * Closes the supplied cluster client, releasing all resources.
      * <p>
      * Annotated with {@link PreDestroy} so a DI container invokes it automatically on bean destruction. Also implements
      * {@link AutoCloseable} so the cache can be used in a try-with-resources block.

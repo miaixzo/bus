@@ -4,7 +4,8 @@
     "metadata-version": "1.83.0",
     "source-code-url": "https://repo.maven.apache.org/maven2/io/grpc/grpc-netty-shaded/$version$/grpc-netty-shaded-$version$-sources.jar",
     "repository-url": "https://github.com/grpc/grpc-java",
-    "description": "gRPC: Netty Shaded",
+    "documentation-url": "https://repo.maven.apache.org/maven2/io/grpc/grpc-netty-shaded/$version$/grpc-netty-shaded-$version$-javadoc.jar",
+    "description": "The gRPC transport for Java with a relocated Netty implementation.",
     "tested-versions": [
       "1.83.0",
       "1.83.1",

@@ -150,8 +150,8 @@ public class Application {
     }
 
     @Bean
-    public CacheX<String, Object> redisCache(JedisPool jedisPool) {
-        return new RedisCache<>(jedisPool, new Hessian2Serializer());
+    public CacheX<String, Object> redisCache() {
+        return RedisCache.of(RedisClient.create("localhost", 6379), new Hessian2Serializer(), null);
     }
 }
 ```
@@ -377,26 +377,18 @@ public class UserService {
 public class RedisCacheConfig {
 
     @Bean
-    public JedisPool jedisPool() {
-        return new JedisPool("localhost", 6379);
-    }
-
-    @Bean
-    public CacheX<String, Object> redisCache(JedisPool jedisPool) {
-        // Use Hessian2 serializer for better performance
-        return new RedisCache<>(jedisPool, new Hessian2Serializer());
-    }
-
-    @Bean
-    public CacheX<String, Object> redisJsonCache(JedisPool jedisPool) {
-        // Use JSON serializer for better compatibility
-        return new RedisCache<>(jedisPool, new FastJsonSerializer());
+    public CacheX<String, Object> redisCache() {
+        return RedisCache.of(RedisClient.create("localhost", 6379), new Hessian2Serializer(), null);
     }
 }
 ```
 
-`RedisCache` implements `AutoCloseable`. Call `close()` (or use try-with-resources) to return all pool connections. The
-`@PreDestroy` annotation ensures automatic shutdown in Spring containers.
+Each cache owns and closes its client or pool. Spring invokes `@PreDestroy` on shutdown. Elsewhere, use try-with-resources.
+Pass `null` for synchronous access or supply a caller-managed `Executor` to enable asynchronous atomic operations.
+
+Recompile callers after upgrading. The three standalone constructors now take `Pool<Jedis>` as their first parameter.
+The three cluster constructors take `UnifiedJedis` configured for Redis Cluster. Update reflective constructor lookups
+to match these signatures. Prefer the `of` factories shown here for new code.
 
 #### Redis Cluster
 
@@ -405,18 +397,12 @@ public class RedisCacheConfig {
 public class RedisClusterConfig {
 
     @Bean
-    public JedisCluster jedisCluster() {
-        Set<HostAndPort> nodes = new HashSet<>();
-        nodes.add(new HostAndPort("localhost", 7000));
-        nodes.add(new HostAndPort("localhost", 7001));
-        nodes.add(new HostAndPort("localhost", 7002));
-
-        return new JedisCluster(nodes);
-    }
-
-    @Bean
-    public CacheX<String, Object> redisClusterCache(JedisCluster jedisCluster) {
-        return new RedisClusterCache<>(jedisCluster, new Hessian2Serializer());
+    public CacheX<String, Object> redisClusterCache() {
+        Set<HostAndPort> nodes = Set.of(
+                new HostAndPort("localhost", 7000),
+                new HostAndPort("localhost", 7001),
+                new HostAndPort("localhost", 7002));
+        return RedisClusterCache.of(RedisClusterClient.create(nodes), new Hessian2Serializer(), null);
     }
 }
 ```
@@ -632,28 +618,15 @@ public class ConditionalCacheService {
 
 ### 9. Custom Serializer
 
+Register your implementation of `org.miaixz.bus.cache.Serializer` as a Spring bean and inject it into the cache.
+
 ```java
 @Configuration
 public class SerializerConfig {
 
     @Bean
-    public CacheX<String, Object> customRedisCache(JedisPool jedisPool) {
-        // Custom serializer for specific serialization needs
-        BaseSerializer serializer = new BaseSerializer() {
-            @Override
-            public byte[] serialize(Object obj) {
-                // Custom serialization logic
-                return CustomSerializer.encode(obj);
-            }
-
-            @Override
-            public Object deserialize(byte[] bytes) {
-                // Custom deserialization logic
-                return CustomSerializer.decode(bytes);
-            }
-        };
-
-        return new RedisCache<>(jedisPool, serializer);
+    public CacheX<String, Object> customRedisCache(Serializer serializer) {
+        return RedisCache.of(RedisClient.create("localhost", 6379), serializer, null);
     }
 }
 ```
@@ -672,7 +645,10 @@ CacheX<String, Session> sessionCache = new MemoryCache<>(1000, 180000);
 CacheX<String, Product> productCache = new CaffeineCache<>(10000, 3600000);
 
 // ✅ Recommended: Use RedisCache for distributed caching
-CacheX<String, User> userCache = new RedisCache<>(jedisPool, new Hessian2Serializer());
+try (RedisCache<String, User> userCache =
+        RedisCache.of(RedisClient.create("localhost", 6379), new Hessian2Serializer(), null)) {
+    userCache.write(userId, user, CacheExpire.ONE_HOUR);
+}
 
 // ❌ Not Recommended: Use distributed cache for local session data
 // Unnecessary network overhead
@@ -798,17 +774,18 @@ All cache implementations that hold external connections (`RedisCache`, `RedisCl
 ```java
 // ✅ Spring beans: @PreDestroy is triggered automatically — no manual close() required
 @Bean
-public CacheX<String, Object> redisCache(JedisPool jedisPool) {
-    return new RedisCache<>(jedisPool);  // closed automatically on context shutdown
+public CacheX<String, Object> redisCache() {
+    return RedisCache.of(RedisClient.create("localhost", 6379), new Hessian2Serializer(), null);
 }
+```
 
+```java
 // ✅ Non-Spring usage: use try-with-resources
-try (RedisCache<String, Object> cache = new RedisCache<>(jedisPool)) {
+try (RedisCache<String, Object> cache =
+        RedisCache.of(RedisClient.create("localhost", 6379), new Hessian2Serializer(), null)) {
     cache.write("key", value, CacheExpire.ONE_HOUR);
+    boolean extended = cache.renew("key", CacheExpire.HALF_HOUR);
 }
-
-// ✅ Prefer renew() over read+write when only the TTL needs extending
-boolean extended = cache.renew(sessionKey, CacheExpire.HALF_HOUR);
 ```
 
 -----
@@ -825,30 +802,25 @@ boolean extended = cache.renew(sessionKey, CacheExpire.HALF_HOUR);
 public CacheX<String, Object> cache() {
     return new MemoryCache<>(1000, 180000);
 }
+```
 
+```java
 // After: RedisCache (no code changes needed in service layer)
 @Bean
-public CacheX<String, Object> cache(JedisPool jedisPool) {
-    return new RedisCache<>(jedisPool);
+public CacheX<String, Object> cache() {
+    return RedisCache.of(RedisClient.create("localhost", 6379), new Hessian2Serializer(), null);
 }
 ```
 
 ### Q2: How do I handle cache serialization errors?
 
-**A**: Use appropriate serializers:
+**A**: Choose `JdkSerializer`, `Hessian2Serializer`, `JsonSerializer` or `JdkGzipSerializer`. Use the same format for all reads and writes of a given key.
 
 ```java
-// For Java Serializable objects
-CacheX<String, Object> cache = new RedisCache<>(jedisPool, new JdkSerializer());
-
-// For better performance (Hessian)
-CacheX<String, Object> cache = new RedisCache<>(jedisPool, new Hessian2Serializer());
-
-// For JSON compatibility
-CacheX<String, Object> cache = new RedisCache<>(jedisPool, new FastJsonSerializer());
-
-// For compression (reduces memory usage)
-CacheX<String, Object> cache = new RedisCache<>(jedisPool, new JdkGzipSerializer());
+@Bean
+public CacheX<String, User> userCache() {
+    return RedisCache.of(RedisClient.create("localhost", 6379), new JsonSerializer(User.class), null);
+}
 ```
 
 ### Q3: How do I prevent cache stampede (thundering herd)?
@@ -892,7 +864,13 @@ public class SafeUserService {
 public class MultiLevelCacheService {
 
     private final CacheX<String, User> l1Cache = new CaffeineCache<>(1000, 60000);
-    private final CacheX<String, User> l2Cache = new RedisCache<>(jedisPool);
+    private final CacheX<String, User> l2Cache;
+    private final UserRepository userRepository;
+
+    public MultiLevelCacheService(CacheX<String, User> l2Cache, UserRepository userRepository) {
+        this.l2Cache = l2Cache;
+        this.userRepository = userRepository;
+    }
 
     public User getUser(String userId) {
         // Try L1 cache first
@@ -1062,7 +1040,7 @@ Based on benchmark tests (10,000 operations):
 | `host`       | `String`         | `localhost`          | Redis server host       |
 | `port`       | `int`            | `6379`               | Redis server port       |
 | `timeout`    | `int`            | `2000`               | Connection timeout (ms) |
-| `serializer` | `BaseSerializer` | `Hessian2Serializer` | Value serializer        |
+| `serializer` | `Serializer`     | `Hessian2Serializer` | Value serializer        |
 
 -----
 

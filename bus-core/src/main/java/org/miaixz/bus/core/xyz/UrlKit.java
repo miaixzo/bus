@@ -82,6 +82,39 @@ public class UrlKit {
     }
 
     /**
+     * Parses an absolute resource address using the protocol's standard handler. Relative paths and unknown
+     * protocols are rejected so the caller can decide whether to try a local file.
+     *
+     * @param address absolute address, optionally containing unescaped spaces
+     * @return the parsed resource URL
+     * @throws MalformedURLException if the address cannot be resolved as a URL
+     */
+    public static URL parseURL(final String address) throws MalformedURLException {
+        return parseURL(address, null);
+    }
+
+    /**
+     * Parses an absolute address with an optional protocol handler, preserving existing percent escapes.
+     *
+     * @param address absolute address
+     * @param handler protocol handler, or {@code null} for the standard handler
+     * @return the URL using the specified handler
+     * @throws MalformedURLException if the address is missing, malformed or relative
+     */
+    public static URL parseURL(final String address, final URLStreamHandler handler) throws MalformedURLException {
+        if (address == null) {
+            throw new MalformedURLException("Missing URL");
+        }
+        try {
+            return URL.of(new URI(UrlEncoder.encodeBlank(address.trim())), handler);
+        } catch (URISyntaxException | IllegalArgumentException e) {
+            MalformedURLException failure = new MalformedURLException("Invalid absolute URL");
+            failure.initCause(e);
+            throw failure;
+        }
+    }
+
+    /**
      * Converts a {@link URI} to a {@link URL}.
      *
      * @param uri The {@link URI} to convert.

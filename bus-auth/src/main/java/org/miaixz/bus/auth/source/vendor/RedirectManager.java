@@ -39,6 +39,7 @@ import org.miaixz.bus.core.lang.Optional;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.core.xyz.RandomKit;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.extra.json.JsonValue;
 
 /**
@@ -397,7 +398,7 @@ public class RedirectManager {
      * @return cryptographically random hexadecimal value
      */
     private String random() {
-        final byte[] random = RandomKit.randomBytes(randomBytes, RandomKit.getSecureRandom());
+        final byte[] random = RandomKit.randomBytes(randomBytes, Holder.getSecureRandom());
         try {
             return Convert.toHex(random);
         } finally {

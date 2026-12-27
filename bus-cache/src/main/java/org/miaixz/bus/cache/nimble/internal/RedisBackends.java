@@ -73,12 +73,7 @@ public class RedisBackends {
                 redis.getPort(),
                 redis.getTimeout(),
                 StringKit.isNotBlank(redis.getPassword()));
-        JedisPoolConfig config = new JedisPoolConfig();
-        config.setMaxTotal(redis.getMaxActive());
-        config.setMaxIdle(redis.getMaxIdle());
-        config.setMinIdle(redis.getMinIdle());
-        CacheX<String, Object> cache = new RedisCache<>(
-                new JedisPool(config, redis.getHost(), redis.getPort(), redis.getTimeout(), redis.getPassword()));
+        CacheX<String, Object> cache = redisCache(options, null);
         Logger.info(
                 false,
                 "Cache",
@@ -110,7 +105,8 @@ public class RedisBackends {
         Logger.info(true, "Cache", "Redis cluster cache initialization started: nodeCount={}", nodeCount);
         Set<HostAndPort> hostAndPorts = Arrays.stream(nodes.split(Symbol.COMMA)).map(String::trim)
                 .filter(StringKit::isNotBlank).map(RedisBackends::hostAndPort).collect(Collectors.toSet());
-        CacheX<String, Object> cache = new RedisClusterCache<>(new JedisCluster(hostAndPorts));
+        CacheX<String, Object> cache = RedisClusterCache.of(RedisClusterClient.create(hostAndPorts),
+                new Hessian2Serializer(), null);
         Logger.info(false, "Cache", "Redis cluster cache initialization completed: nodeCount={}", hostAndPorts.size());
         return cache;
     }
@@ -126,13 +122,15 @@ public class RedisBackends {
      */
     public static CacheX<String, Object> redisCache(Options options, Executor executor) {
         Options.Redis redis = redis(options);
-        JedisPoolConfig config = new JedisPoolConfig();
+        ConnectionPoolConfig config = new ConnectionPoolConfig();
         config.setMaxTotal(redis.getMaxActive());
         config.setMaxIdle(redis.getMaxIdle());
         config.setMinIdle(redis.getMinIdle());
-        JedisPool pool = new JedisPool(config, redis.getHost(), redis.getPort(), redis.getTimeout(),
-                redis.getPassword());
-        return new RedisCache<>(pool, new Hessian2Serializer(), executor);
+        RedisClient client = RedisClient.builder().hostAndPort(redis.getHost(), redis.getPort()).poolConfig(config)
+                .clientConfig(DefaultJedisClientConfig.builder().timeoutMillis(redis.getTimeout())
+                        .password(redis.getPassword()).build())
+                .build();
+        return RedisCache.of(client, new Hessian2Serializer(), executor);
     }
 
     /**
@@ -155,8 +153,9 @@ public class RedisBackends {
         if (StringKit.isNotBlank(redis.getPassword())) {
             client.password(redis.getPassword());
         }
-        return new RedisClusterCache<>(new JedisCluster(hostAndPorts, client.build()), new Hessian2Serializer(),
-                executor);
+        RedisClusterClient cluster = RedisClusterClient.builder().nodes(hostAndPorts).clientConfig(client.build())
+                .build();
+        return RedisClusterCache.of(cluster, new Hessian2Serializer(), executor);
     }
 
     /**

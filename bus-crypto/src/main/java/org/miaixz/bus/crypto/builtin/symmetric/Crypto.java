@@ -39,6 +39,7 @@ import org.miaixz.bus.core.lang.Optional;
 import org.miaixz.bus.core.lang.exception.CryptoException;
 import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.core.xyz.*;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.crypto.Keeper;
 import org.miaixz.bus.crypto.Padding;
 import org.miaixz.bus.crypto.builtin.SaltMagic;
@@ -586,7 +587,7 @@ public class Crypto implements Encryptor, Decryptor, Serializable {
             if (StringKit.startWithIgnoreCase(algorithm, "PBE")) {
                 // For PBE algorithms, use a random salt.
                 if (null == iv) {
-                    iv = RandomKit.randomBytes(8);
+                    iv = RandomKit.randomBytes(8, Holder.getSecureRandom());
                 }
                 paramsSpec = new PBEParameterSpec(iv, 100);
             } else if (StringKit.startWithIgnoreCase(algorithm, "AES")) {

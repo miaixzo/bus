@@ -35,6 +35,7 @@ import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.SecretKeySpec;
+import javax.net.ssl.KeyManagerFactory;
 
 import org.bouncycastle.asn1.pkcs.PrivateKeyInfo;
 import org.bouncycastle.asn1.sec.ECPrivateKey;
@@ -72,7 +73,7 @@ import org.miaixz.bus.core.xyz.*;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Generates, reads, and manages generating, reading, and managing cryptographic keys. This class provides a
+ * Generates, reads and manages cryptographic keys. This class provides a
  * comprehensive set of static methods for handling various key types, including symmetric keys, asymmetric key pairs,
  * and certificates. It supports operations such as:
  * <ul>
@@ -121,6 +122,26 @@ public class Keeper {
      */
     public Keeper() {
         // No initialization required.
+    }
+
+    /**
+     * Resolves the SSH trust store before opening a connection. Only an omitted path requests the legacy
+     * permissive mode. A configured but unreadable or empty file must never select that mode.
+     *
+     * @param path configured known hosts file, or {@code null} for legacy clients
+     * @return readable host key file, or {@code null} when verification was explicitly omitted
+     * @throws IllegalArgumentException if the configured file is unavailable
+     */
+    public static File knownHosts(final String path) {
+        if (path == null) {
+            Logger.warn(false, "Crypto", "SSH host key verification is disabled because no known hosts file was supplied");
+            return null;
+        }
+        final File file = new File(path);
+        if (!file.isFile() || !file.canRead() || file.length() == 0) {
+            throw new IllegalArgumentException("SSH known hosts file must be readable and non-empty");
+        }
+        return file;
     }
 
     /**
@@ -242,9 +263,6 @@ public class Keeper {
             throw new CryptoException("Algorithm [{}] is not a PBE algorithm!", algorithm);
         }
 
-        if (null == password) {
-            password = RandomKit.randomStringLower(32).toCharArray();
-        }
         return generateKey(algorithm, Builder.createPBEKeySpec(password));
     }
 
@@ -648,7 +666,7 @@ public class Keeper {
             final int keySize,
             final byte[] seed,
             final AlgorithmParameterSpec... params) {
-        return generateKeyPair(algorithm, keySize, RandomKit.createSecureRandom(seed), params);
+        return generateKeyPair(algorithm, keySize, Holder.getSecureRandom(seed), params);
     }
 
     /**
@@ -794,9 +812,7 @@ public class Keeper {
 
         final KeyPairGenerator keyPairGen;
         try {
-            keyPairGen = (null == provider) //
-                    ? KeyPairGenerator.getInstance(getMainAlgorithm(algorithm)) //
-                    : KeyPairGenerator.getInstance(getMainAlgorithm(algorithm), provider);//
+            keyPairGen = getKeyPairGenerator(getMainAlgorithm(algorithm), provider);
         } catch (final NoSuchAlgorithmException e) {
             Logger.warn(
                     false,
@@ -821,8 +837,7 @@ public class Keeper {
     public static KeyFactory getKeyFactory(final String algorithm) {
         final Provider provider = Holder.getProvider();
         try {
-            return (null == provider) ? KeyFactory.getInstance(getMainAlgorithm(algorithm))
-                    : KeyFactory.getInstance(getMainAlgorithm(algorithm), provider);
+            return getKeyFactory(getMainAlgorithm(algorithm), provider);
         } catch (final NoSuchAlgorithmException e) {
             Logger.warn(
                     false,
@@ -848,9 +863,7 @@ public class Keeper {
 
         final SecretKeyFactory keyFactory;
         try {
-            keyFactory = (null == provider) //
-                    ? SecretKeyFactory.getInstance(getMainAlgorithm(algorithm)) //
-                    : SecretKeyFactory.getInstance(getMainAlgorithm(algorithm), provider);
+            keyFactory = getSecretKeyFactory(getMainAlgorithm(algorithm), provider);
         } catch (final NoSuchAlgorithmException e) {
             Logger.warn(
                     false,
@@ -876,9 +889,7 @@ public class Keeper {
         final Provider provider = Holder.getProvider();
         final KeyGenerator generator;
         try {
-            generator = (null == provider) //
-                    ? KeyGenerator.getInstance(getMainAlgorithm(algorithm)) //
-                    : KeyGenerator.getInstance(getMainAlgorithm(algorithm), provider);
+            generator = Holder.getKeyGenerator(getMainAlgorithm(algorithm), provider);
         } catch (final NoSuchAlgorithmException e) {
             Logger.warn(
                     false,
@@ -1102,7 +1113,7 @@ public class Keeper {
     public static KeyStore getKeyStore(final String type) {
         final Provider provider = Holder.getProvider();
         try {
-            return null == provider ? KeyStore.getInstance(type) : KeyStore.getInstance(type, provider);
+            return getKeyStore(type, provider);
         } catch (final KeyStoreException e) {
             Logger.warn(
                     false,
@@ -1988,8 +1999,7 @@ public class Keeper {
 
         final CertificateFactory factory;
         try {
-            factory = (null == provider) ? CertificateFactory.getInstance(type)
-                    : CertificateFactory.getInstance(type, provider);
+            factory = getCertificateFactory(type, provider);
         } catch (final CertificateException e) {
             Logger.warn(
                     false,
@@ -2147,6 +2157,92 @@ public class Keeper {
      */
     public static OpenSSHPublicKeySpec getOpenSSHPublicKeySpec(final byte[] key) {
         return new OpenSSHPublicKeySpec(key);
+    }
+
+    /**
+     * Creates a {@link KeyFactory} for the requested algorithm.
+     *
+     * @param algorithm standard JCA name or protocol identifier
+     * @param provider  preferred provider, subject to the custom provider switch
+     * @return a new engine
+     * @throws NoSuchAlgorithmException if no eligible provider supports the request
+     */
+    public static KeyFactory getKeyFactory(final String algorithm, final Provider provider)
+            throws NoSuchAlgorithmException {
+        final Provider selected = Holder.select("KeyFactory", algorithm, provider, NoSuchAlgorithmException::new);
+        return selected == null ? KeyFactory.getInstance(algorithm) : KeyFactory.getInstance(algorithm, selected);
+    }
+
+    /**
+     * Creates a {@link KeyPairGenerator} using the preferred provider when it is eligible.
+     *
+     * @param algorithm requested JCA name
+     * @param provider preferred provider or {@code null} for standard lookup
+     * @return a new engine
+     * @throws NoSuchAlgorithmException if no eligible provider supports the request
+     */
+    public static KeyPairGenerator getKeyPairGenerator(final String algorithm, final Provider provider)
+            throws NoSuchAlgorithmException {
+        final Provider selected = Holder.select("KeyPairGenerator", algorithm, provider, NoSuchAlgorithmException::new);
+        return selected == null ? KeyPairGenerator.getInstance(algorithm)
+                : KeyPairGenerator.getInstance(algorithm, selected);
+    }
+
+    /**
+     * Creates a {@link SecretKeyFactory} using the preferred provider when it is eligible.
+     *
+     * @param algorithm requested JCA name
+     * @param provider preferred provider or {@code null} for standard lookup
+     * @return a new engine
+     * @throws NoSuchAlgorithmException if no eligible provider supports the request
+     */
+    private static SecretKeyFactory getSecretKeyFactory(final String algorithm, final Provider provider)
+            throws NoSuchAlgorithmException {
+        final Provider selected = Holder.select("SecretKeyFactory", algorithm, provider, NoSuchAlgorithmException::new);
+        return selected == null ? SecretKeyFactory.getInstance(algorithm)
+                : SecretKeyFactory.getInstance(algorithm, selected);
+    }
+
+    /**
+     * Creates a {@link CertificateFactory} for the requested algorithm.
+     *
+     * @param algorithm standard JCA name or protocol identifier
+     * @param provider  preferred provider, subject to the custom provider switch
+     * @return a new engine
+     * @throws CertificateException if no eligible provider supports the request
+     */
+    public static CertificateFactory getCertificateFactory(final String algorithm, final Provider provider)
+            throws CertificateException {
+        final Provider selected = Holder.select("CertificateFactory", algorithm, provider, CertificateException::new);
+        return selected == null ? CertificateFactory.getInstance(algorithm)
+                : CertificateFactory.getInstance(algorithm, selected);
+    }
+
+    /**
+     * Creates a {@link KeyStore} using the preferred provider when it is eligible.
+     *
+     * @param algorithm requested JCA name
+     * @param provider preferred provider or {@code null} for standard lookup
+     * @return a new engine
+     * @throws KeyStoreException if no eligible provider supports the request
+     */
+    public static KeyStore getKeyStore(final String algorithm, final Provider provider)
+            throws KeyStoreException {
+        final Provider selected = Holder.select("KeyStore", algorithm, provider, KeyStoreException::new);
+        return selected == null ? KeyStore.getInstance(algorithm) : KeyStore.getInstance(algorithm, selected);
+    }
+
+    /**
+     * Creates a {@link KeyManagerFactory} for the requested algorithm.
+     *
+     * @param algorithm standard JCA name or protocol identifier
+     * @return a new engine
+     * @throws NoSuchAlgorithmException if no eligible provider supports the request
+     */
+    public static KeyManagerFactory getKeyManagerFactory(final String algorithm) throws NoSuchAlgorithmException {
+        final Provider selected = Holder.select("KeyManagerFactory", algorithm, null, NoSuchAlgorithmException::new);
+        return selected == null ? KeyManagerFactory.getInstance(algorithm)
+                : KeyManagerFactory.getInstance(algorithm, selected);
     }
 
 }

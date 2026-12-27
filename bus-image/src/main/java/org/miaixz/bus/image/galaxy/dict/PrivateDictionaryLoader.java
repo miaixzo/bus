@@ -34,6 +34,7 @@ import java.util.zip.GZIPInputStream;
 import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.core.xyz.ResourceKit;
 import org.miaixz.bus.core.xyz.UrlKit;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.image.galaxy.data.ElementDictionary;
 
 /**
@@ -156,7 +157,7 @@ public final class PrivateDictionaryLoader {
             if (payload.length != rawLength)
                 throw new IOException("Private dictionary expanded length mismatch");
         }
-        if (!MessageDigest.isEqual(expected, MessageDigest.getInstance("SHA-256").digest(payload)))
+        if (!MessageDigest.isEqual(expected, Holder.getMessageDigest("SHA-256").digest(payload)))
             throw new IOException("Private dictionary checksum mismatch");
         var indexed = new HashMap<String, byte[]>();
         try (var data = new DataInputStream(new ByteArrayInputStream(payload))) {

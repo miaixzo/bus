@@ -109,7 +109,7 @@ final class InboundEvaluator {
      * @return whether any inbound rule uses {@link Mode#REQUIRED}
      */
     boolean hasRequiredRules() {
-        return policy.rules().stream().anyMatch(rule -> rule.mode() == Mode.REQUIRED);
+        return enabled() && policy.rules().stream().anyMatch(rule -> rule.mode() == Mode.REQUIRED);
     }
 
     /**
@@ -124,7 +124,8 @@ final class InboundEvaluator {
     }
 
     /**
-     * Combines the fixed boundary, the selected deployment rule and the asset restriction.
+     * Combines the fixed boundary, the selected deployment rule and the asset restriction. A service path without a
+     * rule or fixed boundary requires a token by default.
      *
      * @param fixed     fixed route requirement
      * @param assetMode resolved asset mode
@@ -132,6 +133,9 @@ final class InboundEvaluator {
      * @return inbound verification requirement
      */
     private static Mode inboundMode(Mode fixed, Mode assetMode, Rule rule) {
+        if (fixed == null && rule == null) {
+            return Mode.REQUIRED;
+        }
         Mode pathMode = rule == null ? Mode.OFF : rule.mode();
         if (fixed == Mode.REQUIRED || assetMode == Mode.REQUIRED || pathMode == Mode.REQUIRED)
             return Mode.REQUIRED;
@@ -141,7 +145,8 @@ final class InboundEvaluator {
     }
 
     /**
-     * Evaluates configured inbound caller identity before business authorization.
+     * Evaluates a downstream service request. An unmatched path requires a service token. Gateway ingress instead uses
+     * the channel and the selected asset to determine caller requirements.
      *
      * @param path   effective context-relative route path
      * @param tokens every instance of the service identity header
@@ -173,6 +178,9 @@ final class InboundEvaluator {
             Integer visible,
             boolean restrictedCaller,
             boolean separateAssetSubjects) {
+        if (!policy.enabled()) {
+            return new InboundDecision(Status.ACCEPTED, null);
+        }
         if (separateAssetSubjects && tokens.size() > Normal._1) {
             return new InboundDecision(Status.REJECTED, null);
         }
@@ -185,13 +193,11 @@ final class InboundEvaluator {
         Mode mode = inboundMode(requireCaller ? Mode.REQUIRED : fixed, assetMode, rule);
         if (mode == Mode.OFF)
             return new InboundDecision(Status.ACCEPTED, null);
-        if (!policy.enabled())
-            return new InboundDecision(mode == Mode.REQUIRED ? Status.UNAVAILABLE : Status.ACCEPTED, null);
         boolean wildcardSubject = rule != null && rule.codes().contains(Symbol.STAR);
         Set<String> subjects = rule == null || rule.codes().isEmpty() || wildcardSubject ? policy.subjects()
                 : rule.codes();
         // A configured subject restriction still applies when its intersection with the asset is empty.
-        boolean requireSubjects = !wildcardSubject || !subjects.isEmpty();
+        boolean requireSubjects = !subjects.isEmpty();
         if (!separateAssetSubjects && asset != null && !asset.subjects().isEmpty()) {
             Set<String> assigned = new HashSet<>(asset.subjects());
             if (!subjects.isEmpty())

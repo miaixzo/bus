@@ -19,12 +19,8 @@
 */
 package org.miaixz.bus.fabric.network.dns.dnssec;
 
-import java.io.ByteArrayOutputStream;
-import java.io.DataOutputStream;
-import java.io.IOException;
-import java.math.BigInteger;
-import java.security.*;
-import java.security.spec.*;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -33,8 +29,10 @@ import java.util.List;
 
 import org.miaixz.bus.core.lang.exception.ProtocolException;
 import org.miaixz.bus.core.lang.exception.ValidateException;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.fabric.network.dns.cache.DnsValidationCache;
 import org.miaixz.bus.fabric.network.dns.cache.DnsValidationCache.Kind;
+import org.miaixz.bus.fabric.network.dns.dnssec.DnsDnssecValidator.SignatureFields;
 import org.miaixz.bus.fabric.network.dns.message.*;
 import org.miaixz.bus.fabric.network.dns.record.DnsRecord;
 import org.miaixz.bus.fabric.network.dns.record.DnsRecordType;
@@ -46,31 +44,6 @@ import org.miaixz.bus.fabric.network.dns.zone.DnsTrustAnchor;
  * @author Kimi Liu
  */
 public class DnsDnssecChainValidator {
-
-    /**
-     * RRSIG RDATA byte offset of the signature expiration field.
-     */
-    private static final int RRSIG_EXPIRATION_OFFSET = 8;
-
-    /**
-     * RRSIG RDATA byte offset of the signature inception field.
-     */
-    private static final int RRSIG_INCEPTION_OFFSET = 12;
-
-    /**
-     * RRSIG RDATA byte offset of the key-tag field.
-     */
-    private static final int RRSIG_KEY_TAG_OFFSET = 16;
-
-    /**
-     * Minimum RRSIG fixed RDATA length.
-     */
-    private static final int RRSIG_FIXED_BYTES = 18;
-
-    /**
-     * DNSKEY fixed RDATA byte length.
-     */
-    private static final int DNSKEY_FIXED_BYTES = 4;
 
     /**
      * DS fixed RDATA byte length.
@@ -91,73 +64,6 @@ public class DnsDnssecChainValidator {
      * DNSKEY protocol value required by DNSSEC.
      */
     private static final int DNSKEY_PROTOCOL = 3;
-
-    /**
-     * RSA/SHA-1 DNSSEC algorithm.
-     */
-    private static final int ALGORITHM_RSASHA1 = 5;
-
-    /**
-     * RSA/SHA-1 NSEC3 DNSSEC algorithm.
-     */
-    private static final int ALGORITHM_RSASHA1_NSEC3 = 7;
-
-    /**
-     * RSA/SHA-256 DNSSEC algorithm.
-     */
-    private static final int ALGORITHM_RSASHA256 = 8;
-
-    /**
-     * RSA/SHA-512 DNSSEC algorithm.
-     */
-    private static final int ALGORITHM_RSASHA512 = 10;
-
-    /**
-     * ECDSA P-256/SHA-256 DNSSEC algorithm.
-     */
-    private static final int ALGORITHM_ECDSAP256SHA256 = 13;
-
-    /**
-     * ECDSA P-384/SHA-384 DNSSEC algorithm.
-     */
-    private static final int ALGORITHM_ECDSAP384SHA384 = 14;
-
-    /**
-     * Ed25519 DNSSEC algorithm.
-     */
-    private static final int ALGORITHM_ED25519 = 15;
-
-    /**
-     * Ed448 DNSSEC algorithm.
-     */
-    private static final int ALGORITHM_ED448 = 16;
-
-    /**
-     * SHA-1 DS digest type.
-     */
-    private static final int DS_DIGEST_SHA1 = 1;
-
-    /**
-     * SHA-256 DS digest type.
-     */
-    private static final int DS_DIGEST_SHA256 = 2;
-
-    /**
-     * SHA-384 DS digest type.
-     */
-    private static final int DS_DIGEST_SHA384 = 4;
-
-    /**
-     * X.509 SubjectPublicKeyInfo prefix for an Ed25519 raw public key.
-     */
-    private static final byte[] ED25519_X509_PREFIX = new byte[] { 0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70,
-            0x03, 0x21, 0x00 };
-
-    /**
-     * X.509 SubjectPublicKeyInfo prefix for an Ed448 raw public key.
-     */
-    private static final byte[] ED448_X509_PREFIX = new byte[] { 0x30, 0x43, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x71,
-            0x03, 0x3a, 0x00 };
 
     /**
      * Clock used for signature time validation.
@@ -304,7 +210,7 @@ public class DnsDnssecChainValidator {
     private static boolean algorithmsEnabled(final List<DnsRecord> records) {
         for (final DnsRecord record : records) {
             final int algorithm = algorithm(record);
-            if (algorithm >= 0 && !algorithmEnabled(algorithm)) {
+            if (algorithm >= 0 && !DnsDnssecValidator.algorithmEnabled(algorithm)) {
                 return false;
             }
         }
@@ -323,25 +229,12 @@ public class DnsDnssecChainValidator {
             return data.length < 3 ? -1 : DnsCodec.readUnsignedByte(data, 2);
         }
         if (record.typeCode() == DnsRecordType.DNSKEY.code()) {
-            return data.length < DNSKEY_FIXED_BYTES ? -1 : DnsCodec.readUnsignedByte(data, 3);
+            return data.length < DnsDnssecValidator.DNSKEY_FIXED_BYTES ? -1 : DnsCodec.readUnsignedByte(data, 3);
         }
         if (record.typeCode() == DnsRecordType.DS.code()) {
             return data.length < DS_FIXED_BYTES ? -1 : DnsCodec.readUnsignedByte(data, 2);
         }
         return -1;
-    }
-
-    /**
-     * Returns whether an algorithm is enabled.
-     *
-     * @param algorithm DNSSEC algorithm code
-     * @return true when enabled
-     */
-    private static boolean algorithmEnabled(final int algorithm) {
-        return algorithm == ALGORITHM_RSASHA1 || algorithm == ALGORITHM_RSASHA1_NSEC3
-                || algorithm == ALGORITHM_RSASHA256 || algorithm == ALGORITHM_RSASHA512
-                || algorithm == ALGORITHM_ECDSAP256SHA256 || algorithm == ALGORITHM_ECDSAP384SHA384
-                || algorithm == ALGORITHM_ED25519 || algorithm == ALGORITHM_ED448;
     }
 
     /**
@@ -369,45 +262,13 @@ public class DnsDnssecChainValidator {
      */
     private static boolean signatureCurrent(final DnsRecord record, final Instant now) {
         final byte[] data = record.wireData();
-        if (data.length < RRSIG_FIXED_BYTES) {
+        if (data.length < DnsDnssecValidator.RRSIG_FIXED_BYTES) {
             throw new ProtocolException("DNSSEC RRSIG RDATA is truncated");
         }
-        final long expiration = DnsCodec.readUnsignedInt(data, RRSIG_EXPIRATION_OFFSET);
-        final long inception = DnsCodec.readUnsignedInt(data, RRSIG_INCEPTION_OFFSET);
+        final long expiration = DnsCodec.readUnsignedInt(data, DnsDnssecValidator.RRSIG_EXPIRATION_OFFSET);
+        final long inception = DnsCodec.readUnsignedInt(data, DnsDnssecValidator.RRSIG_INCEPTION_OFFSET);
         final long epoch = now.getEpochSecond();
         return inception <= epoch && epoch <= expiration;
-    }
-
-    /**
-     * Returns whether all non-signature answers are covered by a same-owner RRSIG.
-     *
-     * @param answers answer section
-     * @return true when covered
-     */
-    private static boolean answersCovered(final List<DnsRecord> answers) {
-        for (final DnsRecord answer : answers) {
-            if (answer.typeCode() != DnsRecordType.RRSIG.code() && !covered(answer, answers)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Returns whether one record is covered by an RRSIG in the same section.
-     *
-     * @param answer  answer record
-     * @param records section records
-     * @return true when covered
-     */
-    private static boolean covered(final DnsRecord answer, final List<DnsRecord> records) {
-        for (final DnsRecord signature : records) {
-            if (signature.typeCode() == DnsRecordType.RRSIG.code() && signature.name().equals(answer.name())
-                    && typeCovered(signature) == answer.typeCode()) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /**
@@ -527,7 +388,7 @@ public class DnsDnssecChainValidator {
             final byte[] dsRdata) {
         final byte[] keyData = dnskey.wireData();
         return dnskey.typeCode() == DnsRecordType.DNSKEY.code() && dnskey.name().equals(owner)
-                && keyData.length > DNSKEY_FIXED_BYTES && DnsCodec.readUnsignedByte(keyData, 3) == algorithm
+                && keyData.length > DnsDnssecValidator.DNSKEY_FIXED_BYTES && DnsCodec.readUnsignedByte(keyData, 3) == algorithm
                 && DnsSigningKey.keyTag(keyData) == keyTag
                 && MessageDigest.isEqual(
                         dsDigest(dnskey, digestType),
@@ -562,7 +423,7 @@ public class DnsDnssecChainValidator {
         final int algorithm = algorithm(signature);
         for (final DnsRecord dnskey : dnskeys) {
             final byte[] data = dnskey.wireData();
-            if (data.length > DNSKEY_FIXED_BYTES && (dnskeyFlags(dnskey) & DNSKEY_ZONE_FLAG) != 0
+            if (data.length > DnsDnssecValidator.DNSKEY_FIXED_BYTES && (dnskeyFlags(dnskey) & DNSKEY_ZONE_FLAG) != 0
                     && DnsCodec.readUnsignedByte(data, 3) == algorithm && DnsSigningKey.keyTag(data) == keyTag) {
                 return true;
             }
@@ -605,7 +466,7 @@ public class DnsDnssecChainValidator {
             return false;
         }
         for (final DnsRecord dnskey : dnskeys) {
-            if (dnskeyMatches(dnskey, fields) && verifySignature(fields, dnskey, rrset)) {
+            if (dnskeyMatches(dnskey, fields) && DnsDnssecValidator.verifySignature(fields, dnskey, rrset)) {
                 return true;
             }
         }
@@ -644,272 +505,10 @@ public class DnsDnssecChainValidator {
      */
     private static boolean dnskeyMatches(final DnsRecord key, final SignatureFields fields) {
         final byte[] data = key.wireData();
-        return key.typeCode() == DnsRecordType.DNSKEY.code() && data.length > DNSKEY_FIXED_BYTES
+        return key.typeCode() == DnsRecordType.DNSKEY.code() && data.length > DnsDnssecValidator.DNSKEY_FIXED_BYTES
                 && key.name().equals(fields.signerName) && DnsCodec.readUnsignedByte(data, 2) == DNSKEY_PROTOCOL
                 && DnsCodec.readUnsignedByte(data, 3) == fields.algorithm
                 && DnsSigningKey.keyTag(data) == fields.keyTag;
-    }
-
-    /**
-     * Verifies one RRSIG over one RRSet using a DNSKEY.
-     *
-     * @param fields parsed RRSIG fields
-     * @param key    matching DNSKEY record
-     * @param rrset  covered RRSet
-     * @return true when the signature verifies
-     */
-    private static boolean verifySignature(
-            final SignatureFields fields,
-            final DnsRecord key,
-            final List<DnsRecord> rrset) {
-        try {
-            final Signature verifier = Signature.getInstance(signatureAlgorithm(fields.algorithm));
-            verifier.initVerify(publicKey(key, fields.algorithm));
-            verifier.update(signedData(fields, rrset));
-            return verifier.verify(signatureForJca(fields.algorithm, fields.signature));
-        } catch (final GeneralSecurityException e) {
-            throw new ProtocolException("Unable to verify DNSSEC signature", e);
-        }
-    }
-
-    /**
-     * Builds DNSSEC signed data for one RRSet.
-     *
-     * @param fields parsed RRSIG fields
-     * @param rrset  covered RRSet
-     * @return canonical signed data
-     */
-    private static byte[] signedData(final SignatureFields fields, final List<DnsRecord> rrset) {
-        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        bytes.writeBytes(fields.signedPrefix());
-        final ArrayList<byte[]> records = new ArrayList<>();
-        for (final DnsRecord record : rrset) {
-            records.add(canonicalRecord(record, fields));
-        }
-        records.sort(DnsCodec::compareUnsignedBytes);
-        for (final byte[] record : records) {
-            bytes.writeBytes(record);
-        }
-        return bytes.toByteArray();
-    }
-
-    /**
-     * Builds one canonical RR for DNSSEC signature validation.
-     *
-     * @param record covered record
-     * @param fields parsed RRSIG fields
-     * @return canonical RR bytes
-     */
-    private static byte[] canonicalRecord(final DnsRecord record, final SignatureFields fields) {
-        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        try (DataOutputStream output = new DataOutputStream(bytes)) {
-            DnsName.write(output, canonicalOwner(record.name(), fields.labels));
-            output.writeShort(record.typeCode());
-            output.writeShort(record.recordClass());
-            output.writeInt((int) fields.originalTtl);
-            final byte[] data = record.wireData();
-            output.writeShort(data.length);
-            output.write(data);
-        } catch (final IOException e) {
-            throw new ProtocolException("Unable to canonicalize DNSSEC RRSet", e);
-        }
-        return bytes.toByteArray();
-    }
-
-    /**
-     * Returns the canonical owner name used for wildcard-signed records.
-     *
-     * @param owner  record owner name
-     * @param labels RRSIG labels field
-     * @return canonical owner name
-     */
-    private static String canonicalOwner(final String owner, final int labels) {
-        final String normalized = DnsName.normalize(owner);
-        if (DnsName.ROOT.equals(normalized)) {
-            return normalized;
-        }
-        final String[] parts = DnsName.labels(normalized);
-        if (labels < 0 || labels > parts.length) {
-            throw new ProtocolException("DNSSEC RRSIG labels field is invalid");
-        }
-        if (labels == parts.length) {
-            return normalized;
-        }
-        if (labels == 0) {
-            return DnsName.WILDCARD;
-        }
-        return DnsName.wildcardFromLabels(parts, parts.length - labels, parts.length);
-    }
-
-    /**
-     * Creates a public key from DNSKEY RDATA.
-     *
-     * @param key       DNSKEY record
-     * @param algorithm DNSSEC algorithm code
-     * @return JCA public key
-     * @throws GeneralSecurityException if the key cannot be decoded
-     */
-    private static PublicKey publicKey(final DnsRecord key, final int algorithm) throws GeneralSecurityException {
-        final byte[] data = key.wireData();
-        if (data.length <= DNSKEY_FIXED_BYTES) {
-            throw new ProtocolException("DNSSEC DNSKEY RDATA is truncated");
-        }
-        final byte[] publicKey = Arrays.copyOfRange(data, DNSKEY_FIXED_BYTES, data.length);
-        return switch (algorithm) {
-            case ALGORITHM_RSASHA1, ALGORITHM_RSASHA1_NSEC3, ALGORITHM_RSASHA256, ALGORITHM_RSASHA512 -> rsaPublicKey(
-                    publicKey);
-            case ALGORITHM_ECDSAP256SHA256 -> ecPublicKey(publicKey, 32, "secp256r1");
-            case ALGORITHM_ECDSAP384SHA384 -> ecPublicKey(publicKey, 48, "secp384r1");
-            case ALGORITHM_ED25519 -> edPublicKey(publicKey, "Ed25519", ED25519_X509_PREFIX);
-            case ALGORITHM_ED448 -> edPublicKey(publicKey, "Ed448", ED448_X509_PREFIX);
-            default -> throw new ProtocolException("Unsupported DNSSEC algorithm: " + algorithm);
-        };
-    }
-
-    /**
-     * Creates an RSA public key from DNSKEY public-key bytes.
-     *
-     * @param publicKey DNSKEY public-key bytes
-     * @return RSA public key
-     * @throws GeneralSecurityException if the key cannot be decoded
-     */
-    private static PublicKey rsaPublicKey(final byte[] publicKey) throws GeneralSecurityException {
-        if (publicKey.length < 3) {
-            throw new ProtocolException("DNSSEC RSA public key is truncated");
-        }
-        int cursor = 0;
-        int exponentLength = DnsCodec.readUnsignedByte(publicKey, cursor++);
-        if (exponentLength == 0) {
-            if (publicKey.length < 3) {
-                throw new ProtocolException("DNSSEC RSA exponent length is truncated");
-            }
-            exponentLength = DnsCodec.readUnsignedShort(publicKey, cursor);
-            cursor += Short.BYTES;
-        }
-        if (exponentLength <= 0 || cursor + exponentLength >= publicKey.length) {
-            throw new ProtocolException("DNSSEC RSA public key length is invalid");
-        }
-        final BigInteger exponent = new BigInteger(1, Arrays.copyOfRange(publicKey, cursor, cursor + exponentLength));
-        cursor += exponentLength;
-        final BigInteger modulus = new BigInteger(1, Arrays.copyOfRange(publicKey, cursor, publicKey.length));
-        return KeyFactory.getInstance("RSA").generatePublic(new RSAPublicKeySpec(modulus, exponent));
-    }
-
-    /**
-     * Creates an elliptic-curve public key from DNSKEY public-key bytes.
-     *
-     * @param publicKey  DNSKEY public-key bytes
-     * @param coordinate coordinate byte length
-     * @param curveName  JCA curve name
-     * @return elliptic-curve public key
-     * @throws GeneralSecurityException if the key cannot be decoded
-     */
-    private static PublicKey ecPublicKey(final byte[] publicKey, final int coordinate, final String curveName)
-            throws GeneralSecurityException {
-        if (publicKey.length != coordinate * 2) {
-            throw new ProtocolException("DNSSEC ECDSA public key length is invalid");
-        }
-        final AlgorithmParameters parameters = AlgorithmParameters.getInstance("EC");
-        parameters.init(new ECGenParameterSpec(curveName));
-        final ECParameterSpec spec = parameters.getParameterSpec(ECParameterSpec.class);
-        final ECPoint point = new ECPoint(new BigInteger(1, Arrays.copyOfRange(publicKey, 0, coordinate)),
-                new BigInteger(1, Arrays.copyOfRange(publicKey, coordinate, publicKey.length)));
-        return KeyFactory.getInstance("EC").generatePublic(new ECPublicKeySpec(point, spec));
-    }
-
-    /**
-     * Creates an Edwards-curve public key from raw DNSKEY public-key bytes.
-     *
-     * @param publicKey DNSKEY public-key bytes
-     * @param algorithm JCA key algorithm
-     * @param prefix    SubjectPublicKeyInfo DER prefix
-     * @return Edwards-curve public key
-     * @throws GeneralSecurityException if the key cannot be decoded
-     */
-    private static PublicKey edPublicKey(final byte[] publicKey, final String algorithm, final byte[] prefix)
-            throws GeneralSecurityException {
-        final byte[] encoded = Arrays.copyOf(prefix, prefix.length + publicKey.length);
-        System.arraycopy(publicKey, 0, encoded, prefix.length, publicKey.length);
-        return KeyFactory.getInstance(algorithm).generatePublic(new X509EncodedKeySpec(encoded));
-    }
-
-    /**
-     * Returns the JCA signature algorithm for a DNSSEC algorithm.
-     *
-     * @param algorithm DNSSEC algorithm code
-     * @return JCA signature algorithm
-     */
-    private static String signatureAlgorithm(final int algorithm) {
-        return switch (algorithm) {
-            case ALGORITHM_RSASHA1, ALGORITHM_RSASHA1_NSEC3 -> "SHA1withRSA";
-            case ALGORITHM_RSASHA256 -> "SHA256withRSA";
-            case ALGORITHM_RSASHA512 -> "SHA512withRSA";
-            case ALGORITHM_ECDSAP256SHA256 -> "SHA256withECDSA";
-            case ALGORITHM_ECDSAP384SHA384 -> "SHA384withECDSA";
-            case ALGORITHM_ED25519 -> "Ed25519";
-            case ALGORITHM_ED448 -> "Ed448";
-            default -> throw new ProtocolException("Unsupported DNSSEC algorithm: " + algorithm);
-        };
-    }
-
-    /**
-     * Converts a DNSSEC wire signature to the format expected by JCA.
-     *
-     * @param algorithm DNSSEC algorithm code
-     * @param signature DNSSEC wire signature bytes
-     * @return JCA-compatible signature bytes
-     */
-    private static byte[] signatureForJca(final int algorithm, final byte[] signature) {
-        return switch (algorithm) {
-            case ALGORITHM_ECDSAP256SHA256 -> ecdsaDerSignature(signature, 32);
-            case ALGORITHM_ECDSAP384SHA384 -> ecdsaDerSignature(signature, 48);
-            default -> signature;
-        };
-    }
-
-    /**
-     * Converts a raw DNSSEC ECDSA signature to DER.
-     *
-     * @param signature  raw R and S concatenation
-     * @param coordinate coordinate byte length
-     * @return DER-encoded ECDSA signature
-     */
-    private static byte[] ecdsaDerSignature(final byte[] signature, final int coordinate) {
-        if (signature.length != coordinate * 2) {
-            throw new ProtocolException("DNSSEC ECDSA signature length is invalid");
-        }
-        final byte[] r = derInteger(Arrays.copyOfRange(signature, 0, coordinate));
-        final byte[] s = derInteger(Arrays.copyOfRange(signature, coordinate, signature.length));
-        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        bytes.write(0x30);
-        bytes.write(r.length + s.length);
-        bytes.writeBytes(r);
-        bytes.writeBytes(s);
-        return bytes.toByteArray();
-    }
-
-    /**
-     * Encodes a positive integer in DER INTEGER format.
-     *
-     * @param value unsigned big-endian integer bytes
-     * @return DER INTEGER bytes
-     */
-    private static byte[] derInteger(final byte[] value) {
-        int offset = 0;
-        while (offset < value.length - 1 && value[offset] == 0) {
-            offset++;
-        }
-        final boolean prefixZero = (value[offset] & 0x80) != 0;
-        final int length = value.length - offset + (prefixZero ? 1 : 0);
-        final byte[] encoded = new byte[length + 2];
-        encoded[0] = 0x02;
-        encoded[1] = (byte) length;
-        int cursor = 2;
-        if (prefixZero) {
-            encoded[cursor++] = 0;
-        }
-        System.arraycopy(value, offset, encoded, cursor, value.length - offset);
-        return encoded;
     }
 
     /**
@@ -923,7 +522,7 @@ public class DnsDnssecChainValidator {
         for (final DnsRecord record : records) {
             if (record.typeCode() == DnsRecordType.RRSIG.code() && record.wireData().length >= 12) {
                 final Instant expiration = Instant
-                        .ofEpochSecond(DnsCodec.readUnsignedInt(record.wireData(), RRSIG_EXPIRATION_OFFSET));
+                        .ofEpochSecond(DnsCodec.readUnsignedInt(record.wireData(), DnsDnssecValidator.RRSIG_EXPIRATION_OFFSET));
                 nearest = nearest == null || expiration.isBefore(nearest) ? expiration : nearest;
             }
         }
@@ -939,28 +538,13 @@ public class DnsDnssecChainValidator {
      */
     private static byte[] dsDigest(final DnsRecord dnskey, final int digestType) {
         try {
-            final MessageDigest digest = MessageDigest.getInstance(dsDigestAlgorithm(digestType));
+            final MessageDigest digest = Holder.getMessageDigest(DnsDnssecValidator.dsDigestAlgorithm(digestType));
             digest.update(DnsName.wire(dnskey.name()));
             digest.update(dnskey.wireData());
             return digest.digest();
         } catch (final GeneralSecurityException e) {
             throw new ProtocolException("Unsupported DNSSEC DS digest type: " + digestType, e);
         }
-    }
-
-    /**
-     * Returns the JCA digest algorithm for a DS digest type.
-     *
-     * @param digestType DS digest type
-     * @return JCA digest algorithm
-     */
-    private static String dsDigestAlgorithm(final int digestType) {
-        return switch (digestType) {
-            case DS_DIGEST_SHA1 -> "SHA-1";
-            case DS_DIGEST_SHA256 -> "SHA-256";
-            case DS_DIGEST_SHA384 -> "SHA-384";
-            default -> throw new ProtocolException("Unsupported DNSSEC DS digest type: " + digestType);
-        };
     }
 
     /**
@@ -971,22 +555,8 @@ public class DnsDnssecChainValidator {
      */
     private static int dnskeyFlags(final DnsRecord dnskey) {
         final byte[] data = dnskey.wireData();
-        if (data.length < DNSKEY_FIXED_BYTES) {
+        if (data.length < DnsDnssecValidator.DNSKEY_FIXED_BYTES) {
             throw new ProtocolException("DNSSEC DNSKEY RDATA is truncated");
-        }
-        return DnsCodec.readUnsignedShort(data, 0);
-    }
-
-    /**
-     * Reads the covered type from one RRSIG.
-     *
-     * @param signature RRSIG record
-     * @return covered type code
-     */
-    private static int typeCovered(final DnsRecord signature) {
-        final byte[] data = signature.wireData();
-        if (data.length < RRSIG_FIXED_BYTES) {
-            throw new ProtocolException("DNSSEC RRSIG RDATA is truncated");
         }
         return DnsCodec.readUnsignedShort(data, 0);
     }
@@ -999,10 +569,10 @@ public class DnsDnssecChainValidator {
      */
     private static int keyTag(final DnsRecord signature) {
         final byte[] data = signature.wireData();
-        if (data.length < RRSIG_FIXED_BYTES) {
+        if (data.length < DnsDnssecValidator.RRSIG_FIXED_BYTES) {
             throw new ProtocolException("DNSSEC RRSIG RDATA is truncated");
         }
-        return DnsCodec.readUnsignedShort(data, RRSIG_KEY_TAG_OFFSET);
+        return DnsCodec.readUnsignedShort(data, DnsDnssecValidator.RRSIG_KEY_TAG_OFFSET);
     }
 
     /**
@@ -1053,7 +623,7 @@ public class DnsDnssecChainValidator {
         final List<DnsRecord> dnskeys = recordsOfType(records, DnsRecordType.DNSKEY);
         final List<DnsRecord> dsRecords = recordsOfType(records, DnsRecordType.DS);
         return !trustAnchors.isEmpty() && algorithmsEnabled(records) && signaturesCurrent(records, now)
-                && answersCovered(decoded.answers()) && trustAnchorMatches(dnskeys, dsRecords)
+                && DnsDnssecValidator.answersCovered(decoded.answers()) && trustAnchorMatches(dnskeys, dsRecords)
                 && dsDigestValid(dnskeys, dsRecords) && signingKeysAvailable(records, dnskeys)
                 && cryptographicSignaturesValid(records, dnskeys);
     }
@@ -1215,130 +785,6 @@ public class DnsDnssecChainValidator {
             }
         }
         return false;
-    }
-
-    /**
-     * Parsed RRSIG RDATA fields used for cryptographic validation.
-     */
-    private static final class SignatureFields {
-
-        /**
-         * Covered RR type.
-         */
-        private final int typeCovered;
-
-        /**
-         * DNSSEC algorithm code.
-         */
-        private final int algorithm;
-
-        /**
-         * RRSIG labels field.
-         */
-        private final int labels;
-
-        /**
-         * Original RRSet TTL.
-         */
-        private final long originalTtl;
-
-        /**
-         * Signature expiration epoch seconds.
-         */
-        private final long expiration;
-
-        /**
-         * Signature inception epoch seconds.
-         */
-        private final long inception;
-
-        /**
-         * DNSKEY key tag.
-         */
-        private final int keyTag;
-
-        /**
-         * Signer DNS name.
-         */
-        private final String signerName;
-
-        /**
-         * Signature bytes from RRSIG RDATA.
-         */
-        private final byte[] signature;
-
-        /**
-         * Creates parsed RRSIG fields.
-         *
-         * @param typeCovered covered RR type
-         * @param algorithm   DNSSEC algorithm code
-         * @param labels      RRSIG labels field
-         * @param originalTtl original RRSet TTL
-         * @param expiration  signature expiration epoch seconds
-         * @param inception   signature inception epoch seconds
-         * @param keyTag      DNSKEY key tag
-         * @param signerName  signer DNS name
-         * @param signature   signature bytes from RRSIG RDATA
-         */
-        private SignatureFields(final int typeCovered, final int algorithm, final int labels, final long originalTtl,
-                final long expiration, final long inception, final int keyTag, final String signerName,
-                final byte[] signature) {
-            this.typeCovered = typeCovered;
-            this.algorithm = algorithm;
-            this.labels = labels;
-            this.originalTtl = originalTtl;
-            this.expiration = expiration;
-            this.inception = inception;
-            this.keyTag = keyTag;
-            this.signerName = signerName;
-            this.signature = Arrays.copyOf(signature, signature.length);
-        }
-
-        /**
-         * Parses RRSIG RDATA.
-         *
-         * @param record RRSIG record
-         * @return parsed RRSIG fields
-         */
-        private static SignatureFields from(final DnsRecord record) {
-            final byte[] data = record.wireData();
-            if (data.length < RRSIG_FIXED_BYTES) {
-                throw new ProtocolException("DNSSEC RRSIG RDATA is truncated");
-            }
-            final DnsName.ReadResult signer = DnsName.read(data, RRSIG_FIXED_BYTES);
-            if (signer.nextOffset() >= data.length) {
-                throw new ProtocolException("DNSSEC RRSIG signature bytes are missing");
-            }
-            return new SignatureFields(DnsCodec.readUnsignedShort(data, 0), DnsCodec.readUnsignedByte(data, 2),
-                    DnsCodec.readUnsignedByte(data, 3), DnsCodec.readUnsignedInt(data, 4),
-                    DnsCodec.readUnsignedInt(data, RRSIG_EXPIRATION_OFFSET),
-                    DnsCodec.readUnsignedInt(data, RRSIG_INCEPTION_OFFSET),
-                    DnsCodec.readUnsignedShort(data, RRSIG_KEY_TAG_OFFSET), signer.name(),
-                    Arrays.copyOfRange(data, signer.nextOffset(), data.length));
-        }
-
-        /**
-         * Encodes the RRSIG RDATA prefix used as signed data.
-         *
-         * @return RRSIG RDATA fields preceding the signature bytes
-         */
-        private byte[] signedPrefix() {
-            final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-            try (DataOutputStream output = new DataOutputStream(bytes)) {
-                output.writeShort(typeCovered);
-                output.writeByte(algorithm);
-                output.writeByte(labels);
-                output.writeInt((int) originalTtl);
-                output.writeInt((int) expiration);
-                output.writeInt((int) inception);
-                output.writeShort(keyTag);
-                DnsName.write(output, signerName);
-            } catch (final IOException e) {
-                throw new ProtocolException("Unable to encode DNSSEC RRSIG prefix", e);
-            }
-            return bytes.toByteArray();
-        }
-
     }
 
 }

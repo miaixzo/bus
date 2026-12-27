@@ -24,6 +24,7 @@ import java.security.SecureRandom;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.logger.Logger;
 
 /**
@@ -448,7 +449,7 @@ public class BCrypt {
      * @return The salt.
      */
     public static String gensalt(final int log_rounds) {
-        return gensalt(log_rounds, new SecureRandom());
+        return gensalt(log_rounds, Holder.getSecureRandom());
     }
 
     /**

@@ -1,0 +1,134 @@
+{
+  "reflection": [
+    {
+      "condition": {
+        "typeReached": "com.caucho.hessian.io.RemoteDeserializer"
+      },
+      "type": "com.caucho.hessian.io.HessianRemote",
+      "fields": [
+        {
+          "name": "type"
+        },
+        {
+          "name": "url"
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "com.caucho.hessian.io.ContextSerializerFactory"
+      },
+      "type": "com.caucho.burlap.io.BurlapRemoteObject"
+    },
+    {
+      "condition": {
+        "typeReached": "com.caucho.hessian.io.ContextSerializerFactory"
+      },
+      "type": "com.caucho.hessian.io.BigDecimalDeserializer",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "com.caucho.hessian.io.ContextSerializerFactory"
+      },
+      "type": "com.caucho.hessian.io.FileDeserializer",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "com.caucho.hessian.io.ContextSerializerFactory"
+      },
+      "type": "com.caucho.hessian.io.HessianRemoteObject"
+    },
+    {
+      "condition": {
+        "typeReached": "com.caucho.hessian.io.ContextSerializerFactory"
+      },
+      "type": "com.caucho.hessian.io.LocaleHandle",
+      "unsafeAllocated": true,
+      "fields": [
+        {
+          "name": "value"
+        }
+      ],
+      "methods": [
+        {
+          "name": "readResolve",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "com.caucho.hessian.io.ContextSerializerFactory"
+      },
+      "type": "com.caucho.hessian.io.LocaleSerializer",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "com.caucho.hessian.io.ContextSerializerFactory"
+      },
+      "type": "com.caucho.hessian.io.ObjectNameDeserializer",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "com.caucho.hessian.io.ContextSerializerFactory"
+      },
+      "type": "com.caucho.hessian.io.RemoteSerializer",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "com.caucho.hessian.io.ContextSerializerFactory"
+      },
+      "type": "com.caucho.hessian.io.StringValueSerializer",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "condition": {
+        "typeReached": "com.caucho.hessian.io.ContextSerializerFactory"
+      },
+      "glob": "META-INF/hessian/deserializers"
+    },
+    {
+      "condition": {
+        "typeReached": "com.caucho.hessian.io.ContextSerializerFactory"
+      },
+      "glob": "META-INF/hessian/serializers"
+    }
+  ]
+}

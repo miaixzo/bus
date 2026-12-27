@@ -29,6 +29,7 @@ import java.util.Enumeration;
 
 import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.xyz.UrlKit;
 import org.miaixz.bus.errors.ComponentFailure;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.shade.safety.Builder;
@@ -90,7 +91,7 @@ public class JarClassLoader extends URLClassLoader {
             return null;
         }
         try {
-            return new URL(url.getProtocol(), url.getHost(), url.getPort(), url.getFile(), jarURLHandler);
+            return UrlKit.parseURL(url.toExternalForm(), jarURLHandler);
         } catch (MalformedURLException e) {
             Logger.warn(
                     false,
@@ -219,7 +220,7 @@ public class JarClassLoader extends URLClassLoader {
                 return null;
             }
             try {
-                return new URL(url.getProtocol(), url.getHost(), url.getPort(), url.getFile(), jarURLHandler);
+                return UrlKit.parseURL(url.toExternalForm(), jarURLHandler);
             } catch (MalformedURLException e) {
                 Logger.warn(
                         false,

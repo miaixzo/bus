@@ -25,7 +25,6 @@ import java.io.InputStream;
 import java.net.Socket;
 import java.net.URL;
 import java.security.GeneralSecurityException;
-import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
 import java.util.List;
 import java.util.Map;
@@ -47,6 +46,8 @@ import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.net.Http;
+import org.miaixz.bus.core.xyz.UrlKit;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.gitlab.GitLabApi.ApiVersion;
 import org.miaixz.bus.gitlab.models.Constants.TokenType;
 import org.miaixz.bus.gitlab.support.JacksonJson;
@@ -472,7 +473,7 @@ public class GitLabApiClient implements AutoCloseable {
      */
     protected URL getApiUrl(Object... pathArgs) throws IOException {
         String url = appendPathArgs(this.hostUrl, pathArgs);
-        return (new URL(url));
+        return UrlKit.parseURL(url);
     }
 
     /**
@@ -484,7 +485,7 @@ public class GitLabApiClient implements AutoCloseable {
      */
     protected URL getUrlWithBase(Object... pathArgs) throws IOException {
         String url = appendPathArgs(this.baseUrl, pathArgs);
-        return (new URL(url));
+        return UrlKit.parseURL(url);
     }
 
     /**
@@ -1559,8 +1560,7 @@ public class GitLabApiClient implements AutoCloseable {
         HostnameVerifier hostnameVerifier = (hostname, session) -> true;
 
         try {
-            SSLContext sslContext = SSLContext.getInstance("TLS");
-            sslContext.init(null, trustAllCerts, new SecureRandom());
+            SSLContext sslContext = Holder.getSSLContext(null, trustAllCerts);
             openSslContext = sslContext;
             openHostnameVerifier = hostnameVerifier;
         } catch (GeneralSecurityException ex) {

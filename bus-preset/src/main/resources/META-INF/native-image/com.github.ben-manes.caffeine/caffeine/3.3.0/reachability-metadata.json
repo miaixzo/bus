@@ -1,6 +1,29 @@
 {
   "reflection": [
     {
+      "condition": {
+        "typeReached": "com.github.benmanes.caffeine.cache.Caffeine"
+      },
+      "type": "com.github.benmanes.caffeine.cache.PSAW",
+      "fields": [
+        {
+          "name": "writeTime"
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "com.github.benmanes.caffeine.cache.Caffeine"
+      },
+      "type": "com.github.benmanes.caffeine.cache.PSAWMS",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "com.github.benmanes.caffeine.cache.PSMS",
       "methods": [
         {
@@ -14,6 +37,18 @@
       "fields": [
         {
           "name": "writeTime"
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "com.github.benmanes.caffeine.cache.SSLW"
+      },
+      "type": "com.github.benmanes.caffeine.cache.PSW",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
         }
       ]
     },
@@ -41,6 +76,34 @@
       ]
     },
     {
+      "condition": {
+        "typeReached": "com.github.benmanes.caffeine.cache.Caffeine"
+      },
+      "type": "com.github.benmanes.caffeine.cache.SSLMSW",
+      "fields": [
+        {
+          "name": "FACTORY"
+        },
+        {
+          "name": "expiresAfterWriteNanos"
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "com.github.benmanes.caffeine.cache.Caffeine"
+      },
+      "type": "com.github.benmanes.caffeine.cache.SSLW",
+      "fields": [
+        {
+          "name": "FACTORY"
+        },
+        {
+          "name": "expiresAfterWriteNanos"
+        }
+      ]
+    },
+    {
       "type": "com.github.benmanes.caffeine.cache.SSMS",
       "fields": [
         {
@@ -51,6 +114,31 @@
         },
         {
           "name": "weightedSize"
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "com.github.benmanes.caffeine.cache.Caffeine"
+      },
+      "type": "com.github.benmanes.caffeine.cache.SSMSA",
+      "fields": [
+        {
+          "name": "expiresAfterAccessNanos"
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "com.github.benmanes.caffeine.cache.Caffeine"
+      },
+      "type": "com.github.benmanes.caffeine.cache.SSMSAW",
+      "fields": [
+        {
+          "name": "FACTORY"
+        },
+        {
+          "name": "expiresAfterWriteNanos"
         }
       ]
     },

@@ -2,11 +2,17 @@
   {
     "latest": true,
     "metadata-version": "1.83.0",
-    "description": "gRPC: API",
+    "source-code-url": "https://repo.maven.apache.org/maven2/io/grpc/grpc-api/$version$/grpc-api-$version$-sources.jar",
+    "repository-url": "https://github.com/grpc/grpc-java",
+    "documentation-url": "https://repo.maven.apache.org/maven2/io/grpc/grpc-api/$version$/grpc-api-$version$-javadoc.jar",
+    "description": "The Java API for gRPC clients, servers and transports.",
     "tested-versions": [
       "1.83.0",
       "1.83.1",
       "1.84.1"
+    ],
+    "allowed-packages": [
+      "io.grpc"
     ]
   }
 ]

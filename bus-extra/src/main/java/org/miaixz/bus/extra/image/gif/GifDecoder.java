@@ -31,6 +31,7 @@ import java.util.ArrayList;
 
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.xyz.StringKit;
+import org.miaixz.bus.core.xyz.UrlKit;
 
 /**
  * Class GifDecoder - Decodes a GIF file into one or more frames.
@@ -476,7 +477,7 @@ public class GifDecoder {
         try {
             name = StringKit.toLowerCase(name.trim());
             if ((name.indexOf("file:") >= 0) || (name.indexOf(":/") > 0)) {
-                URL url = new URL(name);
+                URL url = UrlKit.parseURL(name);
                 in = new BufferedInputStream(url.openStream());
             } else {
                 in = new BufferedInputStream(new FileInputStream(name));

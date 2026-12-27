@@ -25,6 +25,7 @@ import javax.crypto.spec.IvParameterSpec;
 
 import org.miaixz.bus.core.lang.Algorithm;
 import org.miaixz.bus.core.xyz.RandomKit;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.crypto.Keeper;
 import org.miaixz.bus.crypto.builtin.symmetric.Crypto;
 
@@ -73,11 +74,11 @@ public class ZUC extends Crypto {
         if (null == iv) {
             switch (algorithm) {
                 case ZUC_128:
-                    iv = RandomKit.randomBytes(16);
+                    iv = RandomKit.randomBytes(16, Holder.getSecureRandom());
                     break;
 
                 case ZUC_256:
-                    iv = RandomKit.randomBytes(25);
+                    iv = RandomKit.randomBytes(25, Holder.getSecureRandom());
                     break;
             }
         }

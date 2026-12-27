@@ -93,7 +93,8 @@ final class OutboundIssuer {
     }
 
     /**
-     * Signs the authenticated caller and selected route together for the destination service.
+     * Signs requests to resolved service audiences by default. An exception may skip signing only when neither the
+     * channel nor the asset mandates service identity.
      *
      * @param route    original gateway route, or null for a direct client
      * @param audience trusted destination service code
@@ -106,19 +107,27 @@ final class OutboundIssuer {
      * @throws IllegalStateException when a required token cannot be issued
      */
     String issue(String route, String audience, String path, Mode fixed, Mode asset, Verified caller, String assetId) {
+        if (!policy.enabled()) {
+            return null;
+        }
+        boolean mandatory = fixed == Mode.REQUIRED || asset == Mode.REQUIRED;
         List<Rule> tier = Rule.outboundTier(policy.rules(), route, path);
         Rule candidate = tier.stream()
                 .filter(rule -> rule.codes().isEmpty() || audience != null && rule.codes().contains(audience))
                 .findFirst().orElse(null);
-        boolean required = fixed == Mode.REQUIRED || asset == Mode.REQUIRED
-                || StringKit.isBlank(path) && tier.stream().anyMatch(rule -> rule.mode() == Mode.REQUIRED)
-                || (candidate != null ? candidate.mode() == Mode.REQUIRED
-                        : tier.stream().anyMatch(rule -> rule.mode() == Mode.REQUIRED));
-        if (!required)
+        if (candidate != null && candidate.mode() == Mode.OFF && !mandatory) {
             return null;
-        if (!policy.enabled() || StringKit.isBlank(audience) || StringKit.isBlank(path) || candidate == null
-                || candidate.mode() != Mode.REQUIRED)
+        }
+        if (candidate == null ? tier.stream().anyMatch(rule -> rule.mode() == Mode.REQUIRED)
+                : candidate.mode() != Mode.REQUIRED) {
             throw new IllegalStateException("Required service identity is unavailable");
+        }
+        if (StringKit.isBlank(audience) && !mandatory && candidate == null) {
+            return null;
+        }
+        if (StringKit.isBlank(path)) {
+            throw new IllegalStateException("Required service identity is unavailable");
+        }
         return issue(audience, caller == null ? null : caller.subject(), assetId);
     }
 

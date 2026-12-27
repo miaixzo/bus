@@ -30,6 +30,7 @@ import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.exception.ProtocolException;
 import org.miaixz.bus.core.lang.exception.SocketException;
 import org.miaixz.bus.core.lang.exception.ValidateException;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.fabric.Builder;
 
 /**
@@ -62,7 +63,7 @@ public class WebSocketWriter {
      * @throws ValidateException if {@code output} is {@code null}
      */
     public WebSocketWriter(final Sink output, final boolean mask) {
-        this(output, mask, new SecureRandom());
+        this(output, mask, Holder.getSecureRandom());
     }
 
     /**

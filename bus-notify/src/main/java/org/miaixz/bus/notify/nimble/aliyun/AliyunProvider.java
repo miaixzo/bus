@@ -37,6 +37,7 @@ import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.core.net.Http;
+import org.miaixz.bus.crypto.Builder;
 import org.miaixz.bus.errors.ComponentFailure;
 import org.miaixz.bus.extra.json.JsonKit;
 import org.miaixz.bus.logger.Logger;
@@ -120,7 +121,7 @@ public class AliyunProvider<T extends Notice, K extends Context> extends Abstrac
      */
     protected String sign(String stringToSign) {
         try {
-            Mac mac = Mac.getInstance(Algorithm.HMACSHA1.getValue());
+            Mac mac = Builder.createMac(Algorithm.HMACSHA1.getValue(), null);
             mac.init(
                     new SecretKeySpec((context.getAppSecret() + Symbol.AND).getBytes(Charset.UTF_8),
                             Algorithm.HMACSHA1.getValue()));

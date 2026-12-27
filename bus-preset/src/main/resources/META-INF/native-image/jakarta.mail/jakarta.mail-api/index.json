@@ -2,10 +2,16 @@
   {
     "latest": true,
     "metadata-version": "2.1.0",
-    "description": "Jakarta Mail API 2.1 Specification API",
+    "source-code-url": "https://repo.maven.apache.org/maven2/jakarta/mail/jakarta.mail-api/$version$/jakarta.mail-api-$version$-sources.jar",
+    "repository-url": "https://github.com/jakartaee/mail-api",
+    "documentation-url": "https://repo.maven.apache.org/maven2/jakarta/mail/jakarta.mail-api/$version$/jakarta.mail-api-$version$-javadoc.jar",
+    "description": "Jakarta Mail interfaces and message types for sending and receiving email.",
     "tested-versions": [
       "2.1.0",
       "2.1.5"
+    ],
+    "allowed-packages": [
+      "jakarta.mail"
     ]
   }
 ]

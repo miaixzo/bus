@@ -22,10 +22,10 @@ package org.miaixz.bus.image.galaxy.data;
 import java.io.Serial;
 import java.io.Serializable;
 import java.net.MalformedURLException;
-import java.net.URL;
 import java.util.Objects;
 
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.xyz.UrlKit;
 import org.miaixz.bus.image.Tag;
 
 /**
@@ -219,7 +219,7 @@ public class Code implements Serializable {
         if (codeValue.indexOf(Symbol.C_COLON) > 0)
             try {
                 if (!codeValue.startsWith("urn:"))
-                    new URL(codeValue);
+                    UrlKit.parseURL(codeValue);
                 return true;
             } catch (MalformedURLException e) {
             }

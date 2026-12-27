@@ -2,10 +2,16 @@
   {
     "latest": true,
     "metadata-version": "1.87",
-    "description": "The Bouncy Castle Crypto package is a Java implementation of cryptographic algorithms. This jar contains the  JCA/JCE provider and low-level API for the BC Java version 1.85 for Java 1.8 and later.",
+    "source-code-url": "https://repo.maven.apache.org/maven2/org/bouncycastle/bcprov-jdk18on/$version$/bcprov-jdk18on-$version$-sources.jar",
+    "repository-url": "https://github.com/bcgit/bc-java",
+    "documentation-url": "https://repo.maven.apache.org/maven2/org/bouncycastle/bcprov-jdk18on/$version$/bcprov-jdk18on-$version$-javadoc.jar",
+    "description": "Bouncy Castle security provider implementations for the Java Cryptography Architecture.",
     "tested-versions": [
       "1.85",
       "1.87"
+    ],
+    "allowed-packages": [
+      "org.bouncycastle"
     ]
   }
 ]

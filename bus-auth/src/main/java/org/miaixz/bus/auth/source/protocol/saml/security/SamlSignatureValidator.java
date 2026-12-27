@@ -31,7 +31,6 @@ import javax.xml.XMLConstants;
 import javax.xml.crypto.dsig.Reference;
 import javax.xml.crypto.dsig.Transform;
 import javax.xml.crypto.dsig.XMLSignature;
-import javax.xml.crypto.dsig.XMLSignatureFactory;
 import javax.xml.crypto.dsig.dom.DOMValidateContext;
 import javax.xml.parsers.DocumentBuilderFactory;
 
@@ -61,6 +60,9 @@ import org.miaixz.bus.core.xml.XXE;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.crypto.builtin.CertificateChain;
 import org.miaixz.bus.crypto.builtin.CertificateChainCleaner;
+
+import static org.miaixz.bus.crypto.Builder.createSignature;
+import static org.miaixz.bus.crypto.Builder.createXmlSignatureFactory;
 import org.miaixz.bus.extra.json.JsonValue;
 
 /**
@@ -121,7 +123,7 @@ public class SamlSignatureValidator {
      */
     private static boolean verifyRedirect(final RedirectBindingCodec.Signature value, final PublicKey publicKey) {
         try {
-            final Signature verifier = Signature.getInstance(jca(value.algorithm()));
+            final Signature verifier = createSignature(jca(value.algorithm()), null);
             verifier.initVerify(publicKey);
             verifier.update(value.signedInput());
             return verifier.verify(value.value());
@@ -703,7 +705,7 @@ public class SamlSignatureValidator {
         try {
             final DOMValidateContext validation = new DOMValidateContext(publicKey, signatureElement);
             validation.setProperty("org.jcp.xml.dsig.secureValidation", Boolean.TRUE);
-            final XMLSignature signature = XMLSignatureFactory.getInstance("DOM").unmarshalXMLSignature(validation);
+            final XMLSignature signature = createXmlSignatureFactory("DOM").unmarshalXMLSignature(validation);
             final String algorithm = signature.getSignedInfo().getSignatureMethod().getAlgorithm();
             if (!allowed(algorithm) || (configuredAlgorithm != null && !configuredAlgorithm.equals(algorithm))) {
                 return false;

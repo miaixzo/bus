@@ -4,24 +4,6 @@
       "condition": {
         "typeReached": "org.apache.logging.log4j.LogManager"
       },
-      "glob": "log4j2.component.properties"
-    },
-    {
-      "condition": {
-        "typeReached": "org.apache.logging.log4j.LogManager"
-      },
-      "glob": "log4j2.simplelog.properties"
-    },
-    {
-      "condition": {
-        "typeReached": "org.apache.logging.log4j.LogManager"
-      },
-      "glob": "log4j2.StatusLogger.properties"
-    },
-    {
-      "condition": {
-        "typeReached": "org.apache.logging.log4j.LogManager"
-      },
       "glob": "log4j2.system.properties"
     },
     {

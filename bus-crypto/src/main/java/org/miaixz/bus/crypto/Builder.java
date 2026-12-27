@@ -25,14 +25,18 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigInteger;
 import java.security.*;
+import java.security.Provider;
 import java.security.spec.KeySpec;
 import java.security.spec.RSAPrivateCrtKeySpec;
 import java.util.Map;
 import java.util.Objects;
 
 import javax.crypto.Cipher;
+import javax.crypto.Mac;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.*;
+import javax.xml.crypto.NoSuchMechanismException;
+import javax.xml.crypto.dsig.XMLSignatureFactory;
 
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import org.bouncycastle.asn1.pkcs.PrivateKeyInfo;
@@ -51,6 +55,7 @@ import org.bouncycastle.crypto.params.ECDomainParameters;
 import org.bouncycastle.crypto.params.ECPrivateKeyParameters;
 import org.bouncycastle.crypto.params.ECPublicKeyParameters;
 import org.bouncycastle.crypto.signers.StandardDSAEncoding;
+import org.bouncycastle.crypto.util.BasicAlphabetMapper;
 import org.bouncycastle.jcajce.provider.asymmetric.util.ECUtil;
 import org.bouncycastle.jce.ECNamedCurveTable;
 import org.bouncycastle.jce.spec.ECParameterSpec;
@@ -65,7 +70,6 @@ import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.core.xyz.*;
 import org.miaixz.bus.crypto.builtin.digest.Digester;
 import org.miaixz.bus.crypto.builtin.digest.mac.BCHMac;
-import org.miaixz.bus.crypto.builtin.digest.mac.Mac;
 import org.miaixz.bus.crypto.builtin.symmetric.Crypto;
 import org.miaixz.bus.crypto.center.*;
 import org.miaixz.bus.logger.Logger;
@@ -597,17 +601,11 @@ public class Builder {
     }
 
     /**
-     * Adds a cryptographic algorithm provider. Providers added this way will be prioritized.
-     * <p>
-     * Example:
-     *
-     * <pre>
-     * addProvider(new org.bouncycastle.jce.provider.BouncyCastleProvider());
-     * </pre>
+     * Explicitly gives a provider priority in the entire JVM. Bus factories normally pass an instance directly.
      *
      * @param provider The {@link java.security.Provider} to add.
      */
-    public static void addProvider(final java.security.Provider provider) {
+    public static void addProvider(final Provider provider) {
         if (null == provider) {
             return;
         }
@@ -657,11 +655,11 @@ public class Builder {
      * @throws CryptoException if the algorithm is not found or cipher creation fails.
      */
     public static Cipher createCipher(final String algorithm) {
-        final java.security.Provider provider = Holder.getProvider();
+        final Provider provider = Holder.getProvider();
 
         final Cipher cipher;
         try {
-            cipher = (null == provider) ? Cipher.getInstance(algorithm) : Cipher.getInstance(algorithm, provider);
+            cipher = Holder.getCipher(algorithm, provider);
         } catch (final Exception e) {
             Logger.warn(
                     false,
@@ -687,15 +685,14 @@ public class Builder {
      * @return A new {@link MessageDigest} instance.
      * @throws CryptoException if the algorithm is not found.
      */
-    public static MessageDigest createMessageDigest(final String algorithm, java.security.Provider provider) {
+    public static MessageDigest createMessageDigest(final String algorithm, Provider provider) {
         if (null == provider) {
             provider = Holder.getProvider();
         }
 
         final MessageDigest messageDigest;
         try {
-            messageDigest = (null == provider) ? MessageDigest.getInstance(algorithm)
-                    : MessageDigest.getInstance(algorithm, provider);
+            messageDigest = Holder.getMessageDigest(algorithm, provider);
         } catch (final NoSuchAlgorithmException e) {
             Logger.warn(
                     false,
@@ -720,7 +717,7 @@ public class Builder {
      */
     public static MessageDigest createJdkMessageDigest(final String algorithm) {
         try {
-            return MessageDigest.getInstance(algorithm);
+            return Holder.getMessageDigest(algorithm);
         } catch (final NoSuchAlgorithmException e) {
             Logger.warn(
                     false,
@@ -742,13 +739,12 @@ public class Builder {
      * @return A new {@link javax.crypto.Mac} instance.
      * @throws CryptoException if the algorithm is not found.
      */
-    public static javax.crypto.Mac createMac(final String algorithm) {
-        final java.security.Provider provider = Holder.getProvider();
+    public static Mac createMac(final String algorithm) {
+        final Provider provider = Holder.getProvider();
 
-        final javax.crypto.Mac mac;
+        final Mac mac;
         try {
-            mac = (null == provider) ? javax.crypto.Mac.getInstance(algorithm)
-                    : javax.crypto.Mac.getInstance(algorithm, provider);
+            mac = createMac(algorithm, provider);
         } catch (final NoSuchAlgorithmException e) {
             Logger.warn(
                     false,
@@ -775,11 +771,27 @@ public class Builder {
     }
 
     /**
-     * Forcibly disables the use of custom {@link java.security.Provider}s, such as Bouncy Castle. This setting is
-     * global and affects all subsequent cryptographic operations.
+     * Excludes BC from subsequent Bus JCA lookups. Existing engines, explicitly selected lightweight algorithms
+     * and the host application's provider order remain unchanged.
      */
     public static void disableCustomProvider() {
         Holder.setUseCustomProvider(false);
+    }
+
+    /**
+     * Generates a fresh alphanumeric value for a nonce, token identifier or fallback password.
+     *
+     * @param alphabet characters accepted by the protocol
+     * @param length number of characters to generate
+     * @return random text drawn uniformly from the supplied alphabet
+     */
+    public static String secureString(final String alphabet, final int length) {
+        final SecureRandom random = Holder.getSecureRandom();
+        final StringBuilder value = new StringBuilder(length);
+        for (int i = 0; i < length; i++) {
+            value.append(alphabet.charAt(random.nextInt(alphabet.length())));
+        }
+        return value.toString();
     }
 
     /**
@@ -791,6 +803,18 @@ public class Builder {
      */
     public static String pbkdf2(final char[] password, final byte[] salt) {
         return new PBKDF2().encryptHex(password, salt);
+    }
+
+    /**
+     * Creates a format-preserving cipher for decimal digits.
+     *
+     * @param mode FF1 or FF3-1
+     * @param key AES key, or {@code null} to generate one
+     * @param tweak algorithm-specific tweak, or {@code null} for the default
+     * @return a cipher that preserves the decimal alphabet
+     */
+    public static FPE fpe(final FPE.FPEMode mode, final byte[] key, final byte[] tweak) {
+        return fpe(mode, key, new BasicAlphabetMapper(Normal.NUMBER), tweak);
     }
 
     /**
@@ -1080,12 +1104,12 @@ public class Builder {
     }
 
     /**
-     * Creates an HmacSM3 algorithm {@link Mac} instance.
+     * Creates an HmacSM3 algorithm {@link BCHMac} instance.
      *
      * @param key The key for HmacSM3.
-     * @return A new {@link Mac} instance for HmacSM3.
+     * @return A new {@link BCHMac} instance for HmacSM3.
      */
-    public static Mac createHmacSm3Engine(final byte[] key) {
+    public static org.miaixz.bus.crypto.builtin.digest.mac.Mac createHmacSm3Engine(final byte[] key) {
         return new BCHMac(new SM3Digest(), key);
     }
 
@@ -1147,12 +1171,11 @@ public class Builder {
      * @throws CryptoException if the algorithm is not found.
      */
     public static Signature createSignature(final String algorithm) {
-        final java.security.Provider provider = Holder.getProvider();
+        final Provider provider = Holder.getProvider();
 
         final Signature signature;
         try {
-            signature = (null == provider) ? Signature.getInstance(algorithm)
-                    : Signature.getInstance(algorithm, provider);
+            signature = createSignature(algorithm, provider);
         } catch (final NoSuchAlgorithmException e) {
             Logger.warn(
                     false,
@@ -1876,13 +1899,13 @@ public class Builder {
         try {
             if (algorithm.startsWith("DESede")) {
                 if (null == key) {
-                    key = RandomKit.randomBytes(24);
+                    key = RandomKit.randomBytes(24, Holder.getSecureRandom());
                 }
                 // DESede compatibility
                 return new DESedeKeySpec(key);
             } else if (algorithm.startsWith("DES")) {
                 if (null == key) {
-                    key = RandomKit.randomBytes(8);
+                    key = RandomKit.randomBytes(8, Holder.getSecureRandom());
                 }
                 return new DESKeySpec(key);
             }
@@ -1911,7 +1934,7 @@ public class Builder {
      */
     public static PBEKeySpec createPBEKeySpec(char[] password) {
         if (null == password) {
-            password = RandomKit.randomStringLower(32).toCharArray();
+            password = secureString(Normal.LOWER_ALPHABET_NUMBER, 32).toCharArray();
         }
         return new PBEKeySpec(password);
     }
@@ -1976,7 +1999,7 @@ public class Builder {
      * @throws CryptoException if encryption fails.
      */
     public static byte[] encrypt(String algorithm, String key, byte[] content) {
-        final Provider provider = Registry.require(algorithm);
+        final var provider = Registry.require(algorithm);
         return provider.encrypt(key, content);
     }
 
@@ -2006,7 +2029,7 @@ public class Builder {
      * @throws CryptoException if encryption fails.
      */
     public static InputStream encrypt(String algorithm, String key, InputStream inputStream) {
-        final Provider provider = Registry.require(algorithm);
+        final var provider = Registry.require(algorithm);
         return new ByteArrayInputStream(provider.encrypt(key, IoKit.readBytes(inputStream)));
     }
 
@@ -2051,6 +2074,76 @@ public class Builder {
      */
     public static InputStream decrypt(String algorithm, String key, InputStream inputStream) {
         return new ByteArrayInputStream(Registry.require(algorithm).decrypt(key, IoKit.readBytes(inputStream)));
+    }
+
+    /**
+     * Creates a {@link Mac} using the preferred provider when it is eligible.
+     *
+     * @param algorithm requested JCA name
+     * @param provider preferred provider or {@code null} for standard lookup
+     * @return a new engine
+     * @throws NoSuchAlgorithmException if no eligible provider supports the request
+     */
+    public static Mac createMac(final String algorithm, final Provider provider)
+            throws NoSuchAlgorithmException {
+        final Provider selected = Holder.select("Mac", algorithm, provider, NoSuchAlgorithmException::new);
+        return selected == null ? Mac.getInstance(algorithm) : Mac.getInstance(algorithm, selected);
+    }
+
+    /**
+     * Computes a single message authentication code with a fresh engine.
+     *
+     * @param algorithm MAC algorithm
+     * @param key signing key
+     * @param data encoded message
+     * @return authentication tag
+     * @throws NoSuchAlgorithmException if the algorithm is unavailable
+     * @throws InvalidKeyException if the engine rejects the key
+     */
+    public static byte[] mac(final String algorithm, final Key key, final byte[] data)
+            throws NoSuchAlgorithmException, InvalidKeyException {
+        final Mac engine = createMac(algorithm, null);
+        engine.init(key);
+        return engine.doFinal(data);
+    }
+
+    /**
+     * Creates a {@link Signature} for the requested algorithm.
+     *
+     * @param algorithm standard JCA name or protocol identifier
+     * @param provider  preferred provider, subject to the custom provider switch
+     * @return a new engine
+     * @throws NoSuchAlgorithmException if no eligible provider supports the request
+     */
+    public static Signature createSignature(final String algorithm, final Provider provider) throws NoSuchAlgorithmException {
+        final Provider selected = Holder.select("Signature", algorithm, provider, NoSuchAlgorithmException::new);
+        return selected == null ? Signature.getInstance(algorithm) : Signature.getInstance(algorithm, selected);
+    }
+
+    /**
+     * Creates an {@link AlgorithmParameters} for the requested algorithm.
+     *
+     * @param algorithm standard JCA name or protocol identifier
+     * @return a new engine
+     * @throws NoSuchAlgorithmException if no eligible provider supports the request
+     */
+    public static AlgorithmParameters createAlgorithmParameters(final String algorithm) throws NoSuchAlgorithmException {
+        final Provider selected = Holder.select("AlgorithmParameters", algorithm, null, NoSuchAlgorithmException::new);
+        return selected == null ? AlgorithmParameters.getInstance(algorithm)
+                : AlgorithmParameters.getInstance(algorithm, selected);
+    }
+
+    /**
+     * Creates an {@link XMLSignatureFactory} for the requested mechanism.
+     *
+     * @param algorithm standard JCA name or protocol identifier
+     * @return a new engine
+     * @throws NoSuchMechanismException if no eligible provider supports the request
+     */
+    public static XMLSignatureFactory createXmlSignatureFactory(final String algorithm) throws NoSuchMechanismException {
+        final Provider selected = Holder.select("XMLSignatureFactory", algorithm, null, NoSuchMechanismException::new);
+        return selected == null ? XMLSignatureFactory.getInstance(algorithm)
+                : XMLSignatureFactory.getInstance(algorithm, selected);
     }
 
 }

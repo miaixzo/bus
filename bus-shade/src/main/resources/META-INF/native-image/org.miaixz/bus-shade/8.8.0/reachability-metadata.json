@@ -1787,10 +1787,6 @@
           "parameterTypes": []
         },
         {
-          "name": "getPermission",
-          "parameterTypes": []
-        },
-        {
           "name": "getReadTimeout",
           "parameterTypes": []
         },
@@ -2319,10 +2315,6 @@
         },
         {
           "name": "getOutputStream",
-          "parameterTypes": []
-        },
-        {
-          "name": "getPermission",
           "parameterTypes": []
         },
         {
@@ -8496,6 +8488,44 @@
           "parameterTypes": []
         }
       ]
+    }
+  ],
+  "resources": [
+    {
+      "condition": {
+        "typeReached": "org.miaixz.bus.shade.safety.Injector"
+      },
+      "glob": "META-INF/bus-shade-launcher.idx"
+    },
+    {
+      "condition": {
+        "typeReached": "org.miaixz.bus.shade.safety.Injector"
+      },
+      "glob": "org/miaixz/bus/crypto/Holder.class"
+    },
+    {
+      "condition": {
+        "typeReached": "org.miaixz.bus.shade.safety.Injector"
+      },
+      "glob": "org/miaixz/bus/core/**/*.class"
+    },
+    {
+      "condition": {
+        "typeReached": "org.miaixz.bus.shade.safety.Injector"
+      },
+      "glob": "org/miaixz/bus/errors/**/*.class"
+    },
+    {
+      "condition": {
+        "typeReached": "org.miaixz.bus.shade.safety.Injector"
+      },
+      "glob": "org/miaixz/bus/logger/**/*.class"
+    },
+    {
+      "condition": {
+        "typeReached": "org.miaixz.bus.shade.safety.Injector"
+      },
+      "glob": "org/miaixz/bus/shade/safety/**/*.class"
     }
   ]
 }

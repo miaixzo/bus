@@ -2,11 +2,17 @@
   {
     "latest": true,
     "metadata-version": "4.2.0",
-    "description": "Spring Boot Loader",
+    "source-code-url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-loader/$version$/spring-boot-loader-$version$-sources.jar",
+    "repository-url": "https://github.com/spring-projects/spring-boot",
+    "documentation-url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-loader/$version$/spring-boot-loader-$version$-javadoc.jar",
+    "description": "Spring Boot executable archive launchers and nested JAR loading.",
     "tested-versions": [
       "4.1.0",
       "4.1.1",
       "4.2.0"
+    ],
+    "allowed-packages": [
+      "org.springframework.boot.loader"
     ]
   }
 ]

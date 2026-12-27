@@ -19,7 +19,6 @@
 */
 package org.miaixz.bus.auth.guard.verify;
 
-import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.Collection;
@@ -27,9 +26,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
-
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
 
 import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.center.function.SupplierX;
@@ -265,25 +261,14 @@ public final class SignValidator {
     }
 
     /**
-     * Computes HMAC-SHA256. Native Image uses its built-in JCE provider because providers added at runtime cannot be
-     * verified by the image.
+     * Computes HMAC-SHA256 over the canonical request bytes using the Bus provider policy.
      *
-     * @param key   signing key
-     * @param value canonical bytes to sign
+     * @param key signing key
+     * @param value canonical request bytes
      * @return raw MAC bytes
      */
     private static byte[] hmacSha256(byte[] key, byte[] value) {
-        if (!Keys.IS_GRAALVM_NATIVE) {
-            return Builder.hmacSha256(key).digest(value);
-        }
-        String algorithm = Algorithm.HMACSHA256.getValue();
-        try {
-            Mac mac = Mac.getInstance(algorithm, "SunJCE");
-            mac.init(new SecretKeySpec(key, algorithm));
-            return mac.doFinal(value);
-        } catch (GeneralSecurityException e) {
-            throw new IllegalStateException("Unable to compute request signature", e);
-        }
+        return Builder.hmacSha256(key).digest(value);
     }
 
     /**

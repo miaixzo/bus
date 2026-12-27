@@ -35,7 +35,6 @@ public class BouncyCastleServiceProvider implements BouncyCastleProvider {
      * Castle library is available when loaded via SPI.
      */
     public BouncyCastleServiceProvider() {
-        // Keep this optional lookup constant so Native Image can resolve it during analysis.
         try {
             Class.forName("org.bouncycastle.jce.provider.BouncyCastleProvider");
         } catch (final ClassNotFoundException e) {
@@ -50,7 +49,7 @@ public class BouncyCastleServiceProvider implements BouncyCastleProvider {
      */
     @Override
     public Provider create() {
-        Provider provider = Security.getProvider("BC");
+        Provider provider = Security.getProvider(NAME);
         if (null == provider) {
             provider = ProviderFactory.create();
         }
@@ -59,12 +58,12 @@ public class BouncyCastleServiceProvider implements BouncyCastleProvider {
     }
 
     /**
-     * Defers linkage to the optional BC library until a provider is requested.
+     * Defers linkage to the BC library until a provider is requested.
      */
     private static class ProviderFactory {
 
         /**
-         * Creates the optional Bouncy Castle security provider.
+         * Creates the Bouncy Castle security provider.
          *
          * @return new Bouncy Castle provider
          */

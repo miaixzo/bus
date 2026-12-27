@@ -23,6 +23,7 @@ import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
@@ -362,13 +363,16 @@ public class PDUEncoder extends PDVOutputStream {
     }
 
     /**
-     * Executes the put string operation.
+     * Writes the low byte of each UTF-16 code unit into the current PDU, preserving the original wire format.
      *
-     * @param s the s.
+     * @param s string to write
      */
     private void putString(String s) {
         int len = s.length();
-        s.getBytes(0, len, buf, pos);
+        Objects.checkFromIndexSize(pos, len, buf.length);
+        for (int i = 0; i < len; i++) {
+            buf[pos + i] = (byte) s.charAt(i);
+        }
         pos += len;
     }
 

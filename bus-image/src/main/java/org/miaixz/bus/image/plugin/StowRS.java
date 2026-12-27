@@ -26,7 +26,6 @@ import java.nio.channels.SeekableByteChannel;
 import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.security.GeneralSecurityException;
-import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -44,6 +43,7 @@ import javax.xml.transform.stream.StreamResult;
 import jakarta.json.Json;
 import jakarta.json.stream.JsonGenerator;
 
+import org.miaixz.bus.crypto.Holder;
 import org.xml.sax.SAXException;
 
 import org.miaixz.bus.core.center.function.ConsumerX;
@@ -56,6 +56,7 @@ import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.xyz.FunctionKit;
 import org.miaixz.bus.core.xyz.IoKit;
 import org.miaixz.bus.core.xyz.StringKit;
+import org.miaixz.bus.core.xyz.UrlKit;
 import org.miaixz.bus.image.Tag;
 import org.miaixz.bus.image.UID;
 import org.miaixz.bus.image.galaxy.data.Attributes;
@@ -979,7 +980,7 @@ public class StowRS {
      * @throws Exception if an error occurs.
      */
     private HttpURLConnection open() throws Exception {
-        return (HttpURLConnection) new URL(url).openConnection();
+        return (HttpURLConnection) UrlKit.parseURL(url).openConnection();
     }
 
     /**
@@ -989,7 +990,7 @@ public class StowRS {
      * @throws Exception if an error occurs.
      */
     private HttpsURLConnection openTLS() throws Exception {
-        return (HttpsURLConnection) new URL(url).openConnection();
+        return (HttpsURLConnection) UrlKit.parseURL(url).openConnection();
     }
 
     /**
@@ -1034,9 +1035,7 @@ public class StowRS {
      * @throws GeneralSecurityException if a security error occurs.
      */
     SSLContext sslContext() throws GeneralSecurityException {
-        SSLContext ctx = SSLContext.getInstance("TLS");
-        ctx.init(null, trustManagers(), new SecureRandom());
-        return ctx;
+        return Holder.getSSLContext(null, trustManagers());
     }
 
     /**

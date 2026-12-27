@@ -21,7 +21,7 @@ package org.miaixz.bus.crypto.center;
 
 import org.miaixz.bus.core.codec.binary.Base32;
 import org.miaixz.bus.core.lang.Algorithm;
-import org.miaixz.bus.core.xyz.RandomKit;
+import org.miaixz.bus.crypto.Holder;
 
 /**
  * HMAC-based one-time passwords (HOTP) generator. Specification: <a href="https://tools.ietf.org/html/rfc4226">RFC
@@ -113,7 +113,7 @@ public class HOTP {
      * @return The secret key.
      */
     public static String generateSecretKey(final int numBytes) {
-        return Base32.encode(RandomKit.getSHA1PRNGRandom(RandomKit.randomBytes(256)).generateSeed(numBytes));
+        return Base32.encode(Holder.getSecureRandom().generateSeed(numBytes));
     }
 
     /**

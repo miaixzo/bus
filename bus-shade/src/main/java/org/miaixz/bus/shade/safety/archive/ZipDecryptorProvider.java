@@ -128,7 +128,7 @@ public class ZipDecryptorProvider extends EntryDecryptorProvider<ZipArchiveEntry
             zos.setLevel(level);
             AlwaysOutputStream nos = new AlwaysOutputStream(zos);
             ZipArchiveEntry entry;
-            while (null != (entry = zis.getNextZipEntry())) {
+            while (null != (entry = zis.getNextEntry())) {
                 if (entry.isDirectory()) {
                     continue;
                 }

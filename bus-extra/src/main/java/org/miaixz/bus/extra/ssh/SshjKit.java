@@ -19,12 +19,15 @@
 */
 package org.miaixz.bus.extra.ssh;
 
+import java.io.File;
 import java.io.IOException;
 
+import net.schmizz.sshj.DefaultSecurityProviderConfig;
 import net.schmizz.sshj.SSHClient;
 import net.schmizz.sshj.transport.verification.PromiscuousVerifier;
 
 import org.miaixz.bus.core.lang.exception.InternalException;
+import org.miaixz.bus.crypto.Keeper;
 import org.miaixz.bus.logger.Logger;
 
 /**
@@ -45,8 +48,7 @@ public class SshjKit {
 
     /**
      * Opens and authenticates an SSH client connection using the provided connection details. This method configures
-     * the client with a promiscuous host key verifier, sets timeouts, connects to the server, and authenticates using a
-     * password.
+     * the client without automatic provider registration and applies the connector’s host key policy.
      *
      * @param connector The {@link Connector} object containing connection information (host, port, user, password,
      *                  timeout).
@@ -54,16 +56,21 @@ public class SshjKit {
      * @throws InternalException if an {@link IOException} occurs during connection or authentication.
      */
     public static SSHClient openClient(final Connector connector) {
-        final SSHClient ssh = new SSHClient();
-        // Use a promiscuous verifier to accept all host keys, simplifying connection setup.
-        ssh.addHostKeyVerifier(new PromiscuousVerifier());
-        ssh.setConnectTimeout((int) connector.getTimeout());
-        ssh.setTimeout((int) connector.getTimeout());
-
+        SSHClient ssh = null;
         try {
+            ssh = client(connector.getKnownHosts());
+            ssh.setConnectTimeout((int) connector.getTimeout());
+            ssh.setTimeout((int) connector.getTimeout());
             ssh.connect(connector.getHost(), connector.getPort());
             ssh.authPassword(connector.getUser(), connector.getPassword());
         } catch (final IOException e) {
+            try {
+                if (ssh != null) {
+                    ssh.close();
+                }
+            } catch (final IOException closeFailure) {
+                e.addSuppressed(closeFailure);
+            }
             Logger.warn(
                     false,
                     "Extra",
@@ -77,6 +84,34 @@ public class SshjKit {
         }
 
         return ssh;
+    }
+
+    /**
+     * Creates a disconnected SSHJ client using the platform security providers and the configured host key policy.
+     *
+     * @param path optional known hosts file
+     * @return configured client owned by the caller
+     * @throws IOException if the trust store cannot be loaded
+     * @throws IllegalArgumentException if the specified known hosts file is missing, unreadable or empty
+     */
+    static SSHClient client(final String path) throws IOException {
+        final File hosts = Keeper.knownHosts(path);
+        final SSHClient client = new SSHClient(new DefaultSecurityProviderConfig());
+        try {
+            if (hosts == null) {
+                client.addHostKeyVerifier(new PromiscuousVerifier());
+            } else {
+                client.loadKnownHosts(hosts);
+            }
+            return client;
+        } catch (final IOException | RuntimeException failure) {
+            try {
+                client.close();
+            } catch (final IOException closeFailure) {
+                failure.addSuppressed(closeFailure);
+            }
+            throw failure;
+        }
     }
 
 }

@@ -72,7 +72,7 @@ public class ApplicationSettingsApi extends AbstractApi {
 
                 case "created_at":
                     try {
-                        String value = root.path(fieldName).asText();
+                        String value = root.path(fieldName).asString();
                         appSettings.setCreatedAt(ISO8601.toDate(value));
                     } catch (ParseException pe) {
                         Logger.warn(
@@ -81,7 +81,7 @@ public class ApplicationSettingsApi extends AbstractApi {
                                 pe,
                                 "GitLab application setting date parsing failed: fieldName={}, valueLength={}, exception={}",
                                 fieldName,
-                                root.path(fieldName).asText().length(),
+                                root.path(fieldName).asString().length(),
                                 pe.getClass().getSimpleName());
                         throw GitLabFailure.exception(pe);
                     }
@@ -89,7 +89,7 @@ public class ApplicationSettingsApi extends AbstractApi {
 
                 case "updated_at":
                     try {
-                        String value = root.path(fieldName).asText();
+                        String value = root.path(fieldName).asString();
                         appSettings.setUpdatedAt(ISO8601.toDate(value));
                     } catch (ParseException pe) {
                         Logger.warn(
@@ -98,7 +98,7 @@ public class ApplicationSettingsApi extends AbstractApi {
                                 pe,
                                 "GitLab application setting date parsing failed: fieldName={}, valueLength={}, exception={}",
                                 fieldName,
-                                root.path(fieldName).asText().length(),
+                                root.path(fieldName).asString().length(),
                                 pe.getClass().getSimpleName());
                         throw GitLabFailure.exception(pe);
                     }

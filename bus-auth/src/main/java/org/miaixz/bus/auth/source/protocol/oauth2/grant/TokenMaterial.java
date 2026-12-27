@@ -29,6 +29,7 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.core.xyz.RandomKit;
 import org.miaixz.bus.crypto.Builder;
+import org.miaixz.bus.crypto.Holder;
 
 /**
  * Generates opaque OAuth token material and derives irreversible Source-isolated cache keys.
@@ -72,7 +73,7 @@ public class TokenMaterial {
      * @return opaque token material
      */
     public String create() {
-        final byte[] bytes = RandomKit.randomBytes(tokenBytes, RandomKit.getSecureRandom());
+        final byte[] bytes = RandomKit.randomBytes(tokenBytes, Holder.getSecureRandom());
         try {
             return Base64.encodeUrlSafe(bytes);
         } finally {

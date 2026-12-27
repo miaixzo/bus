@@ -22,6 +22,7 @@ package org.miaixz.bus.image.metric.hl7.net;
 import java.io.IOException;
 import java.io.Serial;
 import java.io.Serializable;
+import java.lang.reflect.InvocationTargetException;
 import java.net.Socket;
 import java.security.GeneralSecurityException;
 import java.util.*;
@@ -674,9 +675,13 @@ public class HL7Application implements Serializable {
             HL7ApplicationExtension ext = extensions.get(clazz);
             if (ext == null)
                 try {
-                    addHL7ApplicationExtension(ext = clazz.newInstance());
+                    addHL7ApplicationExtension(ext = clazz.getDeclaredConstructor().newInstance());
                 } catch (Exception e) {
-                    throw new RuntimeException("Failed to instantiate " + clazz.getName(), e);
+                    Throwable cause = e instanceof InvocationTargetException ? e.getCause() : e;
+                    if (cause instanceof Error error) {
+                        throw error;
+                    }
+                    throw new RuntimeException("Failed to instantiate " + clazz.getName(), cause);
                 }
             ext.reconfigure(src);
         }

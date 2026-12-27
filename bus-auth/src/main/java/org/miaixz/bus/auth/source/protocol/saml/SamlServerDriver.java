@@ -61,6 +61,8 @@ import org.miaixz.bus.core.data.id.UUID;
 import org.miaixz.bus.core.lang.*;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Protocol;
+
+import static org.miaixz.bus.crypto.Builder.createXmlSignatureFactory;
 import org.miaixz.bus.extra.json.JsonValue;
 
 /**
@@ -755,7 +757,7 @@ public class SamlServerDriver implements ProtocolDriver<SamlServerOptions> {
                     throw new ValidateException("SAML signing root ID does not match the requested reference");
                 }
                 root.setIdAttribute("ID", true);
-                final XMLSignatureFactory factory = XMLSignatureFactory.getInstance("DOM");
+                final XMLSignatureFactory factory = createXmlSignatureFactory("DOM");
                 final Transform enveloped = factory.newTransform(Transform.ENVELOPED, (TransformParameterSpec) null);
                 final Transform canonical = factory
                         .newTransform(CanonicalizationMethod.EXCLUSIVE, (TransformParameterSpec) null);

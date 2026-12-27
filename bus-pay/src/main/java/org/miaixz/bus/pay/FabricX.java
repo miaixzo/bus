@@ -24,7 +24,6 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyStore;
-import java.security.SecureRandom;
 import java.util.*;
 
 import javax.net.ssl.KeyManager;
@@ -41,6 +40,8 @@ import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.core.xyz.StringKit;
+import org.miaixz.bus.crypto.Holder;
+import org.miaixz.bus.crypto.Keeper;
 import org.miaixz.bus.fabric.Context;
 import org.miaixz.bus.fabric.Fabric;
 import org.miaixz.bus.fabric.Payload;
@@ -429,8 +430,8 @@ public abstract class FabricX {
             final InputStream certFile,
             final String certPass,
             final String protocol) throws Exception {
-        final SSLContext context = SSLContext.getInstance(protocol);
-        context.init(keyManagers(certPass, certPath, certFile), null, new SecureRandom());
+        final SSLContext context = Holder.getSSLContext(protocol);
+        context.init(keyManagers(certPass, certPath, certFile), null, Holder.getSecureRandom());
         return context;
     }
 
@@ -446,7 +447,7 @@ public abstract class FabricX {
     private static KeyManager[] keyManagers(final String certPass, final String certPath, final InputStream certFile)
             throws Exception {
         final char[] password = certPass == null ? Normal.EMPTY_CHAR_ARRAY : certPass.toCharArray();
-        final KeyStore clientStore = KeyStore.getInstance("PKCS12");
+        final KeyStore clientStore = Keeper.getKeyStore("PKCS12", null);
         if (certFile != null) {
             clientStore.load(certFile, password);
         } else {
@@ -454,7 +455,7 @@ public abstract class FabricX {
                 clientStore.load(input, password);
             }
         }
-        final KeyManagerFactory factory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+        final KeyManagerFactory factory = Keeper.getKeyManagerFactory(KeyManagerFactory.getDefaultAlgorithm());
         factory.init(clientStore, password);
         return factory.getKeyManagers();
     }

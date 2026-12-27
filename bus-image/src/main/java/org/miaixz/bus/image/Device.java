@@ -38,6 +38,7 @@ import javax.net.ssl.TrustManager;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.net.tls.AnyTrustManager;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.image.galaxy.data.Code;
 import org.miaixz.bus.image.galaxy.data.Issuer;
 import org.miaixz.bus.image.metric.*;
@@ -2012,7 +2013,7 @@ public class Device implements Serializable {
         SSLContext ctx = sslContext;
         if (ctx != null)
             return ctx;
-        ctx = SSLContext.getInstance("TLS");
+        ctx = Holder.getSSLContext("TLS");
         ctx.init(keyManagers(), trustManagers(), null);
         sslContext = ctx;
         return ctx;

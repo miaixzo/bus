@@ -28,6 +28,7 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.HexKit;
 import org.miaixz.bus.core.xyz.RandomKit;
 import org.miaixz.bus.core.xyz.StringKit;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.crypto.center.HMac;
 import org.miaixz.bus.image.Editors;
 import org.miaixz.bus.image.Tag;
@@ -99,7 +100,7 @@ public class DefaultEditors implements Editors {
      */
     private static HMac createHmac(String globalKey) {
         byte[] key = StringKit.hasText(globalKey) ? decodeHmacKey(globalKey)
-                : RandomKit.randomBytes(16, RandomKit.getSecureRandom());
+                : RandomKit.randomBytes(16, Holder.getSecureRandom());
         return new HMac(Algorithm.HMACSHA256, key);
     }
 

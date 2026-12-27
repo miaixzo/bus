@@ -205,7 +205,7 @@ public class SystemHookManager implements HookManager {
         // when the system hook event is a "merge_request" event.
         if (!tree.has("event_name") && tree.has("object_kind")) {
 
-            String objectKind = tree.get("object_kind").asText();
+            String objectKind = tree.get("object_kind").asString();
             if (MergeRequestSystemHookEvent.MERGE_REQUEST_EVENT.equals(objectKind)) {
                 ObjectNode node = (ObjectNode) tree;
                 node.put("event_name", MergeRequestSystemHookEvent.MERGE_REQUEST_EVENT);

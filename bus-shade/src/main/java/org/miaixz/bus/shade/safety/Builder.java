@@ -34,6 +34,7 @@ import javax.crypto.SecretKey;
 import org.miaixz.bus.core.lang.Keys;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.shade.safety.algorithm.Key;
 import org.miaixz.bus.shade.safety.algorithm.SecureRandom;
@@ -466,9 +467,9 @@ public abstract class Builder {
                 keysize,
                 ivsize,
                 credentialPresent);
-        MessageDigest sha512 = MessageDigest.getInstance("SHA-512");
+        MessageDigest sha512 = Holder.getMessageDigest("SHA-512");
         byte[] seed = sha512.digest(password.getBytes());
-        KeyGenerator generator = KeyGenerator.getInstance(algorithm.split("[/]")[0]);
+        KeyGenerator generator = Holder.getKeyGenerator(algorithm.split("[/]")[0]);
         SecureRandom random = new SecureRandom(seed);
         generator.init(keysize, random);
         SecretKey key = generator.generateKey();

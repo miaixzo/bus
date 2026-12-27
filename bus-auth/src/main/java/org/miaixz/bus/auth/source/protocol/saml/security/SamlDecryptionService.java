@@ -35,6 +35,7 @@ import javax.crypto.spec.SecretKeySpec;
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
 
+import org.miaixz.bus.crypto.Holder;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
@@ -599,7 +600,7 @@ public class SamlDecryptionService {
             if (now.isBefore(resolved.notBefore()) || !now.isBefore(resolved.notAfter())) {
                 return completed(rejected("Resolved SAML decryption key is outside its validity interval"));
             }
-            final Cipher unwrap = Cipher.getInstance("RSA/ECB/OAEPPadding");
+            final Cipher unwrap = Holder.getCipher("RSA/ECB/OAEPPadding");
             unwrap.init(
                     Cipher.DECRYPT_MODE,
                     privateKey,
@@ -615,7 +616,7 @@ public class SamlDecryptionService {
             final byte[] iv = Arrays.copyOfRange(payload.ciphertext(), 0, Normal._12);
             final byte[] ciphertext = Arrays.copyOfRange(payload.ciphertext(), Normal._12, payload.ciphertext().length);
             try {
-                final Cipher decrypt = Cipher.getInstance("AES/GCM/NoPadding");
+                final Cipher decrypt = Holder.getCipher("AES/GCM/NoPadding");
                 decrypt.init(
                         Cipher.DECRYPT_MODE,
                         new SecretKeySpec(contentKey, "AES"),

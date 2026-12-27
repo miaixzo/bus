@@ -165,7 +165,7 @@ public class GitLabFailure {
         JsonNode message = json.get("message");
         if (message == null) {
             JsonNode error = json.get("error");
-            return error != null ? error.asText() : content;
+            return error != null ? error.asString() : content;
         }
         if (message.isObject()) {
             return resolveValidationMessage(message, content);
@@ -173,11 +173,11 @@ public class GitLabFailure {
         if (message.isArray()) {
             List<String> values = new ArrayList<>();
             for (JsonNode value : message) {
-                values.add(value.asText());
+                values.add(value.asString());
             }
             return values.isEmpty() ? content : String.join(Symbol.LF, values);
         }
-        return message.isTextual() ? message.asText() : message.toString();
+        return message.isString() ? message.asString() : message.toString();
     }
 
     /**
@@ -195,7 +195,7 @@ public class GitLabFailure {
             List<String> values = new ArrayList<>();
             validationErrors.put(field.getKey(), values);
             for (JsonNode value : field.getValue()) {
-                values.add(value.asText());
+                values.add(value.asString());
             }
         }
         if (validationErrors.isEmpty()) {

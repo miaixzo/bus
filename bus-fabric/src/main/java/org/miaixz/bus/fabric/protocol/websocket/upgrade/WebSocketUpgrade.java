@@ -27,7 +27,6 @@ import java.net.URISyntaxException;
 import java.security.MessageDigest;
 import java.util.List;
 import java.util.Map;
-import java.util.Random;
 
 import org.miaixz.bus.core.center.function.ConsumerX;
 import org.miaixz.bus.core.codec.binary.Base64;
@@ -49,6 +48,7 @@ import org.miaixz.bus.core.xyz.IoKit;
 import org.miaixz.bus.core.xyz.RandomKit;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.crypto.Builder;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.fabric.Address;
 import org.miaixz.bus.fabric.Headers;
 import org.miaixz.bus.fabric.network.Ingress;
@@ -59,11 +59,6 @@ import org.miaixz.bus.fabric.network.Ingress;
  * @author Kimi Liu
  */
 public class WebSocketUpgrade {
-
-    /**
-     * Cryptographically secure random source shared by handshake key generation.
-     */
-    private static final Random RANDOM = RandomKit.getSecureRandom();
 
     /**
      * Base64-encoded 16-byte nonce sent in this adapter's client handshake.
@@ -114,7 +109,7 @@ public class WebSocketUpgrade {
      * @return base64 handshake key
      */
     private static String randomKey() {
-        return Base64.encode(RandomKit.randomBytes(Http.WebSocket.KEY_BYTES, RANDOM));
+        return Base64.encode(RandomKit.randomBytes(Http.WebSocket.KEY_BYTES, Holder.getSecureRandom()));
     }
 
     /**

@@ -2,11 +2,17 @@
   {
     "latest": true,
     "metadata-version": "1.6.0",
-    "description": "logback-classic module",
+    "source-code-url": "https://repo.maven.apache.org/maven2/ch/qos/logback/logback-classic/$version$/logback-classic-$version$-sources.jar",
+    "repository-url": "https://github.com/qos-ch/logback",
+    "documentation-url": "https://repo.maven.apache.org/maven2/ch/qos/logback/logback-classic/$version$/logback-classic-$version$-javadoc.jar",
+    "description": "Logback Classic provides the SLF4J logging implementation and loads application logging configurations.",
     "tested-versions": [
       "1.6.0",
       "1.6.3",
       "1.6.7"
+    ],
+    "allowed-packages": [
+      "ch.qos.logback.classic"
     ]
   }
 ]

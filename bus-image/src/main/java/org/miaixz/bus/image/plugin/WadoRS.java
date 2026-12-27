@@ -29,7 +29,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.security.GeneralSecurityException;
-import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
 import java.util.Base64;
 import java.util.HashMap;
@@ -46,6 +45,8 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.core.xyz.IoKit;
+import org.miaixz.bus.core.xyz.UrlKit;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.image.galaxy.media.MultipartParser;
 import org.miaixz.bus.logger.Logger;
 
@@ -169,10 +170,11 @@ public class WadoRS {
         final String uid = uidFrom(url);
         if (!header)
             url = appendAcceptToURL(url);
+        URL target = UrlKit.parseURL(url);
         if (url.startsWith(Protocol.HTTPS.name))
-            wadoHttps(new URL(url), uid);
+            wadoHttps(target, uid);
         else
-            wado(new URL(url), uid);
+            wado(target, uid);
     }
 
     /**
@@ -221,9 +223,7 @@ public class WadoRS {
      * @throws GeneralSecurityException if a security error occurs.
      */
     SSLContext sslContext() throws GeneralSecurityException {
-        SSLContext ctx = SSLContext.getInstance("TLS");
-        ctx.init(null, trustManagers(), new SecureRandom());
-        return ctx;
+        return Holder.getSSLContext(null, trustManagers());
     }
 
     /**

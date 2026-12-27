@@ -2,9 +2,15 @@
   {
     "latest": true,
     "metadata-version": "7.1.0",
-    "description": "Spring Web MVC",
+    "source-code-url": "https://repo.maven.apache.org/maven2/org/springframework/spring-webmvc/$version$/spring-webmvc-$version$-sources.jar",
+    "repository-url": "https://github.com/spring-projects/spring-framework",
+    "documentation-url": "https://repo.maven.apache.org/maven2/org/springframework/spring-webmvc/$version$/spring-webmvc-$version$-javadoc.jar",
+    "description": "Spring MVC dispatching and controller infrastructure for the Servlet API.",
     "tested-versions": [
       "7.1.0"
+    ],
+    "allowed-packages": [
+      "org.springframework.web.servlet"
     ]
   }
 ]

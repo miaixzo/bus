@@ -23,7 +23,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.security.GeneralSecurityException;
-import java.security.KeyFactory;
 import java.security.PrivateKey;
 import java.security.Signature;
 import java.security.spec.PKCS8EncodedKeySpec;
@@ -35,6 +34,8 @@ import java.util.List;
 
 import org.miaixz.bus.core.lang.exception.ProtocolException;
 import org.miaixz.bus.core.lang.exception.ValidateException;
+import org.miaixz.bus.crypto.Builder;
+import org.miaixz.bus.crypto.Keeper;
 import org.miaixz.bus.fabric.network.dns.message.DnsCodec;
 import org.miaixz.bus.fabric.network.dns.message.DnsName;
 import org.miaixz.bus.fabric.network.dns.record.DnsRecord;
@@ -209,7 +210,7 @@ public class DnsAuthoritativeSigner {
      */
     private static byte[] sign(final SignatureFields fields, final List<DnsRecord> rrset, final DnsSigningKey key) {
         try {
-            final Signature signer = Signature.getInstance(signatureAlgorithm(key.algorithm()));
+            final Signature signer = Builder.createSignature(signatureAlgorithm(key.algorithm()), null);
             signer.initSign(privateKey(key));
             signer.update(signedData(fields, rrset));
             return signatureForDnssec(key.algorithm(), signer.sign());
@@ -295,7 +296,7 @@ public class DnsAuthoritativeSigner {
      * @throws GeneralSecurityException if key decoding fails
      */
     private static PrivateKey privateKey(final DnsSigningKey key) throws GeneralSecurityException {
-        return KeyFactory.getInstance(keyAlgorithm(key.algorithm()))
+        return Keeper.getKeyFactory(keyAlgorithm(key.algorithm()), null)
                 .generatePrivate(new PKCS8EncodedKeySpec(key.privateKeyBytes()));
     }
 

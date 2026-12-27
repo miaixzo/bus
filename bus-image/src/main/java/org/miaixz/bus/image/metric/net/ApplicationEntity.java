@@ -22,6 +22,7 @@ package org.miaixz.bus.image.metric.net;
 import java.io.IOException;
 import java.io.Serial;
 import java.io.Serializable;
+import java.lang.reflect.InvocationTargetException;
 import java.net.Socket;
 import java.security.GeneralSecurityException;
 import java.util.*;
@@ -1129,9 +1130,13 @@ public class ApplicationEntity implements Serializable {
             AEExtension ext = extensions.get(clazz);
             if (ext == null)
                 try {
-                    addAEExtension(ext = clazz.newInstance());
+                    addAEExtension(ext = clazz.getDeclaredConstructor().newInstance());
                 } catch (Exception e) {
-                    throw new RuntimeException("Failed to instantiate " + clazz.getName(), e);
+                    Throwable cause = e instanceof InvocationTargetException ? e.getCause() : e;
+                    if (cause instanceof Error error) {
+                        throw error;
+                    }
+                    throw new RuntimeException("Failed to instantiate " + clazz.getName(), cause);
                 }
             ext.reconfigure(src);
         }

@@ -572,10 +572,13 @@ public class GuardConfig {
         if (!available && (in || out)) {
             throw new IllegalArgumentException("Disabled authentication cannot enable service identity");
         }
-        List<Rule> incoming = inbound.rules().stream()
-                .map(rule -> new Rule(rule.path(), null, rule.mode(), rule.subjects(), rule.origins())).toList();
-        List<Rule> outgoing = outbound.rules().stream()
-                .map(rule -> new Rule(rule.path(), rule.route(), rule.mode(), rule.audiences())).toList();
+        List<Rule> incoming = !in ? List.of()
+                : inbound.rules().stream()
+                        .map(rule -> new Rule(rule.path(), null, rule.mode(), rule.subjects(), rule.origins()))
+                        .toList();
+        List<Rule> outgoing = !out ? List.of()
+                : outbound.rules().stream()
+                        .map(rule -> new Rule(rule.path(), rule.route(), rule.mode(), rule.audiences())).toList();
         return new GuardEvaluator(
                 new InboundPolicy(in, inbound.audience(), values(inbound.subjects()),
                         Duration.ofSeconds(inbound.skew()), incoming),

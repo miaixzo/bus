@@ -2,10 +2,16 @@
   {
     "latest": true,
     "metadata-version": "5.19.0",
-    "description": "Java Native Access",
+    "source-code-url": "https://repo.maven.apache.org/maven2/net/java/dev/jna/jna/$version$/jna-$version$-sources.jar",
+    "repository-url": "https://github.com/java-native-access/jna",
+    "documentation-url": "https://repo.maven.apache.org/maven2/net/java/dev/jna/jna/$version$/jna-$version$-javadoc.jar",
+    "description": "Java Native Access maps Java interfaces, pointers and structures to native libraries.",
     "tested-versions": [
       "5.19.0",
       "5.19.1"
+    ],
+    "allowed-packages": [
+      "com.sun.jna"
     ]
   }
 ]

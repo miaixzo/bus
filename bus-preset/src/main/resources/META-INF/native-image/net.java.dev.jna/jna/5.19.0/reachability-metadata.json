@@ -288,12 +288,7 @@
         {
           "name": "toString",
           "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "com.sun.jna.ptr.IntByReference",
-      "methods": [
+        },
         {
           "name": "<init>",
           "parameterTypes": []
@@ -316,12 +311,7 @@
         {
           "name": "toString",
           "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "com.sun.jna.ptr.LongByReference",
-      "methods": [
+        },
         {
           "name": "<init>",
           "parameterTypes": []
@@ -359,12 +349,7 @@
           "parameterTypes": [
             "com.sun.jna.Pointer"
           ]
-        }
-      ]
-    },
-    {
-      "type": "com.sun.jna.ptr.PointerByReference",
-      "methods": [
+        },
         {
           "name": "<init>",
           "parameterTypes": []

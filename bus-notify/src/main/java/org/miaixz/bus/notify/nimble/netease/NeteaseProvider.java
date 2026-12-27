@@ -27,6 +27,7 @@ import java.util.Map;
 import org.miaixz.bus.core.basic.entity.Message;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.net.Http;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.extra.json.JsonKit;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.notify.Context;
@@ -71,7 +72,7 @@ public abstract class NeteaseProvider<T extends Notice, K extends Context> exten
             return null;
         }
         try {
-            MessageDigest messageDigest = MessageDigest.getInstance("sha1");
+            MessageDigest messageDigest = Holder.getMessageDigest("sha1");
             messageDigest.update(value.getBytes());
             return getFormattedText(messageDigest.digest());
         } catch (Exception e) {

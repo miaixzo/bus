@@ -263,7 +263,7 @@ public class ApplicationSettings implements Serializable {
         if (node instanceof NullNode) {
             value = null;
         } else if (node instanceof StringNode) {
-            value = node.asText();
+            value = node.asString();
         } else if (node instanceof BooleanNode) {
             value = node.asBoolean();
         } else if (node instanceof IntNode) {

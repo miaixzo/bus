@@ -26,6 +26,7 @@ import javax.crypto.CipherInputStream;
 import javax.crypto.CipherOutputStream;
 import javax.crypto.spec.SecretKeySpec;
 
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.shade.safety.Builder;
 import org.miaixz.bus.shade.safety.algorithm.Key;
@@ -95,7 +96,7 @@ public class JdkDecryptorProvider implements DecryptorProvider {
     public void decrypt(Key key, InputStream in, OutputStream out) throws IOException {
         CipherInputStream cis = null;
         try {
-            Cipher cipher = Cipher.getInstance(algorithm);
+            Cipher cipher = Holder.getCipher(algorithm);
             cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key.getDecryptKey(), algorithm));
             cis = new CipherInputStream(in, cipher);
             Builder.transfer(cis, out);
@@ -125,7 +126,7 @@ public class JdkDecryptorProvider implements DecryptorProvider {
     @Override
     public InputStream decrypt(Key key, InputStream in) throws IOException {
         try {
-            Cipher cipher = Cipher.getInstance(algorithm);
+            Cipher cipher = Holder.getCipher(algorithm);
             cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key.getDecryptKey(), algorithm));
             return new CipherInputStream(in, cipher);
         } catch (Exception e) {
@@ -152,7 +153,7 @@ public class JdkDecryptorProvider implements DecryptorProvider {
     @Override
     public OutputStream decrypt(Key key, OutputStream out) throws IOException {
         try {
-            Cipher cipher = Cipher.getInstance(algorithm);
+            Cipher cipher = Holder.getCipher(algorithm);
             cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key.getDecryptKey(), algorithm));
             return new CipherOutputStream(out, cipher);
         } catch (Exception e) {

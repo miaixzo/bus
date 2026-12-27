@@ -40,7 +40,6 @@ import org.springframework.boot.convert.ApplicationConversionService;
 
 import org.miaixz.bus.auth.guard.GuardConfig;
 import org.miaixz.bus.auth.guard.GuardEvaluator;
-import org.miaixz.bus.auth.guard.GuardEvaluator.Mode;
 import org.miaixz.bus.auth.source.vendor.Vendor;
 import org.miaixz.bus.auth.source.vendor.VendorLocator;
 import org.miaixz.bus.cache.Options;
@@ -123,10 +122,7 @@ public class AuthProperties {
         this.guard = guard == null ? new GuardConfig() : guard.config();
         this.transport = guard == null ? new Transport(false, new Gateway(null, null, null), null, false)
                 : guard.transport(this.guard, legacy);
-        if (!guardAvailable
-                && (this.guard.inboundEnabled() || this.guard.outboundEnabled() || transport.identitySource() != null
-                        || this.guard.getInbound().rules().stream().anyMatch(rule -> rule.mode() == Mode.REQUIRED)
-                        || this.guard.getOutbound().rules().stream().anyMatch(rule -> rule.mode() == Mode.REQUIRED))) {
+        if (!guardAvailable && (this.guard.inboundEnabled() || this.guard.outboundEnabled())) {
             throw new IllegalArgumentException("Disabled authentication conflicts with required service identity");
         }
         if (legacy && NOTIFIED.compareAndSet(false, true)) {
@@ -179,17 +175,13 @@ public class AuthProperties {
     public record Transport(boolean filterRequested, Gateway outbound, String identitySource, boolean gatewayClient) {
 
         /**
-         * Checks the effective service policy, including mandatory rules with no verification capability.
+         * Checks whether the transport and the configured inbound verifier are both enabled.
          *
          * @param guard application evaluator
          * @return whether inbound checks must run
          */
         public boolean active(GuardEvaluator guard) {
-            boolean active = filterRequested || guard.hasRequiredInboundRules();
-            Assert.isTrue(
-                    identitySource == null || active && guard.inboundEnabled(),
-                    "An identity source requires an active inbound service guard");
-            return active;
+            return filterRequested && guard.inboundEnabled();
         }
 
     }
@@ -319,30 +311,31 @@ public class AuthProperties {
          */
         private Transport transport(GuardConfig config, boolean legacy) {
             var output = service == null ? outbound : service.outbound();
-            var source = service == null ? identitySource : service.identitySource();
+            boolean inboundActive = config.inboundEnabled() && (!legacy || Boolean.TRUE.equals(enabled));
+            var source = inboundActive ? (service == null ? identitySource : service.identitySource()) : null;
             if (source != null) {
                 Assert.notBlank(source, "Identity source must not be blank");
             }
             var gateway = output == null ? new Gateway(null, null, null)
                     : new Gateway(output.gatewayEndpoint(), output.gatewayTimeout(), output.gatewayResponseBytes());
             boolean client = client();
-            if (client) {
+            if (client && config.outboundEnabled()) {
                 Assert.notBlank(config.getOutbound().gateway(), "Dedicated client requires a gateway audience");
                 Assert.notBlank(gateway.gatewayEndpoint(), "Dedicated client requires a gateway endpoint");
             }
-            return new Transport(legacy ? Boolean.TRUE.equals(enabled) : config.inboundEnabled(), gateway, source,
-                    client);
+            return new Transport(inboundActive, gateway, source, client);
         }
 
         /**
-         * Determines the client condition without constructing providers or decoding the configured key.
+         * Selects the client from its configured endpoint so AOT and runtime can share the same bean definitions.
+         * Grouped service settings decide whether to sign each request at runtime.
          *
-         * @return whether the effective outbound switch and endpoint request a client
+         * @return whether a dedicated gateway client is configured
          */
         boolean client() {
             var output = service == null ? outbound : service.outbound();
-            return output != null && output.gatewayEndpoint() != null
-                    && Boolean.TRUE.equals(legacy() ? enabled : output.enabled());
+            return output != null && output.gatewayEndpoint() != null && !output.gatewayEndpoint().isBlank()
+                    && (!legacy() || Boolean.TRUE.equals(enabled));
         }
 
         /**

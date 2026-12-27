@@ -22,12 +22,12 @@ package org.miaixz.bus.image.galaxy.data;
 import java.io.*;
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.net.URL;
 
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.IoKit;
 import org.miaixz.bus.core.xyz.StreamKit;
+import org.miaixz.bus.core.xyz.UrlKit;
 import org.miaixz.bus.image.Builder;
 import org.miaixz.bus.image.galaxy.io.ImageEncodingOptions;
 import org.miaixz.bus.image.galaxy.io.ImageOutputStream;
@@ -253,7 +253,7 @@ public class BulkData implements Value, Serializable {
         if (uri == null)
             throw new IllegalStateException("uri: null");
         if (!uri.startsWith("file:"))
-            return new URL(uri).openStream();
+            return UrlKit.parseURL(uri).openStream();
         InputStream in = new FileInputStream(getFile());
         StreamKit.skipFully(in, offset);
         return in;

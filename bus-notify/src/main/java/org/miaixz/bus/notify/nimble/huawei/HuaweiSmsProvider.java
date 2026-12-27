@@ -37,6 +37,7 @@ import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.xyz.DateKit;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.extra.json.JsonKit;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.notify.Context;
@@ -157,7 +158,7 @@ public class HuaweiSmsProvider extends AbstractProvider<HuaweiNotice, Context> {
             String time = DateKit.format(new Date(), Fields.UTC);
             String nonce = UUID.randomUUID().toString().replace(Symbol.MINUS, Normal.EMPTY);
             String text = nonce + time + context.getAppSecret();
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            MessageDigest digest = Holder.getMessageDigest("SHA-256");
             digest.update(text.getBytes(Charset.UTF_8));
             String hexDigest = byte2Hex(digest.digest());
             String passwordDigestBase64Str = Base64.getEncoder().encodeToString(hexDigest.getBytes());

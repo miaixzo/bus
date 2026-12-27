@@ -2738,8 +2738,8 @@ public class Core {
      * @param src   source matrix
      * @param order axis indices in the order required for the transposed tensor
      * @param dst   destination matrix that receives the result
-     * @deprecated Use transpose(matrix, const vector&lt;int&gt;&amp;, matrix) instead.
-     * @throws NullPointerException if src, dst is null
+     * @throws NullPointerException if any matrix argument is null
+     * @deprecated Use {@link #transpose(Mat, MatOfInt, Mat)} with the same axis order.
      */
     @Deprecated
     public static void transposeND(Mat src, MatOfInt order, Mat dst) {
@@ -3640,11 +3640,11 @@ public class Core {
     }
 
     /**
-     * Returns the index of the currently executed thread within the current parallel region. Always returns 0 if called
-     * outside of parallel region.
+     * Returns the legacy thread index reported by the native parallel backend.
      *
-     * @return the calling worker's index reported by the active parallel backend
-     * @deprecated Current implementation doesn't corresponding to this documentation.
+     * @return the backend-specific thread index
+     * @deprecated The native backend does not guarantee a stable worker index. There is no portable equivalent.
+     *             {@link #getNumThreads()} reports a thread count and cannot identify an individual worker.
      */
     @Deprecated
     public static int getThreadNum() {
