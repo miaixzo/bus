@@ -30,7 +30,6 @@ import org.miaixz.bus.core.lang.exception.CryptoException;
 import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.core.lang.wrapper.SimpleWrapper;
 import org.miaixz.bus.core.xyz.*;
-import org.miaixz.bus.crypto.Builder;
 import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.logger.Logger;
 
@@ -98,7 +97,7 @@ public class Digester extends SimpleWrapper<MessageDigest> implements Serializab
      * @param provider  The {@link Provider} to use. If {@code null}, {@link Holder} is used to find one.
      */
     public Digester(final String algorithm, final Provider provider) {
-        this(Builder.createMessageDigest(algorithm, provider));
+        this(Holder.createMessageDigest(algorithm, provider));
     }
 
     /**

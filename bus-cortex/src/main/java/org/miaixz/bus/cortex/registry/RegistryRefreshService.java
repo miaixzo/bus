@@ -73,7 +73,7 @@ public class RegistryRefreshService {
      * @return refreshed entry or {@code null}
      */
     public Assets refresh(Vector scope) {
-        Vector criteria = vector(scope);
+        Vector criteria = RegistryScopeMapping.copyScope(scope);
         if (criteria.getType() == null) {
             return firstAcrossTypes(criteria, this::refreshSingle);
         }
@@ -94,7 +94,7 @@ public class RegistryRefreshService {
             }
             return result;
         }
-        return rebuildSingle(vector(scope));
+        return rebuildSingle(RegistryScopeMapping.copyScope(scope));
     }
 
     /**
@@ -103,7 +103,7 @@ public class RegistryRefreshService {
      * @param scope refresh scope
      */
     public void evict(Vector scope) {
-        Vector criteria = vector(scope);
+        Vector criteria = RegistryScopeMapping.copyScope(scope);
         if (StringKit.isEmpty(criteria.getId())) {
             return;
         }
@@ -124,7 +124,7 @@ public class RegistryRefreshService {
      * @return type-specific refresh scope
      */
     private Vector typeScope(Vector scope, Type type) {
-        Vector criteria = vector(scope);
+        Vector criteria = RegistryScopeMapping.copyScope(scope);
         criteria.setType(type.key());
         return criteria;
     }
@@ -147,7 +147,7 @@ public class RegistryRefreshService {
                     criteria.getMethod(),
                     criteria.getVersion());
         }
-        List<? extends Assets> result = registry.refresh(vector(criteria));
+        List<? extends Assets> result = registry.refresh(RegistryScopeMapping.copyScope(criteria));
         return result.isEmpty() ? null : result.getFirst();
     }
 
@@ -160,29 +160,6 @@ public class RegistryRefreshService {
     private List<Assets> rebuildSingle(Vector criteria) {
         List<? extends Assets> entries = registry(RegistryIdentity.type(criteria.getType())).rebuild(criteria);
         return new ArrayList<>(entries);
-    }
-
-    /**
-     * Converts a refresh scope into the shared vector selector used by registries.
-     *
-     * @param scope refresh scope
-     * @return vector selector
-     */
-    private Vector vector(Vector scope) {
-        Vector vector = new Vector();
-        if (scope != null) {
-            vector.setTenant_id(scope.getTenant_id());
-            vector.setApp_id(scope.getApp_id());
-            vector.setType(scope.getType());
-            vector.setId(scope.getId());
-            vector.setMethod(scope.getMethod());
-            vector.setVersion(scope.getVersion());
-            vector.setLabels(scope.getLabels());
-            vector.setSelectors(scope.getSelectors());
-            vector.setLimit(scope.getLimit());
-            vector.setOffset(scope.getOffset());
-        }
-        return vector;
     }
 
     /**

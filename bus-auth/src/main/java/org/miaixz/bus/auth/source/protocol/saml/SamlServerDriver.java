@@ -19,6 +19,8 @@
 */
 package org.miaixz.bus.auth.source.protocol.saml;
 
+import static org.miaixz.bus.crypto.Holder.createXmlSignatureFactory;
+
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.security.PrivateKey;
@@ -61,8 +63,6 @@ import org.miaixz.bus.core.data.id.UUID;
 import org.miaixz.bus.core.lang.*;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Protocol;
-
-import static org.miaixz.bus.crypto.Builder.createXmlSignatureFactory;
 import org.miaixz.bus.extra.json.JsonValue;
 
 /**
@@ -235,25 +235,6 @@ public class SamlServerDriver implements ProtocolDriver<SamlServerOptions> {
         }
 
         /**
-         * Narrows a delegated result through the declared response class.
-         *
-         * @param stage        delegated outcome stage
-         * @param responseType exact declared response class
-         * @param <S>          expected success type
-         * @return type-safe delegated outcome
-         */
-        private static <S> CompletionStage<Outcome<S>> narrow(
-                final CompletionStage<? extends Outcome<?>> stage,
-                final Class<S> responseType) {
-            return stage.thenApply(outcome -> switch (outcome) {
-                case Outcome.Succeeded<?> success -> Outcome.succeeded(responseType.cast(success.value()));
-                case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
-                case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
-                default -> throw new IllegalStateException("Unsupported Outcome implementation");
-            });
-        }
-
-        /**
          * Returns a safe rejection for an undeclared capability.
          *
          * @param <S> expected success type
@@ -332,7 +313,7 @@ public class SamlServerDriver implements ProtocolDriver<SamlServerOptions> {
                 final var response = capability == SamlServerScheme.PASSIVE_FAILURE
                         ? provider.passiveFailure(authn, context, timeout)
                         : provider.singleSignOn(authn, context, timeout);
-                return narrow(response.thenCompose(outcome -> switch (outcome) {
+                return Outcome.narrow(response.thenCompose(outcome -> switch (outcome) {
                     case Outcome.Succeeded<Response> success -> signer.sign(success.value(), context, timeout);
                     case Outcome.Rejected<Response> rejected -> completed(Outcome.rejected(rejected.failure()));
                     case Outcome.Failed<Response> failed -> completed(Outcome.failed(failed.failure()));
@@ -344,7 +325,7 @@ public class SamlServerDriver implements ProtocolDriver<SamlServerOptions> {
                         || capability.requestType() != LogoutRequest.class
                         || capability.responseType() != LogoutResponse.class)
                     return mismatch();
-                return narrow(
+                return Outcome.narrow(
                         provider.singleLogout((LogoutRequest) request, context, timeout)
                                 .thenCompose(outcome -> switch (outcome) {
                                     case Outcome.Succeeded<LogoutResponse> success -> signer
@@ -361,7 +342,7 @@ public class SamlServerDriver implements ProtocolDriver<SamlServerOptions> {
                 if (request != null || capability.requestType() != Void.class
                         || capability.responseType() != EntityDescriptor.class)
                     return mismatch();
-                return narrow(provider.metadata(context, timeout).thenCompose(outcome -> switch (outcome) {
+                return Outcome.narrow(provider.metadata(context, timeout).thenCompose(outcome -> switch (outcome) {
                     case Outcome.Succeeded<EntityDescriptor> success -> signer.sign(success.value(), context, timeout);
                     case Outcome.Rejected<EntityDescriptor> rejected -> completed(Outcome.rejected(rejected.failure()));
                     case Outcome.Failed<EntityDescriptor> failed -> completed(Outcome.failed(failed.failure()));

@@ -19,7 +19,6 @@
 */
 package org.miaixz.bus.auth.source.vendor.feishu;
 
-import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
@@ -31,6 +30,7 @@ import org.miaixz.bus.auth.FabricX.Response;
 import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.shared.SecretLease;
 import org.miaixz.bus.auth.source.SourceServices;
+import org.miaixz.bus.auth.source.vendor.Vendor.JsonFields;
 import org.miaixz.bus.auth.source.vendor.VendorAdapter;
 import org.miaixz.bus.auth.source.vendor.VendorManifest;
 import org.miaixz.bus.auth.source.vendor.VendorTargets;
@@ -236,7 +236,7 @@ public class FeishuRealmAdapter implements VendorAdapter {
      * @return immutable parent relation
      */
     private static Realm.Relation parentRelation(final Department department, final Instant observedAt) {
-        return relation(
+        return Realm.Relation.of(
                 Realm.RelationKind.PARENT,
                 Realm.Kind.ORGANIZATION,
                 department.id(),
@@ -259,7 +259,8 @@ public class FeishuRealmAdapter implements VendorAdapter {
             final Realm.Kind containerKind,
             final String containerId,
             final Instant observedAt) {
-        return relation(Realm.RelationKind.MEMBER, Realm.Kind.USER, userId, containerKind, containerId, observedAt);
+        return Realm.Relation
+                .of(Realm.RelationKind.MEMBER, Realm.Kind.USER, userId, containerKind, containerId, observedAt);
     }
 
     /**
@@ -274,30 +275,8 @@ public class FeishuRealmAdapter implements VendorAdapter {
             final String userId,
             final String leaderId,
             final Instant observedAt) {
-        return relation(Realm.RelationKind.MANAGER, Realm.Kind.USER, userId, Realm.Kind.USER, leaderId, observedAt);
-    }
-
-    /**
-     * Creates one attribute-free directed Realm relation.
-     *
-     * @param relationKind normalized relation semantic
-     * @param fromKind     normalized source resource category
-     * @param fromId       stable source identifier
-     * @param toKind       normalized target resource category
-     * @param toId         stable target identifier
-     * @param observedAt   shared invocation observation instant
-     * @return immutable implementation-neutral relation
-     */
-    private static Realm.Relation relation(
-            final Realm.RelationKind relationKind,
-            final Realm.Kind fromKind,
-            final String fromId,
-            final Realm.Kind toKind,
-            final String toId,
-            final Instant observedAt) {
-        return new Realm.Relation(
-                new Realm.RelationKey(relationKind, new Realm.Key(fromKind, fromId), new Realm.Key(toKind, toId)),
-                EMPTY_ATTRIBUTES, observedAt);
+        return Realm.Relation
+                .of(Realm.RelationKind.MANAGER, Realm.Kind.USER, userId, Realm.Kind.USER, leaderId, observedAt);
     }
 
     /**
@@ -328,7 +307,7 @@ public class FeishuRealmAdapter implements VendorAdapter {
     private static Url path(final Endpoint endpoint, final String... segments) {
         final StringBuilder path = new StringBuilder(endpoint.url().path());
         for (String segment : segments) {
-            final String checked = requireText(segment, "Feishu path segment");
+            final String checked = JsonFields.requireText(segment, "Feishu path segment");
             if (!checked.equals(RFC3986.SEGMENT.encode(checked, Charset.UTF_8))) {
                 throw new ValidateException("Feishu path segment contains a character outside RFC 3986 segment syntax");
             }
@@ -348,21 +327,21 @@ public class FeishuRealmAdapter implements VendorAdapter {
         final Map<String, JsonValue> values = new LinkedHashMap<>();
         switch (phase) {
             case DEPARTMENTS -> {
-                values.put(Builder.CURSOR_OFFSET_FIELD, number(position.offset()));
-                values.put(Builder.CURSOR_FINGERPRINT_FIELD, nullable(position.fingerprint()));
+                values.put(Builder.CURSOR_OFFSET_FIELD, JsonFields.number(position.offset()));
+                values.put(Builder.CURSOR_FINGERPRINT_FIELD, JsonFields.nullable(position.fingerprint()));
             }
             case USERS -> {
-                values.put(Builder.CURSOR_OFFSET_FIELD, number(position.offset()));
-                values.put(Builder.CURSOR_FINGERPRINT_FIELD, nullable(position.fingerprint()));
-                values.put(Builder.CURSOR_PARENT_ID_FIELD, nullable(position.parentId()));
-                values.put(Builder.CURSOR_NEXT_FIELD, nullable(position.next()));
-                values.put(Builder.CURSOR_RELATION_OFFSET_FIELD, number(position.relationOffset()));
+                values.put(Builder.CURSOR_OFFSET_FIELD, JsonFields.number(position.offset()));
+                values.put(Builder.CURSOR_FINGERPRINT_FIELD, JsonFields.nullable(position.fingerprint()));
+                values.put(Builder.CURSOR_PARENT_ID_FIELD, JsonFields.nullable(position.parentId()));
+                values.put(Builder.CURSOR_NEXT_FIELD, JsonFields.nullable(position.next()));
+                values.put(Builder.CURSOR_RELATION_OFFSET_FIELD, JsonFields.number(position.relationOffset()));
             }
-            case GROUPS -> values.put(Builder.CURSOR_NEXT_FIELD, nullable(position.next()));
+            case GROUPS -> values.put(Builder.CURSOR_NEXT_FIELD, JsonFields.nullable(position.next()));
             case GROUP_MEMBERS -> {
-                values.put(Builder.CURSOR_PARENT_ID_FIELD, nullable(position.parentId()));
-                values.put(Builder.CURSOR_NEXT_FIELD, nullable(position.next()));
-                values.put(Builder.CURSOR_RELATION_OFFSET_FIELD, number(position.relationOffset()));
+                values.put(Builder.CURSOR_PARENT_ID_FIELD, JsonFields.nullable(position.parentId()));
+                values.put(Builder.CURSOR_NEXT_FIELD, JsonFields.nullable(position.next()));
+                values.put(Builder.CURSOR_RELATION_OFFSET_FIELD, JsonFields.number(position.relationOffset()));
             }
         }
         return new JsonValue.ObjectValue(values);
@@ -378,16 +357,16 @@ public class FeishuRealmAdapter implements VendorAdapter {
     private static Position position(final Phase phase, final JsonValue.ObjectValue value) {
         return switch (phase) {
             case DEPARTMENTS -> {
-                exactMembers(
+                JsonFields.exactMembers(
                         value,
                         Set.of(Builder.CURSOR_OFFSET_FIELD, Builder.CURSOR_FINGERPRINT_FIELD),
                         "department cursor position");
                 yield Position.tree(
-                        nonNegativeInt(value, Builder.CURSOR_OFFSET_FIELD),
-                        nullableString(value, Builder.CURSOR_FINGERPRINT_FIELD).getOrNull());
+                        JsonFields.nonNegativeInt(value, Builder.CURSOR_OFFSET_FIELD),
+                        JsonFields.nullableString(value, Builder.CURSOR_FINGERPRINT_FIELD).getOrNull());
             }
             case USERS -> {
-                exactMembers(
+                JsonFields.exactMembers(
                         value,
                         Set.of(
                                 Builder.CURSOR_OFFSET_FIELD,
@@ -397,18 +376,18 @@ public class FeishuRealmAdapter implements VendorAdapter {
                                 Builder.CURSOR_RELATION_OFFSET_FIELD),
                         "user cursor position");
                 yield Position.users(
-                        nonNegativeInt(value, Builder.CURSOR_OFFSET_FIELD),
-                        nullableString(value, Builder.CURSOR_FINGERPRINT_FIELD),
-                        nullableString(value, Builder.CURSOR_PARENT_ID_FIELD).getOrNull(),
-                        nullableString(value, Builder.CURSOR_NEXT_FIELD),
-                        nonNegativeInt(value, Builder.CURSOR_RELATION_OFFSET_FIELD));
+                        JsonFields.nonNegativeInt(value, Builder.CURSOR_OFFSET_FIELD),
+                        JsonFields.nullableString(value, Builder.CURSOR_FINGERPRINT_FIELD),
+                        JsonFields.nullableString(value, Builder.CURSOR_PARENT_ID_FIELD).getOrNull(),
+                        JsonFields.nullableString(value, Builder.CURSOR_NEXT_FIELD),
+                        JsonFields.nonNegativeInt(value, Builder.CURSOR_RELATION_OFFSET_FIELD));
             }
             case GROUPS -> {
-                exactMembers(value, Set.of(Builder.CURSOR_NEXT_FIELD), "group cursor position");
-                yield Position.page(nullableString(value, Builder.CURSOR_NEXT_FIELD));
+                JsonFields.exactMembers(value, Set.of(Builder.CURSOR_NEXT_FIELD), "group cursor position");
+                yield Position.page(JsonFields.nullableString(value, Builder.CURSOR_NEXT_FIELD));
             }
             case GROUP_MEMBERS -> {
-                exactMembers(
+                JsonFields.exactMembers(
                         value,
                         Set.of(
                                 Builder.CURSOR_PARENT_ID_FIELD,
@@ -416,9 +395,9 @@ public class FeishuRealmAdapter implements VendorAdapter {
                                 Builder.CURSOR_RELATION_OFFSET_FIELD),
                         "group-member cursor position");
                 yield Position.members(
-                        nullableString(value, Builder.CURSOR_PARENT_ID_FIELD).getOrNull(),
-                        nullableString(value, Builder.CURSOR_NEXT_FIELD),
-                        nonNegativeInt(value, Builder.CURSOR_RELATION_OFFSET_FIELD));
+                        JsonFields.nullableString(value, Builder.CURSOR_PARENT_ID_FIELD).getOrNull(),
+                        JsonFields.nullableString(value, Builder.CURSOR_NEXT_FIELD),
+                        JsonFields.nonNegativeInt(value, Builder.CURSOR_RELATION_OFFSET_FIELD));
             }
         };
     }
@@ -487,8 +466,8 @@ public class FeishuRealmAdapter implements VendorAdapter {
      * @return validated minimal department projection
      */
     private static Department department(final JsonValue.ObjectValue value) {
-        return new Department(requiredString(value, "department_id"), requiredString(value, "name"),
-                requiredString(value, "parent_department_id"));
+        return new Department(JsonFields.requiredString(value, "department_id"),
+                JsonFields.requiredString(value, "name"), JsonFields.requiredString(value, "parent_department_id"));
     }
 
     /**
@@ -499,16 +478,17 @@ public class FeishuRealmAdapter implements VendorAdapter {
      */
     private static User user(final JsonValue.ObjectValue value) {
         final List<String> departmentIds = new ArrayList<>();
-        for (JsonValue department : requiredArray(value, "department_ids")) {
+        for (JsonValue department : JsonFields.requiredArray(value, "department_ids")) {
             if (!(department instanceof JsonValue.StringValue text)) {
                 throw new ValidateException("Feishu user department identifier has an invalid JSON type");
             }
-            departmentIds.add(requireText(text.value(), "Feishu user department identifier"));
+            departmentIds.add(JsonFields.requireText(text.value(), "Feishu user department identifier"));
         }
-        final JsonValue.ObjectValue status = requiredObject(value, "status");
-        return new User(requiredString(value, "user_id"), requiredString(value, "name"),
-                requiredBoolean(status, "is_activated"), departmentIds, optionalText(value, "leader_user_id"),
-                optionalText(value, "enterprise_email").or(() -> optionalText(value, "email")));
+        final JsonValue.ObjectValue status = JsonFields.requiredObject(value, "status");
+        return new User(JsonFields.requiredString(value, "user_id"), JsonFields.requiredString(value, "name"),
+                JsonFields.requiredBoolean(status, "is_activated"), departmentIds,
+                JsonFields.optionalText(value, "leader_user_id"),
+                JsonFields.optionalText(value, "enterprise_email").or(() -> JsonFields.optionalText(value, "email")));
     }
 
     /**
@@ -518,7 +498,7 @@ public class FeishuRealmAdapter implements VendorAdapter {
      * @return validated minimal group projection
      */
     private static Group group(final JsonValue.ObjectValue value) {
-        return new Group(requiredString(value, "group_id"), requiredString(value, "name"));
+        return new Group(JsonFields.requiredString(value, "group_id"), JsonFields.requiredString(value, "name"));
     }
 
     /**
@@ -528,7 +508,7 @@ public class FeishuRealmAdapter implements VendorAdapter {
      * @return validated minimal member projection
      */
     private static Member member(final JsonValue.ObjectValue value) {
-        return new Member(requiredString(value, "member_id"));
+        return new Member(JsonFields.requiredString(value, "member_id"));
     }
 
     /**
@@ -538,241 +518,12 @@ public class FeishuRealmAdapter implements VendorAdapter {
      * @return non-empty official continuation when {@code has_more} is true
      */
     private static Optional<String> pageToken(final JsonValue.ObjectValue data) {
-        final boolean hasMore = requiredBoolean(data, "has_more");
-        final Optional<String> token = optionalText(data, "page_token");
+        final boolean hasMore = JsonFields.requiredBoolean(data, "has_more");
+        final Optional<String> token = JsonFields.optionalText(data, "page_token");
         if (hasMore && token.isEmpty()) {
             throw new ValidateException("Feishu paginated response omits its next page token");
         }
         return hasMore ? token : Optional.empty();
-    }
-
-    /**
-     * Reads one required JSON object member.
-     *
-     * @param object decoded parent object
-     * @param name   exact member name
-     * @return required object member
-     */
-    private static JsonValue.ObjectValue requiredObject(final JsonValue.ObjectValue object, final String name) {
-        return requiredObject(object.values().get(name), name);
-    }
-
-    /**
-     * Narrows one decoded JSON value to a required object.
-     *
-     * @param value decoded JSON value
-     * @param label safe semantic label
-     * @return required object value
-     */
-    private static JsonValue.ObjectValue requiredObject(final JsonValue value, final String label) {
-        if (!(value instanceof JsonValue.ObjectValue object)) {
-            throw new ValidateException(label + " must be a JSON object");
-        }
-        return object;
-    }
-
-    /**
-     * Reads one required JSON array member.
-     *
-     * @param object decoded parent object
-     * @param name   exact member name
-     * @return immutable decoded array elements
-     */
-    private static List<JsonValue> requiredArray(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.ArrayValue array)) {
-            throw new ValidateException(name + " must be a JSON array");
-        }
-        return array.values();
-    }
-
-    /**
-     * Reads one required non-blank JSON string without trimming it.
-     *
-     * @param object decoded parent object
-     * @param name   exact member name
-     * @return original validated string
-     */
-    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.StringValue text)) {
-            throw new ValidateException(name + " must be a JSON string");
-        }
-        return requireText(text.value(), name);
-    }
-
-    /**
-     * Reads one optional non-blank JSON string or JSON null.
-     *
-     * @param object decoded parent object
-     * @param name   exact member name
-     * @return normalized optional original string
-     */
-    private static Optional<String> optionalText(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (value == null || value instanceof JsonValue.NullValue) {
-            return Optional.empty();
-        }
-        if (!(value instanceof JsonValue.StringValue text)) {
-            throw new ValidateException(name + " must be a JSON string or null");
-        }
-        if (text.value().isEmpty()) {
-            return Optional.empty();
-        }
-        return Optional.of(requireText(text.value(), name));
-    }
-
-    /**
-     * Reads one required JSON boolean member.
-     *
-     * @param object decoded parent object
-     * @param name   exact member name
-     * @return decoded boolean value
-     */
-    private static boolean requiredBoolean(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.BooleanValue flag)) {
-            throw new ValidateException(name + " must be a JSON boolean");
-        }
-        return flag.value();
-    }
-
-    /**
-     * Reads one required exact JSON long member.
-     *
-     * @param object decoded parent object
-     * @param name   exact member name
-     * @return exact long value
-     */
-    private static long requiredLong(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.NumberValue number)) {
-            throw new ValidateException(name + " must be a JSON number");
-        }
-        try {
-            return number.value().longValueExact();
-        } catch (ArithmeticException cause) {
-            throw new ValidateException(name + " must be an exact integer", cause);
-        }
-    }
-
-    /**
-     * Reads one required positive JSON long member.
-     *
-     * @param object decoded parent object
-     * @param name   exact member name
-     * @return positive exact long value
-     */
-    private static long requiredPositiveLong(final JsonValue.ObjectValue object, final String name) {
-        final long value = requiredLong(object, name);
-        if (value <= 0L) {
-            throw new ValidateException(name + " must be positive");
-        }
-        return value;
-    }
-
-    /**
-     * Reads one required exact JSON int member.
-     *
-     * @param object decoded parent object
-     * @param name   exact member name
-     * @return exact int value
-     */
-    private static int requiredInt(final JsonValue.ObjectValue object, final String name) {
-        final long value = requiredLong(object, name);
-        if (value < Integer.MIN_VALUE || value > Integer.MAX_VALUE) {
-            throw new ValidateException(name + " exceeds the integer range");
-        }
-        return (int) value;
-    }
-
-    /**
-     * Reads one non-negative exact JSON int member.
-     *
-     * @param object decoded parent object
-     * @param name   exact member name
-     * @return non-negative int value
-     */
-    private static int nonNegativeInt(final JsonValue.ObjectValue object, final String name) {
-        final int value = requiredInt(object, name);
-        if (value < 0) {
-            throw new ValidateException(name + " must not be negative");
-        }
-        return value;
-    }
-
-    /**
-     * Reads one canonical optional JSON string member whose explicit absence is JSON null.
-     *
-     * @param object decoded parent object
-     * @param name   exact member name
-     * @return optional validated string
-     */
-    private static Optional<String> nullableString(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (value instanceof JsonValue.NullValue) {
-            return Optional.empty();
-        }
-        if (!(value instanceof JsonValue.StringValue text)) {
-            throw new ValidateException(name + " must be a JSON string or null");
-        }
-        return Optional.of(requireText(text.value(), name));
-    }
-
-    /**
-     * Verifies an object's exact member-name closure.
-     *
-     * @param object   decoded object
-     * @param expected exact allowed and required member set
-     * @param label    safe semantic label
-     */
-    private static void exactMembers(
-            final JsonValue.ObjectValue object,
-            final Set<String> expected,
-            final String label) {
-        if (!object.values().keySet().equals(expected)) {
-            throw new ValidateException(label + " contains an invalid member set");
-        }
-    }
-
-    /**
-     * Converts one optional string into a JSON string or explicit JSON null.
-     *
-     * @param value optional original string
-     * @return implementation-neutral JSON value
-     */
-    private static JsonValue nullable(final Optional<String> value) {
-        return value.isPresent() ? new JsonValue.StringValue(value.getOrNull()) : JsonValue.NullValue.instance();
-    }
-
-    /**
-     * Creates one exact JSON integer value.
-     *
-     * @param value integral value
-     * @return immutable JSON number
-     */
-    private static JsonValue.NumberValue number(final long value) {
-        return new JsonValue.NumberValue(BigDecimal.valueOf(value));
-    }
-
-    /**
-     * Validates required text without silently normalizing surrounding whitespace.
-     *
-     * @param value caller or upstream supplied text
-     * @param label safe semantic field label
-     * @return original validated text
-     */
-    private static String requireText(final String value, final String label) {
-        final String text;
-        try {
-            text = Assert.notBlank(value, label + " must not be blank");
-        } catch (IllegalArgumentException cause) {
-            throw new ValidateException(label + " must not be blank", cause);
-        }
-        if (!text.equals(text.trim())) {
-            throw new ValidateException(label + " must not contain surrounding whitespace");
-        }
-        return text;
     }
 
     /**
@@ -793,16 +544,16 @@ public class FeishuRealmAdapter implements VendorAdapter {
         details.put(Builder.VENDOR_FIELD, new JsonValue.StringValue(FeishuManifest.ID.value()));
         details.put(Builder.VARIANT_FIELD, new JsonValue.StringValue(FeishuManifest.ENTERPRISE.value()));
         details.put(Builder.OPERATION_FIELD, new JsonValue.StringValue(operation));
-        details.put(Builder.HTTP_STATUS_FIELD, number(status));
+        details.put(Builder.HTTP_STATUS_FIELD, JsonFields.number(status));
         if (errorCode != null) {
-            details.put(Builder.ERROR_CODE_FIELD, number(errorCode));
+            details.put(Builder.ERROR_CODE_FIELD, JsonFields.number(errorCode));
         }
         final String retryAfter = headers.get(Http.Header.RETRY_AFTER);
         if (retryAfter != null) {
             try {
                 final long seconds = Long.parseLong(retryAfter);
                 if (seconds >= 0L) {
-                    details.put(Builder.RETRY_AFTER_SECONDS_FIELD, number(seconds));
+                    details.put(Builder.RETRY_AFTER_SECONDS_FIELD, JsonFields.number(seconds));
                 }
             } catch (NumberFormatException ignored) {
                 details.remove(Builder.RETRY_AFTER_SECONDS_FIELD);
@@ -1380,8 +1131,8 @@ public class FeishuRealmAdapter implements VendorAdapter {
         if (success.value() == null) {
             return Outcome.succeeded(new Realm.Retrieved(Optional.empty()));
         }
-        final JsonValue.ObjectValue data = requiredObject(success.value(), "data");
-        final User user = user(requiredObject(data, "user"));
+        final JsonValue.ObjectValue data = JsonFields.requiredObject(success.value(), "data");
+        final User user = user(JsonFields.requiredObject(data, "user"));
         if (!userId.equals(user.id())) {
             return failed(ErrorCode._502, "Feishu retrieve returned a different user identifier");
         }
@@ -1677,15 +1428,15 @@ public class FeishuRealmAdapter implements VendorAdapter {
                     return tokenHttpFailure(response);
                 }
                 final JsonValue.ObjectValue envelope = object(response);
-                final long code = requiredLong(envelope, "code");
+                final long code = JsonFields.requiredLong(envelope, "code");
                 if (code != Normal._0) {
                     return rejected(
                             ErrorCode._401,
                             "Feishu rejected the configured App credentials",
                             details("token", response.code(), code, response.headers()));
                 }
-                final String token = requiredString(envelope, "tenant_access_token");
-                final long seconds = requiredPositiveLong(envelope, "expire");
+                final String token = JsonFields.requiredString(envelope, "tenant_access_token");
+                final long seconds = JsonFields.requiredPositiveLong(envelope, "expire");
                 final long now = FabricX.clock().millis();
                 long expiresAt = 0L;
                 try {
@@ -1763,7 +1514,7 @@ public class FeishuRealmAdapter implements VendorAdapter {
                 return httpFailure(response, operation);
             }
             final JsonValue.ObjectValue envelope = object(response);
-            final long code = requiredLong(envelope, "code");
+            final long code = JsonFields.requiredLong(envelope, "code");
             if (code != Normal._0) {
                 if (code == INVALID_TENANT_TOKEN_CODE || code == EXPIRED_TENANT_TOKEN_CODE) {
                     return rejected(
@@ -1845,9 +1596,9 @@ public class FeishuRealmAdapter implements VendorAdapter {
             if (!(fetched instanceof Outcome.Succeeded<JsonValue.ObjectValue> success)) {
                 return propagate(fetched);
             }
-            final JsonValue.ObjectValue data = requiredObject(success.value(), "data");
-            for (JsonValue value : requiredArray(data, "items")) {
-                final Department department = department(requiredObject(value, "department item"));
+            final JsonValue.ObjectValue data = JsonFields.requiredObject(success.value(), "data");
+            for (JsonValue value : JsonFields.requiredArray(data, "items")) {
+                final Department department = department(JsonFields.requiredObject(value, "department item"));
                 if (!parentId.equals(department.parentId())) {
                     return failed(ErrorCode._502, "Feishu department child has a different parent identifier");
                 }
@@ -1896,10 +1647,10 @@ public class FeishuRealmAdapter implements VendorAdapter {
         if (!(fetched instanceof Outcome.Succeeded<JsonValue.ObjectValue> success)) {
             return propagate(fetched);
         }
-        final JsonValue.ObjectValue data = requiredObject(success.value(), "data");
+        final JsonValue.ObjectValue data = JsonFields.requiredObject(success.value(), "data");
         final Map<String, User> users = new LinkedHashMap<>();
-        for (JsonValue value : requiredArray(data, "items")) {
-            final User user = user(requiredObject(value, "user item"));
+        for (JsonValue value : JsonFields.requiredArray(data, "items")) {
+            final User user = user(JsonFields.requiredObject(value, "user item"));
             final User previous = users.putIfAbsent(user.id(), user);
             if (previous != null && !previous.equals(user)) {
                 return failed(ErrorCode._502, "Feishu user page contains a conflicting identifier");
@@ -1940,10 +1691,10 @@ public class FeishuRealmAdapter implements VendorAdapter {
         if (!(fetched instanceof Outcome.Succeeded<JsonValue.ObjectValue> success)) {
             return propagate(fetched);
         }
-        final JsonValue.ObjectValue data = requiredObject(success.value(), "data");
+        final JsonValue.ObjectValue data = JsonFields.requiredObject(success.value(), "data");
         final Map<String, Group> groups = new LinkedHashMap<>();
-        for (JsonValue value : requiredArray(data, "grouplist")) {
-            final Group group = group(requiredObject(value, "group item"));
+        for (JsonValue value : JsonFields.requiredArray(data, "grouplist")) {
+            final Group group = group(JsonFields.requiredObject(value, "group item"));
             final Group previous = groups.putIfAbsent(group.id(), group);
             if (previous != null && !previous.equals(group)) {
                 return failed(ErrorCode._502, "Feishu group page contains a conflicting identifier");
@@ -1986,10 +1737,10 @@ public class FeishuRealmAdapter implements VendorAdapter {
         if (!(fetched instanceof Outcome.Succeeded<JsonValue.ObjectValue> success)) {
             return propagate(fetched);
         }
-        final JsonValue.ObjectValue data = requiredObject(success.value(), "data");
+        final JsonValue.ObjectValue data = JsonFields.requiredObject(success.value(), "data");
         final Map<String, Member> members = new LinkedHashMap<>();
-        for (JsonValue value : requiredArray(data, "memberlist")) {
-            final Member member = member(requiredObject(value, "member item"));
+        for (JsonValue value : JsonFields.requiredArray(data, "memberlist")) {
+            final Member member = member(JsonFields.requiredObject(value, "member item"));
             members.putIfAbsent(member.id(), member);
         }
         final List<Member> items = new ArrayList<>(members.values());
@@ -2151,11 +1902,11 @@ public class FeishuRealmAdapter implements VendorAdapter {
         final Map<String, JsonValue> envelope = new LinkedHashMap<>();
         envelope.put(Builder.VENDOR_FIELD, new JsonValue.StringValue(FeishuManifest.ID.value()));
         envelope.put(Builder.VARIANT_FIELD, new JsonValue.StringValue(FeishuManifest.ENTERPRISE.value()));
-        envelope.put(Builder.OPERATION_FIELD, number(Realm.Operation.SNAPSHOT.code()));
-        envelope.put(Builder.CURSOR_PHASE_FIELD, number(state.phase().code()));
+        envelope.put(Builder.OPERATION_FIELD, JsonFields.number(Realm.Operation.SNAPSHOT.code()));
+        envelope.put(Builder.CURSOR_PHASE_FIELD, JsonFields.number(state.phase().code()));
         final List<JsonValue> kinds = new ArrayList<>(state.kinds().size());
         for (Realm.Kind kind : state.kinds()) {
-            kinds.add(number(kind.code()));
+            kinds.add(JsonFields.number(kind.code()));
         }
         envelope.put(Builder.CURSOR_KIND_FIELD, new JsonValue.ArrayValue(kinds));
         envelope.put(Builder.CURSOR_POSITION_FIELD, position(state.phase(), state.position()));
@@ -2175,8 +1926,8 @@ public class FeishuRealmAdapter implements VendorAdapter {
         try {
             final byte[] decoded = Base64.decode(cursor.value());
             final JsonValue value = JsonKit.readValue(decoded, Builder.MAXIMUM_REALM_JSON_DEPTH, true);
-            final JsonValue.ObjectValue envelope = requiredObject(value, "cursor envelope");
-            exactMembers(
+            final JsonValue.ObjectValue envelope = JsonFields.requiredObject(value, "cursor envelope");
+            JsonFields.exactMembers(
                     envelope,
                     Set.of(
                             Builder.VENDOR_FIELD,
@@ -2186,17 +1937,20 @@ public class FeishuRealmAdapter implements VendorAdapter {
                             Builder.CURSOR_KIND_FIELD,
                             Builder.CURSOR_POSITION_FIELD),
                     "cursor envelope");
-            if (!FeishuManifest.ID.value().equals(requiredString(envelope, Builder.VENDOR_FIELD))
-                    || !FeishuManifest.ENTERPRISE.value().equals(requiredString(envelope, Builder.VARIANT_FIELD))
-                    || requiredLong(envelope, Builder.OPERATION_FIELD) != Realm.Operation.SNAPSHOT.code()) {
+            if (!FeishuManifest.ID.value().equals(JsonFields.requiredString(envelope, Builder.VENDOR_FIELD))
+                    || !FeishuManifest.ENTERPRISE.value()
+                            .equals(JsonFields.requiredString(envelope, Builder.VARIANT_FIELD))
+                    || JsonFields.requiredLong(envelope, Builder.OPERATION_FIELD) != Realm.Operation.SNAPSHOT.code()) {
                 throw new ValidateException("Feishu cursor does not belong to this snapshot operation");
             }
-            final Phase phase = Phase.from(requiredInt(envelope, Builder.CURSOR_PHASE_FIELD));
-            final List<Realm.Kind> decodedKinds = kinds(requiredArray(envelope, Builder.CURSOR_KIND_FIELD));
+            final Phase phase = Phase.from(JsonFields.requiredInt(envelope, Builder.CURSOR_PHASE_FIELD));
+            final List<Realm.Kind> decodedKinds = kinds(JsonFields.requiredArray(envelope, Builder.CURSOR_KIND_FIELD));
             if (!decodedKinds.equals(List.copyOf(kinds))) {
                 throw new ValidateException("Feishu cursor kinds do not match the snapshot request");
             }
-            final Position position = position(phase, requiredObject(envelope, Builder.CURSOR_POSITION_FIELD));
+            final Position position = position(
+                    phase,
+                    JsonFields.requiredObject(envelope, Builder.CURSOR_POSITION_FIELD));
             final CursorState state = new CursorState(phase, decodedKinds, position);
             if (!encode(state).value().equals(cursor.value())) {
                 throw new ValidateException("Feishu cursor is not in canonical form");
@@ -2216,7 +1970,7 @@ public class FeishuRealmAdapter implements VendorAdapter {
      * @return decoded top-level JSON object
      */
     private JsonValue.ObjectValue object(final Response response) {
-        return requiredObject(
+        return JsonFields.requiredObject(
                 JsonKit.readValue(
                         response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES),
                         Builder.MAXIMUM_REALM_JSON_DEPTH,
@@ -2469,7 +2223,7 @@ public class FeishuRealmAdapter implements VendorAdapter {
          */
         private static Optional<String> optionalText(final Optional<String> value, final String label) {
             Assert.notNull(value, label + " container must not be null");
-            return value.isPresent() ? Optional.of(requireText(value.getOrNull(), label)) : Optional.empty();
+            return value.isPresent() ? Optional.of(JsonFields.requireText(value.getOrNull(), label)) : Optional.empty();
         }
 
         /**
@@ -2608,7 +2362,7 @@ public class FeishuRealmAdapter implements VendorAdapter {
             this.owner = Assert.notNull(owner, "Feishu department walk owner must not be null");
             this.access = Assert.notNull(access, "Feishu department walk access must not be null");
             this.timeout = Assert.notNull(timeout, "Feishu department walk timeout must not be null");
-            this.operation = requireText(operation, "Feishu department walk operation");
+            this.operation = JsonFields.requireText(operation, "Feishu department walk operation");
             this.stack = new ArrayDeque<>();
             if (!children.isEmpty()) {
                 this.stack.push(new DepartmentFrame(ROOT_DEPARTMENT_ID, children));
@@ -2697,7 +2451,7 @@ public class FeishuRealmAdapter implements VendorAdapter {
          * @param children stable-ID-sorted direct children
          */
         private DepartmentFrame(final String parentId, final List<Department> children) {
-            this.parentId = requireText(parentId, "Feishu department frame parent identifier");
+            this.parentId = JsonFields.requireText(parentId, "Feishu department frame parent identifier");
             this.children = List.copyOf(Assert.notNull(children, "Feishu department frame children must not be null"));
         }
 
@@ -2747,9 +2501,9 @@ public class FeishuRealmAdapter implements VendorAdapter {
          * @param parentId stable parent identifier
          */
         private Department {
-            id = requireText(id, "Feishu department identifier");
-            name = requireText(name, "Feishu department name");
-            parentId = requireText(parentId, "Feishu department parent identifier");
+            id = JsonFields.requireText(id, "Feishu department identifier");
+            name = JsonFields.requireText(name, "Feishu department name");
+            parentId = JsonFields.requireText(parentId, "Feishu department parent identifier");
             if (id.equals(parentId)) {
                 throw new ValidateException("Feishu department must not be its own parent");
             }
@@ -2781,12 +2535,12 @@ public class FeishuRealmAdapter implements VendorAdapter {
          * @param leaderId      stable manager identifier
          */
         private User {
-            id = requireText(id, "Feishu user identifier");
-            name = requireText(name, "Feishu user name");
+            id = JsonFields.requireText(id, "Feishu user identifier");
+            name = JsonFields.requireText(name, "Feishu user name");
             Assert.notNull(departmentIds, "Feishu user department identifiers must not be null");
             final LinkedHashSet<String> unique = new LinkedHashSet<>();
             for (String departmentId : departmentIds) {
-                unique.add(requireText(departmentId, "Feishu user department identifier"));
+                unique.add(JsonFields.requireText(departmentId, "Feishu user department identifier"));
             }
             if (unique.isEmpty()) {
                 throw new ValidateException("Feishu user must belong to at least one visible department");
@@ -2818,8 +2572,8 @@ public class FeishuRealmAdapter implements VendorAdapter {
          * @param name exact display name
          */
         private Group {
-            id = requireText(id, "Feishu group identifier");
-            name = requireText(name, "Feishu group name");
+            id = JsonFields.requireText(id, "Feishu group identifier");
+            name = JsonFields.requireText(name, "Feishu group name");
         }
 
     }
@@ -2837,7 +2591,7 @@ public class FeishuRealmAdapter implements VendorAdapter {
          * @param id stable member user identifier
          */
         private Member {
-            id = requireText(id, "Feishu group member identifier");
+            id = JsonFields.requireText(id, "Feishu group member identifier");
         }
 
     }
@@ -2857,7 +2611,7 @@ public class FeishuRealmAdapter implements VendorAdapter {
          * @param expiresAtMillis positive absolute expiration or zero
          */
         private Access {
-            token = requireText(token, "Feishu tenant access token");
+            token = JsonFields.requireText(token, "Feishu tenant access token");
             if (expiresAtMillis < 0L) {
                 throw new ValidateException("Feishu tenant access expiration must not be negative");
             }

@@ -5449,42 +5449,9 @@
           ]
         },
         {
-          "name": "identifierPart",
-          "parameterTypes": [
-            "char"
-          ]
-        },
-        {
-          "name": "indexOfTopLevelOrderBy",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "isKeywordAt",
-          "parameterTypes": [
-            "java.lang.String",
-            "int",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "removeExistingOrderBy",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
           "name": "removeSort",
           "parameterTypes": [
             "java.lang.String"
-          ]
-        },
-        {
-          "name": "skipWhitespace",
-          "parameterTypes": [
-            "java.lang.String",
-            "int"
           ]
         }
       ]
@@ -7677,67 +7644,8 @@
           ]
         },
         {
-          "name": "aliasStopWord",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "buildTenantCondition",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "buildTenantCondition",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String"
-          ]
-        },
-        {
           "name": "clear",
           "parameterTypes": []
-        },
-        {
-          "name": "doHandleSql",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "escapeSql",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "extractSelectColumns",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "handleDelete",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "handleInsert",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "handleSelect",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String"
-          ]
         },
         {
           "name": "handleSql",
@@ -7745,125 +7653,6 @@
             "java.lang.String",
             "java.lang.String"
           ]
-        },
-        {
-          "name": "handleUpdate",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "identifierPart",
-          "parameterTypes": [
-            "char"
-          ]
-        },
-        {
-          "name": "ignoredTable",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "indexOfTopLevelWhere",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "indexOfTrailingClause",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "isKeywordAt",
-          "parameterTypes": [
-            "java.lang.String",
-            "int",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "isTrailingClauseAt",
-          "parameterTypes": [
-            "java.lang.String",
-            "int"
-          ]
-        },
-        {
-          "name": "nextToken",
-          "parameterTypes": [
-            "java.lang.String",
-            "int"
-          ]
-        },
-        {
-          "name": "simpleTableName",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "splitSelectCondition",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "tableAlias",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "tableReference",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "whereEnd",
-          "parameterTypes": [
-            "java.lang.String",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.feature.tenant.TenantBuilder$SelectCondition",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "condition",
-          "parameterTypes": []
-        },
-        {
-          "name": "equals",
-          "parameterTypes": [
-            "java.lang.Object"
-          ]
-        },
-        {
-          "name": "hashCode",
-          "parameterTypes": []
-        },
-        {
-          "name": "tail",
-          "parameterTypes": []
-        },
-        {
-          "name": "toString",
-          "parameterTypes": []
         }
       ]
     },
@@ -8159,13 +7948,6 @@
           ]
         },
         {
-          "name": "addConditionToSql",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String"
-          ]
-        },
-        {
           "name": "applyVisibility",
           "parameterTypes": [
             "java.lang.String"
@@ -8176,67 +7958,15 @@
           "parameterTypes": []
         },
         {
-          "name": "extractTableInfo",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "findInsertPosition",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "firstTopLevelKeyword",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String[]"
-          ]
-        },
-        {
           "name": "hasVisibleAnnotation",
           "parameterTypes": [
             "java.lang.Class"
           ]
         },
         {
-          "name": "identifierPart",
-          "parameterTypes": [
-            "char"
-          ]
-        },
-        {
           "name": "identifierStart",
           "parameterTypes": [
             "char"
-          ]
-        },
-        {
-          "name": "ignoredTable",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "indexOfTopLevelKeyword",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "keywordAt",
-          "parameterTypes": [
-            "java.lang.String",
-            "int",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "normalizeAlias",
-          "parameterTypes": [
-            "java.lang.String"
           ]
         },
         {
@@ -8257,31 +7987,6 @@
           "name": "requiresVisibility",
           "parameterTypes": [
             "java.lang.Class"
-          ]
-        },
-        {
-          "name": "simpleTableName",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "skipWhitespace",
-          "parameterTypes": [
-            "java.lang.String",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.feature.visible.VisibleBuilder$TableInfo",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String"
           ]
         }
       ]

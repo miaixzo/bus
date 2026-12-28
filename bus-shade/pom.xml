@@ -131,42 +131,40 @@
                 <executions>
                     <execution>
                         <id>index-launcher-classes</id>
-                        <phase>process-classes</phase>
                         <goals>
                             <goal>run</goal>
                         </goals>
+                        <phase>process-classes</phase>
                         <configuration>
                             <target>
                                 <!-- Resolve launcher dependencies without packaging optional providers or application SDKs. -->
-                                <property name="output" location="${project.build.outputDirectory}"/>
+                                <property location="${project.build.outputDirectory}" name="output" />
                                 <path id="bootstrap">
-                                    <pathelement location="${org.miaixz:bus-core:jar}"/>
-                                    <pathelement location="${org.miaixz:bus-logger:jar}"/>
-                                    <pathelement location="${org.miaixz:bus-errors:jar}"/>
-                                    <pathelement location="${org.miaixz:bus-crypto:jar}"/>
+                                    <pathelement location="${org.miaixz:bus-core:jar}" />
+                                    <pathelement location="${org.miaixz:bus-logger:jar}" />
+                                    <pathelement location="${org.miaixz:bus-errors:jar}" />
+                                    <pathelement location="${org.miaixz:bus-crypto:jar}" />
                                 </path>
-                                <exec executable="${java.home}/bin/jdeps" failonerror="true"
-                                      output="${project.build.directory}/launcher.deps">
-                                    <arg line="--multi-release base -q -R -verbose:class -filter:none -cp"/>
-                                    <arg pathref="bootstrap"/>
-                                    <arg file="${output}/org/miaixz/bus/shade/safety"/>
+                                <exec executable="${java.home}/bin/jdeps" failonerror="true" output="${project.build.directory}/launcher.deps">
+                                    <arg line="--multi-release base -q -R -verbose:class -filter:none -cp" />
+                                    <arg pathref="bootstrap" />
+                                    <arg file="${output}/org/miaixz/bus/shade/safety" />
                                 </exec>
                                 <loadfile property="launcher.names" srcFile="${project.build.directory}/launcher.deps">
                                     <filterchain>
                                         <tokenfilter>
-                                            <containsregex pattern="^\s+(org\.miaixz\.bus\.(?:(?:core|errors|logger|shade\.safety)\.[\w.$]+|crypto\.Holder))\s+-&gt;.*" replace="\1"/>
-                                            <replaceregex pattern="\." replace="/" flags="g"/>
-                                            <replaceregex pattern="(.+)" replace="\1.class"/>
+                                            <containsregex pattern="^\s+(org\.miaixz\.bus\.(?:(?:core|errors|logger|shade\.safety)\.[\w.$]+|crypto\.Holder))\s+-&gt;.*" replace="\1" />
+                                            <replaceregex flags="g" pattern="\." replace="/" />
+                                            <replaceregex pattern="(.+)" replace="\1.class" />
                                         </tokenfilter>
-                                        <sortfilter/>
+                                        <sortfilter />
                                     </filterchain>
                                 </loadfile>
-                                <pathconvert property="launcher.index" pathsep="&#10;" dirsep="/">
-                                    <filelist dir="${output}" files="${launcher.names}"/>
-                                    <map from="${output}${file.separator}" to=""/>
+                                <pathconvert dirsep="/" pathsep="${line.separator}" property="launcher.index">
+                                    <filelist dir="${output}" files="${launcher.names}" />
+                                    <map from="${output}${file.separator}" to="" />
                                 </pathconvert>
-                                <echo file="${output}/META-INF/bus-shade-launcher.idx" encoding="UTF-8"
-                                      message="${launcher.index}"/>
+                                <echo encoding="UTF-8" file="${output}/META-INF/bus-shade-launcher.idx" message="${launcher.index}" />
                             </target>
                         </configuration>
                     </execution>

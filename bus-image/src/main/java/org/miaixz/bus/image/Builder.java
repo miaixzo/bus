@@ -45,6 +45,7 @@ import java.util.stream.DoubleStream;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
+import org.miaixz.bus.core.codec.binary.Base64;
 import org.miaixz.bus.core.lang.Keys;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
@@ -69,16 +70,7 @@ import org.miaixz.bus.logger.Logger;
 public class Builder {
 
     /**
-     * Characters for Base64 encoding.
-     */
-    private static final char[] BASE64 = { 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', Symbol.C_L, 'M', 'N',
-            'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', Symbol.C_X, 'Y', 'Z', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h',
-            'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', Symbol.C_U, 'v', 'w', 'x', 'y', 'z',
-            Symbol.C_ZERO, Symbol.C_ONE, Symbol.C_TWO, Symbol.C_THREE, Symbol.C_FOUR, Symbol.C_FIVE, Symbol.C_SIX,
-            Symbol.C_SEVEN, Symbol.C_EIGHT, Symbol.C_NINE, Symbol.C_PLUS, Symbol.C_SLASH };
-
-    /**
-     * Lookup table for Base64 decoding.
+     * DICOM inverse alphabet. URL-safe characters do not represent standard Base64 digits here.
      */
     private static final byte[] INV_BASE64 = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
             -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 62, -1,
@@ -294,33 +286,7 @@ public class Builder {
      * @param destPos the starting position in the destination array.
      */
     public static void encode(byte[] src, int srcPos, int srcLen, char[] dest, int destPos) {
-        if (srcPos < 0 || srcLen < 0 || srcLen > src.length - srcPos)
-            throw new IndexOutOfBoundsException();
-        int destLen = (srcLen * 4 / 3 + 3) & ~3;
-        if (destPos < 0 || destLen > dest.length - destPos)
-            throw new IndexOutOfBoundsException();
-        byte b1, b2, b3;
-        int n = srcLen / 3;
-        int r = srcLen - 3 * n;
-        while (n-- > 0) {
-            dest[destPos++] = BASE64[((b1 = src[srcPos++]) >>> 2) & 0x3F];
-            dest[destPos++] = BASE64[((b1 & 0x03) << 4) | (((b2 = src[srcPos++]) >>> 4) & 0x0F)];
-            dest[destPos++] = BASE64[((b2 & 0x0F) << 2) | (((b3 = src[srcPos++]) >>> 6) & 0x03)];
-            dest[destPos++] = BASE64[b3 & 0x3F];
-        }
-        if (r > 0) {
-            if (r == 1) {
-                dest[destPos++] = BASE64[((b1 = src[srcPos]) >>> 2) & 0x3F];
-                dest[destPos++] = BASE64[((b1 & 0x03) << 4)];
-                dest[destPos++] = Symbol.C_EQUAL;
-                dest[destPos++] = Symbol.C_EQUAL;
-            } else {
-                dest[destPos++] = BASE64[((b1 = src[srcPos++]) >>> 2) & 0x3F];
-                dest[destPos++] = BASE64[((b1 & 0x03) << 4) | (((b2 = src[srcPos]) >>> 4) & 0x0F)];
-                dest[destPos++] = BASE64[(b2 & 0x0F) << 2];
-                dest[destPos++] = Symbol.C_EQUAL;
-            }
-        }
+        Base64.encode(src, srcPos, srcLen, dest, destPos);
     }
 
     /**
@@ -333,16 +299,7 @@ public class Builder {
      * @throws IOException if an I/O error occurs.
      */
     public static void decode(char[] ch, int off, int len, OutputStream out) throws IOException {
-        byte b2, b3;
-        while ((len -= 2) >= 0) {
-            out.write((byte) ((INV_BASE64[ch[off++]] << 2) | ((b2 = INV_BASE64[ch[off++]]) >>> 4)));
-            if ((len-- == 0) || ch[off] == Symbol.C_EQUAL)
-                break;
-            out.write((byte) ((b2 << 4) | ((b3 = INV_BASE64[ch[off++]]) >>> 2)));
-            if ((len-- == 0) || ch[off] == Symbol.C_EQUAL)
-                break;
-            out.write((byte) ((b3 << 6) | INV_BASE64[ch[off++]]));
-        }
+        Base64.decode(ch, off, len, out, INV_BASE64);
     }
 
     /**

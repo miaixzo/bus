@@ -24,6 +24,7 @@ import java.util.Comparator;
 import java.util.List;
 
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.xyz.MathKit;
 
 import io.prometheus.metrics.model.snapshots.*;
 
@@ -105,7 +106,7 @@ public final class PrometheusSnapshotTextEncoder {
         long cumulative = 0;
         if (point.hasClassicHistogramData()) {
             for (ClassicHistogramBucket bucket : point.getClassicBuckets()) {
-                cumulative = saturatedAdd(cumulative, bucket.getCount());
+                cumulative = MathKit.saturatedAdd(cumulative, bucket.getCount());
                 String bound = bucket.getUpperBound() == Double.POSITIVE_INFINITY ? "+Inf"
                         : NativePrometheusTextEncoder.formatDouble(bucket.getUpperBound());
                 appendSample(
@@ -242,17 +243,6 @@ public final class PrometheusSnapshotTextEncoder {
             return "stateset";
         }
         throw new IllegalArgumentException("Unsupported Prometheus snapshot type: " + snapshot.getClass().getName());
-    }
-
-    /**
-     * Adds bucket counts without overflowing.
-     *
-     * @param left  cumulative count
-     * @param right bucket count
-     * @return saturated sum
-     */
-    private static long saturatedAdd(long left, long right) {
-        return left > Long.MAX_VALUE - right ? Long.MAX_VALUE : left + right;
     }
 
     /**

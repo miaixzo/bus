@@ -25,7 +25,6 @@ import java.util.Map;
 import java.util.Set;
 
 import org.miaixz.bus.auth.*;
-import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.source.SourceWorkflow;
 import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2;
 import org.miaixz.bus.auth.source.protocol.oauth2.client.OAuth2ClientScheme;
@@ -138,23 +137,26 @@ public class GitLabManifest implements VendorManifest<GitLabOptions> {
      */
     private static final VendorManifest.Variant VARIANT = new VendorManifest.Variant(ID, DEFAULT, Protocol.OAUTH2,
             VendorManifest.Pkce.REQUIRED, Credential.Type.CLIENT_SECRET, List.of("read_user"),
-            new VendorTargets(
+            new VendorTargets(Optional.of(
+                    VendorTargets.Fixed
+                            .of("https://gitlab.com/oauth/authorize", Http.Method.GET, Endpoint.Authentication.NONE)),
                     Optional.of(
-                            fixed("https://gitlab.com/oauth/authorize", Http.Method.GET, Endpoint.Authentication.NONE)),
-                    Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://gitlab.com/oauth/token",
                                     Http.Method.POST,
                                     Endpoint.Authentication.CLIENT_SECRET_POST)),
                     Optional.of(
-                            fixed("https://gitlab.com/api/v4/user", Http.Method.GET, Endpoint.Authentication.BEARER)),
+                            VendorTargets.Fixed.of(
+                                    "https://gitlab.com/api/v4/user",
+                                    Http.Method.GET,
+                                    Endpoint.Authentication.BEARER)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://gitlab.com/oauth/token",
                                     Http.Method.POST,
                                     Endpoint.Authentication.CLIENT_SECRET_POST)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://gitlab.com/oauth/revoke",
                                     Http.Method.POST,
                                     Endpoint.Authentication.CLIENT_SECRET_POST)),
@@ -211,22 +213,6 @@ public class GitLabManifest implements VendorManifest<GitLabOptions> {
     private static VendorTargets.Template template(final String value) {
         return new VendorTargets.Template(value, Http.Method.GET, Set.of(PRIVATE_TOKEN), Optional.empty(),
                 TlsClientAuth.NONE);
-    }
-
-    /**
-     * Creates one fixed credential-free HTTPS endpoint.
-     *
-     * @param value          exact endpoint URL
-     * @param method         exact HTTP method
-     * @param authentication endpoint authentication declaration
-     * @return immutable fixed endpoint target
-     */
-    private static VendorTargets.Fixed fixed(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
     }
 
     /**

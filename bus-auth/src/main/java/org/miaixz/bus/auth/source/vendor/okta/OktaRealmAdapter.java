@@ -1669,7 +1669,8 @@ public class OktaRealmAdapter implements VendorAdapter {
             claims.put(JwtClaims.AUDIENCE, new JsonValue.StringValue(targets.token().getOrNull().url().toString()));
             claims.put(JwtClaims.ISSUED_AT, number(now.getEpochSecond()));
             claims.put(JwtClaims.EXPIRATION, number(now.plus(Builder.UPSTREAM_ASSERTION_LIFETIME).getEpochSecond()));
-            claims.put(JwtClaims.JWT_ID,
+            claims.put(
+                    JwtClaims.JWT_ID,
                     new JsonValue.StringValue(secureString(RandomKit.BASE_CHAR_NUMBER, Normal._32)));
             payload = JsonKit.writeValue(new JsonValue.ObjectValue(claims));
             final JwsService.Signature signature = jwsService

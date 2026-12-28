@@ -60,6 +60,16 @@ public class ImageWriterExtension extends DeviceExtension {
     }
 
     /**
+     * Creates a distinct device extension using the same codec factory as reconfiguration.
+     *
+     * @return a detached extension retaining the source factory
+     */
+    @Override
+    public DeviceExtension newExtension() {
+        return getClass() == ImageWriterExtension.class ? new ImageWriterExtension(factory) : super.newExtension();
+    }
+
+    /**
      * Executes the reconfigure operation.
      *
      * @param from the from.

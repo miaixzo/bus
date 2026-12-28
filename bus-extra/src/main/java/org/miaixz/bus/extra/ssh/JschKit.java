@@ -28,7 +28,6 @@ import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.core.xyz.ByteKit;
 import org.miaixz.bus.extra.ssh.provider.jsch.ChannelType;
-import org.miaixz.bus.crypto.Keeper;
 import org.miaixz.bus.logger.Logger;
 
 /**
@@ -57,7 +56,7 @@ public class JschKit {
      * @throws InternalException if a {@link JSchException} occurs during session creation.
      */
     public static Session openSession(final Connector connector) {
-        final var hosts = Keeper.knownHosts(connector.getKnownHosts());
+        final var hosts = Connector.knownHosts(connector.getKnownHosts());
         final JSch jsch = new JSch();
         final Session session;
         try {

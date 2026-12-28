@@ -24,7 +24,6 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 
-
 import org.miaixz.bus.auth.Context;
 import org.miaixz.bus.auth.Outcome;
 import org.miaixz.bus.auth.Subject;
@@ -40,7 +39,7 @@ import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Optional;
 import org.miaixz.bus.core.lang.Symbol;
-import org.miaixz.bus.crypto.Builder;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.extra.json.JsonValue;
 
 /**
@@ -165,8 +164,8 @@ public class SubjectIssuer {
                 final KeyMaterial material = services.keyParser().parse(services.entry(), request, success.value());
                 final String input = options.issuer() + Symbol.C_NUL + sector + Symbol.C_NUL + subject.value();
                 return Outcome.succeeded(
-                        Base64.getUrlEncoder().withoutPadding()
-                                .encodeToString(Builder.mac("HmacSHA256", material.key(), input.getBytes(Charset.UTF_8))));
+                        Base64.getUrlEncoder().withoutPadding().encodeToString(
+                                Holder.mac("HmacSHA256", material.key(), input.getBytes(Charset.UTF_8))));
             } catch (Exception cause) {
                 return Outcome.<String>failed(failure("Pairwise subject generation failed"));
             }

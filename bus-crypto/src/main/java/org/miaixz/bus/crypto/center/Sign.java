@@ -37,6 +37,7 @@ import org.miaixz.bus.core.lang.exception.CryptoException;
 import org.miaixz.bus.core.xyz.CollKit;
 import org.miaixz.bus.core.xyz.HexKit;
 import org.miaixz.bus.crypto.Builder;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.crypto.Keeper;
 import org.miaixz.bus.crypto.builtin.asymmetric.Asymmetric;
 import org.miaixz.bus.logger.Logger;
@@ -164,7 +165,7 @@ public class Sign extends Asymmetric<Sign> {
      */
     @Override
     public Sign init(final String algorithm, final KeyPair keyPair) {
-        signature = Builder.createSignature(algorithm);
+        signature = Holder.createSignature(algorithm);
         super.init(algorithm, keyPair);
         return this;
     }

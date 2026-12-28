@@ -25,7 +25,6 @@ import java.util.Map;
 import java.util.Set;
 
 import org.miaixz.bus.auth.*;
-import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.shared.jwt.JwtClaims;
 import org.miaixz.bus.auth.source.SourceWorkflow;
 import org.miaixz.bus.auth.source.protocol.oauth2.client.OAuth2ClientScheme;
@@ -122,15 +121,21 @@ public class FigmaManifest implements VendorManifest<FigmaOptions> {
     private static final VendorManifest.Variant VARIANT = new VendorManifest.Variant(ID, DEFAULT, Protocol.OAUTH2,
             VendorManifest.Pkce.REQUIRED, Credential.Type.CLIENT_SECRET, List.of("current_user:read"),
             new VendorTargets(
-                    Optional.of(fixed("https://www.figma.com/oauth", Http.Method.GET, Endpoint.Authentication.NONE)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed
+                                    .of("https://www.figma.com/oauth", Http.Method.GET, Endpoint.Authentication.NONE)),
+                    Optional.of(
+                            VendorTargets.Fixed.of(
                                     "https://api.figma.com/v1/oauth/token",
                                     Http.Method.POST,
                                     Endpoint.Authentication.CLIENT_SECRET_BASIC)),
-                    Optional.of(fixed("https://api.figma.com/v1/me", Http.Method.GET, Endpoint.Authentication.BEARER)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
+                                    "https://api.figma.com/v1/me",
+                                    Http.Method.GET,
+                                    Endpoint.Authentication.BEARER)),
+                    Optional.of(
+                            VendorTargets.Fixed.of(
                                     "https://api.figma.com/v1/oauth/token",
                                     Http.Method.POST,
                                     Endpoint.Authentication.CLIENT_SECRET_BASIC)),
@@ -211,22 +216,6 @@ public class FigmaManifest implements VendorManifest<FigmaOptions> {
             final Http.Method method,
             final Endpoint.Authentication authentication) {
         return new VendorTargets.Template(value, method, Set.of(authentication), Optional.empty(), TlsClientAuth.NONE);
-    }
-
-    /**
-     * Creates one fixed credential-free HTTPS endpoint.
-     *
-     * @param value          exact endpoint URL
-     * @param method         exact HTTP method
-     * @param authentication endpoint authentication declaration
-     * @return immutable fixed endpoint target
-     */
-    private static VendorTargets.Fixed fixed(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
     }
 
     /**

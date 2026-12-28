@@ -19,7 +19,6 @@
 */
 package org.miaixz.bus.metrics.bridge;
 
-import java.util.Objects;
 import java.util.OptionalLong;
 
 /**
@@ -53,27 +52,12 @@ public record DiskSnapshot(String device, OptionalLong sizeBytes, OptionalLong r
             throw new IllegalArgumentException("Disk device must not be blank");
         }
         device = device.trim();
-        sizeBytes = checked(sizeBytes, "Disk size");
-        reads = checked(reads, "Disk reads");
-        readBytes = checked(readBytes, "Disk read bytes");
-        writes = checked(writes, "Disk writes");
-        writeBytes = checked(writeBytes, "Disk write bytes");
-        transferTimeMillis = checked(transferTimeMillis, "Disk transfer time");
-    }
-
-    /**
-     * Validates one optional cumulative disk value.
-     *
-     * @param value optional value
-     * @param label diagnostic label
-     * @return the validated value
-     */
-    private static OptionalLong checked(OptionalLong value, String label) {
-        Objects.requireNonNull(value, label + " must not be null");
-        if (value.isPresent() && value.getAsLong() < 0) {
-            throw new IllegalArgumentException(label + " must not be negative");
-        }
-        return value;
+        sizeBytes = HostMetricSource.checked(sizeBytes, "Disk size");
+        reads = HostMetricSource.checked(reads, "Disk reads");
+        readBytes = HostMetricSource.checked(readBytes, "Disk read bytes");
+        writes = HostMetricSource.checked(writes, "Disk writes");
+        writeBytes = HostMetricSource.checked(writeBytes, "Disk write bytes");
+        transferTimeMillis = HostMetricSource.checked(transferTimeMillis, "Disk transfer time");
     }
 
 }

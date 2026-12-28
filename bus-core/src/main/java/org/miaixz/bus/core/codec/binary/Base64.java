@@ -309,20 +309,33 @@ public class Base64 {
      */
     public static void decode(char[] ch, int off, int len, OutputStream out) {
         try {
-            byte b2, b3;
-            while ((len -= 2) >= 0) {
-                out.write(
-                        (byte) ((Normal.DECODE_64_TABLE[ch[off++]] << 2)
-                                | ((b2 = Normal.DECODE_64_TABLE[ch[off++]]) >>> 4)));
-                if ((len-- == 0) || ch[off] == Symbol.C_EQUAL)
-                    break;
-                out.write((byte) ((b2 << 4) | ((b3 = Normal.DECODE_64_TABLE[ch[off++]]) >>> 2)));
-                if ((len-- == 0) || ch[off] == Symbol.C_EQUAL)
-                    break;
-                out.write((byte) ((b3 << 6) | Normal.DECODE_64_TABLE[ch[off++]]));
-            }
+            decode(ch, off, len, out, Normal.DECODE_64_TABLE);
         } catch (IOException e) {
             throw new InternalException(e);
+        }
+    }
+
+    /**
+     * Decodes a slice using the supplied inverse alphabet without closing the destination. Callers that require a
+     * specific wire alphabet can preserve their own character mappings.
+     *
+     * @param ch       encoded characters
+     * @param off      first character to decode
+     * @param len      number of characters
+     * @param out      destination stream
+     * @param alphabet inverse character-to-sextet table indexed by the encoded character
+     * @throws IOException if writing to the destination fails
+     */
+    public static void decode(char[] ch, int off, int len, OutputStream out, byte[] alphabet) throws IOException {
+        byte b2, b3;
+        while ((len -= 2) >= 0) {
+            out.write((byte) ((alphabet[ch[off++]] << 2) | ((b2 = alphabet[ch[off++]]) >>> 4)));
+            if ((len-- == 0) || ch[off] == Symbol.C_EQUAL)
+                break;
+            out.write((byte) ((b2 << 4) | ((b3 = alphabet[ch[off++]]) >>> 2)));
+            if ((len-- == 0) || ch[off] == Symbol.C_EQUAL)
+                break;
+            out.write((byte) ((b3 << 6) | alphabet[ch[off++]]));
         }
     }
 

@@ -19,7 +19,11 @@
 */
 package org.miaixz.bus.extra.ssh;
 
+import java.io.File;
+
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.xyz.FileKit;
+import org.miaixz.bus.logger.Logger;
 
 /**
  * Represents a connector object that provides basic connection information for services like SSH, FTP, etc. This class
@@ -251,6 +255,25 @@ public class Connector {
     public Connector setKnownHosts(final String knownHosts) {
         this.knownHosts = knownHosts;
         return this;
+    }
+
+    /**
+     * Resolves the SSH trust store before opening a connection. Only an omitted path requests the legacy permissive
+     * mode. A configured but unreadable or empty file must never select that mode.
+     *
+     * @param path configured known hosts file, or {@code null} for legacy clients
+     * @return readable host key file, or {@code null} when verification was explicitly omitted
+     * @throws IllegalArgumentException if the configured file is unavailable
+     */
+    static File knownHosts(final String path) {
+        if (path == null) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    "SSH host key verification is disabled because no known hosts file was supplied");
+            return null;
+        }
+        return FileKit.requireReadableFile(path, "SSH known hosts file must be readable and non-empty");
     }
 
     /**

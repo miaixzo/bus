@@ -217,25 +217,6 @@ public class RedNoteSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Narrows a delegated outcome through the declared response type.
-     *
-     * @param stage        delegated outcome stage
-     * @param responseType declared response class
-     * @param <S>          expected successful response type
-     * @return type-safe delegated outcome
-     */
-    private static <S> CompletionStage<Outcome<S>> narrow(
-            final CompletionStage<? extends Outcome<?>> stage,
-            final Class<S> responseType) {
-        return stage.thenApply(outcome -> switch (outcome) {
-            case Outcome.Succeeded<?> success -> Outcome.succeeded(responseType.cast(success.value()));
-            case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
-            case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        });
-    }
-
-    /**
      * Creates an immutable empty JSON object.
      *
      * @return implementation-neutral empty object
@@ -317,7 +298,7 @@ public class RedNoteSourceAdapter implements VendorAdapter {
         }
         if (capability.equals(RedNoteManifest.REDNOTE_MARKETING_TOKEN)
                 && request instanceof MarketingTokenRequest token) {
-            return narrow(token(token, context, timeout), capability.responseType());
+            return Outcome.narrow(token(token, context, timeout), capability.responseType());
         }
         return completed(rejected("RedNote capability request is invalid"));
     }

@@ -22,7 +22,6 @@ package org.miaixz.bus.health;
 import java.io.*;
 import java.util.*;
 import java.util.concurrent.*;
-import java.util.stream.Collectors;
 
 import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Charset;
@@ -418,7 +417,7 @@ public class Executor {
         if (commandName.isEmpty()) {
             return false;
         }
-        for (String allowed : parseAllowlist(Builder.get(Builder._LINUX_PRIVILEGED_ALLOWLIST, Normal.EMPTY))) {
+        for (String allowed : Builder.parseAllowlist(Builder.get(Builder._LINUX_PRIVILEGED_ALLOWLIST, Normal.EMPTY))) {
             if (allowed.indexOf(File.separatorChar) >= 0) {
                 if (allowed.equals(commandPath)) {
                     return true;
@@ -508,20 +507,6 @@ public class Executor {
             }
         }
         return Normal.EMPTY_BYTE_ARRAY;
-    }
-
-    /**
-     * Parses a comma-separated command allowlist into normalized, immutable entries.
-     *
-     * @param value configured allowlist value
-     * @return immutable set of non-blank allowlist entries
-     */
-    private static Set<String> parseAllowlist(String value) {
-        if (value == null || value.isBlank()) {
-            return Collections.emptySet();
-        }
-        return Arrays.stream(value.split(Symbol.COMMA)).map(String::trim).filter(entry -> !entry.isEmpty())
-                .collect(Collectors.toUnmodifiableSet());
     }
 
     /**

@@ -31,6 +31,7 @@ import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.ArrayKit;
 import org.miaixz.bus.core.xyz.StringKit;
+import org.miaixz.bus.extra.mail.MailAccount;
 import org.miaixz.bus.notify.magic.Notice;
 
 /**
@@ -42,31 +43,6 @@ import org.miaixz.bus.notify.magic.Notice;
 @Setter
 @SuperBuilder
 public class GenericNotice extends Notice {
-
-    /**
-     * SMTP host property key.
-     */
-    private static final String SMTP_HOST = "mail.smtp.host";
-
-    /**
-     * SMTP port property key.
-     */
-    private static final String SMTP_PORT = "mail.smtp.port";
-
-    /**
-     * SMTP authentication property key.
-     */
-    private static final String SMTP_AUTH = "mail.smtp.auth";
-
-    /**
-     * SMTP timeout property key.
-     */
-    private static final String SMTP_TIMEOUT = "mail.smtp.timeout";
-
-    /**
-     * SMTP connection timeout property key.
-     */
-    private static final String SMTP_CONNECTION_TIMEOUT = "mail.smtp.connectiontimeout";
 
     /**
      * Socket factory class property key.
@@ -84,24 +60,9 @@ public class GenericNotice extends Notice {
     private static final String SOCKET_FACTORY_FALLBACK = "mail.smtp.socketFactory.fallback";
 
     /**
-     * TLS enable property key.
-     */
-    private static final String MAIL_TLS_ENABLE = "mail.smtp.starttls.enable";
-
-    /**
-     * Mail protocol property key.
-     */
-    private static final String MAIL_PROTOCOL = "mail.transport.protocol";
-
-    /**
      * Split long parameters property key.
      */
     private static final String SPLIT_LONG_PARAMS = "mail.mime.splitlongparameters";
-
-    /**
-     * Mail debug property key.
-     */
-    private static final String MAIL_DEBUG = "mail.debug";
 
     /**
      * The SMTP server domain name.
@@ -257,39 +218,22 @@ public class GenericNotice extends Notice {
     /**
      * Retrieves SMTP-related properties.
      *
+     * The transport historically enables its socket factory separately from STARTTLS. Keep the account's implicit SSL
+     * flag disabled so that it does not add an extra SMTP property.
+     *
      * @return A {@link Properties} object containing SMTP configuration.
      */
     public Properties getSmtpProps() {
         // Global system parameters
         System.setProperty(SPLIT_LONG_PARAMS, String.valueOf(this.splitlongparameters));
 
-        final Properties p = new Properties();
-        p.put(MAIL_PROTOCOL, "smtp");
-        p.put(SMTP_HOST, this.host);
-        p.put(SMTP_PORT, String.valueOf(this.port));
-        p.put(SMTP_AUTH, String.valueOf(this.auth));
-        if (this.timeout > 0) {
-            p.put(SMTP_TIMEOUT, String.valueOf(this.timeout));
-        }
-        if (this.connectionTimeout > 0) {
-            p.put(SMTP_CONNECTION_TIMEOUT, String.valueOf(this.connectionTimeout));
+        final Properties p = new MailAccount().setHost(host).setPort(port).setAuth(auth).setTimeout(timeout)
+                .setConnectionTimeout(connectionTimeout).setDebug(debug).setStarttlsEnable(startttlsEnable)
+                .setSslEnable(false).getSmtpProps();
+        if (startttlsEnable && sslEnable == null) {
+            sslEnable = true;
         }
 
-        p.put(MAIL_DEBUG, String.valueOf(this.debug));
-
-        if (this.startttlsEnable) {
-            // STARTTLS is an extension to plain text communication protocols that upgrades a plain text connection to
-            // an encrypted connection (TLS or SSL), rather than using a separate encrypted communication port
-            p.put(MAIL_TLS_ENABLE, String.valueOf(this.startttlsEnable));
-
-            if (null == this.sslEnable) {
-                // For compatibility with older versions, if this item is not configured by the user, it is treated as
-                // enabled when startttlsEnable is true
-                this.sslEnable = true;
-            }
-        }
-
-        // SSL
         if (null != this.sslEnable && this.sslEnable) {
             p.put(SOCKEY_FACTORY, socketFactoryClass);
             p.put(SOCKET_FACTORY_FALLBACK, String.valueOf(this.socketFactoryFallback));

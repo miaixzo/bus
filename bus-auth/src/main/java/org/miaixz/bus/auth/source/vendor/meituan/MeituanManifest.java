@@ -25,7 +25,6 @@ import java.util.Set;
 import org.miaixz.bus.auth.Capability;
 import org.miaixz.bus.auth.Credential;
 import org.miaixz.bus.auth.Endpoint;
-import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.Scheme;
 import org.miaixz.bus.auth.source.SourceWorkflow;
 import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2;
@@ -40,7 +39,6 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.net.Protocol;
-import org.miaixz.bus.core.net.tls.TlsClientAuth;
 
 /**
  * Declares the frozen Meituan Waimai OAuth 2.0 Vendor manifest.
@@ -84,22 +82,22 @@ public class MeituanManifest implements VendorManifest<MeituanOptions> {
             VendorManifest.Pkce.DISABLED, Credential.Type.CLIENT_SECRET, List.of(),
             new VendorTargets(
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://openapi.waimai.meituan.com/oauth/authorize",
                                     Http.Method.GET,
                                     Endpoint.Authentication.NONE)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://openapi.waimai.meituan.com/oauth/access_token",
                                     Http.Method.POST,
                                     APP_ID_SECRET_FORM)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://openapi.waimai.meituan.com/oauth/userinfo",
                                     Http.Method.POST,
                                     APP_ID_SECRET_FORM)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://openapi.waimai.meituan.com/oauth/refresh_token",
                                     Http.Method.POST,
                                     APP_ID_SECRET_FORM)),
@@ -225,22 +223,6 @@ public class MeituanManifest implements VendorManifest<MeituanOptions> {
      */
     public MeituanManifest() {
         // No initialization required.
-    }
-
-    /**
-     * Creates one immutable fixed HTTPS endpoint.
-     *
-     * @param value          exact endpoint URL
-     * @param method         exact HTTP method
-     * @param authentication endpoint authentication method
-     * @return immutable endpoint target
-     */
-    private static VendorTargets.Fixed fixed(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
     }
 
     /**

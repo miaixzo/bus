@@ -255,25 +255,6 @@ public class ScimServerDriver implements ProtocolDriver<ScimServerOptions> {
         }
 
         /**
-         * Narrows a delegated outcome through the capability's exact response class.
-         *
-         * @param stage        delegated outcome stage
-         * @param responseType exact declared response class
-         * @param <S>          expected success type
-         * @return type-safe delegated outcome
-         */
-        private static <S> CompletionStage<Outcome<S>> narrow(
-                final CompletionStage<? extends Outcome<?>> stage,
-                final Class<S> responseType) {
-            return stage.thenApply(outcome -> switch (outcome) {
-                case Outcome.Succeeded<?> success -> Outcome.succeeded(responseType.cast(success.value()));
-                case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
-                case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
-                default -> throw new IllegalStateException("Unsupported Outcome implementation");
-            });
-        }
-
-        /**
          * Returns a safe rejection for an unavailable or disabled capability.
          *
          * @param <S> expected success type
@@ -385,7 +366,7 @@ public class ScimServerDriver implements ProtocolDriver<ScimServerOptions> {
                                 : Scim.GROUP_SCHEMA.equals(patch.target().resourceType().schema())
                                         ? groups.patch(patch, context, timeout)
                                         : null;
-                return stage == null ? mismatch() : narrow(stage, capability.responseType());
+                return stage == null ? mismatch() : Outcome.narrow(stage, capability.responseType());
             }
             if (capability == ScimServerScheme.DELETE) {
                 if (!types(capability, Resource.Reference.class, Void.class)
@@ -405,39 +386,39 @@ public class ScimServerDriver implements ProtocolDriver<ScimServerOptions> {
                                 : Scim.GROUP_SCHEMA.equals(search.target().resourceType().schema())
                                         ? groups.search(search, context, timeout)
                                         : null;
-                return stage == null ? mismatch() : narrow(stage, capability.responseType());
+                return stage == null ? mismatch() : Outcome.narrow(stage, capability.responseType());
             }
             if (capability == ScimServerScheme.SEARCH_POST) {
                 if (!types(capability, SearchRequest.class, ListResponse.class)
                         || !(request instanceof SearchRequest search)) {
                     return mismatch();
                 }
-                return narrow(resources.search(search, context, timeout), capability.responseType());
+                return Outcome.narrow(resources.search(search, context, timeout), capability.responseType());
             }
             if (capability == ScimServerScheme.BULK) {
                 if (!types(capability, BulkRequest.class, BulkResponse.class)
                         || !(request instanceof BulkRequest bulkRequest)) {
                     return mismatch();
                 }
-                return narrow(bulk.bulk(bulkRequest, context, timeout), capability.responseType());
+                return Outcome.narrow(bulk.bulk(bulkRequest, context, timeout), capability.responseType());
             }
             if (capability == ScimServerScheme.SERVICE_PROVIDER_CONFIG) {
                 if (!types(capability, Void.class, ServiceProviderConfig.class) || request != null) {
                     return mismatch();
                 }
-                return narrow(discovery.serviceProviderConfig(context, timeout), capability.responseType());
+                return Outcome.narrow(discovery.serviceProviderConfig(context, timeout), capability.responseType());
             }
             if (capability == ScimServerScheme.RESOURCE_TYPES) {
                 if (!types(capability, Void.class, ListResponse.class) || request != null) {
                     return mismatch();
                 }
-                return narrow(discovery.resourceTypes(context, timeout), capability.responseType());
+                return Outcome.narrow(discovery.resourceTypes(context, timeout), capability.responseType());
             }
             if (capability == ScimServerScheme.SCHEMAS) {
                 if (!types(capability, Void.class, ListResponse.class) || request != null) {
                     return mismatch();
                 }
-                return narrow(discovery.schemas(context, timeout), capability.responseType());
+                return Outcome.narrow(discovery.schemas(context, timeout), capability.responseType());
             }
             return missing();
         }
@@ -466,7 +447,7 @@ public class ScimServerDriver implements ProtocolDriver<ScimServerOptions> {
                         : replace(group, context, timeout);
                 default -> null;
             };
-            return stage == null ? mismatch() : narrow(stage, responseType);
+            return stage == null ? mismatch() : Outcome.narrow(stage, responseType);
         }
 
         /**
@@ -524,7 +505,7 @@ public class ScimServerDriver implements ProtocolDriver<ScimServerOptions> {
                             : Scim.GROUP_SCHEMA.equals(target.resourceType().schema())
                                     ? groups.retrieve(target, context, timeout)
                                     : null;
-            return stage == null ? mismatch() : narrow(stage, responseType);
+            return stage == null ? mismatch() : Outcome.narrow(stage, responseType);
         }
 
         /**
@@ -549,7 +530,7 @@ public class ScimServerDriver implements ProtocolDriver<ScimServerOptions> {
                             : Scim.GROUP_SCHEMA.equals(target.resourceType().schema())
                                     ? groups.delete(target, request.version(), context, timeout)
                                     : null;
-            return stage == null ? mismatch() : narrow(stage, responseType);
+            return stage == null ? mismatch() : Outcome.narrow(stage, responseType);
         }
 
         /**

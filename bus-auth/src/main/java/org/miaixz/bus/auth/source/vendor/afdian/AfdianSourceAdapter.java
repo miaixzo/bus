@@ -122,25 +122,6 @@ public class AfdianSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Narrows a delegated outcome through the declared response class.
-     *
-     * @param stage        delegated stage
-     * @param responseType declared success class
-     * @param <S>          expected success type
-     * @return narrowed stage
-     */
-    private static <S> CompletionStage<Outcome<S>> narrow(
-            final CompletionStage<? extends Outcome<?>> stage,
-            final Class<S> responseType) {
-        return stage.thenApply(outcome -> switch (outcome) {
-            case Outcome.Succeeded<?> success -> Outcome.succeeded(responseType.cast(success.value()));
-            case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
-            case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        });
-    }
-
-    /**
      * Creates a typed rejection for a capability absent from the compiled Afdian manifest.
      *
      * @param <S> expected success type of the attempted invocation
@@ -227,11 +208,13 @@ public class AfdianSourceAdapter implements VendorAdapter {
             return missing();
         if (capability.key().equals(SourceWorkflow.INITIATE.key())
                 && request instanceof SourceWorkflow.Request.BrowserStart start) {
-            return narrow(redirectManager.initiate(start, this::prepare, context, timeout), capability.responseType());
+            return Outcome.narrow(
+                    redirectManager.initiate(start, this::prepare, context, timeout),
+                    capability.responseType());
         }
         if (capability.key().equals(SourceWorkflow.COMPLETE.key())
                 && request instanceof SourceWorkflow.Request.BrowserCallback callback) {
-            return narrow(
+            return Outcome.narrow(
                     redirectManager.complete(callback, this::state, this::identity, context, timeout),
                     capability.responseType());
         }

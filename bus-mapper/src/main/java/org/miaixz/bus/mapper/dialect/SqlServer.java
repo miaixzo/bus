@@ -39,6 +39,7 @@ import org.miaixz.bus.mapper.feature.paging.Pageable;
 import org.miaixz.bus.mapper.feature.schema.SqlTypeDescriptor;
 import org.miaixz.bus.mapper.parsing.ColumnMeta;
 import org.miaixz.bus.mapper.parsing.IndexMeta;
+import org.miaixz.bus.mapper.parsing.SqlScanner;
 import org.miaixz.bus.mapper.parsing.TableMeta;
 
 /**
@@ -250,14 +251,27 @@ public class SqlServer extends AbstractDialect {
      */
     @Override
     public String buildPaginationSql(String originalSql, Pageable pageable) {
+        return paginate(originalSql, pageable);
+    }
+
+    /**
+     * Renders OFFSET and FETCH for both SQL Server dialects. The fallback order is neutral when the caller supplies no
+     * sort. Stable paging across requests requires a deterministic order supplied by the caller.
+     *
+     * @param originalSql statement to paginate
+     * @param pageable    requested page
+     * @return statement with a single outer page window
+     */
+    static String paginate(String originalSql, Pageable pageable) {
         if (pageable.isUnpaged()) {
             return originalSql;
         }
-        StringBuilder sql = new StringBuilder(originalSql.length() + 100);
-        sql.append(originalSql);
-        sql.append(" OFFSET ").append(pageable.getOffset()).append(" ROWS");
-        sql.append(" FETCH NEXT ").append(pageable.getPageSize()).append(" ROWS ONLY");
-        return sql.toString();
+        SqlScanner query = new SqlScanner(originalSql);
+        String source = query.window(null, false);
+        if (!query.hasOrderBy()) {
+            source += " ORDER BY (SELECT NULL)";
+        }
+        return source + " OFFSET " + pageable.getOffset() + " ROWS FETCH NEXT " + pageable.getPageSize() + " ROWS ONLY";
     }
 
     /**

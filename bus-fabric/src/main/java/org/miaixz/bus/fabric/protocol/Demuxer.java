@@ -24,9 +24,11 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 
+import org.miaixz.bus.core.center.function.ConsumerX;
 import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.instance.Instances;
 import org.miaixz.bus.core.lang.Assert;
+import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.ProtocolException;
 import org.miaixz.bus.core.lang.exception.ValidateException;
@@ -114,6 +116,16 @@ public class Demuxer implements Handler {
             throw new ValidateException(name + " must be non-blank and single-line");
         }
         return current;
+    }
+
+    /**
+     * Adapts a UTF-8 text consumer to the message handler used by both socket transports.
+     *
+     * @param consumer text receiver, or {@code null} to discard messages
+     * @return the adapted handler
+     */
+    public static Handler text(final ConsumerX<String> consumer) {
+        return consumer == null ? noop() : (session, message) -> consumer.accept(message.payload().text(Charset.UTF_8));
     }
 
     /**

@@ -19,7 +19,6 @@
 */
 package org.miaixz.bus.metrics.bridge;
 
-import java.util.Objects;
 import java.util.OptionalLong;
 
 /**
@@ -72,27 +71,12 @@ public record ProcessSnapshot(long userTimeMillis, long kernelTimeMillis, long u
                 throw new IllegalArgumentException("Process values must not be negative");
             }
         }
-        openFiles = checked(openFiles, "Open-file count");
-        handles = checked(handles, "Handle count");
-        minorFaults = checked(minorFaults, "Minor fault count");
-        majorFaults = checked(majorFaults, "Major fault count");
-        voluntarySwitches = checked(voluntarySwitches, "Voluntary context-switch count");
-        involuntarySwitches = checked(involuntarySwitches, "Involuntary context-switch count");
-    }
-
-    /**
-     * Validates one optional cumulative process value.
-     *
-     * @param value optional value
-     * @param label diagnostic label
-     * @return the validated value
-     */
-    private static OptionalLong checked(OptionalLong value, String label) {
-        Objects.requireNonNull(value, label + " must not be null");
-        if (value.isPresent() && value.getAsLong() < 0) {
-            throw new IllegalArgumentException(label + " must not be negative");
-        }
-        return value;
+        openFiles = HostMetricSource.checked(openFiles, "Open-file count");
+        handles = HostMetricSource.checked(handles, "Handle count");
+        minorFaults = HostMetricSource.checked(minorFaults, "Minor fault count");
+        majorFaults = HostMetricSource.checked(majorFaults, "Major fault count");
+        voluntarySwitches = HostMetricSource.checked(voluntarySwitches, "Voluntary context-switch count");
+        involuntarySwitches = HostMetricSource.checked(involuntarySwitches, "Involuntary context-switch count");
     }
 
 }

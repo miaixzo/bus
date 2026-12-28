@@ -19,6 +19,8 @@
 */
 package org.miaixz.bus.pay;
 
+import static org.miaixz.bus.crypto.Holder.createSignature;
+
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -51,13 +53,10 @@ import org.miaixz.bus.core.xyz.DateKit;
 import org.miaixz.bus.core.xyz.IoKit;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.crypto.Holder;
-import org.miaixz.bus.crypto.Keeper;
 import org.miaixz.bus.crypto.builtin.Certificate;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.pay.nimble.wechat.AuthType;
 import org.miaixz.bus.pay.nimble.wechat.WechatPayBuilder;
-
-import static org.miaixz.bus.crypto.Builder.createSignature;
 
 /**
  * Payment-related support class.
@@ -110,7 +109,7 @@ public class Builder {
      * @throws Exception If an error occurs.
      */
     public static PrivateKey getSmPrivateKey(byte[] encPrivate) throws Exception {
-        KeyFactory keyFact = Keeper.getKeyFactory("EC", Holder.requireProvider());
+        KeyFactory keyFact = Holder.getKeyFactory("EC", Holder.requireProvider());
         return keyFact.generatePrivate(new PKCS8EncodedKeySpec(encPrivate));
     }
 
@@ -122,7 +121,7 @@ public class Builder {
      * @throws Exception If an error occurs.
      */
     public static PublicKey getSmPublicKey(byte[] encPublic) throws Exception {
-        KeyFactory keyFact = Keeper.getKeyFactory("EC", Holder.requireProvider());
+        KeyFactory keyFact = Holder.getKeyFactory("EC", Holder.requireProvider());
         return keyFact.generatePublic(new X509EncodedKeySpec(encPublic));
     }
 
@@ -581,7 +580,7 @@ public class Builder {
      */
     public static X509Certificate getCertificate(InputStream inputStream) {
         try {
-            CertificateFactory cf = Keeper.getCertificateFactory("X.509");
+            CertificateFactory cf = Holder.getCertificateFactory("X.509");
             X509Certificate cert = (X509Certificate) cf.generateCertificate(inputStream);
             cert.checkValidity();
             return cert;
@@ -666,8 +665,8 @@ public class Builder {
     }
 
     /**
-     * Checks the certificate validity period, merchant identity and serial number. The display form of an X.500
-     * subject preserves the original quoting of common names containing separators.
+     * Checks the certificate validity period, merchant identity and serial number. The display form of an X.500 subject
+     * preserves the original quoting of common names containing separators.
      *
      * @param certificate The certificate details.
      * @param mchId       The merchant ID.

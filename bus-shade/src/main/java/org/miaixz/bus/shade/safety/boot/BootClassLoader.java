@@ -47,6 +47,7 @@ import org.springframework.boot.loader.launch.LaunchedClassLoader;
 import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.net.url.RFC3986;
 import org.miaixz.bus.core.xyz.UrlKit;
 import org.miaixz.bus.errors.ComponentFailure;
 import org.miaixz.bus.logger.Logger;
@@ -433,7 +434,7 @@ public class BootClassLoader extends LaunchedClassLoader {
                 continue;
             }
             try {
-                urls.add(UrlKit.parseURL("jar:" + jarFileUrl(jar) + "!/" + name));
+                urls.add(UrlKit.parseURL("jar:" + jarFileUrl(jar) + "!/" + RFC3986.PATH.encode(name, Charset.UTF_8)));
             } catch (MalformedURLException e) {
                 Logger.warn(false, "Shade", e, "Boot library resource URL failed: resource={}", name);
             }

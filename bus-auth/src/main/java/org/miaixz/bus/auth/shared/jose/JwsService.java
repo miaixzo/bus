@@ -36,7 +36,6 @@ import org.miaixz.bus.auth.guard.verify.AlgorithmGuard;
 import org.miaixz.bus.core.codec.binary.Base64;
 import org.miaixz.bus.core.lang.*;
 import org.miaixz.bus.core.lang.exception.ValidateException;
-import org.miaixz.bus.crypto.Builder;
 import org.miaixz.bus.crypto.builtin.asymmetric.KeyType;
 import org.miaixz.bus.crypto.center.HMac;
 import org.miaixz.bus.crypto.center.Sign;
@@ -166,7 +165,7 @@ public class JwsService {
         final Algorithm core = registration.coreAlgorithm()
                 .orElseThrow(() -> new ValidateException("JWS algorithm has no exact bus-crypto mapping"));
         if (key instanceof SecretKey secretKey) {
-            return Builder.hmac(core, secretKey).digest(input);
+            return new HMac(core, secretKey).digest(input);
         }
         final Sign sign = new Sign(core, new KeyPair(null, (PrivateKey) key));
         configurePss(algorithm, sign);
@@ -192,7 +191,7 @@ public class JwsService {
         final Algorithm core = registration.coreAlgorithm()
                 .orElseThrow(() -> new ValidateException("JWS algorithm has no exact bus-crypto mapping"));
         if (key instanceof SecretKey secretKey) {
-            final HMac mac = Builder.hmac(core, secretKey);
+            final HMac mac = new HMac(core, secretKey);
             return mac.verify(mac.digest(input), signature);
         }
         final Sign sign = new Sign(core, new KeyPair((PublicKey) key, null));

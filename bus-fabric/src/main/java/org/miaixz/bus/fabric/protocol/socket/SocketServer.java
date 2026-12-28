@@ -1784,7 +1784,7 @@ public class SocketServer implements Lifecycle {
          * @return this builder
          */
         public Builder backlog(final int value) {
-            return socketOptions(copySocketOptions().backlog(value).build());
+            return socketOptions(socketOptions.toBuilder().backlog(value).build());
         }
 
         /**
@@ -1794,7 +1794,7 @@ public class SocketServer implements Lifecycle {
          * @return this builder
          */
         public Builder ioThreads(final int value) {
-            return socketOptions(copySocketOptions().ioThreads(value).build());
+            return socketOptions(socketOptions.toBuilder().ioThreads(value).build());
         }
 
         /**
@@ -1850,7 +1850,7 @@ public class SocketServer implements Lifecycle {
          * @return this builder
          */
         public Builder readBufferSize(final int size) {
-            return socketOptions(copySocketOptions().readBufferSize(size).build());
+            return socketOptions(socketOptions.toBuilder().readBufferSize(size).build());
         }
 
         /**
@@ -1860,7 +1860,7 @@ public class SocketServer implements Lifecycle {
          * @return this builder
          */
         public Builder writeChunkSize(final int size) {
-            return socketOptions(copySocketOptions().writeChunkSize(size).build());
+            return socketOptions(socketOptions.toBuilder().writeChunkSize(size).build());
         }
 
         /**
@@ -1870,7 +1870,7 @@ public class SocketServer implements Lifecycle {
          * @return this builder
          */
         public Builder writeChunkCount(final int count) {
-            return socketOptions(copySocketOptions().writeChunkCount(count).build());
+            return socketOptions(socketOptions.toBuilder().writeChunkCount(count).build());
         }
 
         /**
@@ -1880,7 +1880,7 @@ public class SocketServer implements Lifecycle {
          * @return this builder
          */
         public Builder retainReadBuffer(final boolean retain) {
-            return socketOptions(copySocketOptions().retainReadBuffer(retain).build());
+            return socketOptions(socketOptions.toBuilder().retainReadBuffer(retain).build());
         }
 
         /**
@@ -1890,7 +1890,7 @@ public class SocketServer implements Lifecycle {
          * @return this builder
          */
         public Builder idleTimeout(final Duration timeout) {
-            return socketOptions(copySocketOptions().idleTimeout(timeout).build());
+            return socketOptions(socketOptions.toBuilder().idleTimeout(timeout).build());
         }
 
         /**
@@ -2173,19 +2173,6 @@ public class SocketServer implements Lifecycle {
                 demuxer = Demuxer.builder();
             }
             return demuxer;
-        }
-
-        /**
-         * Copies socket options.
-         *
-         * @return mutable builder initialized from the current socket options
-         */
-        private SocketOptions.Builder copySocketOptions() {
-            return SocketOptions.builder().readBufferSize(socketOptions.readBufferSize())
-                    .writeChunkSize(socketOptions.writeChunkSize()).writeChunkCount(socketOptions.writeChunkCount())
-                    .backlog(socketOptions.backlog()).ioThreads(socketOptions.ioThreads())
-                    .socketOptions(socketOptions.socketOptions()).retainReadBuffer(socketOptions.retainReadBuffer())
-                    .idleTimeout(socketOptions.idleTimeout()).kcpWireVersion(socketOptions.kcpWireVersion());
         }
 
     }

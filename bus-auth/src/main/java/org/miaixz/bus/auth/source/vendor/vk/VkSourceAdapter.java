@@ -321,25 +321,6 @@ public class VkSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Narrows a delegated outcome to the capability-declared response type.
-     *
-     * @param stage        delegated asynchronous stage
-     * @param responseType declared response class
-     * @param <S>          successful response type
-     * @return narrowed outcome stage
-     */
-    private static <S> CompletionStage<Outcome<S>> narrow(
-            final CompletionStage<? extends Outcome<?>> stage,
-            final Class<S> responseType) {
-        return stage.thenApply(outcome -> switch (outcome) {
-            case Outcome.Succeeded<?> success -> Outcome.succeeded(responseType.cast(success.value()));
-            case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
-            case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        });
-    }
-
-    /**
      * Wraps one already determined outcome in a completed stage.
      *
      * @param outcome outcome to wrap
@@ -450,11 +431,13 @@ public class VkSourceAdapter implements VendorAdapter {
         }
         if (capability.key().equals(SourceWorkflow.INITIATE.key())
                 && request instanceof SourceWorkflow.Request.BrowserStart start) {
-            return narrow(redirectManager.initiate(start, this::prepare, context, timeout), capability.responseType());
+            return Outcome.narrow(
+                    redirectManager.initiate(start, this::prepare, context, timeout),
+                    capability.responseType());
         }
         if (capability.key().equals(SourceWorkflow.COMPLETE.key())
                 && request instanceof SourceWorkflow.Request.BrowserCallback callback) {
-            return narrow(
+            return Outcome.narrow(
                     redirectManager.complete(callback, this::state, this::identity, context, timeout),
                     capability.responseType());
         }
@@ -463,10 +446,10 @@ public class VkSourceAdapter implements VendorAdapter {
             return standardAdapter.invoke(capability, request, context, timeout);
         }
         if (capability.equals(OAuth2ClientScheme.TOKEN) && request instanceof TokenRequest token) {
-            return narrow(token(token, timeout), capability.responseType());
+            return Outcome.narrow(token(token, timeout), capability.responseType());
         }
         if (capability.equals(OAuth2ClientScheme.REVOCATION) && request instanceof RevocationRequest revocation) {
-            return narrow(revoke(revocation, timeout), capability.responseType());
+            return Outcome.narrow(revoke(revocation, timeout), capability.responseType());
         }
         return completed(rejected("VK request does not match the selected capability contract"));
     }

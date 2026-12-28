@@ -584,20 +584,10 @@ public class RegistryControlService {
      * @return vector selector
      */
     private Vector vector(Vector query) {
-        Vector vector = new Vector();
+        Vector vector = RegistryScopeMapping.copyScope(query);
         if (query != null) {
-            vector.setTenant_id(query.getTenant_id());
-            vector.setApp_id(query.getApp_id());
-            vector.setType(query.getType());
-            vector.setId(query.getId());
-            vector.setMethod(query.getMethod());
-            vector.setVersion(query.getVersion());
-            vector.setLabels(query.getLabels());
-            vector.setSelectors(query.getSelectors());
             vector.setStatus(query.getStatus());
             vector.setIncludeDisabled(query.isIncludeDisabled());
-            vector.setLimit(query.getLimit());
-            vector.setOffset(query.getOffset());
         }
         return vector;
     }

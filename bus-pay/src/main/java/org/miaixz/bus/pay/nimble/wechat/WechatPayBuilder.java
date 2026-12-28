@@ -19,6 +19,8 @@
 */
 package org.miaixz.bus.pay.nimble.wechat;
 
+import static org.miaixz.bus.crypto.Holder.createSignature;
+
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.math.BigInteger;
@@ -49,8 +51,6 @@ import org.miaixz.bus.extra.json.JsonKit;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.pay.Builder;
 import org.miaixz.bus.pay.magic.Message;
-
-import static org.miaixz.bus.crypto.Builder.createSignature;
 
 /**
  * Builds and signs WeChat Pay requests.
@@ -960,8 +960,7 @@ public class WechatPayBuilder {
             if (verifySignature) {
                 final Object value = JsonKit.toMap(body).get("resource");
                 final Object resource = value instanceof String text ? JsonKit.toMap(text) : value;
-                if (!(resource instanceof Map<?, ?> fields)
-                        || !(fields.get("ciphertext") instanceof String cipherText)
+                if (!(resource instanceof Map<?, ?> fields) || !(fields.get("ciphertext") instanceof String cipherText)
                         || !(fields.get("nonce") instanceof String nonceStr)
                         || !(fields.get("associated_data") instanceof String associatedData)) {
                     throw new IllegalArgumentException("Invalid payment notification resource");
@@ -1043,7 +1042,7 @@ public class WechatPayBuilder {
         try {
             BigInteger b1 = new BigInteger(modulus);
             BigInteger b2 = new BigInteger(exponent);
-            KeyFactory keyFactory = Keeper.getKeyFactory(Algorithm.RSA.getValue(), null);
+            KeyFactory keyFactory = Holder.getKeyFactory(Algorithm.RSA.getValue(), null);
             RSAPublicKeySpec keySpec = new RSAPublicKeySpec(b1, b2);
             return (RSAPublicKey) keyFactory.generatePublic(keySpec);
         } catch (Exception e) {
@@ -1072,7 +1071,7 @@ public class WechatPayBuilder {
         try {
             BigInteger b1 = new BigInteger(modulus);
             BigInteger b2 = new BigInteger(exponent);
-            KeyFactory keyFactory = Keeper.getKeyFactory(Algorithm.RSA.getValue(), null);
+            KeyFactory keyFactory = Holder.getKeyFactory(Algorithm.RSA.getValue(), null);
             RSAPrivateKeySpec keySpec = new RSAPrivateKeySpec(b1, b2);
             return (RSAPrivateKey) keyFactory.generatePrivate(keySpec);
         } catch (Exception e) {
@@ -1125,7 +1124,7 @@ public class WechatPayBuilder {
         byte[] dataByte = data.getBytes(Charset.UTF_8);
         byte[] keyBytes = Base64.decode(publicKey);
         X509EncodedKeySpec x509KeySpec = new X509EncodedKeySpec(keyBytes);
-        KeyFactory keyFactory = Keeper.getKeyFactory(Algorithm.RSA.getValue(), null);
+        KeyFactory keyFactory = Holder.getKeyFactory(Algorithm.RSA.getValue(), null);
         Key key = keyFactory.generatePublic(x509KeySpec);
         // Encrypt data
         Cipher cipher = Holder.getCipher(fillMode);
@@ -1161,7 +1160,7 @@ public class WechatPayBuilder {
      */
     public static String encryptByPrivateKey(String data, String privateKey) throws Exception {
         PKCS8EncodedKeySpec priPkcs8 = new PKCS8EncodedKeySpec(Base64.decode(privateKey));
-        KeyFactory keyFactory = Keeper.getKeyFactory(Algorithm.RSA.getValue(), null);
+        KeyFactory keyFactory = Holder.getKeyFactory(Algorithm.RSA.getValue(), null);
         PrivateKey priKey = keyFactory.generatePrivate(priPkcs8);
         Signature signature = createSignature("SHA256WithRSA", null);
 
@@ -1197,7 +1196,7 @@ public class WechatPayBuilder {
      * @throws Exception If an error occurs during verification.
      */
     public static boolean checkByPublicKey(String data, String sign, String publicKey) throws Exception {
-        KeyFactory keyFactory = Keeper.getKeyFactory(Algorithm.RSA.getValue(), null);
+        KeyFactory keyFactory = Holder.getKeyFactory(Algorithm.RSA.getValue(), null);
         byte[] encodedKey = Base64.decode(publicKey);
         PublicKey pubKey = keyFactory.generatePublic(new X509EncodedKeySpec(encodedKey));
         Signature signature = createSignature("SHA256WithRSA", null);
@@ -1259,7 +1258,7 @@ public class WechatPayBuilder {
         byte[] encryptedData = Base64.decode(data);
         byte[] keyBytes = Base64.decode(privateKey);
         PKCS8EncodedKeySpec pkcs8KeySpec = new PKCS8EncodedKeySpec(keyBytes);
-        KeyFactory keyFactory = Keeper.getKeyFactory(Algorithm.RSA.getValue(), null);
+        KeyFactory keyFactory = Holder.getKeyFactory(Algorithm.RSA.getValue(), null);
         Key key = keyFactory.generatePrivate(pkcs8KeySpec);
         Cipher cipher = Holder.getCipher(fillMode);
 
@@ -1295,7 +1294,7 @@ public class WechatPayBuilder {
     public static PublicKey loadPublicKey(String publicKey) throws Exception {
         try {
             byte[] buffer = Base64.decode(publicKey);
-            KeyFactory keyFactory = Keeper.getKeyFactory(Algorithm.RSA.getValue(), null);
+            KeyFactory keyFactory = Holder.getKeyFactory(Algorithm.RSA.getValue(), null);
             X509EncodedKeySpec keySpec = new X509EncodedKeySpec(buffer);
             return keyFactory.generatePublic(keySpec);
         } catch (NoSuchAlgorithmException e) {
@@ -1318,7 +1317,7 @@ public class WechatPayBuilder {
         try {
             byte[] buffer = Base64.decode(privateKey);
             PKCS8EncodedKeySpec keySpec = new PKCS8EncodedKeySpec(buffer);
-            KeyFactory keyFactory = Keeper.getKeyFactory(Algorithm.RSA.getValue(), null);
+            KeyFactory keyFactory = Holder.getKeyFactory(Algorithm.RSA.getValue(), null);
             return keyFactory.generatePrivate(keySpec);
         } catch (NoSuchAlgorithmException e) {
             throw new Exception("No such algorithm");

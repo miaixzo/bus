@@ -23,7 +23,6 @@ import java.util.List;
 import java.util.Set;
 
 import org.miaixz.bus.auth.*;
-import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.source.SourceWorkflow;
 import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2;
 import org.miaixz.bus.auth.source.protocol.oauth2.client.OAuth2ClientScheme;
@@ -38,7 +37,6 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.net.Protocol;
-import org.miaixz.bus.core.net.tls.TlsClientAuth;
 
 /**
  * Declares the frozen Sign in with Apple OpenID Connect Vendor manifest.
@@ -87,33 +85,37 @@ public class AppleManifest implements VendorManifest<AppleOptions> {
      */
     private static final VendorManifest.Variant VARIANT = new VendorManifest.Variant(ID, DEFAULT, Protocol.OIDC,
             VendorManifest.Pkce.DISABLED, Credential.Type.PRIVATE_KEY, List.of("name", "email"),
-            new VendorTargets(Optional.of(
-                    fixed("https://appleid.apple.com/auth/authorize", Http.Method.GET, Endpoint.Authentication.NONE)),
+            new VendorTargets(
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
+                                    "https://appleid.apple.com/auth/authorize",
+                                    Http.Method.GET,
+                                    Endpoint.Authentication.NONE)),
+                    Optional.of(
+                            VendorTargets.Fixed.of(
                                     "https://appleid.apple.com/auth/token",
                                     Http.Method.POST,
                                     Endpoint.Authentication.CLIENT_SECRET_POST)),
                     Optional.empty(),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://appleid.apple.com/auth/token",
                                     Http.Method.POST,
                                     Endpoint.Authentication.CLIENT_SECRET_POST)),
                     Optional.empty(),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://appleid.apple.com/auth/revoke",
                                     Http.Method.POST,
                                     Endpoint.Authentication.CLIENT_SECRET_POST)),
                     Optional.empty(),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://appleid.apple.com/.well-known/openid-configuration",
                                     Http.Method.GET,
                                     Endpoint.Authentication.NONE)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://appleid.apple.com/auth/keys",
                                     Http.Method.GET,
                                     Endpoint.Authentication.NONE)),
@@ -125,22 +127,6 @@ public class AppleManifest implements VendorManifest<AppleOptions> {
      */
     public AppleManifest() {
         // No initialization required.
-    }
-
-    /**
-     * Creates one fixed HTTPS endpoint.
-     *
-     * @param value          exact credential-free endpoint URL
-     * @param method         HTTP method used by the operation
-     * @param authentication endpoint authentication method
-     * @return immutable fixed endpoint target
-     */
-    private static VendorTargets.Fixed fixed(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
     }
 
     /**

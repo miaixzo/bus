@@ -459,53 +459,12 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
      */
     private URI buildTargetUri(Assets assets, Context context, String baseUrl, boolean array) {
         URI routeUri = UrlKit.toURI(assets.getUrl());
-        String routeUrl = stripQueryAndFragment(assets.getUrl());
-        String routeBaseUrl = routeUri.isAbsolute() ? routeUrl : joinPath(baseUrl, routeUrl);
+        String routeUrl = ServiceRoutes.stripQueryAndFragment(assets.getUrl());
+        String routeBaseUrl = routeUri.isAbsolute() ? routeUrl : ServiceRoutes.joinPath(baseUrl, routeUrl);
         if (StringKit.isNotBlank(routeUri.getRawQuery())) {
             routeBaseUrl += Symbol.QUESTION_MARK + routeUri.getRawQuery();
         }
         return context.forwardUri(routeBaseUrl, context.getHttpMethod() == Http.Method.GET || array);
-    }
-
-    /**
-     * Appends a path to a base URL with one separator.
-     *
-     * @param baseUrl base URL
-     * @param path    path suffix
-     * @return joined URL
-     */
-    private String joinPath(String baseUrl, String path) {
-        if (StringKit.isBlank(path)) {
-            return baseUrl;
-        }
-        boolean baseEnds = baseUrl.endsWith(Symbol.SLASH);
-        boolean pathStarts = path.startsWith(Symbol.SLASH);
-        if (baseEnds && pathStarts) {
-            return baseUrl + path.substring(1);
-        }
-        if (!baseEnds && !pathStarts) {
-            return baseUrl + Symbol.SLASH + path;
-        }
-        return baseUrl + path;
-    }
-
-    /**
-     * Removes query and fragment from one URL.
-     *
-     * @param url source URL
-     * @return URL without query and fragment
-     */
-    private String stripQueryAndFragment(String url) {
-        int queryIndex = url.indexOf(Symbol.C_QUESTION_MARK);
-        int fragmentIndex = url.indexOf(Symbol.C_HASH);
-        int end = url.length();
-        if (queryIndex >= 0) {
-            end = Math.min(end, queryIndex);
-        }
-        if (fragmentIndex >= 0) {
-            end = Math.min(end, fragmentIndex);
-        }
-        return url.substring(0, end);
     }
 
     /**

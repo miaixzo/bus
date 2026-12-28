@@ -86,7 +86,16 @@ public class JarClassLoader extends URLClassLoader {
      */
     @Override
     public URL findResource(String name) {
-        URL url = super.findResource(name);
+        return wrap(super.findResource(name));
+    }
+
+    /**
+     * Wraps a located resource for index-based decryption, retaining the original URL on failure.
+     *
+     * @param url located resource or {@code null} for a miss
+     * @return the resource URL or {@code null} for a miss
+     */
+    private URL wrap(URL url) {
         if (null == url) {
             return null;
         }
@@ -97,8 +106,7 @@ public class JarClassLoader extends URLClassLoader {
                     false,
                     "Shade",
                     e,
-                    "Jar resource URL wrap failed: resourceName={}, protocol={}, exception={}",
-                    name,
+                    "Jar resource URL wrap failed: protocol={}, exception={}",
                     url.getProtocol(),
                     e.getClass().getSimpleName());
             return url;
@@ -215,22 +223,7 @@ public class JarClassLoader extends URLClassLoader {
          */
         @Override
         public URL nextElement() {
-            URL url = enumeration.nextElement();
-            if (null == url) {
-                return null;
-            }
-            try {
-                return UrlKit.parseURL(url.toExternalForm(), jarURLHandler);
-            } catch (MalformedURLException e) {
-                Logger.warn(
-                        false,
-                        "Shade",
-                        e,
-                        "Jar resource enumeration URL wrap failed: protocol={}, exception={}",
-                        url.getProtocol(),
-                        e.getClass().getSimpleName());
-                return url;
-            }
+            return wrap(enumeration.nextElement());
         }
 
     }

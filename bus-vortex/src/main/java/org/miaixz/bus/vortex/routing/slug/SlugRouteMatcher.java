@@ -38,6 +38,7 @@ import org.miaixz.bus.core.xyz.UrlKit;
 import org.miaixz.bus.cortex.Assets;
 import org.miaixz.bus.cortex.Keying;
 import org.miaixz.bus.cortex.Type;
+import org.miaixz.bus.cortex.registry.ServiceRoutes;
 import org.miaixz.bus.extra.json.JsonValue;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.Args;
@@ -103,33 +104,12 @@ public class SlugRouteMatcher {
     public static URI operation(SlugRouteMatcher.Match match, String path) {
         String rendered = SlugRouteMatcher.render(match.template(), match.slug());
         URI template = UrlKit.toURI(rendered);
-        String operation = joinPath(stripQueryAndFragment(rendered), remaining(path, match));
+        String operation = ServiceRoutes
+                .joinPath(ServiceRoutes.stripQueryAndFragment(rendered), remaining(path, match));
         if (template.getRawQuery() != null) {
             operation += Symbol.QUESTION_MARK + template.getRawQuery();
         }
         return URI.create(operation);
-    }
-
-    /**
-     * Joins two path fragments without duplicating or losing the separator.
-     *
-     * @param base base path or URL
-     * @param path child path
-     * @return joined path
-     */
-    static String joinPath(String base, String path) {
-        if (StringKit.isBlank(path)) {
-            return base;
-        }
-        boolean baseEnds = base.endsWith(Symbol.SLASH);
-        boolean pathStarts = path.startsWith(Symbol.SLASH);
-        if (baseEnds && pathStarts) {
-            return base + path.substring(1);
-        }
-        if (!baseEnds && !pathStarts) {
-            return base + Symbol.SLASH + path;
-        }
-        return base + path;
     }
 
     /**
@@ -149,25 +129,6 @@ public class SlugRouteMatcher {
         }
         String remaining = path.substring(matched.length());
         return remaining.startsWith(Symbol.SLASH) ? remaining : Normal.EMPTY;
-    }
-
-    /**
-     * Removes query and fragment components from a rendered target string.
-     *
-     * @param value rendered target string
-     * @return path portion without query or fragment
-     */
-    static String stripQueryAndFragment(String value) {
-        int queryIndex = value.indexOf(Symbol.C_QUESTION_MARK);
-        int fragmentIndex = value.indexOf(Symbol.C_HASH);
-        int end = value.length();
-        if (queryIndex >= 0) {
-            end = Math.min(end, queryIndex);
-        }
-        if (fragmentIndex >= 0) {
-            end = Math.min(end, fragmentIndex);
-        }
-        return value.substring(0, end);
     }
 
     /**

@@ -25,8 +25,6 @@ import static org.miaixz.bus.fabric.Builder.STOMP_HEADER_HEART_BEAT;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.time.Duration;
-import java.util.List;
-import java.util.Map;
 
 import org.miaixz.bus.core.center.function.ConsumerX;
 import org.miaixz.bus.core.instance.Instances;
@@ -532,12 +530,7 @@ public class StompX {
          * @return this builder
          */
         public Builder headers(final Headers headers) {
-            require(headers, "Headers");
-            for (final Map.Entry<String, List<String>> entry : headers.asMap().entrySet()) {
-                for (final String value : entry.getValue()) {
-                    this.headers.add(entry.getKey(), value);
-                }
-            }
+            this.headers.addAll(require(headers, "Headers"));
             return this;
         }
 

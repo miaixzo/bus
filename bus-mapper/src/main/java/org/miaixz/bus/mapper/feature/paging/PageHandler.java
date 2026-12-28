@@ -25,6 +25,7 @@ import java.sql.SQLException;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.function.UnaryOperator;
 
 import org.apache.ibatis.cache.CacheKey;
 import org.apache.ibatis.executor.Executor;
@@ -47,9 +48,12 @@ import org.miaixz.bus.mapper.Args;
 import org.miaixz.bus.mapper.Order;
 import org.miaixz.bus.mapper.dialect.Dialect;
 import org.miaixz.bus.mapper.dialect.DialectRegistry;
+import org.miaixz.bus.mapper.dialect.SqlServer;
+import org.miaixz.bus.mapper.dialect.SqlServer2012;
 import org.miaixz.bus.mapper.feature.identifier.IdentifierValidator;
 import org.miaixz.bus.mapper.handler.AbstractSqlHandler;
 import org.miaixz.bus.mapper.handler.MapperHandler;
+import org.miaixz.bus.mapper.parsing.SqlScanner;
 
 /**
  * Pagination interceptor handler for automatic pagination support.
@@ -240,15 +244,15 @@ public class PageHandler<T> extends AbstractSqlHandler implements MapperHandler<
         }
 
         // Get BoundSql
-        MetaObject metaObject = SystemMetaObject.forObject(statementHandler);
-        BoundSql boundSql = (BoundSql) metaObject.getValue("delegate.boundSql");
+        var statement = mapperStatementHandler(statementHandler);
+        BoundSql boundSql = statement.boundSql();
         if (boundSql == null) {
             Logger.trace(true, "Mapper", "Pagination getBoundSql skipped: reason=boundSqlMissing");
             return;
         }
 
         // Get MappedStatement
-        MappedStatement ms = (MappedStatement) metaObject.getValue("delegate.mappedStatement");
+        MappedStatement ms = statement.mappedStatement();
         if (ms == null) {
             Logger.trace(true, "Mapper", "Pagination getBoundSql skipped: reason=mappedStatementMissing");
             return;
@@ -282,8 +286,8 @@ public class PageHandler<T> extends AbstractSqlHandler implements MapperHandler<
             return;
         }
 
-        MetaObject metaObject = SystemMetaObject.forObject(statementHandler);
-        MappedStatement ms = (MappedStatement) metaObject.getValue("delegate.mappedStatement");
+        var statement = mapperStatementHandler(statementHandler);
+        MappedStatement ms = statement.mappedStatement();
         if (ms != null && isCountMappedStatement(ms)) {
             Logger.trace(true, "Mapper", "Pagination prepare skipped: method={}, reason=countQuery", ms.getId());
             return;
@@ -388,7 +392,7 @@ public class PageHandler<T> extends AbstractSqlHandler implements MapperHandler<
             boolean performCount = PageContext.getLocalCount();
             if (performCount) {
                 Logger.trace(true, "Mapper", "Pagination count query started: method={}", mappedStatement.getId());
-                total = executeCountQuery(executor, mappedStatement, parameter, boundSql, dialect);
+                total = executeCountQuery(executor, mappedStatement, parameter, boundSql, pageable, dialect);
                 Logger.debug(
                         false,
                         "Mapper",
@@ -658,6 +662,7 @@ public class PageHandler<T> extends AbstractSqlHandler implements MapperHandler<
      * @param ms        the mapped statement
      * @param parameter mapper method parameters copied to the count statement
      * @param boundSql  the bound SQL
+     * @param pageable  effective ordering used for tie-sensitive limits
      * @param dialect   the database dialect
      * @return the total number of elements
      * @throws Exception if the count query fails
@@ -667,10 +672,8 @@ public class PageHandler<T> extends AbstractSqlHandler implements MapperHandler<
             MappedStatement ms,
             Object parameter,
             BoundSql boundSql,
+            Pageable pageable,
             Dialect dialect) throws Exception {
-        // Generate count SQL
-        String countSql = dialect.buildCountSql(paginationBuilder.removeSort(boundSql.getSql()));
-
         // Create count statement ID based on params mapping
         String countStatementId = ms.getId() + "_COUNT";
         Map<String, String> currentParams = settings().params();
@@ -680,16 +683,7 @@ public class PageHandler<T> extends AbstractSqlHandler implements MapperHandler<
 
         // Create count statement
         MappedStatement countMs = countMappedStatement(ms, countStatementId);
-        BoundSql countBoundSql = new BoundSql(ms.getConfiguration(), countSql, boundSql.getParameterMappings(),
-                parameter);
-
-        // Copy additional parameters
-        for (ParameterMapping mapping : boundSql.getParameterMappings()) {
-            String prop = mapping.getProperty();
-            if (boundSql.hasAdditionalParameter(prop)) {
-                countBoundSql.setAdditionalParameter(prop, boundSql.getAdditionalParameter(prop));
-            }
-        }
+        BoundSql countBoundSql = pageSql(ms, boundSql, parameter, pageable, dialect, true);
 
         // Execute count query
         CacheKey cacheKey = executor.createCacheKey(countMs, parameter, RowBounds.DEFAULT, countBoundSql);
@@ -732,27 +726,14 @@ public class PageHandler<T> extends AbstractSqlHandler implements MapperHandler<
             BoundSql boundSql,
             Pageable pageable,
             Dialect dialect) throws Exception {
-        // Generate pagination SQL
-        String paginatedSql = dialect.buildPaginationSql(applySorting(boundSql.getSql(), pageable), pageable);
-
-        // Create bound SQL for pagination
-        BoundSql paginatedBoundSql = new BoundSql(ms.getConfiguration(), paginatedSql, boundSql.getParameterMappings(),
-                parameter);
-
-        // Copy additional parameters
-        for (ParameterMapping mapping : boundSql.getParameterMappings()) {
-            String prop = mapping.getProperty();
-            if (boundSql.hasAdditionalParameter(prop)) {
-                paginatedBoundSql.setAdditionalParameter(prop, boundSql.getAdditionalParameter(prop));
-            }
-        }
+        BoundSql paginatedBoundSql = pageSql(ms, boundSql, parameter, pageable, dialect, false);
 
         // Execute pagination query
         CacheKey cacheKey = executor.createCacheKey(ms, parameter, RowBounds.DEFAULT, paginatedBoundSql);
         List<Object> result;
         internalPaginationQuery.set(true);
         try {
-            putSqlRewrite(ms, paginatedSql);
+            putSqlRewrite(ms, paginatedBoundSql.getSql());
             result = executor.query(ms, parameter, RowBounds.DEFAULT, resultHandler, cacheKey, paginatedBoundSql);
         } finally {
             internalPaginationQuery.remove();
@@ -837,18 +818,35 @@ public class PageHandler<T> extends AbstractSqlHandler implements MapperHandler<
     }
 
     /**
-     * Applies sorting to the given SQL text when the pageable contains sort orders.
+     * Builds a count or page statement with the same positional mapping edits as its ordering. Copies dynamic bindings
+     * by root name so nested properties and foreach values remain available.
      *
-     * @param sql      the original SQL text
-     * @param pageable the pagination information
-     * @return the sorted SQL text
+     * @param ms        mapped statement
+     * @param original  original query and parameter mappings
+     * @param parameter argument object
+     * @param page      requested page and ordering
+     * @param dialect   active database dialect
+     * @param count     whether to prepare a count query
+     * @return independent bound statement ready for cache key calculation
      */
-    private String applySorting(String sql, Pageable pageable) {
-        Sort sort = pageable.getSort();
-        if (sort == null || !sort.isSorted()) {
-            return sql;
-        }
-        return paginationBuilder.applySort(sql, sort);
+    private BoundSql pageSql(
+            MappedStatement ms,
+            BoundSql original,
+            Object parameter,
+            Pageable page,
+            Dialect dialect,
+            boolean count) {
+        Sort sort = page.getSort();
+        String clause = sort != null && sort.isSorted() ? paginationBuilder.buildOrderByClause(sort) : null;
+        List<ParameterMapping> mappings = new ArrayList<>(original.getParameterMappings());
+        SqlScanner query = new SqlScanner(original.getSql(), mappings.size());
+        UnaryOperator<String> render = count ? dialect::buildCountSql : body -> dialect.buildPaginationSql(body, page);
+        String sql = (dialect instanceof SqlServer || dialect instanceof SqlServer2012) && query.hasRowLimit()
+                ? render.apply(query.window(clause, count))
+                : query.page(clause, count, mappings, render);
+        BoundSql result = new BoundSql(ms.getConfiguration(), sql, mappings, parameter);
+        setAdditionalParameter(result, original.getAdditionalParameters());
+        return result;
     }
 
     /**

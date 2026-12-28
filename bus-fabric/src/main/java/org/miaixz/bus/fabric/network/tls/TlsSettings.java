@@ -26,13 +26,12 @@ import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLEngine;
 
 import org.miaixz.bus.core.lang.Assert;
-import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.ProtocolException;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.tls.TlsCipherSuite;
 import org.miaixz.bus.core.net.tls.TlsClientAuth;
+import org.miaixz.bus.core.net.tls.TlsParameters;
 import org.miaixz.bus.core.net.tls.TlsVersion;
-import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.fabric.network.tls.cert.CertificatePolicy;
 
 /**
@@ -200,7 +199,7 @@ public class TlsSettings {
         }
         final LinkedHashSet<String> checked = new LinkedHashSet<>();
         for (final String version : versions) {
-            final String token = validateToken(version, "TLS version");
+            final String token = TlsParameters.validateToken(version, "TLS version");
             final TlsVersion tlsVersion;
             try {
                 tlsVersion = TlsVersion.forJavaName(token);
@@ -235,7 +234,7 @@ public class TlsSettings {
         final Set<String> supported = supportedCiphers();
         final LinkedHashSet<String> checked = new LinkedHashSet<>();
         for (final String cipher : checkedCiphers) {
-            final String token = validateToken(cipher, "TLS cipher");
+            final String token = TlsParameters.validateToken(cipher, "TLS cipher");
             final String javaName = TlsCipherSuite.resolveJavaName(token, supported);
             if (!supported.contains(javaName)) {
                 throw new ValidateException("Unsupported TLS cipher: " + token);
@@ -257,24 +256,9 @@ public class TlsSettings {
                 .notNull(protocols, () -> new ValidateException("TLS application protocols must not be null"));
         final LinkedHashSet<String> checked = new LinkedHashSet<>();
         for (final String protocol : checkedProtocols) {
-            checked.add(validateToken(protocol, "TLS application protocol"));
+            checked.add(TlsParameters.validateToken(protocol, "TLS application protocol"));
         }
         return List.copyOf(checked);
-    }
-
-    /**
-     * Validates a single-line token.
-     *
-     * @param value token text to validate and trim
-     * @param name  logical field name included in the validation error
-     * @return trimmed, non-blank, single-line token
-     * @throws ValidateException if the token is blank or contains a line break
-     */
-    private static String validateToken(final String value, final String name) {
-        if (StringKit.isBlank(value) || StringKit.containsAny(value, Symbol.C_CR, Symbol.C_LF)) {
-            throw new ValidateException(name + " must be non-blank and single-line");
-        }
-        return value.trim();
     }
 
     /**

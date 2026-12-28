@@ -34,8 +34,7 @@ import java.util.List;
 
 import org.miaixz.bus.core.lang.exception.ProtocolException;
 import org.miaixz.bus.core.lang.exception.ValidateException;
-import org.miaixz.bus.crypto.Builder;
-import org.miaixz.bus.crypto.Keeper;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.fabric.network.dns.message.DnsCodec;
 import org.miaixz.bus.fabric.network.dns.message.DnsName;
 import org.miaixz.bus.fabric.network.dns.record.DnsRecord;
@@ -210,82 +209,14 @@ public class DnsAuthoritativeSigner {
      */
     private static byte[] sign(final SignatureFields fields, final List<DnsRecord> rrset, final DnsSigningKey key) {
         try {
-            final Signature signer = Builder.createSignature(signatureAlgorithm(key.algorithm()), null);
+            final Signature signer = Holder.createSignature(signatureAlgorithm(key.algorithm()), null);
             signer.initSign(privateKey(key));
-            signer.update(signedData(fields, rrset));
+            signer.update(
+                    DnsDnssecValidator.signedData(fields.signedPrefix(), fields.labels(), fields.originalTtl(), rrset));
             return signatureForDnssec(key.algorithm(), signer.sign());
         } catch (final GeneralSecurityException e) {
             throw new ProtocolException("Unable to generate DNSSEC authoritative signature", e);
         }
-    }
-
-    /**
-     * Builds DNSSEC signed data for one RRSet.
-     *
-     * @param fields RRSIG fields
-     * @param rrset  covered RRSet
-     * @return canonical signed data
-     */
-    private static byte[] signedData(final SignatureFields fields, final List<DnsRecord> rrset) {
-        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        bytes.writeBytes(fields.signedPrefix());
-        final ArrayList<byte[]> records = new ArrayList<>();
-        for (final DnsRecord record : rrset) {
-            records.add(canonicalRecord(record, fields));
-        }
-        records.sort(DnsCodec::compareUnsignedBytes);
-        for (final byte[] record : records) {
-            bytes.writeBytes(record);
-        }
-        return bytes.toByteArray();
-    }
-
-    /**
-     * Builds one canonical DNSSEC RRSet member.
-     *
-     * @param record covered record
-     * @param fields RRSIG fields
-     * @return canonical record bytes
-     */
-    private static byte[] canonicalRecord(final DnsRecord record, final SignatureFields fields) {
-        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        try (DataOutputStream output = new DataOutputStream(bytes)) {
-            DnsName.write(output, canonicalOwner(record.name(), fields.labels()));
-            output.writeShort(record.typeCode());
-            output.writeShort(record.recordClass());
-            output.writeInt((int) fields.originalTtl());
-            final byte[] data = record.wireData();
-            output.writeShort(data.length);
-            output.write(data);
-        } catch (final IOException e) {
-            throw new ProtocolException("Unable to canonicalize DNSSEC authoritative RRSet", e);
-        }
-        return bytes.toByteArray();
-    }
-
-    /**
-     * Returns the canonical owner name used by wildcard signatures.
-     *
-     * @param owner  response owner name
-     * @param labels RRSIG labels field
-     * @return canonical owner name
-     */
-    private static String canonicalOwner(final String owner, final int labels) {
-        final String normalized = DnsName.normalize(owner);
-        if (DnsName.ROOT.equals(normalized)) {
-            return normalized;
-        }
-        final String[] parts = DnsName.labels(normalized);
-        if (labels < 0 || labels > parts.length) {
-            throw new ProtocolException("DNSSEC RRSIG labels field is invalid");
-        }
-        if (labels == parts.length) {
-            return normalized;
-        }
-        if (labels == 0) {
-            return DnsName.WILDCARD;
-        }
-        return DnsName.wildcardFromLabels(parts, parts.length - labels, parts.length);
     }
 
     /**
@@ -296,7 +227,7 @@ public class DnsAuthoritativeSigner {
      * @throws GeneralSecurityException if key decoding fails
      */
     private static PrivateKey privateKey(final DnsSigningKey key) throws GeneralSecurityException {
-        return Keeper.getKeyFactory(keyAlgorithm(key.algorithm()), null)
+        return Holder.getKeyFactory(keyAlgorithm(key.algorithm()), null)
                 .generatePrivate(new PKCS8EncodedKeySpec(key.privateKeyBytes()));
     }
 

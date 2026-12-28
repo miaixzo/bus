@@ -25,7 +25,6 @@ import java.util.Set;
 import org.miaixz.bus.auth.Capability;
 import org.miaixz.bus.auth.Credential;
 import org.miaixz.bus.auth.Endpoint;
-import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.Scheme;
 import org.miaixz.bus.auth.shared.jwt.JwtClaims;
 import org.miaixz.bus.auth.source.SourceWorkflow;
@@ -42,7 +41,6 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.net.Protocol;
-import org.miaixz.bus.core.net.tls.TlsClientAuth;
 
 /**
  * Declares the frozen Huawei Account Kit OpenID Connect Vendor manifest.
@@ -84,39 +82,39 @@ public class HuaweiManifest implements VendorManifest<HuaweiOptions> {
             VendorManifest.Pkce.REQUIRED, Credential.Type.CLIENT_SECRET, List.of("openid", "profile", "email"),
             new VendorTargets(
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://oauth-login.cloud.huawei.com/oauth2/v3/authorize",
                                     Http.Method.GET,
                                     Endpoint.Authentication.NONE)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://oauth-login.cloud.huawei.com/oauth2/v3/token",
                                     Http.Method.POST,
                                     Endpoint.Authentication.CLIENT_SECRET_POST)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://account.cloud.huawei.com/rest.php?nsp_svc=GOpen.User.getInfo",
                                     Http.Method.POST,
                                     Endpoint.Authentication.NONE)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://oauth-login.cloud.huawei.com/oauth2/v3/token",
                                     Http.Method.POST,
                                     Endpoint.Authentication.CLIENT_SECRET_POST)),
                     Optional.empty(),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://oauth-login.cloud.huawei.com/oauth2/v3/revoke",
                                     Http.Method.POST,
                                     Endpoint.Authentication.NONE)),
                     Optional.empty(),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://oauth-login.cloud.huawei.com/.well-known/openid-configuration",
                                     Http.Method.GET,
                                     Endpoint.Authentication.NONE)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://oauth-login.cloud.huawei.com/oauth2/v3/certs",
                                     Http.Method.GET,
                                     Endpoint.Authentication.NONE)),
@@ -217,22 +215,6 @@ public class HuaweiManifest implements VendorManifest<HuaweiOptions> {
      */
     public HuaweiManifest() {
         // No initialization required.
-    }
-
-    /**
-     * Creates one fixed credential-free HTTPS endpoint.
-     *
-     * @param value          exact endpoint URL
-     * @param method         exact HTTP method
-     * @param authentication endpoint authentication method
-     * @return immutable fixed endpoint target
-     */
-    private static VendorTargets.Fixed fixed(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
     }
 
     /**

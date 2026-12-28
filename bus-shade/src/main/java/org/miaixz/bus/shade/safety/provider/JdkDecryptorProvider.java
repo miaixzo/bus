@@ -20,6 +20,7 @@
 package org.miaixz.bus.shade.safety.provider;
 
 import java.io.*;
+import java.security.GeneralSecurityException;
 
 import javax.crypto.Cipher;
 import javax.crypto.CipherInputStream;
@@ -96,8 +97,7 @@ public class JdkDecryptorProvider implements DecryptorProvider {
     public void decrypt(Key key, InputStream in, OutputStream out) throws IOException {
         CipherInputStream cis = null;
         try {
-            Cipher cipher = Holder.getCipher(algorithm);
-            cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key.getDecryptKey(), algorithm));
+            Cipher cipher = cipher(key);
             cis = new CipherInputStream(in, cipher);
             Builder.transfer(cis, out);
         } catch (Exception e) {
@@ -126,8 +126,7 @@ public class JdkDecryptorProvider implements DecryptorProvider {
     @Override
     public InputStream decrypt(Key key, InputStream in) throws IOException {
         try {
-            Cipher cipher = Holder.getCipher(algorithm);
-            cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key.getDecryptKey(), algorithm));
+            Cipher cipher = cipher(key);
             return new CipherInputStream(in, cipher);
         } catch (Exception e) {
             Logger.warn(
@@ -153,8 +152,7 @@ public class JdkDecryptorProvider implements DecryptorProvider {
     @Override
     public OutputStream decrypt(Key key, OutputStream out) throws IOException {
         try {
-            Cipher cipher = Holder.getCipher(algorithm);
-            cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key.getDecryptKey(), algorithm));
+            Cipher cipher = cipher(key);
             return new CipherOutputStream(out, cipher);
         } catch (Exception e) {
             Logger.warn(
@@ -167,6 +165,19 @@ public class JdkDecryptorProvider implements DecryptorProvider {
                     e.getClass().getSimpleName());
             throw new IOException(e);
         }
+    }
+
+    /**
+     * Initializes a fresh decryption engine for a single stream.
+     *
+     * @param key archive key
+     * @return the initialized cipher
+     * @throws GeneralSecurityException if the algorithm or key cannot be used
+     */
+    private Cipher cipher(Key key) throws GeneralSecurityException {
+        Cipher cipher = Holder.getCipher(algorithm);
+        cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key.getDecryptKey(), algorithm));
+        return cipher;
     }
 
 }

@@ -21,10 +21,12 @@ package org.miaixz.bus.mapper.feature.paging;
 
 import lombok.Getter;
 
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.text.PooledStringBuilder;
 import org.miaixz.bus.core.text.StringBuilderPool;
 import org.miaixz.bus.mapper.Order;
+import org.miaixz.bus.mapper.parsing.SqlScanner;
 
 /**
  * Pagination SQL builder that handles sorting and pagination SQL generation.
@@ -81,183 +83,17 @@ public class PageBuilder {
             return originalSql;
         }
 
-        // Remove any existing Order BY clause first
-        String sqlWithoutOrderBy = removeExistingOrderBy(originalSql);
-
-        // Build Order BY clause
-        String orderByClause = buildOrderByClause(sort);
-
-        // Apply Order BY to SQL
-        PooledStringBuilder builder = StringBuilderPool
-                .acquire(sqlWithoutOrderBy.length() + orderByClause.length() + 10);
-        builder.append(sqlWithoutOrderBy);
-        if (!sqlWithoutOrderBy.trim().endsWith(Symbol.SEMICOLON)) {
-            builder.append(Symbol.SPACE);
-        }
-        builder.append(orderByClause);
-        return builder.toString();
+        return SqlScanner.sort(originalSql, buildOrderByClause(sort));
     }
 
     /**
-     * Removes the top-level sorting clause from the given SQL query.
+     * Removes the outer ordering unless a WITH TIES limit depends on it.
      *
      * @param originalSql the original SQL query
-     * @return the SQL query without a top-level Order BY clause
+     * @return the count input with any required ordering intact
      */
     public String removeSort(String originalSql) {
-        return removeExistingOrderBy(originalSql);
-    }
-
-    /**
-     * Removes existing Order BY clause from SQL.
-     *
-     * @param sql the SQL query
-     * @return SQL without Order BY clause
-     */
-    private String removeExistingOrderBy(String sql) {
-        if (sql == null || sql.trim().isEmpty()) {
-            return sql;
-        }
-
-        int orderByIndex = indexOfTopLevelOrderBy(sql);
-
-        if (orderByIndex != -1) {
-            // Remove Order BY and everything after it
-            return sql.substring(0, orderByIndex).trim();
-        }
-
-        return sql;
-    }
-
-    /**
-     * Finds the top-level ORDER BY clause outside strings and nested expressions.
-     *
-     * @param sql the SQL query
-     * @return the ORDER BY index, or {@code -1} when absent
-     */
-    private int indexOfTopLevelOrderBy(String sql) {
-        int depth = 0;
-        boolean singleQuoted = false;
-        boolean doubleQuoted = false;
-        boolean backtickQuoted = false;
-        boolean bracketQuoted = false;
-        for (int i = 0; i < sql.length(); i++) {
-            char current = sql.charAt(i);
-            if (singleQuoted) {
-                if (current == Symbol.C_SINGLE_QUOTE && i + 1 < sql.length()
-                        && sql.charAt(i + 1) == Symbol.C_SINGLE_QUOTE) {
-                    i++;
-                    continue;
-                }
-                if (current == Symbol.C_SINGLE_QUOTE) {
-                    singleQuoted = false;
-                }
-                continue;
-            }
-            if (doubleQuoted) {
-                if (current == Symbol.C_DOUBLE_QUOTES && i + 1 < sql.length()
-                        && sql.charAt(i + 1) == Symbol.C_DOUBLE_QUOTES) {
-                    i++;
-                    continue;
-                }
-                if (current == Symbol.C_DOUBLE_QUOTES) {
-                    doubleQuoted = false;
-                }
-                continue;
-            }
-            if (backtickQuoted) {
-                if (current == Symbol.C_BACKTICK) {
-                    backtickQuoted = false;
-                }
-                continue;
-            }
-            if (bracketQuoted) {
-                if (current == Symbol.C_BRACKET_RIGHT) {
-                    bracketQuoted = false;
-                }
-                continue;
-            }
-            if (current == Symbol.C_SINGLE_QUOTE) {
-                singleQuoted = true;
-                continue;
-            }
-            if (current == Symbol.C_DOUBLE_QUOTES) {
-                doubleQuoted = true;
-                continue;
-            }
-            if (current == Symbol.C_BACKTICK) {
-                backtickQuoted = true;
-                continue;
-            }
-            if (current == Symbol.C_BRACKET_LEFT) {
-                bracketQuoted = true;
-                continue;
-            }
-            if (current == Symbol.C_PARENTHESE_LEFT) {
-                depth++;
-                continue;
-            }
-            if (current == Symbol.C_PARENTHESE_RIGHT && depth > 0) {
-                depth--;
-                continue;
-            }
-            if (depth == 0 && isKeywordAt(sql, i, "ORDER")) {
-                int byIndex = skipWhitespace(sql, i + "ORDER".length());
-                if (isKeywordAt(sql, byIndex, "BY")) {
-                    return i;
-                }
-            }
-        }
-        return -1;
-    }
-
-    /**
-     * Skips whitespace characters.
-     *
-     * @param sql   the SQL query
-     * @param index the start index
-     * @return the next non-whitespace index
-     */
-    private int skipWhitespace(String sql, int index) {
-        while (index < sql.length() && Character.isWhitespace(sql.charAt(index))) {
-            index++;
-        }
-        return index;
-    }
-
-    /**
-     * Tests whether a structural SQL keyword starts at the specified index with token boundaries.
-     * <p>
-     * This method only locates an existing SQL clause; it does not validate database identifiers or reserved words.
-     * </p>
-     *
-     * @param sql     the SQL query
-     * @param index   the index to test
-     * @param keyword the keyword to match
-     * @return {@code true} when matched
-     */
-    private boolean isKeywordAt(String sql, int index, String keyword) {
-        if (index < 0 || index + keyword.length() > sql.length()
-                || !sql.regionMatches(true, index, keyword, 0, keyword.length())) {
-            return false;
-        }
-        int before = index - 1;
-        int after = index + keyword.length();
-        return (before < 0 || !identifierPart(sql.charAt(before)))
-                && (after >= sql.length() || !identifierPart(sql.charAt(after)));
-    }
-
-    /**
-     * Tests whether a character belongs to an unquoted SQL token for boundary detection.
-     * <p>
-     * This clause parser does not enforce identifier rules.
-     * </p>
-     *
-     * @param value the character to test
-     * @return {@code true} when it belongs to the surrounding token
-     */
-    private boolean identifierPart(char value) {
-        return Character.isLetterOrDigit(value) || value == Symbol.C_UNDERLINE;
+        return originalSql == null || originalSql.isBlank() ? originalSql : SqlScanner.sort(originalSql, Normal.EMPTY);
     }
 
     /**
@@ -266,7 +102,7 @@ public class PageBuilder {
      * @param sort the sort specification
      * @return Order BY clause
      */
-    private String buildOrderByClause(Sort sort) {
+    String buildOrderByClause(Sort sort) {
         PooledStringBuilder builder = StringBuilderPool.acquire(256);
         builder.append("ORDER BY ");
 

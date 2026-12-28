@@ -1597,4 +1597,15 @@ public class MathKit extends NumberValidator {
         }
     }
 
+    /**
+     * Adds nonnegative counters, saturating at the largest representable count.
+     *
+     * @param left  current count, at least zero
+     * @param right increment, at least zero
+     * @return the sum, capped at {@link Long#MAX_VALUE}
+     */
+    public static long saturatedAdd(final long left, final long right) {
+        return left > Long.MAX_VALUE - right ? Long.MAX_VALUE : left + right;
+    }
+
 }

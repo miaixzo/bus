@@ -686,26 +686,7 @@ public class Builder {
      * @throws CryptoException if the algorithm is not found.
      */
     public static MessageDigest createMessageDigest(final String algorithm, Provider provider) {
-        if (null == provider) {
-            provider = Holder.getProvider();
-        }
-
-        final MessageDigest messageDigest;
-        try {
-            messageDigest = Holder.getMessageDigest(algorithm, provider);
-        } catch (final NoSuchAlgorithmException e) {
-            Logger.warn(
-                    false,
-                    "Crypto",
-                    e,
-                    "Crypto operation failed: provider={}, recoverable={}, exception={}",
-                    "Builder",
-                    false,
-                    e.getClass().getSimpleName());
-            throw new CryptoException(e);
-        }
-
-        return messageDigest;
+        return Holder.createMessageDigest(algorithm, provider);
     }
 
     /**
@@ -740,24 +721,7 @@ public class Builder {
      * @throws CryptoException if the algorithm is not found.
      */
     public static Mac createMac(final String algorithm) {
-        final Provider provider = Holder.getProvider();
-
-        final Mac mac;
-        try {
-            mac = createMac(algorithm, provider);
-        } catch (final NoSuchAlgorithmException e) {
-            Logger.warn(
-                    false,
-                    "Crypto",
-                    e,
-                    "Crypto operation failed: provider={}, recoverable={}, exception={}",
-                    "Builder",
-                    false,
-                    e.getClass().getSimpleName());
-            throw new CryptoException(e);
-        }
-
-        return mac;
+        return Holder.createMac(algorithm);
     }
 
     /**
@@ -771,8 +735,8 @@ public class Builder {
     }
 
     /**
-     * Excludes BC from subsequent Bus JCA lookups. Existing engines, explicitly selected lightweight algorithms
-     * and the host application's provider order remain unchanged.
+     * Excludes BC from subsequent Bus JCA lookups. Existing engines, explicitly selected lightweight algorithms and the
+     * host application's provider order remain unchanged.
      */
     public static void disableCustomProvider() {
         Holder.setUseCustomProvider(false);
@@ -782,16 +746,11 @@ public class Builder {
      * Generates a fresh alphanumeric value for a nonce, token identifier or fallback password.
      *
      * @param alphabet characters accepted by the protocol
-     * @param length number of characters to generate
+     * @param length   number of characters to generate
      * @return random text drawn uniformly from the supplied alphabet
      */
     public static String secureString(final String alphabet, final int length) {
-        final SecureRandom random = Holder.getSecureRandom();
-        final StringBuilder value = new StringBuilder(length);
-        for (int i = 0; i < length; i++) {
-            value.append(alphabet.charAt(random.nextInt(alphabet.length())));
-        }
-        return value.toString();
+        return RandomKit.randomString(alphabet, length, Holder.getSecureRandom());
     }
 
     /**
@@ -808,8 +767,8 @@ public class Builder {
     /**
      * Creates a format-preserving cipher for decimal digits.
      *
-     * @param mode FF1 or FF3-1
-     * @param key AES key, or {@code null} to generate one
+     * @param mode  FF1 or FF3-1
+     * @param key   AES key, or {@code null} to generate one
      * @param tweak algorithm-specific tweak, or {@code null} for the default
      * @return a cipher that preserves the decimal alphabet
      */
@@ -1171,24 +1130,7 @@ public class Builder {
      * @throws CryptoException if the algorithm is not found.
      */
     public static Signature createSignature(final String algorithm) {
-        final Provider provider = Holder.getProvider();
-
-        final Signature signature;
-        try {
-            signature = createSignature(algorithm, provider);
-        } catch (final NoSuchAlgorithmException e) {
-            Logger.warn(
-                    false,
-                    "Crypto",
-                    e,
-                    "Crypto operation failed: provider={}, recoverable={}, exception={}",
-                    "Builder",
-                    false,
-                    e.getClass().getSimpleName());
-            throw new CryptoException(e);
-        }
-
-        return signature;
+        return Holder.createSignature(algorithm);
     }
 
     /**
@@ -2080,31 +2022,27 @@ public class Builder {
      * Creates a {@link Mac} using the preferred provider when it is eligible.
      *
      * @param algorithm requested JCA name
-     * @param provider preferred provider or {@code null} for standard lookup
+     * @param provider  preferred provider or {@code null} for standard lookup
      * @return a new engine
      * @throws NoSuchAlgorithmException if no eligible provider supports the request
      */
-    public static Mac createMac(final String algorithm, final Provider provider)
-            throws NoSuchAlgorithmException {
-        final Provider selected = Holder.select("Mac", algorithm, provider, NoSuchAlgorithmException::new);
-        return selected == null ? Mac.getInstance(algorithm) : Mac.getInstance(algorithm, selected);
+    public static Mac createMac(final String algorithm, final Provider provider) throws NoSuchAlgorithmException {
+        return Holder.createMac(algorithm, provider);
     }
 
     /**
      * Computes a single message authentication code with a fresh engine.
      *
      * @param algorithm MAC algorithm
-     * @param key signing key
-     * @param data encoded message
+     * @param key       signing key
+     * @param data      encoded message
      * @return authentication tag
      * @throws NoSuchAlgorithmException if the algorithm is unavailable
-     * @throws InvalidKeyException if the engine rejects the key
+     * @throws InvalidKeyException      if the engine rejects the key
      */
     public static byte[] mac(final String algorithm, final Key key, final byte[] data)
             throws NoSuchAlgorithmException, InvalidKeyException {
-        final Mac engine = createMac(algorithm, null);
-        engine.init(key);
-        return engine.doFinal(data);
+        return Holder.mac(algorithm, key, data);
     }
 
     /**
@@ -2115,9 +2053,9 @@ public class Builder {
      * @return a new engine
      * @throws NoSuchAlgorithmException if no eligible provider supports the request
      */
-    public static Signature createSignature(final String algorithm, final Provider provider) throws NoSuchAlgorithmException {
-        final Provider selected = Holder.select("Signature", algorithm, provider, NoSuchAlgorithmException::new);
-        return selected == null ? Signature.getInstance(algorithm) : Signature.getInstance(algorithm, selected);
+    public static Signature createSignature(final String algorithm, final Provider provider)
+            throws NoSuchAlgorithmException {
+        return Holder.createSignature(algorithm, provider);
     }
 
     /**
@@ -2127,10 +2065,9 @@ public class Builder {
      * @return a new engine
      * @throws NoSuchAlgorithmException if no eligible provider supports the request
      */
-    public static AlgorithmParameters createAlgorithmParameters(final String algorithm) throws NoSuchAlgorithmException {
-        final Provider selected = Holder.select("AlgorithmParameters", algorithm, null, NoSuchAlgorithmException::new);
-        return selected == null ? AlgorithmParameters.getInstance(algorithm)
-                : AlgorithmParameters.getInstance(algorithm, selected);
+    public static AlgorithmParameters createAlgorithmParameters(final String algorithm)
+            throws NoSuchAlgorithmException {
+        return Holder.createAlgorithmParameters(algorithm);
     }
 
     /**
@@ -2140,10 +2077,9 @@ public class Builder {
      * @return a new engine
      * @throws NoSuchMechanismException if no eligible provider supports the request
      */
-    public static XMLSignatureFactory createXmlSignatureFactory(final String algorithm) throws NoSuchMechanismException {
-        final Provider selected = Holder.select("XMLSignatureFactory", algorithm, null, NoSuchMechanismException::new);
-        return selected == null ? XMLSignatureFactory.getInstance(algorithm)
-                : XMLSignatureFactory.getInstance(algorithm, selected);
+    public static XMLSignatureFactory createXmlSignatureFactory(final String algorithm)
+            throws NoSuchMechanismException {
+        return Holder.createXmlSignatureFactory(algorithm);
     }
 
 }

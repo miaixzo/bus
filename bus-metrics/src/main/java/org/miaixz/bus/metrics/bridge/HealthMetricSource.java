@@ -24,6 +24,7 @@ import java.util.Objects;
 
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.xyz.MathKit;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.health.Collector;
 import org.miaixz.bus.health.Platform;
@@ -195,17 +196,6 @@ final class HealthMetricSource implements HostMetricSource {
     }
 
     /**
-     * Adds two non-negative values without overflowing.
-     *
-     * @param left  left operand
-     * @param right right operand
-     * @return the sum, or {@link Long#MAX_VALUE} when it would overflow
-     */
-    private static long saturatedAdd(long left, long right) {
-        return left > Long.MAX_VALUE - right ? Long.MAX_VALUE : left + right;
-    }
-
-    /**
      * Returns the capabilities supported by this {@code HealthMetricSource}.
      *
      * @return the supported capabilities
@@ -255,7 +245,7 @@ final class HealthMetricSource implements HostMetricSource {
                     times,
                     cpu,
                     "interrupt",
-                    saturatedAdd(
+                    MathKit.saturatedAdd(
                             tick(values, CentralProcessor.TickType.IRQ),
                             tick(values, CentralProcessor.TickType.SOFTIRQ)));
             addTime(times, cpu, "steal", tick(values, CentralProcessor.TickType.STEAL));

@@ -28,12 +28,9 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Normal;
-import org.miaixz.bus.core.lang.Symbol;
-import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.xyz.IoKit;
-import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.fabric.Fabric;
 import org.miaixz.bus.fabric.Payload;
 import org.miaixz.bus.fabric.Timeout;
@@ -90,19 +87,6 @@ public abstract class FabricX {
      */
     private static Duration seconds(final long value, final long defaultValue) {
         return Duration.ofSeconds(value <= 0 ? defaultValue : value);
-    }
-
-    /**
-     * Parses a valid content type.
-     *
-     * @param contentType content type
-     * @return media type
-     */
-    private static MediaType media(final String contentType) {
-        if (StringKit.isBlank(contentType) || StringKit.containsAny(contentType, Symbol.C_CR, Symbol.C_LF)) {
-            throw new ValidateException("Content-Type must be non-blank and single-line");
-        }
-        return MediaType.parse(contentType);
     }
 
     /**
@@ -202,7 +186,7 @@ public abstract class FabricX {
                 Http.Method.POST.value(),
                 url,
                 Payload.of(data == null ? Normal.EMPTY : data, Charset.UTF_8),
-                media(contentType),
+                HttpX.contentType(contentType),
                 headers);
     }
 
@@ -220,7 +204,7 @@ public abstract class FabricX {
                 Http.Method.POST.value(),
                 url,
                 Payload.of(data == null ? Normal.EMPTY_BYTE_ARRAY : data),
-                media(contentType),
+                HttpX.contentType(contentType),
                 headers);
     }
 
@@ -238,7 +222,7 @@ public abstract class FabricX {
                 Http.Method.PUT.value(),
                 url,
                 Payload.of(data == null ? Normal.EMPTY_BYTE_ARRAY : data),
-                media(contentType),
+                HttpX.contentType(contentType),
                 headers);
     }
 
@@ -256,7 +240,7 @@ public abstract class FabricX {
                 Http.Method.PUT.value(),
                 url,
                 Payload.of(data == null ? Normal.EMPTY : data, Charset.UTF_8),
-                media(contentType),
+                HttpX.contentType(contentType),
                 headers);
     }
 
@@ -274,7 +258,7 @@ public abstract class FabricX {
                 Http.Method.PATCH.value(),
                 url,
                 Payload.of(data == null ? Normal.EMPTY : data, Charset.UTF_8),
-                media(contentType),
+                HttpX.contentType(contentType),
                 headers);
     }
 

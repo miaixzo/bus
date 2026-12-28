@@ -2013,8 +2013,7 @@ public class Device implements Serializable {
         SSLContext ctx = sslContext;
         if (ctx != null)
             return ctx;
-        ctx = Holder.getSSLContext("TLS");
-        ctx.init(keyManagers(), trustManagers(), null);
+        ctx = Holder.getSSLContext("TLS", keyManagers(), trustManagers(), null);
         sslContext = ctx;
         return ctx;
     }
@@ -2322,12 +2321,10 @@ public class Device implements Serializable {
         for (DeviceExtension src : from.extensions.values()) {
             Class<? extends DeviceExtension> clazz = src.getClass();
             DeviceExtension ext = extensions.get(clazz);
-            if (ext == null)
-                try {
-                    addDeviceExtension(ext = clazz.getConstructor().newInstance());
-                } catch (Exception e) {
-                    throw new RuntimeException("Failed to instantiate " + clazz.getName(), e);
-                }
+            if (ext == null) {
+                ext = src.newExtension();
+                addDeviceExtension(ext);
+            }
             ext.reconfigure(src);
         }
     }

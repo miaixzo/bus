@@ -23,7 +23,6 @@ import java.util.List;
 import java.util.Set;
 
 import org.miaixz.bus.auth.*;
-import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.source.SourceWorkflow;
 import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2;
 import org.miaixz.bus.auth.source.protocol.oauth2.client.OAuth2ClientScheme;
@@ -37,7 +36,6 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.net.Protocol;
-import org.miaixz.bus.core.net.tls.TlsClientAuth;
 
 /**
  * Declares the Toutiao OAuth 2.0 browser Vendor manifest.
@@ -132,11 +130,17 @@ public class ToutiaoManifest implements VendorManifest<ToutiaoOptions> {
      */
     private static final VendorManifest.Variant VARIANT = new VendorManifest.Variant(ID, DEFAULT, Protocol.OAUTH2,
             VendorManifest.Pkce.DISABLED, Credential.Type.CLIENT_SECRET, List.of(),
-            new VendorTargets(Optional
-                    .of(fixed("https://open.snssdk.com/auth/authorize", Http.Method.GET, Endpoint.Authentication.NONE)),
-                    Optional.of(fixed("https://open.snssdk.com/auth/token", Http.Method.POST, CLIENT_SECRET_QUERY)),
+            new VendorTargets(
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
+                                    "https://open.snssdk.com/auth/authorize",
+                                    Http.Method.GET,
+                                    Endpoint.Authentication.NONE)),
+                    Optional.of(
+                            VendorTargets.Fixed
+                                    .of("https://open.snssdk.com/auth/token", Http.Method.POST, CLIENT_SECRET_QUERY)),
+                    Optional.of(
+                            VendorTargets.Fixed.of(
                                     "https://open.snssdk.com/data/user_profile",
                                     Http.Method.GET,
                                     Endpoint.Authentication.NONE)),
@@ -149,22 +153,6 @@ public class ToutiaoManifest implements VendorManifest<ToutiaoOptions> {
      */
     public ToutiaoManifest() {
         // No initialization required.
-    }
-
-    /**
-     * Creates one fixed Toutiao HTTPS endpoint.
-     *
-     * @param value          exact credential-free endpoint URL
-     * @param method         operation HTTP method
-     * @param authentication endpoint authentication declaration
-     * @return immutable fixed endpoint target
-     */
-    private static VendorTargets.Fixed fixed(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
     }
 
     /**

@@ -185,7 +185,7 @@ public record AuthorizationServerMetadata(String issuer, Optional<String> author
         Assert.notNull(extensions, "OAuth 2.x metadata extensions must not be null");
         for (String name : extensions.values().keySet()) {
             Assert.notBlank(name, "OAuth metadata extension member name must not be blank");
-            if (reserved(name)) {
+            if (OAuth2.Metadata.registered(name)) {
                 throw new ValidateException("OAuth 2.x metadata extensions contain reserved member: " + name);
             }
         }
@@ -202,19 +202,6 @@ public record AuthorizationServerMetadata(String issuer, Optional<String> author
         deviceAuthorizationEndpoint = Optional.ofNullable(device);
         authorizationResponseIssParameterSupported = Optional.ofNullable(issuerParameter);
         extensions = new JsonValue.ObjectValue(extensions.values());
-    }
-
-    /**
-     * Identifies RFC 8414 and implemented extension metadata names represented by explicit components.
-     *
-     * @param name exact case-sensitive metadata member name
-     * @return {@code true} when the member is reserved from the extension object
-     */
-    private static boolean reserved(final String name) {
-        return switch (name) {
-            case OAuth2.Metadata.ISSUER, OAuth2.Metadata.AUTHORIZATION_ENDPOINT, OAuth2.Metadata.TOKEN_ENDPOINT, OAuth2.Metadata.JWKS_URI, OAuth2.Metadata.REGISTRATION_ENDPOINT, OAuth2.Metadata.SCOPES_SUPPORTED, OAuth2.Metadata.RESPONSE_TYPES_SUPPORTED, OAuth2.Metadata.RESPONSE_MODES_SUPPORTED, OAuth2.Metadata.GRANT_TYPES_SUPPORTED, OAuth2.Metadata.TOKEN_ENDPOINT_AUTH_METHODS_SUPPORTED, OAuth2.Metadata.TOKEN_ENDPOINT_AUTH_SIGNING_ALGORITHMS_SUPPORTED, OAuth2.Metadata.SERVICE_DOCUMENTATION, OAuth2.Metadata.UI_LOCALES_SUPPORTED, OAuth2.Metadata.OP_POLICY_URI, OAuth2.Metadata.OP_TOS_URI, OAuth2.Metadata.REVOCATION_ENDPOINT, OAuth2.Metadata.REVOCATION_ENDPOINT_AUTH_METHODS_SUPPORTED, OAuth2.Metadata.REVOCATION_ENDPOINT_AUTH_SIGNING_ALGORITHMS_SUPPORTED, OAuth2.Metadata.INTROSPECTION_ENDPOINT, OAuth2.Metadata.INTROSPECTION_ENDPOINT_AUTH_METHODS_SUPPORTED, OAuth2.Metadata.INTROSPECTION_ENDPOINT_AUTH_SIGNING_ALGORITHMS_SUPPORTED, OAuth2.Metadata.CODE_CHALLENGE_METHODS_SUPPORTED, OAuth2.Metadata.SIGNED_METADATA, OAuth2.Metadata.DEVICE_AUTHORIZATION_ENDPOINT, OAuth2.Metadata.AUTHORIZATION_RESPONSE_ISSUER_SUPPORTED, OAuth2.Metadata.DPOP_SIGNING_ALGORITHMS_SUPPORTED -> true;
-            default -> false;
-        };
     }
 
     /**

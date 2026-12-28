@@ -521,6 +521,20 @@ public class OAuth2 {
         public static final String UI_LOCALES_SUPPORTED = "ui_locales_supported";
 
         /**
+         * Tests whether an extension name belongs to the standard OAuth metadata shared by authorization server and
+         * OpenID provider documents.
+         *
+         * @param name metadata member name
+         * @return whether the name is handled as a standard OAuth member
+         */
+        public static boolean registered(final String name) {
+            return switch (name) {
+                case ISSUER, AUTHORIZATION_ENDPOINT, TOKEN_ENDPOINT, JWKS_URI, REGISTRATION_ENDPOINT, SCOPES_SUPPORTED, RESPONSE_TYPES_SUPPORTED, RESPONSE_MODES_SUPPORTED, GRANT_TYPES_SUPPORTED, TOKEN_ENDPOINT_AUTH_METHODS_SUPPORTED, TOKEN_ENDPOINT_AUTH_SIGNING_ALGORITHMS_SUPPORTED, SERVICE_DOCUMENTATION, UI_LOCALES_SUPPORTED, OP_POLICY_URI, OP_TOS_URI, REVOCATION_ENDPOINT, REVOCATION_ENDPOINT_AUTH_METHODS_SUPPORTED, REVOCATION_ENDPOINT_AUTH_SIGNING_ALGORITHMS_SUPPORTED, INTROSPECTION_ENDPOINT, INTROSPECTION_ENDPOINT_AUTH_METHODS_SUPPORTED, INTROSPECTION_ENDPOINT_AUTH_SIGNING_ALGORITHMS_SUPPORTED, CODE_CHALLENGE_METHODS_SUPPORTED, SIGNED_METADATA, DEVICE_AUTHORIZATION_ENDPOINT, AUTHORIZATION_RESPONSE_ISSUER_SUPPORTED, DPOP_SIGNING_ALGORITHMS_SUPPORTED -> true;
+                default -> false;
+            };
+        }
+
+        /**
          * Creates an OAuth metadata-name constant holder.
          */
         public Metadata() {

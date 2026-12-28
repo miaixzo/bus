@@ -30,10 +30,11 @@ import org.miaixz.bus.auth.cache.ExpiringValue;
 import org.miaixz.bus.auth.cache.ReplayCache;
 import org.miaixz.bus.core.basic.normal.ErrorCode;
 import org.miaixz.bus.core.basic.normal.Errors;
+import org.miaixz.bus.core.lang.Algorithm;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.net.Protocol;
-import org.miaixz.bus.crypto.Builder;
+import org.miaixz.bus.crypto.builtin.digest.Digester;
 import org.miaixz.bus.extra.json.JsonValue;
 
 /**
@@ -135,7 +136,8 @@ public class ReplayGuard {
         if (!expiresAt.isAfter(now)) {
             return completed(Outcome.failed(failure(ErrorCode._408, "Replay registration has no remaining lifetime")));
         }
-        final String key = Builder.sha256(tuple(tenantId, protocol.name(), authority, purpose, artifact));
+        final String key = new Digester(Algorithm.SHA256)
+                .digestHex(tuple(tenantId, protocol.name(), authority, purpose, artifact));
         final ExpiringValue<String> value = new ExpiringValue<>(protocol.name() + Symbol.C_COLON + purpose, expiresAt);
         try {
             final CompletionStage<Boolean> creation = cache.mark(key, value);

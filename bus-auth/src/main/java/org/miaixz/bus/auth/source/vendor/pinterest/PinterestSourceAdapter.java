@@ -328,25 +328,6 @@ public class PinterestSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Narrows a delegated outcome through the capability's exact response class.
-     *
-     * @param stage        delegated outcome stage
-     * @param responseType declared successful response type
-     * @param <S>          expected successful response type
-     * @return type-safe delegated stage
-     */
-    private static <S> CompletionStage<Outcome<S>> narrow(
-            final CompletionStage<? extends Outcome<?>> stage,
-            final Class<S> responseType) {
-        return stage.thenApply(outcome -> switch (outcome) {
-            case Outcome.Succeeded<?> success -> Outcome.succeeded(responseType.cast(success.value()));
-            case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
-            case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        });
-    }
-
-    /**
      * Creates an immutable empty JSON extension object.
      *
      * @return implementation-neutral empty object
@@ -424,11 +405,13 @@ public class PinterestSourceAdapter implements VendorAdapter {
         }
         if (capability.key().equals(SourceWorkflow.INITIATE.key())
                 && request instanceof SourceWorkflow.Request.BrowserStart start) {
-            return narrow(redirectManager.initiate(start, this::prepare, context, timeout), capability.responseType());
+            return Outcome.narrow(
+                    redirectManager.initiate(start, this::prepare, context, timeout),
+                    capability.responseType());
         }
         if (capability.key().equals(SourceWorkflow.COMPLETE.key())
                 && request instanceof SourceWorkflow.Request.BrowserCallback callback) {
-            return narrow(
+            return Outcome.narrow(
                     redirectManager.complete(callback, this::state, this::identity, context, timeout),
                     capability.responseType());
         }

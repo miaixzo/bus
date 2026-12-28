@@ -32,8 +32,10 @@ import java.util.Set;
 
 import org.springframework.boot.loader.net.protocol.jar.Handler;
 
+import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.net.url.UrlDecoder;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.shade.safety.Builder;
 import org.miaixz.bus.shade.safety.algorithm.Key;
@@ -88,7 +90,7 @@ public class BootURLHandler extends Handler {
         while (resources.hasMoreElements()) {
             URL resource = resources.nextElement();
             try (InputStream in = resource.openStream();
-                    InputStreamReader isr = new InputStreamReader(in);
+                    InputStreamReader isr = new InputStreamReader(in, Charset.UTF_8);
                     LineNumberReader lnr = new LineNumberReader(isr)) {
                 String name;
                 while (null != (name = lnr.readLine())) {
@@ -107,12 +109,12 @@ public class BootURLHandler extends Handler {
      * @return the normalized entry name, or {@code null} when the URL does not point at an archive entry
      */
     private static String entryName(final URL url) {
-        String spec = url.toString();
+        String spec = url.getPath();
         int index = spec.indexOf("!/");
         if (index < 0) {
             return null;
         }
-        String name = normalize(spec.substring(index + 2));
+        String name = normalize(UrlDecoder.decodeForPath(spec.substring(index + 2), Charset.UTF_8));
         return name.isEmpty() || name.endsWith(Symbol.SLASH) ? null : name;
     }
 

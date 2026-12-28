@@ -61,8 +61,7 @@ public class PlaceholderHandler implements InvocationHandler {
      * @return {@code true} for object methods
      */
     public static boolean isObjectMethod(Method method) {
-        return method != null && (method.getDeclaringClass() == Object.class || MethodKit.isEqualsMethod(method)
-                || MethodKit.isHashCodeMethod(method) || MethodKit.isToStringMethod(method));
+        return MethodKit.isObjectMethod(method);
     }
 
     /**

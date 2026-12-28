@@ -25,7 +25,6 @@ import java.util.Map;
 import java.util.Set;
 
 import org.miaixz.bus.auth.*;
-import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.source.SourceWorkflow;
 import org.miaixz.bus.auth.source.protocol.oauth2.client.OAuth2ClientScheme;
 import org.miaixz.bus.auth.source.protocol.oidc.OpenIdConnect;
@@ -38,7 +37,6 @@ import org.miaixz.bus.core.lang.Optional;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.Protocol;
-import org.miaixz.bus.core.net.tls.TlsClientAuth;
 
 /**
  * Declares the frozen Alibaba Cloud OpenID Connect and RAM management Vendor manifests.
@@ -104,37 +102,44 @@ public class AliyunManifest implements VendorManifest<AliyunOptions> {
     private static final VendorManifest.Variant VARIANT = new VendorManifest.Variant(ID, DEFAULT, Protocol.OIDC,
             VendorManifest.Pkce.REQUIRED, Credential.Type.CLIENT_SECRET,
             List.of(OpenIdConnect.Scopes.OPENID, OpenIdConnect.Scopes.PROFILE),
-            new VendorTargets(Optional.of(
-                    fixed("https://signin.aliyun.com/oauth2/v1/auth", Http.Method.GET, Endpoint.Authentication.NONE)),
+            new VendorTargets(
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
+                                    "https://signin.aliyun.com/oauth2/v1/auth",
+                                    Http.Method.GET,
+                                    Endpoint.Authentication.NONE)),
+                    Optional.of(
+                            VendorTargets.Fixed.of(
                                     "https://oauth.aliyun.com/v1/token",
                                     Http.Method.POST,
                                     Endpoint.Authentication.CLIENT_SECRET_POST)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://oauth.aliyun.com/v1/userinfo",
                                     Http.Method.GET,
                                     Endpoint.Authentication.BEARER)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://oauth.aliyun.com/v1/token",
                                     Http.Method.POST,
                                     Endpoint.Authentication.CLIENT_SECRET_POST)),
                     Optional.empty(),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://oauth.aliyun.com/v1/revoke",
                                     Http.Method.POST,
                                     Endpoint.Authentication.CLIENT_SECRET_POST)),
                     Optional.empty(),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://oauth.aliyun.com/.well-known/openid-configuration",
                                     Http.Method.GET,
                                     Endpoint.Authentication.NONE)),
                     Optional.of(
-                            fixed("https://oauth.aliyun.com/v1/keys", Http.Method.GET, Endpoint.Authentication.NONE)),
+                            VendorTargets.Fixed.of(
+                                    "https://oauth.aliyun.com/v1/keys",
+                                    Http.Method.GET,
+                                    Endpoint.Authentication.NONE)),
                     Optional.empty()),
             CAPABILITIES, List.of());
 
@@ -170,7 +175,7 @@ public class AliyunManifest implements VendorManifest<AliyunOptions> {
      * @return fresh ordered management target map consumed by the immutable manifest
      */
     private static Map<String, VendorTargets.Target> managementTargets() {
-        final VendorTargets.Target ram = fixed("https://ram.aliyuncs.com/", Http.Method.POST, ACS3);
+        final VendorTargets.Target ram = VendorTargets.Fixed.of("https://ram.aliyuncs.com/", Http.Method.POST, ACS3);
         final Map<String, VendorTargets.Target> targets = new LinkedHashMap<>();
         targets.put(Builder.REALM_USERS, ram);
         targets.put(Builder.REALM_USER, ram);
@@ -180,22 +185,6 @@ public class AliyunManifest implements VendorManifest<AliyunOptions> {
         targets.put(Builder.REALM_ROLES, ram);
         targets.put(Builder.REALM_ROLE, ram);
         return targets;
-    }
-
-    /**
-     * Creates one fixed HTTPS endpoint.
-     *
-     * @param value          exact credential-free endpoint URL
-     * @param method         HTTP method used by the standard operation
-     * @param authentication endpoint authentication
-     * @return immutable fixed endpoint target
-     */
-    private static VendorTargets.Fixed fixed(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
     }
 
     /**

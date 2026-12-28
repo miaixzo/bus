@@ -177,4 +177,27 @@ public class RegistryScopeMapping {
         return requested.is(fallback) ? requested : fallback;
     }
 
+    /**
+     * Copies common query coordinates and raw paging values, leaving status filters to the control service.
+     *
+     * @param scope original request or {@code null} for an empty scope
+     * @return an independent vector preserving the original label and selector references
+     */
+    static Vector copyScope(Vector scope) {
+        Vector vector = new Vector();
+        if (scope != null) {
+            vector.setTenant_id(scope.getTenant_id());
+            vector.setApp_id(scope.getApp_id());
+            vector.setType(scope.getType());
+            vector.setId(scope.getId());
+            vector.setMethod(scope.getMethod());
+            vector.setVersion(scope.getVersion());
+            vector.setLabels(scope.getLabels());
+            vector.setSelectors(scope.getSelectors());
+            vector.setLimit(scope.getLimit());
+            vector.setOffset(scope.getOffset());
+        }
+        return vector;
+    }
+
 }

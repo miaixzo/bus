@@ -23,7 +23,6 @@ import java.util.List;
 import java.util.Set;
 
 import org.miaixz.bus.auth.*;
-import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.source.SourceWorkflow;
 import org.miaixz.bus.auth.source.protocol.oauth2.client.OAuth2ClientScheme;
 import org.miaixz.bus.auth.source.vendor.Vendor;
@@ -36,7 +35,6 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.net.Protocol;
-import org.miaixz.bus.core.net.tls.TlsClientAuth;
 
 /**
  * Declares the immutable Ximalaya OAuth 2.0 browser-login manifest.
@@ -156,17 +154,20 @@ public class XimalayaManifest implements VendorManifest<XimalayaOptions> {
             VendorManifest.Pkce.DISABLED, Credential.Type.CLIENT_SECRET, List.of(),
             new VendorTargets(
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://api.ximalaya.com/oauth2/js/authorize",
                                     Http.Method.GET,
                                     Endpoint.Authentication.NONE)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://api.ximalaya.com/oauth2/v2/access_token",
                                     Http.Method.POST,
                                     CLIENT_SECRET_POST)),
                     Optional.of(
-                            fixed("https://api.ximalaya.com/profile/user_info", Http.Method.GET, SIGNED_PROFILE_QUERY)),
+                            VendorTargets.Fixed.of(
+                                    "https://api.ximalaya.com/profile/user_info",
+                                    Http.Method.GET,
+                                    SIGNED_PROFILE_QUERY)),
                     Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
                     Optional.empty(), Optional.empty()),
             CAPABILITIES, DEVIATIONS);
@@ -176,22 +177,6 @@ public class XimalayaManifest implements VendorManifest<XimalayaOptions> {
      */
     public XimalayaManifest() {
         // No initialization required.
-    }
-
-    /**
-     * Creates one fixed Ximalaya HTTPS endpoint.
-     *
-     * @param value          exact credential-free endpoint URL
-     * @param method         operation HTTP method
-     * @param authentication endpoint authentication declaration
-     * @return immutable fixed endpoint target
-     */
-    private static VendorTargets.Fixed fixed(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
     }
 
     /**

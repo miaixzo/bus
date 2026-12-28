@@ -40,7 +40,6 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.net.Protocol;
-import org.miaixz.bus.core.net.tls.TlsClientAuth;
 
 /**
  * Declares the Xiaohongshu marketing authorization-only Vendor API.
@@ -96,16 +95,20 @@ public class RedNoteManifest implements VendorManifest<RedNoteOptions> {
      */
     private static final VendorManifest.Variant VARIANT = new VendorManifest.Variant(ID, MARKETING, Protocol.HTTPS,
             VendorManifest.Pkce.DISABLED, Credential.Type.CLIENT_SECRET, List.of("report_service"),
-            new VendorTargets(Optional
-                    .of(fixed("https://ad-market.xiaohongshu.com/auth", Http.Method.GET, Endpoint.Authentication.NONE)),
+            new VendorTargets(
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
+                                    "https://ad-market.xiaohongshu.com/auth",
+                                    Http.Method.GET,
+                                    Endpoint.Authentication.NONE)),
+                    Optional.of(
+                            VendorTargets.Fixed.of(
                                     "https://adapi.xiaohongshu.com/api/open/oauth2/access_token",
                                     Http.Method.POST,
                                     APP_SECRET_FORM)),
                     Optional.empty(),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://adapi.xiaohongshu.com/api/open/oauth2/refresh_token",
                                     Http.Method.POST,
                                     APP_SECRET_FORM)),
@@ -183,22 +186,6 @@ public class RedNoteManifest implements VendorManifest<RedNoteOptions> {
      */
     public RedNoteManifest() {
         // No initialization required.
-    }
-
-    /**
-     * Creates one fixed credential-free RedNote HTTPS endpoint.
-     *
-     * @param value          exact endpoint URL
-     * @param method         exact HTTP method
-     * @param authentication endpoint authentication method
-     * @return immutable fixed endpoint target
-     */
-    private static VendorTargets.Fixed fixed(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
     }
 
     /**

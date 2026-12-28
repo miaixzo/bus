@@ -678,6 +678,28 @@ public class Realm {
     public record Relation(RelationKey key, JsonValue.ObjectValue attributes, Instant observedAt) {
 
         /**
+         * Creates one attribute-free directed Realm relation.
+         *
+         * @param relationKind normalized relation semantic
+         * @param fromKind     normalized source resource category
+         * @param fromId       stable source identifier
+         * @param toKind       normalized target resource category
+         * @param toId         stable target identifier
+         * @param observedAt   shared invocation observation instant
+         * @return immutable implementation-neutral relation
+         */
+        public static Relation of(
+                final RelationKind relationKind,
+                final Kind fromKind,
+                final String fromId,
+                final Kind toKind,
+                final String toId,
+                final Instant observedAt) {
+            return new Relation(new RelationKey(relationKind, new Key(fromKind, fromId), new Key(toKind, toId)),
+                    new JsonValue.ObjectValue(Map.of()), observedAt);
+        }
+
+        /**
          * Validates and freezes one Realm relation observation.
          *
          * @param key        stable relation key

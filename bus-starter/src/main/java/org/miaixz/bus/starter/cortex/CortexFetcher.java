@@ -40,7 +40,6 @@ import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.cortex.registry.RegistryManifest;
 import org.miaixz.bus.crypto.Holder;
-import org.miaixz.bus.crypto.Keeper;
 import org.miaixz.bus.extra.json.JsonKit;
 import org.miaixz.bus.fabric.Context;
 import org.miaixz.bus.fabric.Fabric;
@@ -249,14 +248,13 @@ public class CortexFetcher {
             throw new IOException("Invalid SDC trust file");
         }
         try (var input = Files.newInputStream(caFile)) {
-            var roots = Keeper.getCertificateFactory("X.509", null).generateCertificates(input).stream()
+            var roots = Holder.getCertificateFactory("X.509", null).generateCertificates(input).stream()
                     .map(X509Certificate.class::cast).toArray(X509Certificate[]::new);
             if (roots.length == 0) {
                 throw new GeneralSecurityException("Missing SDC trust roots");
             }
             var certificate = CertificatePolicy.builder().trustRoots(roots).build();
-            SSLContext ssl = Holder.getSSLContext("TLS");
-            ssl.init(null, new TrustManager[] { certificate.trustManager() }, null);
+            SSLContext ssl = Holder.getSSLContext("TLS", null, new TrustManager[] { certificate.trustManager() }, null);
             return TlsPolicy.of(TlsContext.of(ssl), settings.certificate(certificate).build());
         } catch (GeneralSecurityException failure) {
             throw new IOException("Invalid SDC trust configuration");

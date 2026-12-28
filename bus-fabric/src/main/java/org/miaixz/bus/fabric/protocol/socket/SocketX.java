@@ -25,13 +25,10 @@ import java.net.SocketOption;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.time.Duration;
-import java.util.List;
-import java.util.Map;
 
 import org.miaixz.bus.core.center.function.ConsumerX;
 import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.lang.Assert;
-import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.ProtocolException;
@@ -86,8 +83,9 @@ public class SocketX {
         final TlsPolicy tlsPolicy = tlsPolicy(current);
         this.spec = new SocketSpec(current, builder.uri, Address.from(builder.uri), builder.addressPolicy,
                 builder.headers.build(), builder.timeout, tlsPolicy.context(), tlsPolicy.settings(), builder.frameCodec,
-                builder.handler(), builder.guard, builder.filter, currentObserver, builder.proxy, builder.proxyHeader,
-                builder.socketOptions, builder.listener, builder.pooled);
+                builder.demuxer == null ? builder.handler : builder.demuxer.build(), builder.guard, builder.filter,
+                currentObserver, builder.proxy, builder.proxyHeader, builder.socketOptions, builder.listener,
+                builder.pooled);
         this.runner = new SocketRunner(spec);
         this.callback = builder.callback;
     }
@@ -431,8 +429,7 @@ public class SocketX {
         public Builder(final Context context) {
             this.context = context;
             this.headers = Headers.builder();
-            final Timeout configured = context.options().get(OPTION_TIMEOUT);
-            this.timeout = configured == null ? Timeout.defaults() : configured;
+            this.timeout = Timeout.from(context.options());
             this.socketOptions = hasSocketOptions(context.options()) ? SocketOptions.from(context.options())
                     : SocketOptions.defaults();
             this.frameCodec = FrameCodec.line();
@@ -531,12 +528,7 @@ public class SocketX {
          * @return this builder
          */
         public Builder headers(final Headers headers) {
-            require(headers, "Headers");
-            for (final Map.Entry<String, List<String>> entry : headers.asMap().entrySet()) {
-                for (final String value : entry.getValue()) {
-                    this.headers.add(entry.getKey(), value);
-                }
-            }
+            this.headers.addAll(require(headers, "Headers"));
             return this;
         }
 
@@ -547,7 +539,7 @@ public class SocketX {
          * @return this builder
          */
         public Builder timeout(final Duration timeout) {
-            this.timeout = Timeout.of(validateDuration(timeout));
+            this.timeout = Timeout.of(timeout);
             return this;
         }
 
@@ -591,7 +583,7 @@ public class SocketX {
          * @return this builder
          */
         public Builder readBufferSize(final int size) {
-            return socketOptions(copySocketOptions().readBufferSize(size).build());
+            return socketOptions(socketOptions.toBuilder().readBufferSize(size).build());
         }
 
         /**
@@ -601,7 +593,7 @@ public class SocketX {
          * @return this builder
          */
         public Builder writeChunkSize(final int size) {
-            return socketOptions(copySocketOptions().writeChunkSize(size).build());
+            return socketOptions(socketOptions.toBuilder().writeChunkSize(size).build());
         }
 
         /**
@@ -611,7 +603,7 @@ public class SocketX {
          * @return this builder
          */
         public Builder writeChunkCount(final int count) {
-            return socketOptions(copySocketOptions().writeChunkCount(count).build());
+            return socketOptions(socketOptions.toBuilder().writeChunkCount(count).build());
         }
 
         /**
@@ -621,7 +613,7 @@ public class SocketX {
          * @return this builder
          */
         public Builder ioThreads(final int ioThreads) {
-            return socketOptions(copySocketOptions().ioThreads(ioThreads).build());
+            return socketOptions(socketOptions.toBuilder().ioThreads(ioThreads).build());
         }
 
         /**
@@ -633,7 +625,7 @@ public class SocketX {
          * @return this builder
          */
         public <T> Builder socketOption(final SocketOption<T> option, final T value) {
-            return socketOptions(copySocketOptions().socketOption(option, value).build());
+            return socketOptions(socketOptions.toBuilder().socketOption(option, value).build());
         }
 
         /**
@@ -643,7 +635,7 @@ public class SocketX {
          * @return this builder
          */
         public Builder retainReadBuffer(final boolean retain) {
-            return socketOptions(copySocketOptions().retainReadBuffer(retain).build());
+            return socketOptions(socketOptions.toBuilder().retainReadBuffer(retain).build());
         }
 
         /**
@@ -653,7 +645,7 @@ public class SocketX {
          * @return this builder
          */
         public Builder idleTimeout(final Duration timeout) {
-            return socketOptions(copySocketOptions().idleTimeout(validateDuration(timeout)).build());
+            return socketOptions(socketOptions.toBuilder().idleTimeout(validateDuration(timeout)).build());
         }
 
         /**
@@ -663,7 +655,7 @@ public class SocketX {
          * @return this builder
          */
         public Builder kcpWireVersion(final int version) {
-            return socketOptions(copySocketOptions().kcpWireVersion(version).build());
+            return socketOptions(socketOptions.toBuilder().kcpWireVersion(version).build());
         }
 
         /**
@@ -788,13 +780,7 @@ public class SocketX {
          * @return this builder
          */
         public Builder onText(final ConsumerX<String> handler) {
-            this.demuxer = null;
-            if (handler == null) {
-                this.handler = Demuxer.noop();
-            } else {
-                this.handler = (session, message) -> handler.accept(message.payload().text(Charset.UTF_8));
-            }
-            return this;
+            return onMessage(Demuxer.text(handler));
         }
 
         /**
@@ -1033,18 +1019,6 @@ public class SocketX {
         }
 
         /**
-         * Returns the configured handler.
-         *
-         * @return configured direct handler or the assembled channel demultiplexer
-         */
-        private Handler handler() {
-            if (demuxer != null) {
-                return demuxer.build();
-            }
-            return handler == null ? Demuxer.noop() : handler;
-        }
-
-        /**
          * Returns the demuxer builder.
          *
          * @return lazily initialized channel demultiplexer builder
@@ -1054,19 +1028,6 @@ public class SocketX {
                 demuxer = Demuxer.builder();
             }
             return demuxer;
-        }
-
-        /**
-         * Copies current socket options into a builder.
-         *
-         * @return mutable builder initialized from the current socket option snapshot
-         */
-        private SocketOptions.Builder copySocketOptions() {
-            return SocketOptions.builder().readBufferSize(socketOptions.readBufferSize())
-                    .writeChunkSize(socketOptions.writeChunkSize()).writeChunkCount(socketOptions.writeChunkCount())
-                    .backlog(socketOptions.backlog()).ioThreads(socketOptions.ioThreads())
-                    .socketOptions(socketOptions.socketOptions()).retainReadBuffer(socketOptions.retainReadBuffer())
-                    .idleTimeout(socketOptions.idleTimeout()).kcpWireVersion(socketOptions.kcpWireVersion());
         }
 
         /**

@@ -34,6 +34,7 @@ import org.apache.commons.compress.archivers.jar.JarArchiveEntry;
 import org.apache.commons.compress.archivers.jar.JarArchiveInputStream;
 import org.apache.commons.compress.archivers.jar.JarArchiveOutputStream;
 
+import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.shade.safety.Builder;
 import org.miaixz.bus.shade.safety.Complex;
 import org.miaixz.bus.shade.safety.Injector;
@@ -292,8 +293,8 @@ public class BootEncryptorProvider extends EntryEncryptorProvider<JarArchiveEntr
                 xjarInfIdx.setTime(System.currentTimeMillis());
                 zos.putArchiveEntry(xjarInfIdx);
                 for (String index : indexes) {
-                    zos.write(index.getBytes());
-                    zos.write(Builder.CRLF.getBytes());
+                    zos.write(index.getBytes(Charset.UTF_8));
+                    zos.write(Builder.CRLF.getBytes(Charset.UTF_8));
                 }
                 zos.closeArchiveEntry();
             }

@@ -33,6 +33,7 @@ import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.core.lang.exception.ValidateException;
+import org.miaixz.bus.core.xyz.MathKit;
 import org.miaixz.bus.fabric.Payload;
 
 /**
@@ -228,18 +229,7 @@ public interface ProgressBody extends Body {
         private static long nextThreshold(final long current, final long step) {
             final long remainder = current % step;
             final long delta = remainder == 0L ? step : step - remainder;
-            return saturatedAdd(current, delta);
-        }
-
-        /**
-         * Adds two non-negative values with saturation.
-         *
-         * @param first  first value
-         * @param second second value
-         * @return saturated sum
-         */
-        private static long saturatedAdd(final long first, final long second) {
-            return first > Long.MAX_VALUE - second ? Long.MAX_VALUE : first + second;
+            return MathKit.saturatedAdd(current, delta);
         }
 
         /**
@@ -356,7 +346,7 @@ public interface ProgressBody extends Body {
                 if (threshold == Long.MAX_VALUE) {
                     break;
                 }
-                final long next = saturatedAdd(threshold, stepBytes.get());
+                final long next = MathKit.saturatedAdd(threshold, stepBytes.get());
                 if (nextStep.compareAndSet(threshold, next)) {
                     notifyListener(threshold, total);
                     lastNotified = threshold;
@@ -396,7 +386,7 @@ public interface ProgressBody extends Body {
         private long addTransferred(final long count) {
             while (true) {
                 final long current = transferred.get();
-                final long next = saturatedAdd(current, count);
+                final long next = MathKit.saturatedAdd(current, count);
                 if (transferred.compareAndSet(current, next)) {
                     return next;
                 }

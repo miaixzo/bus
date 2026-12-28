@@ -352,25 +352,6 @@ public class AliyunSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Narrows a delegated outcome through the declared capability response type.
-     *
-     * @param stage        delegated outcome stage
-     * @param responseType declared response class
-     * @param <S>          expected successful response type
-     * @return type-safe delegated outcome
-     */
-    private static <S> CompletionStage<Outcome<S>> narrow(
-            final CompletionStage<? extends Outcome<?>> stage,
-            final Class<S> responseType) {
-        return stage.thenApply(outcome -> switch (outcome) {
-            case Outcome.Succeeded<?> success -> Outcome.succeeded(responseType.cast(success.value()));
-            case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
-            case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        });
-    }
-
-    /**
      * Creates a implementation-neutral empty JSON object for standard extension fields.
      *
      * @return immutable empty JSON object
@@ -468,22 +449,24 @@ public class AliyunSourceAdapter implements VendorAdapter {
         }
         if (capability.key().equals(SourceWorkflow.INITIATE.key())
                 && request instanceof SourceWorkflow.Request.BrowserStart start) {
-            return narrow(redirectManager.initiate(start, this::prepare, context, timeout), capability.responseType());
+            return Outcome.narrow(
+                    redirectManager.initiate(start, this::prepare, context, timeout),
+                    capability.responseType());
         }
         if (capability.key().equals(SourceWorkflow.COMPLETE.key())
                 && request instanceof SourceWorkflow.Request.BrowserCallback callback) {
-            return narrow(
+            return Outcome.narrow(
                     redirectManager.complete(callback, this::state, this::identity, context, timeout),
                     capability.responseType());
         }
         if (capability.equals(OpenIdClientScheme.JWK_SET) && request == null) {
-            return narrow(jwks(context, timeout), capability.responseType());
+            return Outcome.narrow(jwks(context, timeout), capability.responseType());
         }
         if (capability.equals(OpenIdClientScheme.DISCOVERY) && request == null) {
-            return narrow(discover(context, timeout), capability.responseType());
+            return Outcome.narrow(discover(context, timeout), capability.responseType());
         }
         if (capability.equals(OAuth2ClientScheme.TOKEN) && request instanceof TokenRequest tokenRequest) {
-            return narrow(token(tokenRequest, context, timeout), capability.responseType());
+            return Outcome.narrow(token(tokenRequest, context, timeout), capability.responseType());
         }
         if (capability.equals(OAuth2ClientScheme.REVOCATION) && request instanceof RevocationRequest revocation) {
             return validHint(revocation) ? standardAdapter.invoke(capability, request, context, timeout) : mismatch();

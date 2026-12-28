@@ -22,6 +22,7 @@ package org.miaixz.bus.mapper.handler;
 import java.lang.reflect.Proxy;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 import org.apache.ibatis.executor.statement.StatementHandler;
 import org.apache.ibatis.mapping.BoundSql;
@@ -262,6 +263,17 @@ public abstract class AbstractSqlHandler {
      */
     protected void putSqlRewrite(MappedStatement ms, String sql) {
         SqlRewriteContext.put(ms.getId(), sql);
+    }
+
+    /**
+     * Stores write SQL together with the parameter adjustment for the actual statement.
+     *
+     * @param ms       mapped statement
+     * @param sql      rewritten SQL
+     * @param bindings parameter adjustment to run before statement reuse or preparation
+     */
+    protected void putSqlRewrite(MappedStatement ms, String sql, Consumer<BoundSql> bindings) {
+        SqlRewriteContext.put(ms.getId(), sql, bindings);
     }
 
 }

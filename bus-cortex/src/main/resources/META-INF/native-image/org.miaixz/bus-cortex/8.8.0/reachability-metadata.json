@@ -7614,12 +7614,6 @@
             "org.miaixz.bus.cortex.Vector",
             "org.miaixz.bus.cortex.Type"
           ]
-        },
-        {
-          "name": "vector",
-          "parameterTypes": [
-            "org.miaixz.bus.cortex.Vector"
-          ]
         }
       ]
     },

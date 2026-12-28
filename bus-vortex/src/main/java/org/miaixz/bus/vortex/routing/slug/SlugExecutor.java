@@ -168,8 +168,8 @@ public class SlugExecutor implements Executor<ServerRequest, ServerResponse> {
                         .equals(ServiceRoutes.origin(ServiceRoutes.resolve(match.assets())))) {
             throw RouteFailure.unavailable();
         }
-        String path = SlugRouteMatcher.stripQueryAndFragment(renderedUri.toASCIIString());
-        String target = renderedUri.isAbsolute() ? path : SlugRouteMatcher.joinPath(base(match.assets()), path);
+        String path = ServiceRoutes.stripQueryAndFragment(renderedUri.toASCIIString());
+        String target = renderedUri.isAbsolute() ? path : ServiceRoutes.joinPath(base(match.assets()), path);
 
         if (StringKit.isNotBlank(renderedUri.getRawQuery())) {
             target += Symbol.QUESTION_MARK + renderedUri.getRawQuery();

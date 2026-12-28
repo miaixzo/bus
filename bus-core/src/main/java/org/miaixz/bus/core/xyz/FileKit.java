@@ -1193,6 +1193,22 @@ public class FileKit extends PathResolve {
     }
 
     /**
+     * Resolves an explicitly configured input file without interpreting classpath prefixes.
+     *
+     * @param path    filesystem path
+     * @param message exception message for a missing, unreadable or empty file
+     * @return a readable nonempty regular file
+     * @throws IllegalArgumentException if the path does not name a usable file
+     */
+    public static File requireReadableFile(final String path, final String message) {
+        final File file = new File(path);
+        if (!isFile(file) || !file.canRead() || file.length() == 0) {
+            throw new IllegalArgumentException(message);
+        }
+        return file;
+    }
+
+    /**
      * Checks if a `File` object is a file.
      *
      * @param file The file.

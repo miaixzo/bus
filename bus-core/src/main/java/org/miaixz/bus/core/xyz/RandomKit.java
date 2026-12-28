@@ -655,13 +655,25 @@ public class RandomKit {
             length = 1;
         }
 
-        final StringBuilder sb = new StringBuilder(length);
-        final int baseLength = baseString.length();
+        return randomString(baseString, length, getRandom());
+    }
+
+    /**
+     * Samples characters using the supplied generator, allowing callers to select a secure random source.
+     *
+     * @param alphabet characters available for sampling
+     * @param length   exact number of characters to generate
+     * @param random   generator used for each draw
+     * @return the generated string
+     * @throws NegativeArraySizeException if the requested length is negative
+     * @throws IllegalArgumentException   if a draw is requested from an empty alphabet
+     */
+    public static String randomString(final String alphabet, final int length, final Random random) {
+        final StringBuilder value = new StringBuilder(length);
         for (int i = 0; i < length; i++) {
-            final int number = randomInt(baseLength);
-            sb.append(baseString.charAt(number));
+            value.append(alphabet.charAt(random.nextInt(alphabet.length())));
         }
-        return sb.toString();
+        return value.toString();
     }
 
     /**

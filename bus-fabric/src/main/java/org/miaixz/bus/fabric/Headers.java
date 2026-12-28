@@ -548,6 +548,22 @@ public class Headers {
         }
 
         /**
+         * Appends every value in the header map's iteration order using the same validation as
+         * {@link #add(String, String)}. Existing values remain in the builder.
+         *
+         * @param headers immutable source headers
+         * @return this builder
+         */
+        public Builder addAll(final Headers headers) {
+            for (final Map.Entry<String, List<String>> entry : headers.asMap().entrySet()) {
+                for (final String value : entry.getValue()) {
+                    add(entry.getKey(), value);
+                }
+            }
+            return this;
+        }
+
+        /**
          * Appends a value to a header name.
          *
          * @param name  header name

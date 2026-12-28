@@ -24,7 +24,6 @@ import java.sql.SQLException;
 import java.util.EnumSet;
 import java.util.List;
 
-import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.mapper.Charter.Behavior;
 import org.miaixz.bus.mapper.Charter.Modify;
 import org.miaixz.bus.mapper.feature.paging.Pageable;
@@ -210,17 +209,7 @@ public class SqlServer2012 extends AbstractDialect {
      */
     @Override
     public String buildPaginationSql(String originalSql, Pageable pageable) {
-        if (pageable.isUnpaged()) {
-            return originalSql;
-        }
-        StringBuilder sql = new StringBuilder(originalSql.length() + 100);
-        sql.append(originalSql);
-        if (!StringKit.toUpperCase(originalSql).contains("ORDER BY")) {
-            sql.append(" ORDER BY (SELECT NULL)");
-        }
-        sql.append(" OFFSET ").append(pageable.getOffset()).append(" ROWS");
-        sql.append(" FETCH NEXT ").append(pageable.getPageSize()).append(" ROWS ONLY");
-        return sql.toString();
+        return SqlServer.paginate(originalSql, pageable);
     }
 
 }

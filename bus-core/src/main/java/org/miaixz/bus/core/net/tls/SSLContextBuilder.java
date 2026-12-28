@@ -235,10 +235,10 @@ public class SSLContextBuilder implements Builder<SSLContext> {
      */
     public static SSLContext getSSLContext() {
         try {
-            return SSLContext.getInstance(Protocol.TLSv1_3.name);
+            return getSSLContext(Protocol.TLSv1_3.name, null);
         } catch (NoSuchAlgorithmException e) {
             try {
-                return SSLContext.getInstance(Protocol.TLS.name);
+                return getSSLContext(Protocol.TLS.name, null);
             } catch (NoSuchAlgorithmException e2) {
                 throw new IllegalStateException("No TLS provider", e);
             }
@@ -322,10 +322,43 @@ public class SSLContextBuilder implements Builder<SSLContext> {
      * @throws KeyManagementException   if initializing the context fails.
      */
     public SSLContext buildChecked() throws NoSuchAlgorithmException, KeyManagementException {
-        final SSLContext sslContext = null != this.provider ? SSLContext.getInstance(protocol, provider)
-                : SSLContext.getInstance(protocol);
-        sslContext.init(this.keyManagers, this.trustManagers, this.secureRandom);
-        return sslContext;
+        return buildChecked(protocol, provider, keyManagers, trustManagers, secureRandom);
+    }
+
+    /**
+     * Obtains an uninitialized context without overriding the requested protocol.
+     *
+     * @param protocol exact JSSE protocol name
+     * @param provider explicit provider or {@code null} for platform lookup
+     * @return a fresh context
+     * @throws NoSuchAlgorithmException if the protocol is unavailable
+     */
+    public static SSLContext getSSLContext(final String protocol, final Provider provider)
+            throws NoSuchAlgorithmException {
+        return provider == null ? SSLContext.getInstance(protocol) : SSLContext.getInstance(protocol, provider);
+    }
+
+    /**
+     * Initializes a context with the supplied JSSE arguments, preserving explicit empty manager arrays.
+     *
+     * @param protocol requested protocol
+     * @param provider explicit provider or {@code null} for platform lookup
+     * @param keys     key managers or {@code null} for platform defaults
+     * @param trust    trust managers or {@code null} for platform defaults
+     * @param random   random source or {@code null} for platform selection
+     * @return the initialized context
+     * @throws NoSuchAlgorithmException if the protocol is unavailable
+     * @throws KeyManagementException   if the managers cannot initialize the context
+     */
+    public static SSLContext buildChecked(
+            final String protocol,
+            final Provider provider,
+            final KeyManager[] keys,
+            final TrustManager[] trust,
+            final SecureRandom random) throws NoSuchAlgorithmException, KeyManagementException {
+        final SSLContext context = getSSLContext(protocol, provider);
+        context.init(keys, trust, random);
+        return context;
     }
 
     /**

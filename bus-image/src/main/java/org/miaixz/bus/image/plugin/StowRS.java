@@ -43,7 +43,6 @@ import javax.xml.transform.stream.StreamResult;
 import jakarta.json.Json;
 import jakarta.json.stream.JsonGenerator;
 
-import org.miaixz.bus.crypto.Holder;
 import org.xml.sax.SAXException;
 
 import org.miaixz.bus.core.center.function.ConsumerX;
@@ -57,6 +56,7 @@ import org.miaixz.bus.core.xyz.FunctionKit;
 import org.miaixz.bus.core.xyz.IoKit;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.core.xyz.UrlKit;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.image.Tag;
 import org.miaixz.bus.image.UID;
 import org.miaixz.bus.image.galaxy.data.Attributes;

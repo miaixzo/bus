@@ -19,17 +19,18 @@
 */
 package org.miaixz.bus.auth.guard.service;
 
+import java.security.GeneralSecurityException;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
 import java.util.Objects;
 
-import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
 import org.miaixz.bus.core.lang.Algorithm;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Normal;
+import org.miaixz.bus.crypto.Holder;
 
 /**
  * Default {@link ServiceKeyProvider} that derives short-lived keys from the configured Base64 root and stable
@@ -108,12 +109,12 @@ public final class DerivedKeyProvider implements ServiceKeyProvider {
      */
     private Key key(long index) {
         try {
-            Mac mac = Mac.getInstance(Algorithm.HMACSHA256.getValue());
-            mac.init(new SecretKeySpec(root, Algorithm.HMACSHA256.getValue()));
-            return new Key(Long.toString(index), mac.doFinal((label + index).getBytes(Charset.US_ASCII)),
-                    Instant.ofEpochSecond(Math.multiplyExact(index - 1, rotate)),
+            String algorithm = Algorithm.HMACSHA256.getValue();
+            byte[] material = Holder
+                    .mac(algorithm, new SecretKeySpec(root, algorithm), (label + index).getBytes(Charset.US_ASCII));
+            return new Key(Long.toString(index), material, Instant.ofEpochSecond(Math.multiplyExact(index - 1, rotate)),
                     Instant.ofEpochSecond(Math.multiplyExact(index + 2, rotate)));
-        } catch (java.security.GeneralSecurityException failure) {
+        } catch (GeneralSecurityException failure) {
             throw new IllegalStateException("Service key derivation is unavailable", failure);
         }
     }

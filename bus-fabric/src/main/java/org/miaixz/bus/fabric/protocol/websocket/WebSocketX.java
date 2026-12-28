@@ -22,13 +22,10 @@ package org.miaixz.bus.fabric.protocol.websocket;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.time.Duration;
-import java.util.List;
-import java.util.Map;
 
 import org.miaixz.bus.core.center.function.ConsumerX;
 import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.lang.Assert;
-import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.ProtocolException;
 import org.miaixz.bus.core.lang.exception.ValidateException;
@@ -76,8 +73,8 @@ public class WebSocketX {
         final Context current = require(builder.context, "Context");
         final EventObserver currentObserver = builder.observer == null ? EventObserver.noop() : builder.observer;
         this.spec = new WebSocketSpec(current, builder.uri, Address.from(builder.uri), builder.headers.build(),
-                builder.timeout, builder.proxy, builder.guard, builder.filter, currentObserver, builder.handler(),
-                builder.listener);
+                builder.timeout, builder.proxy, builder.guard, builder.filter, currentObserver,
+                builder.demuxer == null ? builder.handler : builder.demuxer.build(), builder.listener);
         this.runner = new WebSocketRunner(spec);
         this.callback = builder.callback;
     }
@@ -125,20 +122,6 @@ public class WebSocketX {
         } catch (final URISyntaxException e) {
             throw new ProtocolException("Invalid WebSocket URL", e);
         }
-    }
-
-    /**
-     * Validates a duration.
-     *
-     * @param duration candidate timeout duration
-     * @param name     field name included in validation failures
-     * @return validated non-negative duration
-     */
-    private static Duration validateDuration(final Duration duration, final String name) {
-        final Duration checked = Assert
-                .notNull(duration, () -> new ValidateException(name + " must be non-null and non-negative"));
-        Assert.isFalse(checked.isNegative(), () -> new ValidateException(name + " must be non-null and non-negative"));
-        return checked;
     }
 
     /**
@@ -339,8 +322,7 @@ public class WebSocketX {
         public Builder(final Context context) {
             this.context = context;
             this.headers = Headers.builder();
-            final Timeout configured = context.options().get(org.miaixz.bus.fabric.Builder.OPTION_TIMEOUT);
-            this.timeout = configured == null ? Timeout.defaults() : configured;
+            this.timeout = Timeout.from(context.options());
             this.observer = EventObserver.noop();
             this.proxy = ProxyPlan.inherit();
             this.callback = null;
@@ -403,12 +385,7 @@ public class WebSocketX {
          * @return this builder
          */
         public Builder headers(final Headers headers) {
-            require(headers, "Headers");
-            for (final Map.Entry<String, List<String>> entry : headers.asMap().entrySet()) {
-                for (final String value : entry.getValue()) {
-                    this.headers.add(entry.getKey(), value);
-                }
-            }
+            this.headers.addAll(require(headers, "Headers"));
             return this;
         }
 
@@ -419,7 +396,7 @@ public class WebSocketX {
          * @return this builder
          */
         public Builder timeout(final Duration timeout) {
-            this.timeout = Timeout.of(validateDuration(timeout, "Timeout"));
+            this.timeout = Timeout.of(timeout);
             return this;
         }
 
@@ -600,13 +577,7 @@ public class WebSocketX {
          * @return this builder
          */
         public Builder onText(final ConsumerX<String> handler) {
-            this.demuxer = null;
-            if (handler == null) {
-                this.handler = Demuxer.noop();
-            } else {
-                this.handler = (session, message) -> handler.accept(message.payload().text(Charset.UTF_8));
-            }
-            return this;
+            return onMessage(Demuxer.text(handler));
         }
 
         /**
@@ -729,18 +700,6 @@ public class WebSocketX {
 
             };
             return this;
-        }
-
-        /**
-         * Returns the configured handler.
-         *
-         * @return configured direct handler or assembled channel demultiplexer
-         */
-        private Handler handler() {
-            if (demuxer != null) {
-                return demuxer.build();
-            }
-            return handler == null ? Demuxer.noop() : handler;
         }
 
         /**

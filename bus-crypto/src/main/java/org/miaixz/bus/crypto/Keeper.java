@@ -73,9 +73,9 @@ import org.miaixz.bus.core.xyz.*;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Generates, reads and manages cryptographic keys. This class provides a
- * comprehensive set of static methods for handling various key types, including symmetric keys, asymmetric key pairs,
- * and certificates. It supports operations such as:
+ * Generates, reads and manages cryptographic keys. This class provides a comprehensive set of static methods for
+ * handling various key types, including symmetric keys, asymmetric key pairs, and certificates. It supports operations
+ * such as:
  * <ul>
  * <li>Generating symmetric keys and asymmetric key pairs.</li>
  * <li>Reading keys and certificates from various formats (e.g., JKS, PKCS12, PEM).</li>
@@ -125,8 +125,8 @@ public class Keeper {
     }
 
     /**
-     * Resolves the SSH trust store before opening a connection. Only an omitted path requests the legacy
-     * permissive mode. A configured but unreadable or empty file must never select that mode.
+     * Resolves the SSH trust store before opening a connection. Only an omitted path requests the legacy permissive
+     * mode. A configured but unreadable or empty file must never select that mode.
      *
      * @param path configured known hosts file, or {@code null} for legacy clients
      * @return readable host key file, or {@code null} when verification was explicitly omitted
@@ -134,14 +134,13 @@ public class Keeper {
      */
     public static File knownHosts(final String path) {
         if (path == null) {
-            Logger.warn(false, "Crypto", "SSH host key verification is disabled because no known hosts file was supplied");
+            Logger.warn(
+                    false,
+                    "Crypto",
+                    "SSH host key verification is disabled because no known hosts file was supplied");
             return null;
         }
-        final File file = new File(path);
-        if (!file.isFile() || !file.canRead() || file.length() == 0) {
-            throw new IllegalArgumentException("SSH known hosts file must be readable and non-empty");
-        }
-        return file;
+        return FileKit.requireReadableFile(path, "SSH known hosts file must be readable and non-empty");
     }
 
     /**
@@ -1995,23 +1994,7 @@ public class Keeper {
      * @throws CryptoException if the certificate type is not found.
      */
     public static CertificateFactory getCertificateFactory(final String type) {
-        final Provider provider = Holder.getProvider();
-
-        final CertificateFactory factory;
-        try {
-            factory = getCertificateFactory(type, provider);
-        } catch (final CertificateException e) {
-            Logger.warn(
-                    false,
-                    "Crypto",
-                    e,
-                    "CertificateFactory creation failed: type={}, provider={}, exception={}",
-                    type,
-                    provider == null ? null : provider.getName(),
-                    e.getClass().getSimpleName());
-            throw new CryptoException(e);
-        }
-        return factory;
+        return Holder.getCertificateFactory(type);
     }
 
     /**
@@ -2169,15 +2152,14 @@ public class Keeper {
      */
     public static KeyFactory getKeyFactory(final String algorithm, final Provider provider)
             throws NoSuchAlgorithmException {
-        final Provider selected = Holder.select("KeyFactory", algorithm, provider, NoSuchAlgorithmException::new);
-        return selected == null ? KeyFactory.getInstance(algorithm) : KeyFactory.getInstance(algorithm, selected);
+        return Holder.getKeyFactory(algorithm, provider);
     }
 
     /**
      * Creates a {@link KeyPairGenerator} using the preferred provider when it is eligible.
      *
      * @param algorithm requested JCA name
-     * @param provider preferred provider or {@code null} for standard lookup
+     * @param provider  preferred provider or {@code null} for standard lookup
      * @return a new engine
      * @throws NoSuchAlgorithmException if no eligible provider supports the request
      */
@@ -2192,7 +2174,7 @@ public class Keeper {
      * Creates a {@link SecretKeyFactory} using the preferred provider when it is eligible.
      *
      * @param algorithm requested JCA name
-     * @param provider preferred provider or {@code null} for standard lookup
+     * @param provider  preferred provider or {@code null} for standard lookup
      * @return a new engine
      * @throws NoSuchAlgorithmException if no eligible provider supports the request
      */
@@ -2213,23 +2195,19 @@ public class Keeper {
      */
     public static CertificateFactory getCertificateFactory(final String algorithm, final Provider provider)
             throws CertificateException {
-        final Provider selected = Holder.select("CertificateFactory", algorithm, provider, CertificateException::new);
-        return selected == null ? CertificateFactory.getInstance(algorithm)
-                : CertificateFactory.getInstance(algorithm, selected);
+        return Holder.getCertificateFactory(algorithm, provider);
     }
 
     /**
      * Creates a {@link KeyStore} using the preferred provider when it is eligible.
      *
      * @param algorithm requested JCA name
-     * @param provider preferred provider or {@code null} for standard lookup
+     * @param provider  preferred provider or {@code null} for standard lookup
      * @return a new engine
      * @throws KeyStoreException if no eligible provider supports the request
      */
-    public static KeyStore getKeyStore(final String algorithm, final Provider provider)
-            throws KeyStoreException {
-        final Provider selected = Holder.select("KeyStore", algorithm, provider, KeyStoreException::new);
-        return selected == null ? KeyStore.getInstance(algorithm) : KeyStore.getInstance(algorithm, selected);
+    public static KeyStore getKeyStore(final String algorithm, final Provider provider) throws KeyStoreException {
+        return Holder.getKeyStore(algorithm, provider);
     }
 
     /**
@@ -2240,9 +2218,7 @@ public class Keeper {
      * @throws NoSuchAlgorithmException if no eligible provider supports the request
      */
     public static KeyManagerFactory getKeyManagerFactory(final String algorithm) throws NoSuchAlgorithmException {
-        final Provider selected = Holder.select("KeyManagerFactory", algorithm, null, NoSuchAlgorithmException::new);
-        return selected == null ? KeyManagerFactory.getInstance(algorithm)
-                : KeyManagerFactory.getInstance(algorithm, selected);
+        return Holder.getKeyManagerFactory(algorithm);
     }
 
 }

@@ -31,6 +31,7 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.ProtocolException;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
+import org.miaixz.bus.core.xyz.MathKit;
 import org.miaixz.bus.fabric.*;
 import org.miaixz.bus.fabric.protocol.http.HttpRequest;
 import org.miaixz.bus.fabric.protocol.http.HttpResponse;
@@ -200,17 +201,6 @@ public class CachePolicy implements Policy {
     }
 
     /**
-     * Adds non-negative cache durations without wrapping.
-     *
-     * @param left  left duration
-     * @param right right duration
-     * @return saturated sum
-     */
-    private static long saturatedAdd(final long left, final long right) {
-        return left > Long.MAX_VALUE - right ? Long.MAX_VALUE : left + right;
-    }
-
-    /**
      * Validates required value.
      *
      * @param value reference to validate
@@ -303,7 +293,7 @@ public class CachePolicy implements Policy {
             final long minFresh = Math.max(0L, requestControl.minFreshSeconds());
             final long maxStale = responseControl.mustRevalidate() || requestControl.maxStaleSeconds() < 0 ? 0L
                     : requestControl.maxStaleSeconds();
-            return saturatedAdd(age, minFresh) < saturatedAdd(lifetime, maxStale);
+            return MathKit.saturatedAdd(age, minFresh) < MathKit.saturatedAdd(lifetime, maxStale);
         } catch (final ProtocolException | ArithmeticException e) {
             return false;
         }

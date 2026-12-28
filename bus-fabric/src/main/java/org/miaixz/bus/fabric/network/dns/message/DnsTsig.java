@@ -33,7 +33,7 @@ import javax.crypto.spec.SecretKeySpec;
 
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.exception.ProtocolException;
-import org.miaixz.bus.crypto.Builder;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.fabric.network.dns.record.DnsRecordType;
 import org.miaixz.bus.fabric.network.dns.server.DnsTsigKey;
 
@@ -332,7 +332,7 @@ public class DnsTsig {
      */
     private static Mac mac(final DnsTsigKey key) {
         try {
-            final Mac mac = Builder.createMac(key.macAlgorithm(), null);
+            final Mac mac = Holder.createMac(key.macAlgorithm(), null);
             mac.init(new SecretKeySpec(key.secret(), key.macAlgorithm()));
             return mac;
         } catch (final GeneralSecurityException e) {

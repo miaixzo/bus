@@ -34,7 +34,7 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.DuplicateException;
 import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.core.lang.exception.NotFoundException;
-import org.miaixz.bus.crypto.Keeper;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.image.Builder;
 import org.miaixz.bus.image.Device;
 import org.miaixz.bus.image.Dimse;
@@ -2655,7 +2655,7 @@ public class LdapDicomConfiguration implements DicomConfiguration {
         Attribute attr = attrs.get(userCertificate);
         if (attr == null)
             return EMPTY_X509_CERTIFICATES;
-        CertificateFactory cf = Keeper.getCertificateFactory("X509", null);
+        CertificateFactory cf = Holder.getCertificateFactory("X509", null);
         X509Certificate[] certs = new X509Certificate[attr.size()];
         for (int i = 0; i < certs.length; i++)
             certs[i] = (X509Certificate) cf.generateCertificate(new ByteArrayInputStream((byte[]) attr.get(i)));

@@ -105,6 +105,17 @@ public record SocketOptions(int readBufferSize, int writeChunkSize, int writeChu
     }
 
     /**
+     * Creates an independent builder initialized from this immutable option snapshot.
+     *
+     * @return a builder containing every transport setting and socket option
+     */
+    public Builder toBuilder() {
+        return builder().readBufferSize(readBufferSize).writeChunkSize(writeChunkSize).writeChunkCount(writeChunkCount)
+                .backlog(backlog).ioThreads(ioThreads).socketOptions(socketOptions).retainReadBuffer(retainReadBuffer)
+                .idleTimeout(idleTimeout).kcpWireVersion(kcpWireVersion);
+    }
+
+    /**
      * Recreates socket options from a generic fabric option map.
      *
      * @param options non-null generic option map containing supported socket option keys

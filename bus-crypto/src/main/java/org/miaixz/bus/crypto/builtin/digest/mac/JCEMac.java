@@ -26,7 +26,7 @@ import javax.crypto.spec.SecretKeySpec;
 
 import org.miaixz.bus.core.lang.exception.CryptoException;
 import org.miaixz.bus.core.lang.wrapper.SimpleWrapper;
-import org.miaixz.bus.crypto.Builder;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.crypto.Keeper;
 import org.miaixz.bus.logger.Logger;
 
@@ -83,7 +83,7 @@ public class JCEMac extends SimpleWrapper<javax.crypto.Mac> implements Mac {
     private static javax.crypto.Mac initMac(final String algorithm, Key key, final AlgorithmParameterSpec spec) {
         final javax.crypto.Mac mac;
         try {
-            mac = Builder.createMac(algorithm);
+            mac = Holder.createMac(algorithm);
             if (null == key) {
                 key = Keeper.generateKey(algorithm);
             }

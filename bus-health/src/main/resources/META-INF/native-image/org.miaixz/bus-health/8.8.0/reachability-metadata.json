@@ -6111,12 +6111,6 @@
           ]
         },
         {
-          "name": "parseAllowlist",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
           "name": "readBytesWithPrivilege",
           "parameterTypes": [
             "java.lang.String",

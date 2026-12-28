@@ -324,7 +324,7 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
                 return null;
             }
             String rawRemainingPath = rawRemainingPath(request.uri().getRawPath(), assets.getMethod(), remainingPath);
-            String targetUrl = joinPath(routeBaseUrl, rawRemainingPath);
+            String targetUrl = ServiceRoutes.joinPath(routeBaseUrl, rawRemainingPath);
             String rawQuery = buildForwardQuery(request);
             return UrlKit.toURI(StringKit.isBlank(rawQuery) ? targetUrl : targetUrl + Symbol.QUESTION_MARK + rawQuery);
         } catch (RuntimeException ex) {
@@ -347,7 +347,7 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
         if (context == null || assets.getInstances() == null) {
             return null;
         }
-        return joinPath(ServiceRoutes.resolve(context.getAssets()).toASCIIString(), assets.getUrl());
+        return ServiceRoutes.joinPath(ServiceRoutes.resolve(context.getAssets()).toASCIIString(), assets.getUrl());
     }
 
     /**
@@ -411,28 +411,6 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
         } catch (RuntimeException ex) {
             return decodedPath;
         }
-    }
-
-    /**
-     * Appends the remaining request path to the downstream MCP base URL.
-     *
-     * @param baseUrl       downstream MCP base URL
-     * @param remainingPath remaining request path
-     * @return URL with a single separator between the base URL and remaining path
-     */
-    private String joinPath(String baseUrl, String remainingPath) {
-        if (StringKit.isBlank(remainingPath)) {
-            return baseUrl;
-        }
-        boolean baseEnds = baseUrl.endsWith(Symbol.SLASH);
-        boolean remainingPathStarts = remainingPath.startsWith(Symbol.SLASH);
-        if (baseEnds && remainingPathStarts) {
-            return baseUrl + remainingPath.substring(1);
-        }
-        if (!baseEnds && !remainingPathStarts) {
-            return baseUrl + Symbol.SLASH + remainingPath;
-        }
-        return baseUrl + remainingPath;
     }
 
     /**
@@ -810,7 +788,7 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
     private String downstreamMessagesPrefix(URI target) {
         String path = target.getRawPath();
         return path.endsWith(Symbol.SLASH + "sse") ? target.resolve("messages").getRawPath()
-                : joinPath(path, "messages");
+                : ServiceRoutes.joinPath(path, "messages");
     }
 
     /**

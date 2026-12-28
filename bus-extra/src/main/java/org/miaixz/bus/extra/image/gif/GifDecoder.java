@@ -30,7 +30,6 @@ import java.net.URL;
 import java.util.ArrayList;
 
 import org.miaixz.bus.core.lang.Normal;
-import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.core.xyz.UrlKit;
 
 /**
@@ -475,8 +474,8 @@ public class GifDecoder {
     public int read(String name) {
         status = STATUS_OK;
         try {
-            name = StringKit.toLowerCase(name.trim());
-            if ((name.indexOf("file:") >= 0) || (name.indexOf(":/") > 0)) {
+            name = name.trim();
+            if (name.regionMatches(true, 0, "file:", 0, 5) || name.indexOf(":/") > 1) {
                 URL url = UrlKit.parseURL(name);
                 in = new BufferedInputStream(url.openStream());
             } else {

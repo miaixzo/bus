@@ -41,21 +41,6 @@ import org.miaixz.bus.fabric.network.dns.record.DnsRecordType;
 public class DnsNsecProofValidator {
 
     /**
-     * RRSIG RDATA byte offset of the signature expiration field.
-     */
-    private static final int RRSIG_EXPIRATION_OFFSET = 8;
-
-    /**
-     * RRSIG RDATA byte offset of the signature inception field.
-     */
-    private static final int RRSIG_INCEPTION_OFFSET = 12;
-
-    /**
-     * Minimum RRSIG fixed RDATA length.
-     */
-    private static final int RRSIG_FIXED_BYTES = 18;
-
-    /**
      * Maximum bitmap window length in one NSEC type bitmap block.
      */
     private static final int MAX_TYPE_BITMAP_WINDOW_BYTES = 32;
@@ -207,7 +192,8 @@ public class DnsNsecProofValidator {
     private static boolean signed(final DnsRecord nsec, final List<DnsRecord> records, final Instant now) {
         for (final DnsRecord signature : validateRecords(records)) {
             if (signature.typeCode() == DnsRecordType.RRSIG.code() && signature.name().equals(nsec.name())
-                    && typeCovered(signature) == DnsRecordType.NSEC.code() && signatureCurrent(signature, now)) {
+                    && DnsDnssecValidator.typeCovered(signature) == DnsRecordType.NSEC.code()
+                    && DnsDnssecValidator.signatureCurrent(signature, validateNow(now))) {
                 return true;
             }
         }
@@ -262,7 +248,7 @@ public class DnsNsecProofValidator {
         final ArrayList<DnsRecord> proofRecords = new ArrayList<>();
         for (final DnsRecord record : validateRecords(records)) {
             if (record.typeCode() == DnsRecordType.NSEC.code() || record.typeCode() == DnsRecordType.RRSIG.code()
-                    && typeCovered(record) == DnsRecordType.NSEC.code()) {
+                    && DnsDnssecValidator.typeCovered(record) == DnsRecordType.NSEC.code()) {
                 proofRecords.add(record);
             }
         }
@@ -279,44 +265,12 @@ public class DnsNsecProofValidator {
         Instant nearest = null;
         for (final DnsRecord record : records) {
             if (record.typeCode() == DnsRecordType.RRSIG.code()) {
-                final Instant expiration = Instant
-                        .ofEpochSecond(DnsCodec.readUnsignedInt(record.wireData(), RRSIG_EXPIRATION_OFFSET));
+                final Instant expiration = Instant.ofEpochSecond(
+                        DnsCodec.readUnsignedInt(record.wireData(), DnsDnssecValidator.RRSIG_EXPIRATION_OFFSET));
                 nearest = nearest == null || expiration.isBefore(nearest) ? expiration : nearest;
             }
         }
         return nearest;
-    }
-
-    /**
-     * Returns whether one RRSIG is inside its validity window.
-     *
-     * @param record RRSIG record
-     * @param now    current instant
-     * @return true when current
-     */
-    private static boolean signatureCurrent(final DnsRecord record, final Instant now) {
-        final byte[] data = record.wireData();
-        if (data.length < RRSIG_FIXED_BYTES) {
-            throw new ProtocolException("DNSSEC RRSIG RDATA is truncated");
-        }
-        final long expiration = DnsCodec.readUnsignedInt(data, RRSIG_EXPIRATION_OFFSET);
-        final long inception = DnsCodec.readUnsignedInt(data, RRSIG_INCEPTION_OFFSET);
-        final long epoch = validateNow(now).getEpochSecond();
-        return inception <= epoch && epoch <= expiration;
-    }
-
-    /**
-     * Reads the covered type from one RRSIG.
-     *
-     * @param signature RRSIG record
-     * @return covered type code
-     */
-    private static int typeCovered(final DnsRecord signature) {
-        final byte[] data = signature.wireData();
-        if (data.length < RRSIG_FIXED_BYTES) {
-            throw new ProtocolException("DNSSEC RRSIG RDATA is truncated");
-        }
-        return DnsCodec.readUnsignedShort(data, 0);
     }
 
     /**

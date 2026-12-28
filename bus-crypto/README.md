@@ -465,12 +465,12 @@ provider instance directly and preserves global provider order. When disabled, a
 even if the host registered it. Operations requiring the custom provider use `Holder.requireProvider()` and fail
 if it is unavailable. The switch does not affect low-level lightweight algorithm APIs.
 
-- `Builder` creates MACs, signatures, algorithm parameters and XML signature factories.
-- `Keeper` manages keys, certificate factories, key stores and TLS key managers.
-- `Holder` selects providers and supplies platform ciphers, digests, key generators, secure random sources and TLS contexts.
+- `Holder` selects providers and creates platform engines, including MACs, signatures, key and certificate
+  factories and XML signature factories. It delegates TLS context construction to Core's `SSLContextBuilder`.
+- `Builder` and `Keeper` retain the existing convenience methods and delegate platform lookups to `Holder`.
 
-For protocols that must handle checked JCA exceptions, use the provider overloads, such as
-`Builder.createSignature(algorithm, null)` and `Keeper.getKeyFactory(algorithm, null)`.
+For checked platform lookups on the classpath without BC, call
+`Holder.createSignature(algorithm, null)` or `Holder.getKeyFactory(algorithm, null)`.
 Passing `null` requests platform lookup under the current provider policy. The original single-argument
 convenience methods retain their provider preference and exception handling.
 

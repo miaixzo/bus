@@ -145,23 +145,10 @@ public class AuthorizationServerMetadataCodec {
      * @throws ValidateException if name is registered
      */
     private static void extension(final Map<String, JsonValue> members, final String name, final JsonValue value) {
-        if (registered(name)) {
+        if (OAuth2.Metadata.registered(name)) {
             throw new ValidateException("OAuth 2.x metadata extension duplicates a registered member");
         }
         members.put(name, value);
-    }
-
-    /**
-     * Identifies metadata names represented by dedicated model components.
-     *
-     * @param name exact JSON metadata member name
-     * @return {@code true} for an OAuth metadata member owned by the typed model
-     */
-    private static boolean registered(final String name) {
-        return switch (name) {
-            case OAuth2.Metadata.ISSUER, OAuth2.Metadata.AUTHORIZATION_ENDPOINT, OAuth2.Metadata.TOKEN_ENDPOINT, OAuth2.Metadata.JWKS_URI, OAuth2.Metadata.REGISTRATION_ENDPOINT, OAuth2.Metadata.SCOPES_SUPPORTED, OAuth2.Metadata.RESPONSE_TYPES_SUPPORTED, OAuth2.Metadata.RESPONSE_MODES_SUPPORTED, OAuth2.Metadata.GRANT_TYPES_SUPPORTED, OAuth2.Metadata.TOKEN_ENDPOINT_AUTH_METHODS_SUPPORTED, OAuth2.Metadata.TOKEN_ENDPOINT_AUTH_SIGNING_ALGORITHMS_SUPPORTED, OAuth2.Metadata.SERVICE_DOCUMENTATION, OAuth2.Metadata.UI_LOCALES_SUPPORTED, OAuth2.Metadata.OP_POLICY_URI, OAuth2.Metadata.OP_TOS_URI, OAuth2.Metadata.REVOCATION_ENDPOINT, OAuth2.Metadata.REVOCATION_ENDPOINT_AUTH_METHODS_SUPPORTED, OAuth2.Metadata.REVOCATION_ENDPOINT_AUTH_SIGNING_ALGORITHMS_SUPPORTED, OAuth2.Metadata.INTROSPECTION_ENDPOINT, OAuth2.Metadata.INTROSPECTION_ENDPOINT_AUTH_METHODS_SUPPORTED, OAuth2.Metadata.INTROSPECTION_ENDPOINT_AUTH_SIGNING_ALGORITHMS_SUPPORTED, OAuth2.Metadata.CODE_CHALLENGE_METHODS_SUPPORTED, OAuth2.Metadata.SIGNED_METADATA, OAuth2.Metadata.DEVICE_AUTHORIZATION_ENDPOINT, OAuth2.Metadata.AUTHORIZATION_RESPONSE_ISSUER_SUPPORTED, OAuth2.Metadata.DPOP_SIGNING_ALGORITHMS_SUPPORTED -> true;
-            default -> false;
-        };
     }
 
     /**
@@ -403,7 +390,7 @@ public class AuthorizationServerMetadataCodec {
             }
             final Map<String, JsonValue> extensions = new LinkedHashMap<>();
             values.forEach((name, member) -> {
-                if (!registered(name)) {
+                if (!OAuth2.Metadata.registered(name)) {
                     extensions.put(name, member);
                 }
             });

@@ -665,7 +665,7 @@ public class Builder {
      * @param value The configured allowlist.
      * @return The normalized entries.
      */
-    private static Set<String> parseAllowlist(String value) {
+    static Set<String> parseAllowlist(String value) {
         if (value == null || value.isBlank()) {
             return Collections.emptySet();
         }

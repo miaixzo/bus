@@ -23,7 +23,6 @@ import java.util.List;
 import java.util.Set;
 
 import org.miaixz.bus.auth.*;
-import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.source.SourceWorkflow;
 import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2;
 import org.miaixz.bus.auth.source.protocol.oauth2.client.OAuth2ClientScheme;
@@ -37,7 +36,6 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.net.Protocol;
-import org.miaixz.bus.core.net.tls.TlsClientAuth;
 
 /**
  * Declares the frozen Gitee OAuth browser Vendor manifest.
@@ -99,16 +97,22 @@ public class GiteeManifest implements VendorManifest<GiteeOptions> {
      */
     private static final VendorManifest.Variant VARIANT = new VendorManifest.Variant(ID, DEFAULT, Protocol.OAUTH2,
             VendorManifest.Pkce.DISABLED, Credential.Type.CLIENT_SECRET, List.of("user_info"),
-            new VendorTargets(
+            new VendorTargets(Optional.of(
+                    VendorTargets.Fixed
+                            .of("https://gitee.com/oauth/authorize", Http.Method.GET, Endpoint.Authentication.NONE)),
                     Optional.of(
-                            fixed("https://gitee.com/oauth/authorize", Http.Method.GET, Endpoint.Authentication.NONE)),
-                    Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://gitee.com/oauth/token",
                                     Http.Method.POST,
                                     Endpoint.Authentication.CLIENT_SECRET_POST)),
-                    Optional.of(fixed("https://gitee.com/api/v5/user", Http.Method.GET, QUERY_ACCESS_TOKEN)),
-                    Optional.of(fixed("https://gitee.com/oauth/token", Http.Method.POST, Endpoint.Authentication.NONE)),
+                    Optional.of(
+                            VendorTargets.Fixed
+                                    .of("https://gitee.com/api/v5/user", Http.Method.GET, QUERY_ACCESS_TOKEN)),
+                    Optional.of(
+                            VendorTargets.Fixed.of(
+                                    "https://gitee.com/oauth/token",
+                                    Http.Method.POST,
+                                    Endpoint.Authentication.NONE)),
                     Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
                     Optional.empty()),
             CAPABILITIES, DEVIATIONS);
@@ -118,22 +122,6 @@ public class GiteeManifest implements VendorManifest<GiteeOptions> {
      */
     public GiteeManifest() {
         // No initialization required.
-    }
-
-    /**
-     * Creates one fixed credential-free HTTPS endpoint.
-     *
-     * @param value          exact endpoint URL
-     * @param method         exact HTTP method
-     * @param authentication endpoint authentication declaration
-     * @return immutable fixed endpoint target
-     */
-    private static VendorTargets.Fixed fixed(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
     }
 
     /**

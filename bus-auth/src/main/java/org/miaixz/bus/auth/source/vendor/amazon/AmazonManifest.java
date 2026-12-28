@@ -25,7 +25,6 @@ import java.util.Set;
 import org.miaixz.bus.auth.Capability;
 import org.miaixz.bus.auth.Credential;
 import org.miaixz.bus.auth.Endpoint;
-import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.Scheme;
 import org.miaixz.bus.auth.source.SourceWorkflow;
 import org.miaixz.bus.auth.source.protocol.oauth2.client.OAuth2ClientScheme;
@@ -37,7 +36,6 @@ import org.miaixz.bus.core.lang.Optional;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.Protocol;
-import org.miaixz.bus.core.net.tls.TlsClientAuth;
 
 /**
  * Declares the frozen Login with Amazon OAuth 2.0 Vendor manifest.
@@ -72,24 +70,26 @@ public class AmazonManifest implements VendorManifest<AmazonOptions> {
             VendorManifest.Pkce.OPTIONAL, Credential.Type.CLIENT_SECRET,
             List.of("profile", "profile:user_id", "postal_code"),
             new VendorTargets(
-                    Optional.of(fixed("https://www.amazon.com/ap/oa", Http.Method.GET, Endpoint.Authentication.NONE)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed
+                                    .of("https://www.amazon.com/ap/oa", Http.Method.GET, Endpoint.Authentication.NONE)),
+                    Optional.of(
+                            VendorTargets.Fixed.of(
                                     "https://api.amazon.com/auth/o2/token",
                                     Http.Method.POST,
                                     Endpoint.Authentication.CLIENT_SECRET_POST)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://api.amazon.com/user/profile",
                                     Http.Method.GET,
                                     Endpoint.Authentication.BEARER)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://api.amazon.com/auth/o2/token",
                                     Http.Method.POST,
                                     Endpoint.Authentication.CLIENT_SECRET_POST)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://api.amazon.com/auth/o2/tokeninfo",
                                     Http.Method.GET,
                                     Endpoint.Authentication.NONE)),
@@ -101,22 +101,6 @@ public class AmazonManifest implements VendorManifest<AmazonOptions> {
      */
     public AmazonManifest() {
         // No initialization required.
-    }
-
-    /**
-     * Creates one fixed HTTPS endpoint.
-     *
-     * @param value          exact credential-free endpoint URL
-     * @param method         HTTP method used by the operation
-     * @param authentication endpoint authentication method
-     * @return immutable fixed endpoint target
-     */
-    private static VendorTargets.Fixed fixed(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
     }
 
     /**

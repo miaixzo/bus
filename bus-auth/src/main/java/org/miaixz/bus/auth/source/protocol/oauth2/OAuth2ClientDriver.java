@@ -252,25 +252,6 @@ public class OAuth2ClientDriver implements ProtocolDriver<OAuth2ClientOptions> {
         }
 
         /**
-         * Narrows a delegated outcome through the declared capability response type.
-         *
-         * @param stage        delegated outcome stage
-         * @param responseType exact response class
-         * @param <S>          required response type
-         * @return type-safe delegated outcome
-         */
-        private static <S> CompletionStage<Outcome<S>> narrow(
-                final CompletionStage<? extends Outcome<?>> stage,
-                final Class<S> responseType) {
-            return stage.thenApply(outcome -> switch (outcome) {
-                case Outcome.Succeeded<?> success -> Outcome.succeeded(responseType.cast(success.value()));
-                case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
-                case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
-                default -> throw new IllegalStateException("Unsupported Outcome implementation");
-            });
-        }
-
-        /**
          * Creates an already completed rejection for an undeclared or mismatched capability.
          *
          * @param <S> expected success type
@@ -318,34 +299,34 @@ public class OAuth2ClientDriver implements ProtocolDriver<OAuth2ClientOptions> {
                 return rejected();
             }
             if (capability.equals(OAuth2ClientScheme.AUTHORIZATION) && authorization != null) {
-                return narrow(
+                return Outcome.narrow(
                         authorization.authorize(AuthorizationRequest.class.cast(request), context, timeout),
                         capability.responseType());
             }
             if (capability.equals(OAuth2ClientScheme.TOKEN) && token != null) {
-                return narrow(
+                return Outcome.narrow(
                         token.token(TokenRequest.class.cast(request), context, timeout),
                         capability.responseType());
             }
             if (capability.equals(OAuth2ClientScheme.INTROSPECTION) && introspection != null) {
-                return narrow(
+                return Outcome.narrow(
                         introspection.introspect(IntrospectionRequest.class.cast(request), context, timeout),
                         capability.responseType());
             }
             if (capability.equals(OAuth2ClientScheme.REVOCATION) && revocation != null) {
-                return narrow(
+                return Outcome.narrow(
                         revocation.revoke(RevocationRequest.class.cast(request), context, timeout),
                         capability.responseType());
             }
             if (capability.equals(OAuth2ClientScheme.DEVICE_AUTHORIZATION) && deviceAuthorization != null) {
-                return narrow(
+                return Outcome.narrow(
                         deviceAuthorization
                                 .deviceAuthorization(DeviceAuthorizationRequest.class.cast(request), context, timeout),
                         capability.responseType());
             }
             if (capability.equals(OAuth2ClientScheme.AUTHORIZATION_SERVER_METADATA) && metadata != null
                     && request == null) {
-                return narrow(metadata.metadata(context, timeout), capability.responseType());
+                return Outcome.narrow(metadata.metadata(context, timeout), capability.responseType());
             }
             return rejected();
         }

@@ -23,7 +23,6 @@ import java.util.List;
 import java.util.Set;
 
 import org.miaixz.bus.auth.*;
-import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.source.SourceWorkflow;
 import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2;
 import org.miaixz.bus.auth.source.protocol.oauth2.client.OAuth2ClientScheme;
@@ -36,7 +35,6 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.net.Protocol;
-import org.miaixz.bus.core.net.tls.TlsClientAuth;
 
 /**
  * Declares QQ Open Platform browser login and QQ Mini Program direct authentication.
@@ -180,17 +178,28 @@ public class QqManifest implements VendorManifest<QqOptions> {
      */
     private static final VendorManifest.Variant OPEN_VARIANT = new VendorManifest.Variant(ID, OPEN, Protocol.OAUTH2,
             VendorManifest.Pkce.DISABLED, Credential.Type.CLIENT_SECRET, List.of("get_user_info"),
-            new VendorTargets(Optional.of(
-                    fixed("https://graph.qq.com/oauth2.0/authorize", Http.Method.GET, Endpoint.Authentication.NONE)),
-                    Optional.of(fixed("https://graph.qq.com/oauth2.0/token", Http.Method.POST, CLIENT_SECRET_QUERY)),
+            new VendorTargets(
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
+                                    "https://graph.qq.com/oauth2.0/authorize",
+                                    Http.Method.GET,
+                                    Endpoint.Authentication.NONE)),
+                    Optional.of(
+                            VendorTargets.Fixed
+                                    .of("https://graph.qq.com/oauth2.0/token", Http.Method.POST, CLIENT_SECRET_QUERY)),
+                    Optional.of(
+                            VendorTargets.Fixed.of(
                                     "https://graph.qq.com/user/get_user_info",
                                     Http.Method.GET,
                                     Endpoint.Authentication.NONE)),
-                    Optional.of(fixed("https://graph.qq.com/oauth2.0/token", Http.Method.GET, CLIENT_SECRET_QUERY)),
                     Optional.of(
-                            fixed("https://graph.qq.com/oauth2.0/me", Http.Method.GET, Endpoint.Authentication.NONE)),
+                            VendorTargets.Fixed
+                                    .of("https://graph.qq.com/oauth2.0/token", Http.Method.GET, CLIENT_SECRET_QUERY)),
+                    Optional.of(
+                            VendorTargets.Fixed.of(
+                                    "https://graph.qq.com/oauth2.0/me",
+                                    Http.Method.GET,
+                                    Endpoint.Authentication.NONE)),
                     Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()),
             OPEN_CAPABILITIES, OPEN_DEVIATIONS);
 
@@ -199,8 +208,9 @@ public class QqManifest implements VendorManifest<QqOptions> {
      */
     private static final VendorManifest.Variant MINI_VARIANT = new VendorManifest.Variant(ID, MINI_PROGRAM,
             Protocol.HTTPS, VendorManifest.Pkce.DISABLED, Credential.Type.CLIENT_SECRET, List.of(),
-            new VendorTargets(Optional.empty(),
-                    Optional.of(fixed("https://api.q.qq.com/sns/jscode2session", Http.Method.GET, CLIENT_SECRET_QUERY)),
+            new VendorTargets(Optional.empty(), Optional.of(
+                    VendorTargets.Fixed
+                            .of("https://api.q.qq.com/sns/jscode2session", Http.Method.GET, CLIENT_SECRET_QUERY)),
                     Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
                     Optional.empty(), Optional.empty(), Optional.empty()),
             MINI_CAPABILITIES, MINI_DEVIATIONS);
@@ -210,22 +220,6 @@ public class QqManifest implements VendorManifest<QqOptions> {
      */
     public QqManifest() {
         // No initialization required.
-    }
-
-    /**
-     * Creates one fixed credential-free QQ HTTPS endpoint.
-     *
-     * @param value          exact endpoint URL
-     * @param method         exact HTTP method
-     * @param authentication endpoint authentication method
-     * @return immutable fixed endpoint target
-     */
-    private static VendorTargets.Fixed fixed(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
     }
 
     /**

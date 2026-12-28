@@ -20,7 +20,6 @@
 package org.miaixz.bus.cache.nimble;
 
 import java.util.*;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
 
@@ -30,8 +29,8 @@ import org.miaixz.bus.cache.Builder;
 import org.miaixz.bus.cache.CacheX;
 import org.miaixz.bus.cache.Serializer;
 import org.miaixz.bus.cache.magic.CacheExpire;
+import org.miaixz.bus.cache.nimble.internal.RedisBackends.Lifecycle;
 import org.miaixz.bus.cache.serialize.Hessian2Serializer;
-import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.logger.Logger;
@@ -46,8 +45,8 @@ import redis.clients.jedis.resps.ScanResult;
  * A Redis Cluster implementation of {@link CacheX} using the Jedis client.
  * <p>
  * This class provides a distributed caching solution for a Redis Cluster environment. It handles serialization and
- * deserialization of cache values. The lifecycle of the supplied cluster client is managed via the
- * {@link PreDestroy} annotation.
+ * deserialization of cache values. The lifecycle of the supplied cluster client is managed via the {@link PreDestroy}
+ * annotation.
  * </p>
  *
  * @param <K> The type of keys, which are assumed to be convertible to {@link String}.
@@ -67,29 +66,9 @@ public class RedisClusterCache<K, V> implements CacheX<K, V>, AutoCloseable {
     private final UnifiedJedis jedisCluster;
 
     /**
-     * Optional caller-owned executor that enables atomic asynchronous operations.
+     * Per-cache command admission and shutdown coordination.
      */
-    private final Executor executor;
-
-    /**
-     * Monitor guarding asynchronous admission and cluster shutdown.
-     */
-    private final Object lifecycle = new Object();
-
-    /**
-     * Number of admitted asynchronous commands that have not completed.
-     */
-    private int inFlight;
-
-    /**
-     * Whether cluster shutdown has been submitted to the executor.
-     */
-    private boolean closeScheduled;
-
-    /**
-     * Shared asynchronous close completion, or {@code null} before close begins.
-     */
-    private CompletableFuture<Void> closeFuture;
+    private final Lifecycle lifecycle;
 
     /**
      * Constructs a {@code RedisClusterCache} with a given Jedis cluster client and a default
@@ -121,7 +100,11 @@ public class RedisClusterCache<K, V> implements CacheX<K, V>, AutoCloseable {
     public RedisClusterCache(UnifiedJedis jedisCluster, Serializer serializer, Executor executor) {
         this.jedisCluster = jedisCluster;
         this.serializer = serializer;
-        this.executor = executor;
+        this.lifecycle = new Lifecycle(executor, () -> {
+            if (jedisCluster != null) {
+                jedisCluster.close();
+            }
+        });
     }
 
     /**
@@ -191,8 +174,8 @@ public class RedisClusterCache<K, V> implements CacheX<K, V>, AutoCloseable {
     /**
      * Writes a single key-value pair to the cache with a specified expiration.
      * <p>
-     * Uses {@code SET} with {@code PX} for millisecond precision. When {@code expire} is
-     * {@link CacheExpire#FOREVER} a plain {@code SET} without expiry is issued instead.
+     * Uses {@code SET} with {@code PX} for millisecond precision. When {@code expire} is {@link CacheExpire#FOREVER} a
+     * plain {@code SET} without expiry is issued instead.
      * </p>
      *
      * @param key    The key to write. It is converted to a string.
@@ -232,8 +215,8 @@ public class RedisClusterCache<K, V> implements CacheX<K, V>, AutoCloseable {
      * Writes multiple key-value pairs to the cache in a batch.
      * <p>
      * If `expire` is {@link CacheExpire#FOREVER}, this method attempts to use `MSET`, which is not supported across
-     * different slots in Redis Cluster and will fail. Otherwise, it iterates and performs a {@code SET} with {@code PX} for each key
-     * individually.
+     * different slots in Redis Cluster and will fail. Otherwise, it iterates and performs a {@code SET} with {@code PX}
+     * for each key individually.
      * </p>
      *
      * @param keyValueMap A map of key-value pairs to store.
@@ -304,8 +287,8 @@ public class RedisClusterCache<K, V> implements CacheX<K, V>, AutoCloseable {
     /**
      * Scans and returns all key-value pairs whose keys start with the given prefix.
      * <p>
-     * The cursor starts at {@code 0}. Coverage depends on the cluster client's routing of {@code SCAN}.
-     * This operation does not explicitly enumerate all primary nodes.
+     * The cursor starts at {@code 0}. Coverage depends on the cluster client's routing of {@code SCAN}. This operation
+     * does not explicitly enumerate all primary nodes.
      * </p>
      *
      * @param prefix the key prefix to match
@@ -371,13 +354,14 @@ public class RedisClusterCache<K, V> implements CacheX<K, V>, AutoCloseable {
      */
     @Override
     public CompletionStage<Boolean> create(K key, V value, long ttlMillis) {
-        if (executor == null) {
+        if (!lifecycle.asynchronous()) {
             return CacheX.super.create(key, value, ttlMillis);
         }
         requirePositiveTtl(ttlMillis);
         byte[] keyBytes = keyBytes(key);
         byte[] valueBytes = serializer.serialize(copyValue(Objects.requireNonNull(value, "value")));
-        return submit(() -> jedisCluster.set(keyBytes, valueBytes, SetParams.setParams().nx().px(ttlMillis)) != null);
+        return lifecycle
+                .submit(() -> jedisCluster.set(keyBytes, valueBytes, SetParams.setParams().nx().px(ttlMillis)) != null);
     }
 
     /**
@@ -387,7 +371,7 @@ public class RedisClusterCache<K, V> implements CacheX<K, V>, AutoCloseable {
      */
     @Override
     public boolean supports() {
-        return executor != null;
+        return lifecycle.asynchronous();
     }
 
     /**
@@ -398,11 +382,11 @@ public class RedisClusterCache<K, V> implements CacheX<K, V>, AutoCloseable {
      */
     @Override
     public CompletionStage<V> get(K key) {
-        if (executor == null) {
+        if (!lifecycle.asynchronous()) {
             return CacheX.super.get(key);
         }
         byte[] keyBytes = keyBytes(key);
-        return submit(() -> {
+        return lifecycle.submit(() -> {
             byte[] value = jedisCluster.get(keyBytes);
             return value == null ? null : copyValue(serializer.deserialize(value));
         });
@@ -416,11 +400,11 @@ public class RedisClusterCache<K, V> implements CacheX<K, V>, AutoCloseable {
      */
     @Override
     public CompletionStage<V> take(K key) {
-        if (executor == null) {
+        if (!lifecycle.asynchronous()) {
             return CacheX.super.take(key);
         }
         byte[] keyBytes = keyBytes(key);
-        return submit(() -> {
+        return lifecycle.submit(() -> {
             byte[] value = jedisCluster.getDel(keyBytes);
             return value == null ? null : copyValue(serializer.deserialize(value));
         });
@@ -441,7 +425,7 @@ public class RedisClusterCache<K, V> implements CacheX<K, V>, AutoCloseable {
      */
     @Override
     public CompletionStage<Boolean> replace(K key, V expected, V update, long ttlMillis) {
-        if (executor == null) {
+        if (!lifecycle.asynchronous()) {
             return CacheX.super.replace(key, expected, update, ttlMillis);
         }
         requirePositiveTtl(ttlMillis);
@@ -449,7 +433,7 @@ public class RedisClusterCache<K, V> implements CacheX<K, V>, AutoCloseable {
         byte[] expectedBytes = serializer.serialize(copyValue(Objects.requireNonNull(expected, "expected")));
         byte[] updateBytes = serializer.serialize(copyValue(Objects.requireNonNull(update, "update")));
         byte[] ttlBytes = Long.toString(ttlMillis).getBytes(Charset.US_ASCII);
-        return submit(() -> {
+        return lifecycle.submit(() -> {
             byte[] script = ("if redis.call('GET', KEYS[1]) == ARGV[1] then "
                     + "redis.call('SET', KEYS[1], ARGV[2], 'PX', ARGV[3]); return 1 else return 0 end")
                             .getBytes(Charset.UTF_8);
@@ -466,127 +450,31 @@ public class RedisClusterCache<K, V> implements CacheX<K, V>, AutoCloseable {
      */
     @Override
     public CompletionStage<Boolean> delete(K key) {
-        if (executor == null) {
+        if (!lifecycle.asynchronous()) {
             return CacheX.super.delete(key);
         }
         byte[] keyBytes = keyBytes(key);
-        return submit(() -> jedisCluster.del(keyBytes) == 1L);
+        return lifecycle.submit(() -> jedisCluster.del(keyBytes) == 1L);
     }
 
     /**
-     * Closes the supplied cluster client, releasing all resources.
-     * <p>
-     * Annotated with {@link PreDestroy} so a DI container invokes it automatically on bean destruction. Also implements
-     * {@link AutoCloseable} so the cache can be used in a try-with-resources block.
-     * </p>
+     * Stops admission and releases the owned client after the last atomic command. Use this method from tasks submitted
+     * independently to the same executor.
+     *
+     * @return a stage that reports closure without waiting for queued commands
+     */
+    public CompletionStage<Void> closeAsync() {
+        return lifecycle.closeAsync();
+    }
+
+    /**
+     * Closes the owned client. A managed callback returns without waiting for pending asynchronous work, even when
+     * different executors share a worker. Other callers wait for release.
      */
     @PreDestroy
     @Override
     public void close() {
-        if (executor != null) {
-            beginClose().toCompletableFuture().join();
-            return;
-        }
-        if (null != this.jedisCluster) {
-            this.jedisCluster.close();
-        }
-    }
-
-    /**
-     * Begins an idempotent close sequence for atomic mode.
-     *
-     * @return shared close completion
-     */
-    private CompletionStage<Void> beginClose() {
-        boolean schedule;
-        CompletableFuture<Void> result;
-        synchronized (lifecycle) {
-            if (closeFuture == null) {
-                closeFuture = new CompletableFuture<>();
-            }
-            result = closeFuture;
-            schedule = inFlight == 0 && !closeScheduled;
-            if (schedule) {
-                closeScheduled = true;
-            }
-        }
-        if (schedule) {
-            scheduleClose();
-        }
-        return result;
-    }
-
-    /**
-     * Submits one blocking cluster operation after lifecycle admission.
-     *
-     * @param command blocking cluster command
-     * @param <T>     result type
-     * @return independently completable operation stage
-     */
-    private <T> CompletionStage<T> submit(SupplierX<T> command) {
-        CompletableFuture<T> result = new CompletableFuture<>();
-        synchronized (lifecycle) {
-            if (closeFuture != null) {
-                return CompletableFuture.failedFuture(new IllegalStateException("Atomic cache is closed"));
-            }
-            inFlight++;
-        }
-        try {
-            executor.execute(() -> {
-                T value = null;
-                Throwable failure = null;
-                try {
-                    value = command.getting();
-                } catch (Throwable caught) {
-                    failure = caught;
-                }
-                finishOperation();
-                if (failure == null) {
-                    result.complete(value);
-                } else {
-                    result.completeExceptionally(failure);
-                }
-            });
-        } catch (Throwable failure) {
-            finishOperation();
-            result.completeExceptionally(failure);
-        }
-        return result;
-    }
-
-    /**
-     * Completes one admitted command and triggers deferred cluster shutdown.
-     */
-    private void finishOperation() {
-        boolean schedule;
-        synchronized (lifecycle) {
-            inFlight--;
-            schedule = inFlight == 0 && closeFuture != null && !closeScheduled;
-            if (schedule) {
-                closeScheduled = true;
-            }
-        }
-        if (schedule) {
-            scheduleClose();
-        }
-    }
-
-    /**
-     * Submits cluster shutdown without taking ownership of the caller's executor.
-     */
-    private void scheduleClose() {
-        try {
-            executor.execute(() -> {
-                try {
-                    jedisCluster.close();
-                    closeFuture.complete(null);
-                } catch (Throwable failure) {
-                    closeFuture.completeExceptionally(failure);
-                }
-            });
-        } catch (Throwable failure) {
-            closeFuture.completeExceptionally(failure);
-        }
+        lifecycle.close();
     }
 
 }

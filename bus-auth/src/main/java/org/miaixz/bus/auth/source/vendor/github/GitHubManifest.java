@@ -25,7 +25,6 @@ import java.util.Map;
 import java.util.Set;
 
 import org.miaixz.bus.auth.*;
-import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.source.SourceWorkflow;
 import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2;
 import org.miaixz.bus.auth.source.protocol.oauth2.client.OAuth2ClientScheme;
@@ -121,16 +120,24 @@ public class GitHubManifest implements VendorManifest<GitHubOptions> {
      */
     private static final VendorManifest.Variant VARIANT = new VendorManifest.Variant(ID, DEFAULT, Protocol.OAUTH2,
             VendorManifest.Pkce.REQUIRED, Credential.Type.CLIENT_SECRET, List.of("read:user"),
-            new VendorTargets(Optional.of(
-                    fixed("https://github.com/login/oauth/authorize", Http.Method.GET, Endpoint.Authentication.NONE)),
+            new VendorTargets(
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
+                                    "https://github.com/login/oauth/authorize",
+                                    Http.Method.GET,
+                                    Endpoint.Authentication.NONE)),
+                    Optional.of(
+                            VendorTargets.Fixed.of(
                                     "https://github.com/login/oauth/access_token",
                                     Http.Method.POST,
                                     Endpoint.Authentication.CLIENT_SECRET_POST)),
-                    Optional.of(fixed("https://api.github.com/user", Http.Method.GET, Endpoint.Authentication.BEARER)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
+                                    "https://api.github.com/user",
+                                    Http.Method.GET,
+                                    Endpoint.Authentication.BEARER)),
+                    Optional.of(
+                            VendorTargets.Fixed.of(
                                     "https://github.com/login/oauth/access_token",
                                     Http.Method.POST,
                                     Endpoint.Authentication.CLIENT_SECRET_POST)),
@@ -175,11 +182,12 @@ public class GitHubManifest implements VendorManifest<GitHubOptions> {
         targets.put(Builder.REALM_USERS, teams);
         targets.put(
                 Builder.REALM_USER,
-                fixed("https://api.github.com/user", Http.Method.GET, Endpoint.Authentication.BEARER));
+                VendorTargets.Fixed.of("https://api.github.com/user", Http.Method.GET, Endpoint.Authentication.BEARER));
         targets.put(Builder.REALM_ORGANIZATIONS, teams);
         targets.put(
                 Builder.REALM_ORGANIZATION,
-                fixed("https://api.github.com/organizations", Http.Method.GET, Endpoint.Authentication.BEARER));
+                VendorTargets.Fixed
+                        .of("https://api.github.com/organizations", Http.Method.GET, Endpoint.Authentication.BEARER));
         targets.put(Builder.REALM_GROUPS, teams);
         targets.put(Builder.REALM_GROUP, teams);
         targets.put(Builder.REALM_GROUP_MEMBERS, teams);
@@ -196,22 +204,6 @@ public class GitHubManifest implements VendorManifest<GitHubOptions> {
     private static VendorTargets.Template template(final String value) {
         return new VendorTargets.Template(value, Http.Method.GET, Set.of(Endpoint.Authentication.BEARER),
                 Optional.empty(), TlsClientAuth.NONE);
-    }
-
-    /**
-     * Creates one fixed credential-free HTTPS endpoint.
-     *
-     * @param value          exact endpoint URL
-     * @param method         exact HTTP method
-     * @param authentication endpoint authentication declaration
-     * @return immutable fixed endpoint target
-     */
-    private static VendorTargets.Fixed fixed(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
     }
 
     /**

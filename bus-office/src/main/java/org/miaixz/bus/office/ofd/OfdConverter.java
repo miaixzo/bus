@@ -304,42 +304,36 @@ public class OfdConverter {
                 "OFD to PDF conversion started: sourceFile={}, targetFile={}",
                 src == null ? null : src.getFileName(),
                 targetPath == null ? null : targetPath.getFileName());
-        try (final OFDExporter exporter = new PDFExporter(src, targetPath)) {
-            exporter.export();
-        } catch (final IOException e) {
-            Logger.error(
-                    false,
-                    "Office",
-                    e,
-                    "OFD to PDF conversion failed: sourceFile={}, targetFile={}, exporter={}, exception={}",
-                    src == null ? null : src.getFileName(),
-                    targetPath == null ? null : targetPath.getFileName(),
-                    "PDFExporter",
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
-        } catch (final Exception e) {
-            Logger.warn(
-                    false,
-                    "Office",
-                    e,
-                    "OFD to PDF retry requested: sourceFile={}, targetFile={}, exporter={}, exception={}",
-                    src == null ? null : src.getFileName(),
-                    targetPath == null ? null : targetPath.getFileName(),
-                    "PDFExporter",
-                    e.getClass().getSimpleName());
+        Exception firstFailure = null;
+        while (true) {
             try (final OFDExporter exporter = new PDFExporter(src, targetPath)) {
                 exporter.export();
-            } catch (final IOException e2) {
+                break;
+            } catch (final IOException e) {
                 Logger.error(
                         false,
                         "Office",
-                        e2,
+                        e,
                         "OFD to PDF conversion failed: sourceFile={}, targetFile={}, exporter={}, exception={}",
                         src == null ? null : src.getFileName(),
                         targetPath == null ? null : targetPath.getFileName(),
                         "PDFExporter",
-                        e2.getClass().getSimpleName());
-                throw new InternalException(e);
+                        e.getClass().getSimpleName());
+                throw new InternalException(firstFailure == null ? e : firstFailure);
+            } catch (final Exception e) {
+                if (firstFailure != null) {
+                    throw e;
+                }
+                firstFailure = e;
+                Logger.warn(
+                        false,
+                        "Office",
+                        e,
+                        "OFD to PDF retry requested: sourceFile={}, targetFile={}, exporter={}, exception={}",
+                        src == null ? null : src.getFileName(),
+                        targetPath == null ? null : targetPath.getFileName(),
+                        "PDFExporter",
+                        e.getClass().getSimpleName());
             }
         }
         Logger.info(

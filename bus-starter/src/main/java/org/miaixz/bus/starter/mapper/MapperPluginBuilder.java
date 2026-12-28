@@ -167,46 +167,32 @@ public class MapperPluginBuilder {
             return providers;
         }
         Properties resolved = MapperOptions.resolve(properties);
-        if (properties.getTenant() != null || hasScope(resolved, Args.TENANT_KEY)
+        if (properties.getTenant() != null || MapperPluginFactory.hasConfiguration(resolved, Args.TENANT_KEY)
                 || hasProviderBean(beanProvider, TenantProvider.class)) {
             providers.setTenantProvider(provider(beanProvider, TenantProvider.class));
         }
-        if (properties.getAffix() != null || hasScope(resolved, Args.AFFIX_KEY)
+        if (properties.getAffix() != null || MapperPluginFactory.hasConfiguration(resolved, Args.AFFIX_KEY)
                 || hasProviderBean(beanProvider, AffixValueProvider.class)) {
             providers.setAffixProvider(provider(beanProvider, AffixValueProvider.class));
         }
-        if (properties.getVisible() != null || hasScope(resolved, Args.VISIBLE_KEY)
+        if (properties.getVisible() != null || MapperPluginFactory.hasConfiguration(resolved, Args.VISIBLE_KEY)
                 || hasProviderBean(beanProvider, VisibleProvider.class)) {
             providers.setVisibleProvider(provider(beanProvider, VisibleProvider.class));
         }
-        if (properties.getPopulate() != null || hasScope(resolved, Args.POPULATE_KEY)
+        if (properties.getPopulate() != null || MapperPluginFactory.hasConfiguration(resolved, Args.POPULATE_KEY)
                 || hasProviderBean(beanProvider, PopulateProvider.class)) {
             providers.setPopulateProvider(provider(beanProvider, PopulateProvider.class));
         }
-        if (properties.getAudit() != null || hasScope(resolved, Args.AUDIT_KEY)
+        if (properties.getAudit() != null || MapperPluginFactory.hasConfiguration(resolved, Args.AUDIT_KEY)
                 || hasProviderBean(beanProvider, AuditProvider.class)) {
             providers.setAuditProvider(provider(beanProvider, AuditProvider.class));
         }
-        if ((properties.getSchema() != null && properties.getSchema().isEnabled()) || hasScope(resolved, "schema")
+        if ((properties.getSchema() != null && properties.getSchema().isEnabled())
+                || MapperPluginFactory.hasConfiguration(resolved, "schema")
                 || hasProviderBean(beanProvider, SchemaProvider.class)) {
             providers.setSchemaProvider(provider(beanProvider, SchemaProvider.class));
         }
         return providers;
-    }
-
-    /**
-     * Tests whether flattened mapper properties contain configuration for the requested scope.
-     *
-     * @param properties flattened mapper properties
-     * @param scope      mapper feature scope
-     * @return {@code true} when at least one property belongs to the scope
-     */
-    private static boolean hasScope(Properties properties, String scope) {
-        if (properties == null || scope == null) {
-            return false;
-        }
-        String marker = Symbol.DOT + scope + Symbol.DOT;
-        return properties.stringPropertyNames().stream().anyMatch(key -> key.contains(marker));
     }
 
     /**

@@ -27,7 +27,6 @@ import net.schmizz.sshj.SSHClient;
 import net.schmizz.sshj.transport.verification.PromiscuousVerifier;
 
 import org.miaixz.bus.core.lang.exception.InternalException;
-import org.miaixz.bus.crypto.Keeper;
 import org.miaixz.bus.logger.Logger;
 
 /**
@@ -91,11 +90,11 @@ public class SshjKit {
      *
      * @param path optional known hosts file
      * @return configured client owned by the caller
-     * @throws IOException if the trust store cannot be loaded
+     * @throws IOException              if the trust store cannot be loaded
      * @throws IllegalArgumentException if the specified known hosts file is missing, unreadable or empty
      */
     static SSHClient client(final String path) throws IOException {
-        final File hosts = Keeper.knownHosts(path);
+        final File hosts = Connector.knownHosts(path);
         final SSHClient client = new SSHClient(new DefaultSecurityProviderConfig());
         try {
             if (hosts == null) {

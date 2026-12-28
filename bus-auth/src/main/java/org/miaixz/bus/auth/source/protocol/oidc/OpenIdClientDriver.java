@@ -436,25 +436,6 @@ public class OpenIdClientDriver implements ProtocolDriver<OpenIdClientOptions> {
         }
 
         /**
-         * Narrows a delegated outcome through the capability's exact response class.
-         *
-         * @param stage        delegated outcome stage
-         * @param responseType declared response class
-         * @param <S>          required success type
-         * @return type-safe delegated outcome
-         */
-        private static <S> CompletionStage<Outcome<S>> narrow(
-                final CompletionStage<? extends Outcome<?>> stage,
-                final Class<S> responseType) {
-            return stage.thenApply(outcome -> switch (outcome) {
-                case Outcome.Succeeded<?> success -> Outcome.succeeded(responseType.cast(success.value()));
-                case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
-                case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
-                default -> throw new IllegalStateException("Unsupported Outcome implementation");
-            });
-        }
-
-        /**
          * Creates a completed rejection for undeclared or request-shape-mismatched capabilities.
          *
          * @param <S> expected success type
@@ -502,46 +483,46 @@ public class OpenIdClientDriver implements ProtocolDriver<OpenIdClientOptions> {
                 return rejected();
             }
             if (capability.equals(OpenIdClientScheme.AUTHENTICATION)) {
-                return narrow(
+                return Outcome.narrow(
                         client.authorize(AuthenticationRequest.class.cast(request), context, timeout),
                         capability.responseType());
             }
             if (capability.equals(OAuth2ClientScheme.TOKEN)) {
-                return narrow(
+                return Outcome.narrow(
                         client.token(TokenRequest.class.cast(request), context, timeout),
                         capability.responseType());
             }
             if (capability.equals(OAuth2ClientScheme.INTROSPECTION)) {
-                return narrow(
+                return Outcome.narrow(
                         client.introspect(IntrospectionRequest.class.cast(request), context, timeout),
                         capability.responseType());
             }
             if (capability.equals(OAuth2ClientScheme.REVOCATION)) {
-                return narrow(
+                return Outcome.narrow(
                         client.revoke(RevocationRequest.class.cast(request), context, timeout),
                         capability.responseType());
             }
             if (capability.equals(OAuth2ClientScheme.DEVICE_AUTHORIZATION)) {
-                return narrow(
+                return Outcome.narrow(
                         client.deviceAuthorization(DeviceAuthorizationRequest.class.cast(request), context, timeout),
                         capability.responseType());
             }
             if (capability.equals(OAuth2ClientScheme.AUTHORIZATION_SERVER_METADATA) && request == null) {
-                return narrow(client.metadata(context, timeout), capability.responseType());
+                return Outcome.narrow(client.metadata(context, timeout), capability.responseType());
             }
             if (capability.equals(OpenIdClientScheme.DISCOVERY) && request == null) {
-                return narrow(client.discover(context, timeout), capability.responseType());
+                return Outcome.narrow(client.discover(context, timeout), capability.responseType());
             }
             if (capability.equals(OpenIdClientScheme.JWK_SET) && request == null) {
-                return narrow(jwkSet.jwks(context, timeout), capability.responseType());
+                return Outcome.narrow(jwkSet.jwks(context, timeout), capability.responseType());
             }
             if (capability.equals(OpenIdClientScheme.USERINFO)) {
-                return narrow(
+                return Outcome.narrow(
                         client.userInfo(UserInfoRequest.class.cast(request), context, timeout),
                         capability.responseType());
             }
             if (capability.equals(OpenIdClientScheme.END_SESSION)) {
-                return narrow(
+                return Outcome.narrow(
                         client.endSession(EndSessionRequest.class.cast(request), context, timeout),
                         capability.responseType());
             }

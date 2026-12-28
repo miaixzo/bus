@@ -505,6 +505,22 @@ public record VendorTargets(Optional<Target> authorization, Optional<Target> tok
     public record Fixed(Endpoint endpoint) implements Target {
 
         /**
+         * Creates one fixed HTTPS endpoint.
+         *
+         * @param value          exact endpoint URL
+         * @param method         exact HTTP method
+         * @param authentication endpoint authentication method
+         * @return immutable fixed endpoint target
+         */
+        public static Fixed of(
+                final String value,
+                final Http.Method method,
+                final Endpoint.Authentication authentication) {
+            return new Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
+                    Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
+        }
+
+        /**
          * Validates a fixed endpoint target.
          *
          * @param endpoint complete endpoint

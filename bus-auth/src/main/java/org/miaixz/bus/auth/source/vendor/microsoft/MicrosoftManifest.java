@@ -25,7 +25,6 @@ import java.util.Map;
 import java.util.Set;
 
 import org.miaixz.bus.auth.*;
-import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.source.SourceWorkflow;
 import org.miaixz.bus.auth.source.protocol.oauth2.TokenEndpointResponse;
 import org.miaixz.bus.auth.source.protocol.oauth2.TokenRequest;
@@ -327,7 +326,7 @@ public class MicrosoftManifest implements VendorManifest<MicrosoftOptions> {
                 Credential.Type.CLIENT_SECRET, DEFAULT_SCOPES,
                 new VendorTargets(Optional.of(template(authorization, Http.Method.GET, Endpoint.Authentication.NONE)),
                         Optional.of(template(token, Http.Method.POST, Endpoint.Authentication.CLIENT_SECRET_POST)),
-                        Optional.of(fixed(graph, Http.Method.GET, Endpoint.Authentication.BEARER)),
+                        Optional.of(VendorTargets.Fixed.of(graph, Http.Method.GET, Endpoint.Authentication.BEARER)),
                         Optional.of(template(token, Http.Method.POST, Endpoint.Authentication.CLIENT_SECRET_POST)),
                         Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
                         Optional.empty()),
@@ -365,36 +364,46 @@ public class MicrosoftManifest implements VendorManifest<MicrosoftOptions> {
      */
     private static Map<String, VendorTargets.Target> managementTargets(final String graph) {
         final Map<String, VendorTargets.Target> targets = new LinkedHashMap<>();
-        targets.put(Builder.REALM_USERS, fixed(graph + "/v1.0/users", Http.Method.GET, Endpoint.Authentication.BEARER));
-        targets.put(Builder.REALM_USER, fixed(graph + "/v1.0/users", Http.Method.GET, Endpoint.Authentication.BEARER));
+        targets.put(
+                Builder.REALM_USERS,
+                VendorTargets.Fixed.of(graph + "/v1.0/users", Http.Method.GET, Endpoint.Authentication.BEARER));
+        targets.put(
+                Builder.REALM_USER,
+                VendorTargets.Fixed.of(graph + "/v1.0/users", Http.Method.GET, Endpoint.Authentication.BEARER));
         targets.put(
                 Builder.REALM_ORGANIZATION,
-                fixed(graph + "/v1.0/organization", Http.Method.GET, Endpoint.Authentication.BEARER));
+                VendorTargets.Fixed.of(graph + "/v1.0/organization", Http.Method.GET, Endpoint.Authentication.BEARER));
         targets.put(
                 Builder.REALM_GROUPS,
-                fixed(graph + "/v1.0/groups", Http.Method.GET, Endpoint.Authentication.BEARER));
+                VendorTargets.Fixed.of(graph + "/v1.0/groups", Http.Method.GET, Endpoint.Authentication.BEARER));
         targets.put(
                 Builder.REALM_GROUP,
-                fixed(graph + "/v1.0/groups", Http.Method.GET, Endpoint.Authentication.BEARER));
+                VendorTargets.Fixed.of(graph + "/v1.0/groups", Http.Method.GET, Endpoint.Authentication.BEARER));
         targets.put(
                 Builder.REALM_GROUP_MEMBERS,
-                fixed(graph + "/v1.0/groups", Http.Method.GET, Endpoint.Authentication.BEARER));
+                VendorTargets.Fixed.of(graph + "/v1.0/groups", Http.Method.GET, Endpoint.Authentication.BEARER));
         targets.put(
                 Builder.REALM_ROLES,
-                fixed(graph + "/v1.0/directoryRoles", Http.Method.GET, Endpoint.Authentication.BEARER));
+                VendorTargets.Fixed
+                        .of(graph + "/v1.0/directoryRoles", Http.Method.GET, Endpoint.Authentication.BEARER));
         targets.put(
                 Builder.REALM_ROLE_MEMBERS,
-                fixed(graph + "/v1.0/directoryRoles", Http.Method.GET, Endpoint.Authentication.BEARER));
+                VendorTargets.Fixed
+                        .of(graph + "/v1.0/directoryRoles", Http.Method.GET, Endpoint.Authentication.BEARER));
         targets.put(
                 Builder.REALM_ROLE_ASSIGNMENTS,
-                fixed(graph + "/v1.0/servicePrincipals", Http.Method.GET, Endpoint.Authentication.BEARER));
+                VendorTargets.Fixed
+                        .of(graph + "/v1.0/servicePrincipals", Http.Method.GET, Endpoint.Authentication.BEARER));
         targets.put(
                 Builder.REALM_SERVICE_ACCOUNTS,
-                fixed(graph + "/v1.0/servicePrincipals", Http.Method.GET, Endpoint.Authentication.BEARER));
+                VendorTargets.Fixed
+                        .of(graph + "/v1.0/servicePrincipals", Http.Method.GET, Endpoint.Authentication.BEARER));
         targets.put(
                 Builder.REALM_APPLICATIONS,
-                fixed(graph + "/v1.0/applications", Http.Method.GET, Endpoint.Authentication.BEARER));
-        targets.put(Builder.REALM_CHANGES, fixed(graph + "/v1.0", Http.Method.GET, Endpoint.Authentication.BEARER));
+                VendorTargets.Fixed.of(graph + "/v1.0/applications", Http.Method.GET, Endpoint.Authentication.BEARER));
+        targets.put(
+                Builder.REALM_CHANGES,
+                VendorTargets.Fixed.of(graph + "/v1.0", Http.Method.GET, Endpoint.Authentication.BEARER));
         return targets;
     }
 
@@ -411,22 +420,6 @@ public class MicrosoftManifest implements VendorManifest<MicrosoftOptions> {
             final Http.Method method,
             final Endpoint.Authentication authentication) {
         return new VendorTargets.Template(value, method, Set.of(authentication), Optional.empty(), TlsClientAuth.NONE);
-    }
-
-    /**
-     * Creates one fixed credential-free HTTPS resource endpoint.
-     *
-     * @param value          exact endpoint URL
-     * @param method         operation HTTP method
-     * @param authentication endpoint authentication declaration
-     * @return immutable fixed endpoint target
-     */
-    private static VendorTargets.Fixed fixed(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
     }
 
     /**

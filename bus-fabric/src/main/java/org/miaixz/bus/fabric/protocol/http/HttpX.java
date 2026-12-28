@@ -2010,4 +2010,65 @@ public class HttpX {
 
     }
 
+    /**
+     * Applies values to a Fabric HTTP builder.
+     *
+     * @param consumer value consumer
+     * @param values   values
+     */
+    public static void applyParameters(final BiConsumerX<String, Object> consumer, final Map<String, ?> values) {
+        if (values != null && !values.isEmpty()) {
+            values.forEach((name, value) -> {
+                if (name != null && value != null) {
+                    consumer.accept(name, value);
+                }
+            });
+        }
+    }
+
+    /**
+     * Resolves request media.
+     *
+     * @param headers  headers
+     * @param fallback fallback media
+     * @return media type
+     */
+    public static MediaType contentType(final Map<String, ?> headers, final MediaType fallback) {
+        final Object contentType = firstHeader(headers, Http.Header.CONTENT_TYPE);
+        return contentType == null ? fallback : contentType(contentType.toString());
+    }
+
+    /**
+     * Reads a case-insensitive header.
+     *
+     * @param headers headers
+     * @param name    header name
+     * @return header value
+     */
+    public static Object firstHeader(final Map<String, ?> headers, final String name) {
+        if (headers == null || headers.isEmpty()) {
+            return null;
+        }
+        for (final Map.Entry<String, ?> entry : headers.entrySet()) {
+            if (entry.getKey() != null && entry.getKey().equalsIgnoreCase(name)) {
+                return entry.getValue();
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Parses a single-line request content type.
+     *
+     * @param contentType content type
+     * @return media type
+     * @throws ValidateException if the value is blank or contains a line break
+     */
+    public static MediaType contentType(final String contentType) {
+        if (StringKit.isBlank(contentType) || StringKit.containsAny(contentType, Symbol.C_CR, Symbol.C_LF)) {
+            throw new ValidateException("Content-Type must be non-blank and single-line");
+        }
+        return MediaType.parse(contentType);
+    }
+
 }

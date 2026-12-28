@@ -35,7 +35,8 @@ import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.url.UrlEncoder;
 import org.miaixz.bus.core.xyz.*;
-import org.miaixz.bus.crypto.Builder;
+import org.miaixz.bus.crypto.builtin.digest.Digester;
+import org.miaixz.bus.crypto.center.HMac;
 import org.miaixz.bus.crypto.center.SM2;
 import org.miaixz.bus.extra.json.JsonKit;
 
@@ -166,7 +167,8 @@ public final class SignValidator {
             String canonical,
             byte[] body,
             String signature) {
-        String payload = canonical + Builder.sha256Hex(body == null ? Normal.EMPTY_BYTE_ARRAY : body);
+        String payload = canonical
+                + new Digester(Algorithm.SHA256).digestHex(body == null ? Normal.EMPTY_BYTE_ARRAY : body);
         String selected = credential.get();
         String secret = StringKit.isNotBlank(selected) ? selected : fallback;
         return StringKit.isNotBlank(secret) && verifyCanonical(secret, payload, signature);
@@ -188,7 +190,7 @@ public final class SignValidator {
             String credential,
             String method,
             String timestamp) {
-        MessageDigest digest = Builder.sha256().getRaw();
+        MessageDigest digest = new Digester(Algorithm.SHA256).getRaw();
         update(digest, profile);
         update(digest, credentialType);
         update(digest, credential);
@@ -263,12 +265,12 @@ public final class SignValidator {
     /**
      * Computes HMAC-SHA256 over the canonical request bytes using the Bus provider policy.
      *
-     * @param key signing key
+     * @param key   signing key
      * @param value canonical request bytes
      * @return raw MAC bytes
      */
     private static byte[] hmacSha256(byte[] key, byte[] value) {
-        return Builder.hmacSha256(key).digest(value);
+        return new HMac(Algorithm.HMACSHA256, key).digest(value);
     }
 
     /**

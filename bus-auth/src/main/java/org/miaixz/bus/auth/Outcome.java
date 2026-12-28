@@ -259,4 +259,23 @@ public interface Outcome<T> {
 
     }
 
+    /**
+     * Narrows a delegated outcome through the declared capability response type.
+     *
+     * @param stage        delegated outcome stage
+     * @param responseType declared response class
+     * @param <S>          expected successful response type
+     * @return type-safe delegated outcome
+     */
+    static <S> CompletionStage<Outcome<S>> narrow(
+            final CompletionStage<? extends Outcome<?>> stage,
+            final Class<S> responseType) {
+        return stage.thenApply(outcome -> switch (outcome) {
+            case Outcome.Succeeded<?> success -> Outcome.succeeded(responseType.cast(success.value()));
+            case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
+            case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
+            default -> throw new IllegalStateException("Unsupported Outcome implementation");
+        });
+    }
+
 }

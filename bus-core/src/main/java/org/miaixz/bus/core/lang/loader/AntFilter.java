@@ -50,7 +50,7 @@ public class AntFilter extends RegexFilter implements Filter {
      * @param ant The ANT-style path expression to convert.
      * @return The corresponding regular expression string.
      */
-    private static String convert(String ant) {
+    public static String convert(String ant) {
         String regex = ant;
         for (String symbol : SYMBOLS)
             regex = regex.replace(symbol, Symbol.C_BACKSLASH + symbol);

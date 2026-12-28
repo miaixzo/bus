@@ -463,12 +463,11 @@ var platformDigest = Builder.createMessageDigest("SHA-256", null);
 关闭后，即使宿主已登记 BC，Bus 自动选择的 JCA 引擎也会排除它。依赖特定提供程序的操作通过
 `Holder.requireProvider()` 获取实例，无法使用时明确报错。该开关不影响直接使用底层算法的 API。
 
-- `Builder` 负责消息认证码、签名、算法参数和 XML 签名工厂。
-- `Keeper` 负责密钥、证书工厂、密钥库和 TLS 密钥管理器。
-- `Holder` 统一选择提供程序，提供平台密码器、摘要、密钥生成器、安全随机源和 TLS 上下文。
+- `Holder` 统一选择提供程序并创建平台引擎，包括 MAC、签名、密钥工厂、证书工厂和 XML 签名工厂。TLS 上下文委托 Core 的 `SSLContextBuilder` 构建。
+- `Builder` 和 `Keeper` 保留原有便捷方法，将平台引擎查找委托给 `Holder`。
 
-协议实现需要保留 JCA 受检异常时，可使用带提供程序参数的重载，例如
-`Builder.createSignature(algorithm, null)` 和 `Keeper.getKeyFactory(algorithm, null)`。
+在未引入 BC 的类路径上，需要处理受检异常时可使用
+`Holder.createSignature(algorithm, null)` 或 `Holder.getKeyFactory(algorithm, null)`。
 传入 `null` 表示按当前提供程序策略执行平台查找。原有单参数便捷方法保持原有的提供程序优先级和异常处理方式。
 
 #### 提供程序的作用范围与协议适配

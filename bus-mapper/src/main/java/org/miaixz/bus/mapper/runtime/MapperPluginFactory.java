@@ -716,7 +716,7 @@ public class MapperPluginFactory {
      * @param scope      handler configuration scope
      * @return {@code true} when the properties contain at least one entry
      */
-    private static boolean hasConfiguration(Properties properties, String scope) {
+    public static boolean hasConfiguration(Properties properties, String scope) {
         if (properties == null || scope == null) {
             return false;
         }

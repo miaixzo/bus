@@ -340,25 +340,6 @@ public class DouyinSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Narrows a delegated outcome through the declared response class.
-     *
-     * @param stage        delegated outcome stage
-     * @param responseType declared successful response class
-     * @param <S>          expected success type
-     * @return type-safe delegated outcome
-     */
-    private static <S> CompletionStage<Outcome<S>> narrow(
-            final CompletionStage<? extends Outcome<?>> stage,
-            final Class<S> responseType) {
-        return stage.thenApply(outcome -> switch (outcome) {
-            case Outcome.Succeeded<?> success -> Outcome.succeeded(responseType.cast(success.value()));
-            case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
-            case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        });
-    }
-
-    /**
      * Creates an already completed asynchronous outcome.
      *
      * @param outcome completed outcome value
@@ -449,11 +430,13 @@ public class DouyinSourceAdapter implements VendorAdapter {
         }
         if (DouyinManifest.OPEN.equals(options.variant()) && capability.key().equals(SourceWorkflow.INITIATE.key())
                 && request instanceof SourceWorkflow.Request.BrowserStart start) {
-            return narrow(redirectManager.initiate(start, this::prepare, context, timeout), capability.responseType());
+            return Outcome.narrow(
+                    redirectManager.initiate(start, this::prepare, context, timeout),
+                    capability.responseType());
         }
         if (DouyinManifest.OPEN.equals(options.variant()) && capability.key().equals(SourceWorkflow.COMPLETE.key())
                 && request instanceof SourceWorkflow.Request.BrowserCallback callback) {
-            return narrow(
+            return Outcome.narrow(
                     redirectManager.complete(callback, this::state, this::identity, context, timeout),
                     capability.responseType());
         }
@@ -461,7 +444,7 @@ public class DouyinSourceAdapter implements VendorAdapter {
                 && capability.key().equals(SourceWorkflow.INITIATE.key())
                 && request instanceof SourceWorkflow.Request.OneTimeCode oneTimeCode
                 && sourceId.equals(oneTimeCode.sourceId())) {
-            return narrow(mini(oneTimeCode.code(), context, timeout), capability.responseType());
+            return Outcome.narrow(mini(oneTimeCode.code(), context, timeout), capability.responseType());
         }
         return completed(rejected("Douyin capability request is invalid"));
     }

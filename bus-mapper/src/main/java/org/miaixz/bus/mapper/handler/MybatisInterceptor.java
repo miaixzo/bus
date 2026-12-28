@@ -217,21 +217,20 @@ public class MybatisInterceptor extends AbstractSqlHandler implements Intercepto
      */
     private Object handleStatementHandler(StatementHandler statementHandler, Object[] args, Invocation invocation)
             throws Throwable {
+        var statement = mapperStatementHandler(statementHandler);
+        MappedStatement ms = statement.mappedStatement();
+        BoundSql boundSql = statement.boundSql();
+        if (ms != null && boundSql != null) {
+            String sql = SqlRewriteContext.get(ms.getId());
+            if (sql != null) {
+                SqlRewriteContext.bind(boundSql);
+                mapperBoundSql(boundSql).sql(sql);
+            }
+        }
         if (args == null) {
-            // Handle getBoundSql
             List<MapperHandler> handlers = handlerRegistry.getHandlers(Handler.GET_BOUND_SQL);
             handlers.forEach(handler -> handler.getBoundSql(statementHandler));
         } else {
-            // Handle prepare
-            MetaObject metaObject = getMetaObject(statementHandler);
-            MappedStatement ms = getMappedStatement(metaObject);
-            BoundSql boundSql = (BoundSql) metaObject.getValue(DELEGATE_BOUNDSQL);
-            if (ms != null && boundSql != null) {
-                String rewrittenSql = SqlRewriteContext.get(ms.getId());
-                if (rewrittenSql != null) {
-                    setBoundSql(boundSql, rewrittenSql);
-                }
-            }
             List<MapperHandler> handlers = handlerRegistry.getHandlers(Handler.PREPARE);
             handlers.forEach(handler -> handler.prepare(statementHandler));
         }

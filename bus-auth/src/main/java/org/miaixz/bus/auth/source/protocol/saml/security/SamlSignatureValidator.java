@@ -19,6 +19,9 @@
 */
 package org.miaixz.bus.auth.source.protocol.saml.security;
 
+import static org.miaixz.bus.crypto.Holder.createSignature;
+import static org.miaixz.bus.crypto.Holder.createXmlSignatureFactory;
+
 import java.io.ByteArrayInputStream;
 import java.security.PublicKey;
 import java.security.Signature;
@@ -60,9 +63,6 @@ import org.miaixz.bus.core.xml.XXE;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.crypto.builtin.CertificateChain;
 import org.miaixz.bus.crypto.builtin.CertificateChainCleaner;
-
-import static org.miaixz.bus.crypto.Builder.createSignature;
-import static org.miaixz.bus.crypto.Builder.createXmlSignatureFactory;
 import org.miaixz.bus.extra.json.JsonValue;
 
 /**

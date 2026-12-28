@@ -23,7 +23,6 @@ import java.util.List;
 import java.util.Set;
 
 import org.miaixz.bus.auth.*;
-import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.source.SourceWorkflow;
 import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2;
 import org.miaixz.bus.auth.source.protocol.oauth2.client.OAuth2ClientScheme;
@@ -37,7 +36,6 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.net.Protocol;
-import org.miaixz.bus.core.net.tls.TlsClientAuth;
 
 /**
  * Declares the preserved Pinterest OAuth 2.0 browser Vendor manifest.
@@ -150,13 +148,19 @@ public class PinterestManifest implements VendorManifest<PinterestOptions> {
      */
     private static final VendorManifest.Variant VARIANT = new VendorManifest.Variant(ID, DEFAULT, Protocol.OAUTH2,
             VendorManifest.Pkce.DISABLED, Credential.Type.CLIENT_SECRET, List.of("read_public"),
-            new VendorTargets(
+            new VendorTargets(Optional.of(
+                    VendorTargets.Fixed
+                            .of("https://api.pinterest.com/oauth", Http.Method.GET, Endpoint.Authentication.NONE)),
                     Optional.of(
-                            fixed("https://api.pinterest.com/oauth", Http.Method.GET, Endpoint.Authentication.NONE)),
+                            VendorTargets.Fixed.of(
+                                    "https://api.pinterest.com/v1/oauth/token",
+                                    Http.Method.POST,
+                                    CLIENT_SECRET_QUERY)),
                     Optional.of(
-                            fixed("https://api.pinterest.com/v1/oauth/token", Http.Method.POST, CLIENT_SECRET_QUERY)),
-                    Optional.of(
-                            fixed("https://api.pinterest.com/v1/me", Http.Method.GET, Endpoint.Authentication.NONE)),
+                            VendorTargets.Fixed.of(
+                                    "https://api.pinterest.com/v1/me",
+                                    Http.Method.GET,
+                                    Endpoint.Authentication.NONE)),
                     Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
                     Optional.empty(), Optional.empty()),
             CAPABILITIES, DEVIATIONS);
@@ -166,22 +170,6 @@ public class PinterestManifest implements VendorManifest<PinterestOptions> {
      */
     public PinterestManifest() {
         // No initialization required.
-    }
-
-    /**
-     * Creates one fixed Pinterest HTTPS endpoint.
-     *
-     * @param value          exact credential-free endpoint URL
-     * @param method         operation HTTP method
-     * @param authentication endpoint authentication declaration
-     * @return immutable fixed endpoint target
-     */
-    private static VendorTargets.Fixed fixed(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
     }
 
     /**

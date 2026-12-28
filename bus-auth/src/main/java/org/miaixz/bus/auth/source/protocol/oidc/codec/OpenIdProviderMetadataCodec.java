@@ -305,19 +305,6 @@ public class OpenIdProviderMetadataCodec {
     }
 
     /**
-     * Identifies OAuth metadata members delegated to the RFC 8414 codec.
-     *
-     * @param name exact metadata member name
-     * @return {@code true} for an OAuth metadata member
-     */
-    private static boolean oauthMember(final String name) {
-        return switch (name) {
-            case OAuth2.Metadata.ISSUER, OAuth2.Metadata.AUTHORIZATION_ENDPOINT, OAuth2.Metadata.TOKEN_ENDPOINT, OAuth2.Metadata.JWKS_URI, OAuth2.Metadata.REGISTRATION_ENDPOINT, OAuth2.Metadata.SCOPES_SUPPORTED, OAuth2.Metadata.RESPONSE_TYPES_SUPPORTED, OAuth2.Metadata.RESPONSE_MODES_SUPPORTED, OAuth2.Metadata.GRANT_TYPES_SUPPORTED, OAuth2.Metadata.TOKEN_ENDPOINT_AUTH_METHODS_SUPPORTED, OAuth2.Metadata.TOKEN_ENDPOINT_AUTH_SIGNING_ALGORITHMS_SUPPORTED, OAuth2.Metadata.SERVICE_DOCUMENTATION, OAuth2.Metadata.UI_LOCALES_SUPPORTED, OAuth2.Metadata.OP_POLICY_URI, OAuth2.Metadata.OP_TOS_URI, OAuth2.Metadata.REVOCATION_ENDPOINT, OAuth2.Metadata.REVOCATION_ENDPOINT_AUTH_METHODS_SUPPORTED, OAuth2.Metadata.REVOCATION_ENDPOINT_AUTH_SIGNING_ALGORITHMS_SUPPORTED, OAuth2.Metadata.INTROSPECTION_ENDPOINT, OAuth2.Metadata.INTROSPECTION_ENDPOINT_AUTH_METHODS_SUPPORTED, OAuth2.Metadata.INTROSPECTION_ENDPOINT_AUTH_SIGNING_ALGORITHMS_SUPPORTED, OAuth2.Metadata.CODE_CHALLENGE_METHODS_SUPPORTED, OAuth2.Metadata.SIGNED_METADATA, OAuth2.Metadata.DEVICE_AUTHORIZATION_ENDPOINT, OAuth2.Metadata.AUTHORIZATION_RESPONSE_ISSUER_SUPPORTED, OAuth2.Metadata.DPOP_SIGNING_ALGORITHMS_SUPPORTED -> true;
-            default -> false;
-        };
-    }
-
-    /**
      * Identifies OpenID Connect metadata members represented by explicit components.
      *
      * @param name exact metadata member name
@@ -445,7 +432,7 @@ public class OpenIdProviderMetadataCodec {
             final Map<String, JsonValue> oauthMembers = new LinkedHashMap<>();
             final Map<String, JsonValue> extensions = new LinkedHashMap<>();
             values.forEach((name, value) -> {
-                if (oauthMember(name)) {
+                if (OAuth2.Metadata.registered(name)) {
                     oauthMembers.put(name, value);
                 } else if (!openIdMember(name)) {
                     extensions.put(name, value);

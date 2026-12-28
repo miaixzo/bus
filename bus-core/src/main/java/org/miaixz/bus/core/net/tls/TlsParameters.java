@@ -29,6 +29,8 @@ import javax.net.ssl.SSLParameters;
 
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Normal;
+import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.xyz.ArrayKit;
 import org.miaixz.bus.core.xyz.StringKit;
 
@@ -49,6 +51,21 @@ public class TlsParameters {
      */
     public TlsParameters() {
         // No initialization required.
+    }
+
+    /**
+     * Validates a TLS protocol, application protocol or cipher name before trimming it.
+     *
+     * @param value supplied token
+     * @param name  diagnostic name of the parameter
+     * @return trimmed token
+     * @throws ValidateException if the token is blank or contains a line break
+     */
+    public static String validateToken(final String value, final String name) {
+        if (StringKit.isBlank(value) || StringKit.containsAny(value, Symbol.C_CR, Symbol.C_LF)) {
+            throw new ValidateException(name + " must be non-blank and single-line");
+        }
+        return value.trim();
     }
 
     /**

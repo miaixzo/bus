@@ -380,25 +380,6 @@ public class SamlClientDriver implements ProtocolDriver<SamlClientOptions> {
         }
 
         /**
-         * Narrows a delegated result through the declared response class.
-         *
-         * @param stage        delegated outcome stage
-         * @param responseType exact declared response class
-         * @param <S>          expected success type
-         * @return type-safe delegated outcome
-         */
-        private static <S> CompletionStage<Outcome<S>> narrow(
-                final CompletionStage<? extends Outcome<?>> stage,
-                final Class<S> responseType) {
-            return stage.thenApply(outcome -> switch (outcome) {
-                case Outcome.Succeeded<?> success -> Outcome.succeeded(responseType.cast(success.value()));
-                case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
-                case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
-                default -> throw new IllegalStateException("Unsupported Outcome implementation");
-            });
-        }
-
-        /**
          * Returns a safe rejection for an undeclared capability.
          *
          * @param <S> expected success type
@@ -461,7 +442,7 @@ public class SamlClientDriver implements ProtocolDriver<SamlClientOptions> {
                 if (request == null || request.getClass() != AuthnRequest.class
                         || capability.requestType() != AuthnRequest.class || capability.responseType() != Url.class)
                     return mismatch();
-                return narrow(
+                return Outcome.narrow(
                         serviceProvider.singleSignOn((AuthnRequest) request, Optional.empty(), context, timeout),
                         capability.responseType());
             }
@@ -469,7 +450,7 @@ public class SamlClientDriver implements ProtocolDriver<SamlClientOptions> {
                 if (request == null || request.getClass() != LogoutRequest.class
                         || capability.requestType() != LogoutRequest.class || capability.responseType() != Url.class)
                     return mismatch();
-                return narrow(
+                return Outcome.narrow(
                         serviceProvider.singleLogout((LogoutRequest) request, Optional.empty(), context, timeout),
                         capability.responseType());
             }
@@ -477,21 +458,21 @@ public class SamlClientDriver implements ProtocolDriver<SamlClientOptions> {
                 if (request != null || capability.requestType() != Void.class
                         || capability.responseType() != EntityDescriptor.class)
                     return mismatch();
-                return narrow(serviceProvider.metadata(context, timeout), capability.responseType());
+                return Outcome.narrow(serviceProvider.metadata(context, timeout), capability.responseType());
             }
             if (capability == SourceWorkflow.INITIATE) {
                 if (!(request instanceof SourceWorkflow.Request.BrowserStart start)
                         || capability.requestType() != SourceWorkflow.Request.Start.class
                         || capability.responseType() != SourceWorkflow.Stage.class)
                     return mismatch();
-                return narrow(adapter.initiate(start, context, timeout), capability.responseType());
+                return Outcome.narrow(adapter.initiate(start, context, timeout), capability.responseType());
             }
             if (capability == SourceWorkflow.COMPLETE) {
                 if (!(request instanceof SourceWorkflow.Request.BrowserCallback callback)
                         || capability.requestType() != SourceWorkflow.Request.Completion.class
                         || capability.responseType() != Identity.class)
                     return mismatch();
-                return narrow(adapter.complete(callback, context, timeout), capability.responseType());
+                return Outcome.narrow(adapter.complete(callback, context, timeout), capability.responseType());
             }
             return missing();
         }

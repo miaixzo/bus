@@ -39,8 +39,8 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.crypto.Holder;
 
 /**
- * Supplies the plaintext bootstrap classes shared by JVM and Native archive writers.
- * Build-time indexing avoids class path enumeration and keeps application classes out of the launcher.
+ * Supplies the plaintext bootstrap classes shared by JVM and Native archive writers. Build-time indexing avoids class
+ * path enumeration and keeps application classes out of the launcher.
  *
  * @author Kimi Liu
  */
@@ -64,12 +64,12 @@ public class Injector {
     }
 
     /**
-     * Checks a root entry before encryption. Matching launcher bytes are emitted once during injection.
-     * Ordinary libraries without a main class keep their original filtering and encryption rules.
+     * Checks a root entry before encryption. Matching launcher bytes are emitted once during injection. Ordinary
+     * libraries without a main class keep their original filtering and encryption rules.
      *
-     * @param name archive entry name
+     * @param name     archive entry name
      * @param manifest manifest read so far, if present
-     * @param input current entry stream
+     * @param input    current entry stream
      * @return whether the launcher will supply the entry
      * @throws IOException if the application and launcher require different class bytes
      */
@@ -96,7 +96,7 @@ public class Injector {
     /**
      * Rejects a late executable manifest if a launcher class has already been written as application data.
      *
-     * @param output archive being written
+     * @param output    archive being written
      * @param mainClass resolved entry point
      * @throws IOException if a required launcher class is absent or has already been emitted
      */
@@ -156,7 +156,8 @@ public class Injector {
 
         static {
             final String factory = Holder.class.getName().replace(Symbol.C_DOT, Symbol.C_SLASH) + FileType.CLASS;
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(open(INDEX), StandardCharsets.UTF_8))) {
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(open(INDEX), StandardCharsets.UTF_8))) {
                 String name;
                 while ((name = reader.readLine()) != null) {
                     if (!name.endsWith(FileType.CLASS) || name.contains("..") || !NAMES.add(name)
@@ -172,6 +173,7 @@ public class Injector {
                 throw new ExceptionInInitializerError(failure);
             }
         }
+
     }
 
 }

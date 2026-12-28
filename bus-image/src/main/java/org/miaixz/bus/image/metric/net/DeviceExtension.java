@@ -77,6 +77,21 @@ public class DeviceExtension implements Serializable {
     }
 
     /**
+     * Creates an unattached extension for a device being reconfigured. Extensions with constructor dependencies can
+     * override this method to supply those dependencies from the source instance.
+     *
+     * @return a new extension of the same type, without a device owner
+     * @throws RuntimeException if the public no-argument constructor cannot be invoked
+     */
+    public DeviceExtension newExtension() {
+        try {
+            return getClass().getConstructor().newInstance();
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException("Failed to instantiate " + getClass().getName(), e);
+        }
+    }
+
+    /**
      * Executes the reconfigure operation.
      *
      * @param from the from.

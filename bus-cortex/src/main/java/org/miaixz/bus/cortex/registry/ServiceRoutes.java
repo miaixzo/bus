@@ -328,4 +328,45 @@ public final class ServiceRoutes {
             throw new IllegalArgumentException("Invalid service instance weight");
     }
 
+    /**
+     * Joins two path fragments without duplicating or losing the separator.
+     *
+     * @param base base path or URL
+     * @param path child path
+     * @return joined path
+     */
+    public static String joinPath(String base, String path) {
+        if (StringKit.isBlank(path)) {
+            return base;
+        }
+        boolean baseEnds = base.endsWith(Symbol.SLASH);
+        boolean pathStarts = path.startsWith(Symbol.SLASH);
+        if (baseEnds && pathStarts) {
+            return base + path.substring(1);
+        }
+        if (!baseEnds && !pathStarts) {
+            return base + Symbol.SLASH + path;
+        }
+        return base + path;
+    }
+
+    /**
+     * Removes query and fragment components from a rendered target string.
+     *
+     * @param value rendered target string
+     * @return path portion without query or fragment
+     */
+    public static String stripQueryAndFragment(String value) {
+        int queryIndex = value.indexOf(Symbol.C_QUESTION_MARK);
+        int fragmentIndex = value.indexOf(Symbol.C_HASH);
+        int end = value.length();
+        if (queryIndex >= 0) {
+            end = Math.min(end, queryIndex);
+        }
+        if (fragmentIndex >= 0) {
+            end = Math.min(end, fragmentIndex);
+        }
+        return value.substring(0, end);
+    }
+
 }

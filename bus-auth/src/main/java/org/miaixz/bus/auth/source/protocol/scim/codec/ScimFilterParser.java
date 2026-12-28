@@ -27,6 +27,7 @@ import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.ValidateException;
+import org.miaixz.bus.core.xyz.CharKit;
 import org.miaixz.bus.core.xyz.StringKit;
 
 /**
@@ -239,23 +240,13 @@ public class ScimFilterParser {
     }
 
     /**
-     * Tests an ASCII decimal digit.
-     *
-     * @param value candidate UTF-16 code unit
-     * @return whether it is 0-9
-     */
-    private static boolean digit(final char value) {
-        return value >= Symbol.C_ZERO && value <= Symbol.C_NINE;
-    }
-
-    /**
      * Tests an RFC 7644 nameChar.
      *
      * @param value candidate UTF-16 code unit
      * @return whether it is an ASCII letter, digit, hyphen, or underscore
      */
     private static boolean nameCharacter(final char value) {
-        return alpha(value) || digit(value) || value == Symbol.C_MINUS || value == Symbol.C_UNDERLINE;
+        return alpha(value) || CharKit.isNumber(value) || value == Symbol.C_MINUS || value == Symbol.C_UNDERLINE;
     }
 
     /**
@@ -468,7 +459,7 @@ public class ScimFilterParser {
         }
         if (peek(Symbol.C_ZERO)) {
             index++;
-            if (index < input.length() && digit(input.charAt(index))) {
+            if (index < input.length() && CharKit.isNumber(input.charAt(index))) {
                 throw new ValidateException("SCIM filter number must not contain a leading zero");
             }
         } else {
@@ -623,7 +614,7 @@ public class ScimFilterParser {
      */
     private void requireDigits(final String message) {
         final int start = index;
-        while (index < input.length() && digit(input.charAt(index))) {
+        while (index < input.length() && CharKit.isNumber(input.charAt(index))) {
             index++;
         }
         if (index == start) {

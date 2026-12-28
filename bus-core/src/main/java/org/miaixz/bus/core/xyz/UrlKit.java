@@ -82,8 +82,8 @@ public class UrlKit {
     }
 
     /**
-     * Parses an absolute resource address using the protocol's standard handler. Relative paths and unknown
-     * protocols are rejected so the caller can decide whether to try a local file.
+     * Parses an absolute resource address using the protocol's standard handler. Relative paths and unknown protocols
+     * are rejected so the caller can decide whether to try a local file.
      *
      * @param address absolute address, optionally containing unescaped spaces
      * @return the parsed resource URL
@@ -165,7 +165,7 @@ public class UrlKit {
         }
 
         try {
-            return URI.create(url).toURL();
+            return URL.of(URI.create(url), handler);
         } catch (final MalformedURLException e) {
             if (e.getMessage().contains("Accessing an URL protocol that was not enabled")) {
                 // Graalvm packaging requires manual specification of parameters to enable protocols:
@@ -221,7 +221,7 @@ public class UrlKit {
         // Encode whitespace characters to prevent request exceptions caused by spaces
         urlStr = UrlEncoder.encodeBlank(urlStr);
         try {
-            return URI.create(urlStr).toURL();
+            return URL.of(URI.create(urlStr), handler);
         } catch (final MalformedURLException e) {
             throw new InternalException(e);
         }

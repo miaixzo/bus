@@ -25,7 +25,6 @@ import java.util.Map;
 import java.util.Set;
 
 import org.miaixz.bus.auth.*;
-import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.source.SourceWorkflow;
 import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2;
 import org.miaixz.bus.auth.source.protocol.oauth2.client.OAuth2ClientScheme;
@@ -39,7 +38,6 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.net.Protocol;
-import org.miaixz.bus.core.net.tls.TlsClientAuth;
 
 /**
  * Declares the Slack OAuth 2.0 browser and administrator SCIM Vendor manifests.
@@ -178,14 +176,20 @@ public class SlackManifest implements VendorManifest<SlackOptions> {
     private static final VendorManifest.Variant VARIANT = new VendorManifest.Variant(ID, DEFAULT, Protocol.OAUTH2,
             VendorManifest.Pkce.DISABLED, Credential.Type.CLIENT_SECRET,
             List.of("users.profile:read", "users:read", "users:read.email"),
-            new VendorTargets(Optional
-                    .of(fixed("https://slack.com/oauth/v2/authorize", Http.Method.GET, Endpoint.Authentication.NONE)),
-                    Optional.of(fixed("https://slack.com/api/oauth.v2.access", Http.Method.GET, CLIENT_SECRET_QUERY)),
+            new VendorTargets(Optional.of(
+                    VendorTargets.Fixed
+                            .of("https://slack.com/oauth/v2/authorize", Http.Method.GET, Endpoint.Authentication.NONE)),
                     Optional.of(
-                            fixed("https://slack.com/api/users.info", Http.Method.GET, Endpoint.Authentication.BEARER)),
+                            VendorTargets.Fixed
+                                    .of("https://slack.com/api/oauth.v2.access", Http.Method.GET, CLIENT_SECRET_QUERY)),
+                    Optional.of(
+                            VendorTargets.Fixed.of(
+                                    "https://slack.com/api/users.info",
+                                    Http.Method.GET,
+                                    Endpoint.Authentication.BEARER)),
                     Optional.empty(), Optional.empty(),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://slack.com/api/auth.revoke",
                                     Http.Method.GET,
                                     Endpoint.Authentication.BEARER)),
@@ -227,33 +231,21 @@ public class SlackManifest implements VendorManifest<SlackOptions> {
         final Map<String, VendorTargets.Target> targets = new LinkedHashMap<>();
         targets.put(
                 Builder.REALM_USERS,
-                fixed("https://api.slack.com/scim/v2/Users", Http.Method.GET, Endpoint.Authentication.BEARER));
+                VendorTargets.Fixed
+                        .of("https://api.slack.com/scim/v2/Users", Http.Method.GET, Endpoint.Authentication.BEARER));
         targets.put(
                 Builder.REALM_USER,
-                fixed("https://api.slack.com/scim/v2/Users", Http.Method.GET, Endpoint.Authentication.BEARER));
+                VendorTargets.Fixed
+                        .of("https://api.slack.com/scim/v2/Users", Http.Method.GET, Endpoint.Authentication.BEARER));
         targets.put(
                 Builder.REALM_GROUPS,
-                fixed("https://api.slack.com/scim/v2/Groups", Http.Method.GET, Endpoint.Authentication.BEARER));
+                VendorTargets.Fixed
+                        .of("https://api.slack.com/scim/v2/Groups", Http.Method.GET, Endpoint.Authentication.BEARER));
         targets.put(
                 Builder.REALM_GROUP,
-                fixed("https://api.slack.com/scim/v2/Groups", Http.Method.GET, Endpoint.Authentication.BEARER));
+                VendorTargets.Fixed
+                        .of("https://api.slack.com/scim/v2/Groups", Http.Method.GET, Endpoint.Authentication.BEARER));
         return targets;
-    }
-
-    /**
-     * Creates one fixed credential-free Slack HTTPS endpoint.
-     *
-     * @param value          exact endpoint URL
-     * @param method         exact HTTP method
-     * @param authentication endpoint authentication method
-     * @return immutable fixed endpoint target
-     */
-    private static VendorTargets.Fixed fixed(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
     }
 
     /**

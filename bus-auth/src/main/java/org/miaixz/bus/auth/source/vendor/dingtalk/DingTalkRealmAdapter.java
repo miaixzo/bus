@@ -19,7 +19,6 @@
 */
 package org.miaixz.bus.auth.source.vendor.dingtalk;
 
-import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
@@ -30,6 +29,7 @@ import org.miaixz.bus.auth.*;
 import org.miaixz.bus.auth.FabricX.Response;
 import org.miaixz.bus.auth.shared.SecretLease;
 import org.miaixz.bus.auth.source.SourceServices;
+import org.miaixz.bus.auth.source.vendor.Vendor.JsonFields;
 import org.miaixz.bus.auth.source.vendor.VendorAdapter;
 import org.miaixz.bus.auth.source.vendor.VendorManifest;
 import org.miaixz.bus.auth.source.vendor.VendorTargets;
@@ -242,7 +242,7 @@ public class DingTalkRealmAdapter implements VendorAdapter {
      * @return immutable parent relation
      */
     private static Realm.Relation parentRelation(final Department department, final Instant observedAt) {
-        return relation(
+        return Realm.Relation.of(
                 Realm.RelationKind.PARENT,
                 Realm.Kind.ORGANIZATION,
                 department.id(),
@@ -265,7 +265,8 @@ public class DingTalkRealmAdapter implements VendorAdapter {
             final Realm.Kind containerKind,
             final String containerId,
             final Instant observedAt) {
-        return relation(Realm.RelationKind.MEMBER, Realm.Kind.USER, userId, containerKind, containerId, observedAt);
+        return Realm.Relation
+                .of(Realm.RelationKind.MEMBER, Realm.Kind.USER, userId, containerKind, containerId, observedAt);
     }
 
     /**
@@ -280,7 +281,8 @@ public class DingTalkRealmAdapter implements VendorAdapter {
             final String userId,
             final String roleId,
             final Instant observedAt) {
-        return relation(Realm.RelationKind.ROLE_MEMBER, Realm.Kind.USER, userId, Realm.Kind.ROLE, roleId, observedAt);
+        return Realm.Relation
+                .of(Realm.RelationKind.ROLE_MEMBER, Realm.Kind.USER, userId, Realm.Kind.ROLE, roleId, observedAt);
     }
 
     /**
@@ -295,30 +297,8 @@ public class DingTalkRealmAdapter implements VendorAdapter {
             final String userId,
             final String managerId,
             final Instant observedAt) {
-        return relation(Realm.RelationKind.MANAGER, Realm.Kind.USER, userId, Realm.Kind.USER, managerId, observedAt);
-    }
-
-    /**
-     * Creates one attribute-free directed Realm relation.
-     *
-     * @param relationKind normalized relation semantic
-     * @param fromKind     normalized source resource category
-     * @param fromId       stable source identifier
-     * @param toKind       normalized target resource category
-     * @param toId         stable target identifier
-     * @param observedAt   shared invocation observation instant
-     * @return immutable implementation-neutral relation
-     */
-    private static Realm.Relation relation(
-            final Realm.RelationKind relationKind,
-            final Realm.Kind fromKind,
-            final String fromId,
-            final Realm.Kind toKind,
-            final String toId,
-            final Instant observedAt) {
-        return new Realm.Relation(
-                new Realm.RelationKey(relationKind, new Realm.Key(fromKind, fromId), new Realm.Key(toKind, toId)),
-                EMPTY_ATTRIBUTES, observedAt);
+        return Realm.Relation
+                .of(Realm.RelationKind.MANAGER, Realm.Kind.USER, userId, Realm.Kind.USER, managerId, observedAt);
     }
 
     /**
@@ -349,21 +329,21 @@ public class DingTalkRealmAdapter implements VendorAdapter {
         final Map<String, JsonValue> values = new LinkedHashMap<>();
         switch (phase) {
             case DEPARTMENTS -> {
-                values.put(Builder.CURSOR_OFFSET_FIELD, number(position.offset()));
-                values.put(Builder.CURSOR_FINGERPRINT_FIELD, nullable(position.fingerprint()));
+                values.put(Builder.CURSOR_OFFSET_FIELD, JsonFields.number(position.offset()));
+                values.put(Builder.CURSOR_FINGERPRINT_FIELD, JsonFields.nullable(position.fingerprint()));
             }
             case USERS -> {
-                values.put(Builder.CURSOR_OFFSET_FIELD, number(position.offset()));
-                values.put(Builder.CURSOR_FINGERPRINT_FIELD, nullable(position.fingerprint()));
-                values.put(Builder.CURSOR_PARENT_ID_FIELD, nullable(position.parentId()));
-                values.put(Builder.CURSOR_NEXT_FIELD, nullable(position.next()));
-                values.put(Builder.CURSOR_RELATION_OFFSET_FIELD, number(position.relationOffset()));
+                values.put(Builder.CURSOR_OFFSET_FIELD, JsonFields.number(position.offset()));
+                values.put(Builder.CURSOR_FINGERPRINT_FIELD, JsonFields.nullable(position.fingerprint()));
+                values.put(Builder.CURSOR_PARENT_ID_FIELD, JsonFields.nullable(position.parentId()));
+                values.put(Builder.CURSOR_NEXT_FIELD, JsonFields.nullable(position.next()));
+                values.put(Builder.CURSOR_RELATION_OFFSET_FIELD, JsonFields.number(position.relationOffset()));
             }
-            case ROLES -> values.put(Builder.CURSOR_NEXT_FIELD, nullable(position.next()));
+            case ROLES -> values.put(Builder.CURSOR_NEXT_FIELD, JsonFields.nullable(position.next()));
             case ROLE_MEMBERS -> {
-                values.put(Builder.CURSOR_PARENT_ID_FIELD, nullable(position.parentId()));
-                values.put(Builder.CURSOR_NEXT_FIELD, nullable(position.next()));
-                values.put(Builder.CURSOR_RELATION_OFFSET_FIELD, number(position.relationOffset()));
+                values.put(Builder.CURSOR_PARENT_ID_FIELD, JsonFields.nullable(position.parentId()));
+                values.put(Builder.CURSOR_NEXT_FIELD, JsonFields.nullable(position.next()));
+                values.put(Builder.CURSOR_RELATION_OFFSET_FIELD, JsonFields.number(position.relationOffset()));
             }
         }
         return new JsonValue.ObjectValue(values);
@@ -379,16 +359,16 @@ public class DingTalkRealmAdapter implements VendorAdapter {
     private static Position position(final Phase phase, final JsonValue.ObjectValue value) {
         return switch (phase) {
             case DEPARTMENTS -> {
-                exactMembers(
+                JsonFields.exactMembers(
                         value,
                         Set.of(Builder.CURSOR_OFFSET_FIELD, Builder.CURSOR_FINGERPRINT_FIELD),
                         "department cursor position");
                 yield Position.tree(
-                        nonNegativeInt(value, Builder.CURSOR_OFFSET_FIELD),
-                        nullableString(value, Builder.CURSOR_FINGERPRINT_FIELD).getOrNull());
+                        JsonFields.nonNegativeInt(value, Builder.CURSOR_OFFSET_FIELD),
+                        JsonFields.nullableString(value, Builder.CURSOR_FINGERPRINT_FIELD).getOrNull());
             }
             case USERS -> {
-                exactMembers(
+                JsonFields.exactMembers(
                         value,
                         Set.of(
                                 Builder.CURSOR_OFFSET_FIELD,
@@ -398,18 +378,18 @@ public class DingTalkRealmAdapter implements VendorAdapter {
                                 Builder.CURSOR_RELATION_OFFSET_FIELD),
                         "user cursor position");
                 yield Position.users(
-                        nonNegativeInt(value, Builder.CURSOR_OFFSET_FIELD),
-                        nullableString(value, Builder.CURSOR_FINGERPRINT_FIELD),
-                        nullableString(value, Builder.CURSOR_PARENT_ID_FIELD).getOrNull(),
-                        nullableString(value, Builder.CURSOR_NEXT_FIELD),
-                        nonNegativeInt(value, Builder.CURSOR_RELATION_OFFSET_FIELD));
+                        JsonFields.nonNegativeInt(value, Builder.CURSOR_OFFSET_FIELD),
+                        JsonFields.nullableString(value, Builder.CURSOR_FINGERPRINT_FIELD),
+                        JsonFields.nullableString(value, Builder.CURSOR_PARENT_ID_FIELD).getOrNull(),
+                        JsonFields.nullableString(value, Builder.CURSOR_NEXT_FIELD),
+                        JsonFields.nonNegativeInt(value, Builder.CURSOR_RELATION_OFFSET_FIELD));
             }
             case ROLES -> {
-                exactMembers(value, Set.of(Builder.CURSOR_NEXT_FIELD), "role cursor position");
-                yield Position.page(nullableString(value, Builder.CURSOR_NEXT_FIELD));
+                JsonFields.exactMembers(value, Set.of(Builder.CURSOR_NEXT_FIELD), "role cursor position");
+                yield Position.page(JsonFields.nullableString(value, Builder.CURSOR_NEXT_FIELD));
             }
             case ROLE_MEMBERS -> {
-                exactMembers(
+                JsonFields.exactMembers(
                         value,
                         Set.of(
                                 Builder.CURSOR_PARENT_ID_FIELD,
@@ -417,9 +397,9 @@ public class DingTalkRealmAdapter implements VendorAdapter {
                                 Builder.CURSOR_RELATION_OFFSET_FIELD),
                         "role-member cursor position");
                 yield Position.members(
-                        nullableString(value, Builder.CURSOR_PARENT_ID_FIELD).getOrNull(),
-                        nullableString(value, Builder.CURSOR_NEXT_FIELD),
-                        nonNegativeInt(value, Builder.CURSOR_RELATION_OFFSET_FIELD));
+                        JsonFields.nullableString(value, Builder.CURSOR_PARENT_ID_FIELD).getOrNull(),
+                        JsonFields.nullableString(value, Builder.CURSOR_NEXT_FIELD),
+                        JsonFields.nonNegativeInt(value, Builder.CURSOR_RELATION_OFFSET_FIELD));
             }
         };
     }
@@ -488,7 +468,7 @@ public class DingTalkRealmAdapter implements VendorAdapter {
      * @return validated minimal department projection
      */
     private static Department department(final JsonValue.ObjectValue value) {
-        return new Department(requiredIdentifier(value, "dept_id"), requiredString(value, "name"),
+        return new Department(requiredIdentifier(value, "dept_id"), JsonFields.requiredString(value, "name"),
                 requiredIdentifier(value, "parent_id"));
     }
 
@@ -500,12 +480,13 @@ public class DingTalkRealmAdapter implements VendorAdapter {
      */
     private static User user(final JsonValue.ObjectValue value) {
         final List<String> departmentIds = new ArrayList<>();
-        for (JsonValue department : requiredArray(value, "dept_id_list")) {
+        for (JsonValue department : JsonFields.requiredArray(value, "dept_id_list")) {
             departmentIds.add(identifier(department, "DingTalk user department identifier"));
         }
-        return new User(requiredString(value, "userid"), requiredString(value, "name"),
-                requiredBoolean(value, "active"), departmentIds, optionalText(value, "manager_userid"),
-                optionalText(value, "org_email").or(() -> optionalText(value, "email")));
+        return new User(JsonFields.requiredString(value, "userid"), JsonFields.requiredString(value, "name"),
+                JsonFields.requiredBoolean(value, "active"), departmentIds,
+                JsonFields.optionalText(value, "manager_userid"),
+                JsonFields.optionalText(value, "org_email").or(() -> JsonFields.optionalText(value, "email")));
     }
 
     /**
@@ -515,7 +496,7 @@ public class DingTalkRealmAdapter implements VendorAdapter {
      * @return validated minimal role projection
      */
     private static Role role(final JsonValue.ObjectValue value) {
-        return new Role(requiredIdentifier(value, "role_id"), requiredString(value, "name"));
+        return new Role(requiredIdentifier(value, "role_id"), JsonFields.requiredString(value, "name"));
     }
 
     /**
@@ -525,7 +506,7 @@ public class DingTalkRealmAdapter implements VendorAdapter {
      * @return validated minimal member projection
      */
     private static RoleMember member(final JsonValue.ObjectValue value) {
-        return new RoleMember(requiredString(value, "userid"));
+        return new RoleMember(JsonFields.requiredString(value, "userid"));
     }
 
     /**
@@ -540,13 +521,13 @@ public class DingTalkRealmAdapter implements VendorAdapter {
             final JsonValue.ObjectValue data,
             final long current,
             final int resultCount) {
-        final boolean hasMore = requiredBoolean(data, "has_more");
+        final boolean hasMore = JsonFields.requiredBoolean(data, "has_more");
         if (!hasMore) {
             return Optional.empty();
         }
         final long next;
         if (data.values().containsKey("next_cursor")) {
-            next = requiredLong(data, "next_cursor");
+            next = JsonFields.requiredLong(data, "next_cursor");
         } else {
             if (resultCount <= 0) {
                 throw new ValidateException("DingTalk paginated response cannot advance an empty page");
@@ -561,61 +542,6 @@ public class DingTalkRealmAdapter implements VendorAdapter {
             throw new ValidateException("DingTalk pagination offset did not advance");
         }
         return Optional.of(Long.toString(next));
-    }
-
-    /**
-     * Reads one required JSON object member.
-     *
-     * @param object decoded parent object
-     * @param name   exact member name
-     * @return required object member
-     */
-    private static JsonValue.ObjectValue requiredObject(final JsonValue.ObjectValue object, final String name) {
-        return requiredObject(object.values().get(name), name);
-    }
-
-    /**
-     * Narrows one decoded JSON value to a required object.
-     *
-     * @param value decoded JSON value
-     * @param label safe semantic label
-     * @return required object value
-     */
-    private static JsonValue.ObjectValue requiredObject(final JsonValue value, final String label) {
-        if (!(value instanceof JsonValue.ObjectValue object)) {
-            throw new ValidateException(label + " must be a JSON object");
-        }
-        return object;
-    }
-
-    /**
-     * Reads one required JSON array member.
-     *
-     * @param object decoded parent object
-     * @param name   exact member name
-     * @return immutable decoded array elements
-     */
-    private static List<JsonValue> requiredArray(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.ArrayValue array)) {
-            throw new ValidateException(name + " must be a JSON array");
-        }
-        return array.values();
-    }
-
-    /**
-     * Reads one required non-blank JSON string without trimming it.
-     *
-     * @param object decoded parent object
-     * @param name   exact member name
-     * @return original validated string
-     */
-    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.StringValue text)) {
-            throw new ValidateException(name + " must be a JSON string");
-        }
-        return requireText(text.value(), name);
     }
 
     /**
@@ -638,7 +564,7 @@ public class DingTalkRealmAdapter implements VendorAdapter {
      */
     private static String identifier(final JsonValue value, final String label) {
         if (value instanceof JsonValue.StringValue text) {
-            return requireText(text.value(), label);
+            return JsonFields.requireText(text.value(), label);
         }
         if (value instanceof JsonValue.NumberValue number) {
             try {
@@ -663,11 +589,11 @@ public class DingTalkRealmAdapter implements VendorAdapter {
      */
     private static JsonValue.NumberValue identifierNumber(final String value, final String label) {
         try {
-            final long identifier = Long.parseLong(requireText(value, label));
+            final long identifier = Long.parseLong(JsonFields.requireText(value, label));
             if (identifier <= 0L) {
                 throw new ValidateException(label + " must be positive");
             }
-            return number(identifier);
+            return JsonFields.number(identifier);
         } catch (NumberFormatException cause) {
             throw new ValidateException(label + " must be a canonical integer", cause);
         }
@@ -684,7 +610,7 @@ public class DingTalkRealmAdapter implements VendorAdapter {
         if (value.isEmpty()) {
             return 0L;
         }
-        final String text = requireText(value.getOrNull(), label);
+        final String text = JsonFields.requireText(value.getOrNull(), label);
         try {
             final long offset = Long.parseLong(text);
             if (offset < 0L || !Long.toString(offset).equals(text)) {
@@ -694,180 +620,6 @@ public class DingTalkRealmAdapter implements VendorAdapter {
         } catch (NumberFormatException cause) {
             throw new ValidateException(label + " must be a canonical non-negative integer", cause);
         }
-    }
-
-    /**
-     * Reads one optional non-blank JSON string or JSON null.
-     *
-     * @param object decoded parent object
-     * @param name   exact member name
-     * @return normalized optional original string
-     */
-    private static Optional<String> optionalText(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (value == null || value instanceof JsonValue.NullValue) {
-            return Optional.empty();
-        }
-        if (!(value instanceof JsonValue.StringValue text)) {
-            throw new ValidateException(name + " must be a JSON string or null");
-        }
-        if (text.value().isEmpty()) {
-            return Optional.empty();
-        }
-        return Optional.of(requireText(text.value(), name));
-    }
-
-    /**
-     * Reads one required JSON boolean member.
-     *
-     * @param object decoded parent object
-     * @param name   exact member name
-     * @return decoded boolean value
-     */
-    private static boolean requiredBoolean(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.BooleanValue flag)) {
-            throw new ValidateException(name + " must be a JSON boolean");
-        }
-        return flag.value();
-    }
-
-    /**
-     * Reads one required exact JSON long member.
-     *
-     * @param object decoded parent object
-     * @param name   exact member name
-     * @return exact long value
-     */
-    private static long requiredLong(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.NumberValue number)) {
-            throw new ValidateException(name + " must be a JSON number");
-        }
-        try {
-            return number.value().longValueExact();
-        } catch (ArithmeticException cause) {
-            throw new ValidateException(name + " must be an exact integer", cause);
-        }
-    }
-
-    /**
-     * Reads one required positive JSON long member.
-     *
-     * @param object decoded parent object
-     * @param name   exact member name
-     * @return positive exact long value
-     */
-    private static long requiredPositiveLong(final JsonValue.ObjectValue object, final String name) {
-        final long value = requiredLong(object, name);
-        if (value <= 0L) {
-            throw new ValidateException(name + " must be positive");
-        }
-        return value;
-    }
-
-    /**
-     * Reads one required exact JSON int member.
-     *
-     * @param object decoded parent object
-     * @param name   exact member name
-     * @return exact int value
-     */
-    private static int requiredInt(final JsonValue.ObjectValue object, final String name) {
-        final long value = requiredLong(object, name);
-        if (value < Integer.MIN_VALUE || value > Integer.MAX_VALUE) {
-            throw new ValidateException(name + " exceeds the integer range");
-        }
-        return (int) value;
-    }
-
-    /**
-     * Reads one non-negative exact JSON int member.
-     *
-     * @param object decoded parent object
-     * @param name   exact member name
-     * @return non-negative int value
-     */
-    private static int nonNegativeInt(final JsonValue.ObjectValue object, final String name) {
-        final int value = requiredInt(object, name);
-        if (value < 0) {
-            throw new ValidateException(name + " must not be negative");
-        }
-        return value;
-    }
-
-    /**
-     * Reads one canonical optional JSON string member whose explicit absence is JSON null.
-     *
-     * @param object decoded parent object
-     * @param name   exact member name
-     * @return optional validated string
-     */
-    private static Optional<String> nullableString(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (value instanceof JsonValue.NullValue) {
-            return Optional.empty();
-        }
-        if (!(value instanceof JsonValue.StringValue text)) {
-            throw new ValidateException(name + " must be a JSON string or null");
-        }
-        return Optional.of(requireText(text.value(), name));
-    }
-
-    /**
-     * Verifies an object's exact member-name closure.
-     *
-     * @param object   decoded object
-     * @param expected exact allowed and required member set
-     * @param label    safe semantic label
-     */
-    private static void exactMembers(
-            final JsonValue.ObjectValue object,
-            final Set<String> expected,
-            final String label) {
-        if (!object.values().keySet().equals(expected)) {
-            throw new ValidateException(label + " contains an invalid member set");
-        }
-    }
-
-    /**
-     * Converts one optional string into a JSON string or explicit JSON null.
-     *
-     * @param value optional original string
-     * @return implementation-neutral JSON value
-     */
-    private static JsonValue nullable(final Optional<String> value) {
-        return value.isPresent() ? new JsonValue.StringValue(value.getOrNull()) : JsonValue.NullValue.instance();
-    }
-
-    /**
-     * Creates one exact JSON integer value.
-     *
-     * @param value integral value
-     * @return immutable JSON number
-     */
-    private static JsonValue.NumberValue number(final long value) {
-        return new JsonValue.NumberValue(BigDecimal.valueOf(value));
-    }
-
-    /**
-     * Validates required text without silently normalizing surrounding whitespace.
-     *
-     * @param value caller or upstream supplied text
-     * @param label safe semantic field label
-     * @return original validated text
-     */
-    private static String requireText(final String value, final String label) {
-        final String text;
-        try {
-            text = Assert.notBlank(value, label + " must not be blank");
-        } catch (IllegalArgumentException cause) {
-            throw new ValidateException(label + " must not be blank", cause);
-        }
-        if (!text.equals(text.trim())) {
-            throw new ValidateException(label + " must not contain surrounding whitespace");
-        }
-        return text;
     }
 
     /**
@@ -888,16 +640,16 @@ public class DingTalkRealmAdapter implements VendorAdapter {
         details.put(Builder.VENDOR_FIELD, new JsonValue.StringValue(DingTalkManifest.ID.value()));
         details.put(Builder.VARIANT_FIELD, new JsonValue.StringValue(DingTalkManifest.ENTERPRISE.value()));
         details.put(Builder.OPERATION_FIELD, new JsonValue.StringValue(operation));
-        details.put(Builder.HTTP_STATUS_FIELD, number(status));
+        details.put(Builder.HTTP_STATUS_FIELD, JsonFields.number(status));
         if (errorCode != null) {
-            details.put(Builder.ERROR_CODE_FIELD, number(errorCode));
+            details.put(Builder.ERROR_CODE_FIELD, JsonFields.number(errorCode));
         }
         final String retryAfter = headers.get(Http.Header.RETRY_AFTER);
         if (retryAfter != null) {
             try {
                 final long seconds = Long.parseLong(retryAfter);
                 if (seconds >= 0L) {
-                    details.put(Builder.RETRY_AFTER_SECONDS_FIELD, number(seconds));
+                    details.put(Builder.RETRY_AFTER_SECONDS_FIELD, JsonFields.number(seconds));
                 }
             } catch (NumberFormatException ignored) {
                 details.remove(Builder.RETRY_AFTER_SECONDS_FIELD);
@@ -1772,8 +1524,8 @@ public class DingTalkRealmAdapter implements VendorAdapter {
                     return tokenHttpFailure(response);
                 }
                 final JsonValue.ObjectValue envelope = object(response);
-                final String token = requiredString(envelope, "accessToken");
-                final long seconds = requiredPositiveLong(envelope, "expireIn");
+                final String token = JsonFields.requiredString(envelope, "accessToken");
+                final long seconds = JsonFields.requiredPositiveLong(envelope, "expireIn");
                 final long now = FabricX.clock().millis();
                 long expiresAt = 0L;
                 try {
@@ -1893,7 +1645,7 @@ public class DingTalkRealmAdapter implements VendorAdapter {
                     return httpFailure(response, operation);
                 }
                 final JsonValue.ObjectValue envelope = FunctionKit.applyUnwrapped(reader, response);
-                final long code = requiredLong(envelope, "errcode");
+                final long code = JsonFields.requiredLong(envelope, "errcode");
                 if (code == Normal._0) {
                     return Outcome.succeeded(envelope);
                 }
@@ -1976,8 +1728,8 @@ public class DingTalkRealmAdapter implements VendorAdapter {
             return propagate(fetched);
         }
         final Map<String, Department> departments = new LinkedHashMap<>();
-        for (JsonValue value : requiredArray(success.value(), "result")) {
-            final Department department = department(requiredObject(value, "department item"));
+        for (JsonValue value : JsonFields.requiredArray(success.value(), "result")) {
+            final Department department = department(JsonFields.requiredObject(value, "department item"));
             if (!parentId.equals(department.parentId())) {
                 return failed(ErrorCode._502, "DingTalk department child has a different parent identifier");
             }
@@ -2011,19 +1763,19 @@ public class DingTalkRealmAdapter implements VendorAdapter {
         final long offset = continuation(next, "DingTalk department-user cursor");
         final Map<String, JsonValue> fields = new LinkedHashMap<>();
         fields.put("dept_id", identifierNumber(departmentId, "DingTalk department identifier"));
-        fields.put("cursor", number(offset));
-        fields.put("size", number(Math.min(limit, Normal._50)));
+        fields.put("cursor", JsonFields.number(offset));
+        fields.put("size", JsonFields.number(Math.min(limit, Normal._50)));
         final Outcome<JsonValue.ObjectValue> fetched = post(endpoint, access, timeout, "snapshot", false, fields);
         if (!(fetched instanceof Outcome.Succeeded<JsonValue.ObjectValue> success)) {
             return propagate(fetched);
         }
-        final JsonValue.ObjectValue data = requiredObject(success.value(), "result");
+        final JsonValue.ObjectValue data = JsonFields.requiredObject(success.value(), "result");
         final LinkedHashSet<String> identifiers = new LinkedHashSet<>();
-        for (JsonValue value : requiredArray(data, "userid_list")) {
+        for (JsonValue value : JsonFields.requiredArray(data, "userid_list")) {
             if (!(value instanceof JsonValue.StringValue text)) {
                 return failed(ErrorCode._502, "DingTalk department-user identifier has an invalid JSON type");
             }
-            identifiers.add(requireText(text.value(), "DingTalk department-user identifier"));
+            identifiers.add(JsonFields.requireText(text.value(), "DingTalk department-user identifier"));
         }
         final List<String> ordered = new ArrayList<>(identifiers);
         ordered.sort(String::compareTo);
@@ -2076,7 +1828,7 @@ public class DingTalkRealmAdapter implements VendorAdapter {
             final boolean allowNotFound,
             final Timeout timeout) {
         final Map<String, JsonValue> fields = new LinkedHashMap<>();
-        fields.put("userid", new JsonValue.StringValue(requireText(userId, "DingTalk user identifier")));
+        fields.put("userid", new JsonValue.StringValue(JsonFields.requireText(userId, "DingTalk user identifier")));
         fields.put("language", new JsonValue.StringValue("zh_CN"));
         final Outcome<JsonValue.ObjectValue> fetched = post(
                 endpoint,
@@ -2091,7 +1843,7 @@ public class DingTalkRealmAdapter implements VendorAdapter {
         if (success.value() == null) {
             return Outcome.succeeded(Optional.empty());
         }
-        final User user = user(requiredObject(success.value(), "result"));
+        final User user = user(JsonFields.requiredObject(success.value(), "result"));
         if (!userId.equals(user.id())) {
             return failed(ErrorCode._502, "DingTalk user endpoint returned a different identifier");
         }
@@ -2117,17 +1869,17 @@ public class DingTalkRealmAdapter implements VendorAdapter {
         final Endpoint endpoint = target(Builder.REALM_ROLES);
         final long current = continuation(next, "DingTalk role cursor");
         final Map<String, JsonValue> fields = new LinkedHashMap<>();
-        fields.put("offset", number(current));
-        fields.put("size", number(Math.min(limit, Normal._50)));
+        fields.put("offset", JsonFields.number(current));
+        fields.put("size", JsonFields.number(Math.min(limit, Normal._50)));
         final Outcome<JsonValue.ObjectValue> fetched = post(endpoint, access, timeout, operation, false, fields);
         if (!(fetched instanceof Outcome.Succeeded<JsonValue.ObjectValue> success)) {
             return propagate(fetched);
         }
-        final JsonValue.ObjectValue data = requiredObject(success.value(), "result");
+        final JsonValue.ObjectValue data = JsonFields.requiredObject(success.value(), "result");
         final Map<String, Role> roles = new LinkedHashMap<>();
-        final List<JsonValue> values = requiredArray(data, "list");
+        final List<JsonValue> values = JsonFields.requiredArray(data, "list");
         for (JsonValue value : values) {
-            final Role role = role(requiredObject(value, "role item"));
+            final Role role = role(JsonFields.requiredObject(value, "role item"));
             final Role previous = roles.putIfAbsent(role.id(), role);
             if (previous != null && !previous.equals(role)) {
                 return failed(ErrorCode._502, "DingTalk role page contains a conflicting identifier");
@@ -2162,17 +1914,17 @@ public class DingTalkRealmAdapter implements VendorAdapter {
         final long current = continuation(next, "DingTalk role-member cursor");
         final Map<String, JsonValue> fields = new LinkedHashMap<>();
         fields.put("role_id", identifierNumber(roleId, "DingTalk role identifier"));
-        fields.put("offset", number(current));
-        fields.put("size", number(Math.min(limit, Normal._50)));
+        fields.put("offset", JsonFields.number(current));
+        fields.put("size", JsonFields.number(Math.min(limit, Normal._50)));
         final Outcome<JsonValue.ObjectValue> fetched = post(endpoint, access, timeout, "snapshot", false, fields);
         if (!(fetched instanceof Outcome.Succeeded<JsonValue.ObjectValue> success)) {
             return propagate(fetched);
         }
-        final JsonValue.ObjectValue data = requiredObject(success.value(), "result");
+        final JsonValue.ObjectValue data = JsonFields.requiredObject(success.value(), "result");
         final Map<String, RoleMember> members = new LinkedHashMap<>();
-        final List<JsonValue> values = requiredArray(data, "list");
+        final List<JsonValue> values = JsonFields.requiredArray(data, "list");
         for (JsonValue value : values) {
-            final RoleMember member = member(requiredObject(value, "member item"));
+            final RoleMember member = member(JsonFields.requiredObject(value, "member item"));
             final RoleMember previous = members.putIfAbsent(member.id(), member);
             if (previous != null && !previous.equals(member)) {
                 return failed(ErrorCode._502, "DingTalk role-member page contains a conflicting identifier");
@@ -2337,11 +2089,11 @@ public class DingTalkRealmAdapter implements VendorAdapter {
         final Map<String, JsonValue> envelope = new LinkedHashMap<>();
         envelope.put(Builder.VENDOR_FIELD, new JsonValue.StringValue(DingTalkManifest.ID.value()));
         envelope.put(Builder.VARIANT_FIELD, new JsonValue.StringValue(DingTalkManifest.ENTERPRISE.value()));
-        envelope.put(Builder.OPERATION_FIELD, number(Realm.Operation.SNAPSHOT.code()));
-        envelope.put(Builder.CURSOR_PHASE_FIELD, number(state.phase().code()));
+        envelope.put(Builder.OPERATION_FIELD, JsonFields.number(Realm.Operation.SNAPSHOT.code()));
+        envelope.put(Builder.CURSOR_PHASE_FIELD, JsonFields.number(state.phase().code()));
         final List<JsonValue> kinds = new ArrayList<>(state.kinds().size());
         for (Realm.Kind kind : state.kinds()) {
-            kinds.add(number(kind.code()));
+            kinds.add(JsonFields.number(kind.code()));
         }
         envelope.put(Builder.CURSOR_KIND_FIELD, new JsonValue.ArrayValue(kinds));
         envelope.put(Builder.CURSOR_POSITION_FIELD, position(state.phase(), state.position()));
@@ -2361,8 +2113,8 @@ public class DingTalkRealmAdapter implements VendorAdapter {
         try {
             final byte[] decoded = Base64.decode(cursor.value());
             final JsonValue value = JsonKit.readValue(decoded, Builder.MAXIMUM_REALM_JSON_DEPTH, true);
-            final JsonValue.ObjectValue envelope = requiredObject(value, "cursor envelope");
-            exactMembers(
+            final JsonValue.ObjectValue envelope = JsonFields.requiredObject(value, "cursor envelope");
+            JsonFields.exactMembers(
                     envelope,
                     Set.of(
                             Builder.VENDOR_FIELD,
@@ -2372,17 +2124,20 @@ public class DingTalkRealmAdapter implements VendorAdapter {
                             Builder.CURSOR_KIND_FIELD,
                             Builder.CURSOR_POSITION_FIELD),
                     "cursor envelope");
-            if (!DingTalkManifest.ID.value().equals(requiredString(envelope, Builder.VENDOR_FIELD))
-                    || !DingTalkManifest.ENTERPRISE.value().equals(requiredString(envelope, Builder.VARIANT_FIELD))
-                    || requiredLong(envelope, Builder.OPERATION_FIELD) != Realm.Operation.SNAPSHOT.code()) {
+            if (!DingTalkManifest.ID.value().equals(JsonFields.requiredString(envelope, Builder.VENDOR_FIELD))
+                    || !DingTalkManifest.ENTERPRISE.value()
+                            .equals(JsonFields.requiredString(envelope, Builder.VARIANT_FIELD))
+                    || JsonFields.requiredLong(envelope, Builder.OPERATION_FIELD) != Realm.Operation.SNAPSHOT.code()) {
                 throw new ValidateException("DingTalk cursor does not belong to this snapshot operation");
             }
-            final Phase phase = Phase.from(requiredInt(envelope, Builder.CURSOR_PHASE_FIELD));
-            final List<Realm.Kind> decodedKinds = kinds(requiredArray(envelope, Builder.CURSOR_KIND_FIELD));
+            final Phase phase = Phase.from(JsonFields.requiredInt(envelope, Builder.CURSOR_PHASE_FIELD));
+            final List<Realm.Kind> decodedKinds = kinds(JsonFields.requiredArray(envelope, Builder.CURSOR_KIND_FIELD));
             if (!decodedKinds.equals(List.copyOf(kinds))) {
                 throw new ValidateException("DingTalk cursor kinds do not match the snapshot request");
             }
-            final Position position = position(phase, requiredObject(envelope, Builder.CURSOR_POSITION_FIELD));
+            final Position position = position(
+                    phase,
+                    JsonFields.requiredObject(envelope, Builder.CURSOR_POSITION_FIELD));
             final CursorState state = new CursorState(phase, decodedKinds, position);
             if (!encode(state).value().equals(cursor.value())) {
                 throw new ValidateException("DingTalk cursor is not in canonical form");
@@ -2402,7 +2157,7 @@ public class DingTalkRealmAdapter implements VendorAdapter {
      * @return decoded top-level JSON object
      */
     private JsonValue.ObjectValue object(final Response response) {
-        return requiredObject(
+        return JsonFields.requiredObject(
                 JsonKit.readValue(
                         response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES),
                         Builder.MAXIMUM_REALM_JSON_DEPTH,
@@ -2419,7 +2174,7 @@ public class DingTalkRealmAdapter implements VendorAdapter {
     private JsonValue.ObjectValue unpagedObject(final Response response) {
         final Buffer buffer = new Buffer();
         Payload.copyTo(response.body().payload(), buffer);
-        return requiredObject(
+        return JsonFields.requiredObject(
                 JsonKit.readValue(buffer.readByteArray(), Builder.MAXIMUM_REALM_JSON_DEPTH, true),
                 "DingTalk unpaged response");
     }
@@ -2675,7 +2430,7 @@ public class DingTalkRealmAdapter implements VendorAdapter {
          */
         private static Optional<String> optionalText(final Optional<String> value, final String label) {
             Assert.notNull(value, label + " container must not be null");
-            return value.isPresent() ? Optional.of(requireText(value.getOrNull(), label)) : Optional.empty();
+            return value.isPresent() ? Optional.of(JsonFields.requireText(value.getOrNull(), label)) : Optional.empty();
         }
 
         /**
@@ -2814,7 +2569,7 @@ public class DingTalkRealmAdapter implements VendorAdapter {
             this.owner = Assert.notNull(owner, "DingTalk department walk owner must not be null");
             this.access = Assert.notNull(access, "DingTalk department walk access must not be null");
             this.timeout = Assert.notNull(timeout, "DingTalk department walk timeout must not be null");
-            this.operation = requireText(operation, "DingTalk department walk operation");
+            this.operation = JsonFields.requireText(operation, "DingTalk department walk operation");
             this.stack = new ArrayDeque<>();
             if (!children.isEmpty()) {
                 this.stack.push(new DepartmentFrame(ROOT_DEPARTMENT_ID, children));
@@ -2903,7 +2658,7 @@ public class DingTalkRealmAdapter implements VendorAdapter {
          * @param children stable-ID-sorted direct children
          */
         private DepartmentFrame(final String parentId, final List<Department> children) {
-            this.parentId = requireText(parentId, "DingTalk department frame parent identifier");
+            this.parentId = JsonFields.requireText(parentId, "DingTalk department frame parent identifier");
             this.children = List
                     .copyOf(Assert.notNull(children, "DingTalk department frame children must not be null"));
         }
@@ -2954,9 +2709,9 @@ public class DingTalkRealmAdapter implements VendorAdapter {
          * @param parentId stable parent identifier
          */
         private Department {
-            id = requireText(id, "DingTalk department identifier");
-            name = requireText(name, "DingTalk department name");
-            parentId = requireText(parentId, "DingTalk department parent identifier");
+            id = JsonFields.requireText(id, "DingTalk department identifier");
+            name = JsonFields.requireText(name, "DingTalk department name");
+            parentId = JsonFields.requireText(parentId, "DingTalk department parent identifier");
             if (id.equals(parentId)) {
                 throw new ValidateException("DingTalk department must not be its own parent");
             }
@@ -2988,12 +2743,12 @@ public class DingTalkRealmAdapter implements VendorAdapter {
          * @param managerId     stable manager identifier
          */
         private User {
-            id = requireText(id, "DingTalk user identifier");
-            name = requireText(name, "DingTalk user name");
+            id = JsonFields.requireText(id, "DingTalk user identifier");
+            name = JsonFields.requireText(name, "DingTalk user name");
             Assert.notNull(departmentIds, "DingTalk user department identifiers must not be null");
             final LinkedHashSet<String> unique = new LinkedHashSet<>();
             for (String departmentId : departmentIds) {
-                unique.add(requireText(departmentId, "DingTalk user department identifier"));
+                unique.add(JsonFields.requireText(departmentId, "DingTalk user department identifier"));
             }
             if (unique.isEmpty()) {
                 throw new ValidateException("DingTalk user must belong to at least one visible department");
@@ -3025,8 +2780,8 @@ public class DingTalkRealmAdapter implements VendorAdapter {
          * @param name exact display name
          */
         private Role {
-            id = requireText(id, "DingTalk role identifier");
-            name = requireText(name, "DingTalk role name");
+            id = JsonFields.requireText(id, "DingTalk role identifier");
+            name = JsonFields.requireText(name, "DingTalk role name");
         }
 
     }
@@ -3044,7 +2799,7 @@ public class DingTalkRealmAdapter implements VendorAdapter {
          * @param id stable member user identifier
          */
         private RoleMember {
-            id = requireText(id, "DingTalk role member identifier");
+            id = JsonFields.requireText(id, "DingTalk role member identifier");
         }
 
     }
@@ -3064,7 +2819,7 @@ public class DingTalkRealmAdapter implements VendorAdapter {
          * @param expiresAtMillis positive absolute expiration or zero
          */
         private Access {
-            token = requireText(token, "DingTalk application access token");
+            token = JsonFields.requireText(token, "DingTalk application access token");
             if (expiresAtMillis < 0L) {
                 throw new ValidateException("DingTalk application access expiration must not be negative");
             }

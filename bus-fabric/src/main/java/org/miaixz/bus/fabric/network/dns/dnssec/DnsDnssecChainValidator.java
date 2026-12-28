@@ -246,29 +246,11 @@ public class DnsDnssecChainValidator {
      */
     private static boolean signaturesCurrent(final List<DnsRecord> records, final Instant now) {
         for (final DnsRecord record : records) {
-            if (record.typeCode() == DnsRecordType.RRSIG.code() && !signatureCurrent(record, now)) {
+            if (record.typeCode() == DnsRecordType.RRSIG.code() && !DnsDnssecValidator.signatureCurrent(record, now)) {
                 return false;
             }
         }
         return true;
-    }
-
-    /**
-     * Returns whether one RRSIG is currently valid.
-     *
-     * @param record RRSIG record
-     * @param now    current instant
-     * @return true when current
-     */
-    private static boolean signatureCurrent(final DnsRecord record, final Instant now) {
-        final byte[] data = record.wireData();
-        if (data.length < DnsDnssecValidator.RRSIG_FIXED_BYTES) {
-            throw new ProtocolException("DNSSEC RRSIG RDATA is truncated");
-        }
-        final long expiration = DnsCodec.readUnsignedInt(data, DnsDnssecValidator.RRSIG_EXPIRATION_OFFSET);
-        final long inception = DnsCodec.readUnsignedInt(data, DnsDnssecValidator.RRSIG_INCEPTION_OFFSET);
-        final long epoch = now.getEpochSecond();
-        return inception <= epoch && epoch <= expiration;
     }
 
     /**
@@ -388,8 +370,8 @@ public class DnsDnssecChainValidator {
             final byte[] dsRdata) {
         final byte[] keyData = dnskey.wireData();
         return dnskey.typeCode() == DnsRecordType.DNSKEY.code() && dnskey.name().equals(owner)
-                && keyData.length > DnsDnssecValidator.DNSKEY_FIXED_BYTES && DnsCodec.readUnsignedByte(keyData, 3) == algorithm
-                && DnsSigningKey.keyTag(keyData) == keyTag
+                && keyData.length > DnsDnssecValidator.DNSKEY_FIXED_BYTES
+                && DnsCodec.readUnsignedByte(keyData, 3) == algorithm && DnsSigningKey.keyTag(keyData) == keyTag
                 && MessageDigest.isEqual(
                         dsDigest(dnskey, digestType),
                         Arrays.copyOfRange(dsRdata, DS_FIXED_BYTES, dsRdata.length));
@@ -521,8 +503,8 @@ public class DnsDnssecChainValidator {
         Instant nearest = null;
         for (final DnsRecord record : records) {
             if (record.typeCode() == DnsRecordType.RRSIG.code() && record.wireData().length >= 12) {
-                final Instant expiration = Instant
-                        .ofEpochSecond(DnsCodec.readUnsignedInt(record.wireData(), DnsDnssecValidator.RRSIG_EXPIRATION_OFFSET));
+                final Instant expiration = Instant.ofEpochSecond(
+                        DnsCodec.readUnsignedInt(record.wireData(), DnsDnssecValidator.RRSIG_EXPIRATION_OFFSET));
                 nearest = nearest == null || expiration.isBefore(nearest) ? expiration : nearest;
             }
         }

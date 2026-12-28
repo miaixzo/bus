@@ -20,7 +20,9 @@
 package org.miaixz.bus.metrics.bridge;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalLong;
 
 /**
  * Bus-owned, dependency-neutral source of immutable host metric snapshots.
@@ -98,5 +100,22 @@ public interface HostMetricSource {
      * @return container snapshot when running in a supported container
      */
     Optional<ContainerSnapshot> container();
+
+    /**
+     * Validates a non-negative counter while preserving the distinction between zero and an unavailable metric.
+     *
+     * @param value optional metric value
+     * @param label metric name used in diagnostics
+     * @return the unchanged counter
+     * @throws NullPointerException     if the container is null
+     * @throws IllegalArgumentException if a present value is negative
+     */
+    static OptionalLong checked(OptionalLong value, String label) {
+        Objects.requireNonNull(value, label + " must not be null");
+        if (value.isPresent() && value.getAsLong() < 0) {
+            throw new IllegalArgumentException(label + " must not be negative");
+        }
+        return value;
+    }
 
 }
