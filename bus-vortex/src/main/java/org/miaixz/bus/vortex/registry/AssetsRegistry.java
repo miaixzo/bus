@@ -35,6 +35,7 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.selector.SmoothWeightSelector;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.Protocol;
+import org.miaixz.bus.core.xyz.BeanKit;
 import org.miaixz.bus.core.xyz.DateKit;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.cortex.Assets;
@@ -112,7 +113,7 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
     private final Object instancePoolLock = new Object();
 
     /**
-     * Round-robin state shared by routes with identical eligible pools in the same application and scheme scope.
+     * Routes with identical eligible replicas share a pool, with independent round-robin state for each purpose.
      */
     private final Map<InstancePoolKey, InstancePool> instances = new HashMap<>();
 
@@ -669,6 +670,11 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
             }
             Assets definition = super.get(match.primary());
             Assets snapshot = RegistryAssets.copy(definition);
+            if (definition.getInstances() != null) {
+                snapshot.setInstances(
+                        definition.getInstances().stream().map(instance -> BeanKit.toBean(instance, Instance.class))
+                                .toList());
+            }
             Set<URI> origins = Set.of();
             GrpcTarget target = null;
             try {
@@ -760,10 +766,11 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
             return selected.origin().equals(configured);
         }
         long now = DateKit.current();
-        return configured == null && current.getInstances() != null && current.getInstances().stream()
-                .filter(instance -> selected.instanceId().equals(instance.getId())).anyMatch(
-                        instance -> ServiceRoutes.eligible(current, instance, now)
-                                && selected.origin().equals(GrpcRegistry.origin(ServiceRoutes.address(instance))));
+        Instance original = expected.asset().getInstances().stream()
+                .filter(instance -> selected.instanceId().equals(instance.getId())).findFirst().orElse(null);
+        return configured == null && original != null
+                && selected.origin().equals(GrpcRegistry.origin(ServiceRoutes.address(original)))
+                && ServiceRoutes.current(current, original, now) != null;
     }
 
     /**
@@ -791,10 +798,11 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
      * @return check to run before committing admission and before dispatch
      */
     public Runnable confirmation(Keying.RegistrySpec spec, RouteMatch match) {
+        long directory = grpcPublication();
         return confirmation(match.assets(), () -> {
             var current = get(spec);
-            return current != null && Objects.equals(match.remainingPath(), current.remainingPath()) ? current.assets()
-                    : null;
+            return current != null && directory == grpcPublication()
+                    && Objects.equals(match.remainingPath(), current.remainingPath()) ? current.assets() : null;
         });
     }
 
@@ -808,6 +816,7 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
     public static Runnable confirmation(Assets selected, Supplier<Assets> lookup) {
         var expected = RegistryAssets.copy(selected);
         URI address = selected.getInstances() == null ? null : ServiceRoutes.resolve(selected);
+        Instance original = address == null ? null : BeanKit.toBean(selected.getInstances().getFirst(), Instance.class);
         return () -> {
             var current = lookup.get();
             if (!samePolicy(expected, selected) || !samePolicy(expected, current)
@@ -817,11 +826,22 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
             }
             if (address != null) {
                 long now = DateKit.current();
-                if (!address.equals(ServiceRoutes.resolve(selected)) || current.getInstances().stream().noneMatch(
-                        instance -> ServiceRoutes.eligible(current, instance, now)
-                                && address.equals(ServiceRoutes.resolve(ServiceRoutes.bind(current, instance, now))))) {
+                if (selected.getInstances().size() != 1)
                     throw RouteFailure.unavailable();
+                Instance bound = selected.getInstances().getFirst();
+                if (!Objects.equals(original.getHealth(), bound.getHealth())
+                        || !ServiceRoutes.sameTarget(original, bound))
+                    throw RouteFailure.unavailable();
+                Instance replica = ServiceRoutes.current(current, original, now);
+                if (replica == null)
+                    throw RouteFailure.unavailable();
+                // Advance both private copies together so a later confirmation still detects request mutations.
+                if (!Objects.equals(original.getHealth(), replica.getHealth())) {
+                    original.setHealth(replica.getHealth());
+                    bound.setHealth(replica.getHealth());
                 }
+                if (!address.equals(ServiceRoutes.resolve(selected)))
+                    throw RouteFailure.unavailable();
             }
         };
     }
@@ -833,7 +853,7 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
      * @param current  asset observed before binding the outgoing target
      * @return whether the relevant fields still match
      */
-    private static boolean samePolicy(Assets expected, Assets current) {
+    protected static boolean samePolicy(Assets expected, Assets current) {
         return current != null && Objects.equals(expected.getId(), current.getId())
                 && Objects.equals(expected.getType(), current.getType())
                 && Objects.equals(expected.getProtocol(), current.getProtocol())
@@ -850,6 +870,11 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
                 && Objects.equals(expected.getMethod(), current.getMethod())
                 && Objects.equals(expected.getVersion(), current.getVersion())
                 && Objects.equals(expected.getThrottle(), current.getThrottle())
+                && Objects.equals(expected.getStream(), current.getStream())
+                && Objects.equals(expected.getBalance(), current.getBalance())
+                && Objects.equals(expected.getWeight(), current.getWeight())
+                && Objects.equals(expected.getTimeout(), current.getTimeout())
+                && Objects.equals(expected.getRetries(), current.getRetries())
                 && Objects.equals(expected.getMetadata(), current.getMetadata());
     }
 
@@ -980,6 +1005,40 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
      * @throws ResponseStatusException  if an instance pool has no eligible upstream
      */
     protected final Assets bind(Assets definition, Protocol scheme) {
+        return bind(definition, scheme, Purpose.FORWARD);
+    }
+
+    /**
+     * Distinguishes selections that may occur in pairs during a single gateway request.
+     *
+     * @author Kimi Liu
+     */
+    protected enum Purpose {
+
+        /**
+         * Dispatch of the requested operation.
+         */
+        FORWARD,
+
+        /**
+         * Private credential verification or exchange before dispatch.
+         */
+        CREDENTIAL
+
+    }
+
+    /**
+     * Binds an eligible instance without advancing the sequence used by another purpose. Both sequences use the same
+     * membership, weights and route assignment lifecycle.
+     *
+     * @param definition matched route definition
+     * @param scheme     required upstream scheme, or {@code null} for any eligible scheme
+     * @param purpose    operation for which the destination is selected
+     * @return the route bound for this request, or the original definition for a fixed destination
+     * @throws IllegalArgumentException if the selected instance or operation path is invalid
+     * @throws ResponseStatusException  if an instance pool has no eligible upstream
+     */
+    protected final Assets bind(Assets definition, Protocol scheme, Purpose purpose) {
         if (definition.getInstances() == null) {
             return definition;
         }
@@ -997,7 +1056,7 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
         if (pool == null) {
             return ServiceRoutes.bind(definition, eligible.getFirst(), now);
         }
-        String selectedId = pool.select();
+        String selectedId = pool.select(purpose);
         Instance selected = eligible.stream().filter(instance -> Objects.equals(selectedId, instance.getId()))
                 .findFirst().orElseThrow();
         return ServiceRoutes.bind(definition, selected, now);
@@ -1423,9 +1482,9 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
         private final InstancePoolKey key;
 
         /**
-         * Mutable selector whose advances are serialized by the pool monitor.
+         * Selectors initialized on first use and advanced under the pool monitor.
          */
-        private final SmoothWeightSelector<String> selector = new SmoothWeightSelector<>();
+        private final Map<Purpose, SmoothWeightSelector<String>> selectors = new EnumMap<>(Purpose.class);
 
         /**
          * Number of route assignments currently using this pool, guarded by the registry's pool lock.
@@ -1433,22 +1492,26 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
         private int assignments;
 
         /**
-         * Initializes a selector in the eligible instances' registration order.
+         * Retains the registration order used when initializing each selector.
          *
          * @param key scope and eligible instance weights
          */
         private InstancePool(InstancePoolKey key) {
             this.key = key;
-            key.weights().forEach(selector::add);
         }
 
         /**
-         * Advances this pool by one selection.
+         * Advances only the requested sequence, preserving weighted fairness across paired operations.
          *
+         * @param purpose destination selection purpose
          * @return selected instance ID
          */
-        private synchronized String select() {
-            return selector.select();
+        private synchronized String select(Purpose purpose) {
+            return selectors.computeIfAbsent(purpose, ignored -> {
+                SmoothWeightSelector<String> selector = SmoothWeightSelector.of();
+                key.weights().forEach(selector::add);
+                return selector;
+            }).select();
         }
 
     }

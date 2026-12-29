@@ -61,8 +61,8 @@ public final class ServiceRoutes {
     }
 
     /**
-     * Builds an address-free definition with a complete eligible pool and an instance-aware modification watermark.
-     * Retired instances are retained as revision evidence; expiry changes the projection without a database write.
+     * Builds an address-free definition with a complete eligible pool and a structural revision. Retired instances are
+     * retained as revision evidence; expiry changes the projection without a database write.
      *
      * @param definition authoritative API contract
      * @param instances  all service announcements for its application, including tombstones
@@ -89,6 +89,99 @@ public final class ServiceRoutes {
                         .sorted(Comparator.comparing(Instance::getId))
                         .map(instance -> BeanKit.toBean(instance, Instance.class)).toList());
         return result;
+    }
+
+    /**
+     * Computes the incremental delivery watermark of a projected operation. Its structural revision includes
+     * withdrawals and expired leases, even when no listener remains. Only a lease actually delivered in this snapshot
+     * can advance the watermark beyond that revision.
+     *
+     * @param asset projected operation
+     * @param now   registry snapshot time in milliseconds
+     * @return latest structural revision or eligible heartbeat
+     */
+    public static long watermark(Assets asset, long now) {
+        long latest = Objects.requireNonNull(asset.getModified(), "API modification time required");
+        if (asset.getInstances() != null) {
+            for (Instance instance : asset.getInstances()) {
+                if (eligible(asset, instance, now))
+                    latest = Math.max(latest, instance.healthView().getBeat());
+            }
+        }
+        return latest;
+    }
+
+    /**
+     * Advances a consumer's local cursor over leases delivered with an accepted snapshot. The wire watermark remains
+     * the maximum of the requested lower bound and the returned structural revisions. Snapshot time only determines
+     * lease eligibility and must never be used as a substitute for a delivered change.
+     *
+     * @param snapshot validated registry response
+     * @return latest delivered modification or heartbeat
+     */
+    public static long cursor(RegistrySnapshot snapshot) {
+        long latest = snapshot.getWatermark();
+        for (Assets asset : snapshot.getAssets()) {
+            latest = Math.max(latest, watermark(asset, snapshot.getTimestamp()));
+        }
+        return latest;
+    }
+
+    /**
+     * Checks whether a published replica still represents the selected process and endpoint. A later heartbeat in the
+     * same lease is allowed. A different process at the same address cannot take over an admitted request.
+     *
+     * @param selected process chosen when binding the request
+     * @param current  candidate from the current pool
+     * @return whether the process identity, routing attributes and lease continuity match
+     */
+    public static boolean sameTarget(Instance selected, Instance current) {
+        if (selected == null || current == null || StringKit.isBlank(selected.getId())
+                || !Objects.equals(selected.getId(), current.getId())
+                || !Objects.equals(selected.getApp_id(), current.getApp_id())
+                || !Objects.equals(selected.getModified(), current.getModified())
+                || !Objects.equals(selected.getWeight(), current.getWeight())
+                || !Objects.equals(selected.getVersion(), current.getVersion())
+                || !Objects.equals(selected.getName(), current.getName())
+                || !Objects.equals(selected.getStatus(), current.getStatus())
+                || !Objects.equals(selected.getKind(), current.getKind())
+                || !Objects.equals(selected.getChecksum(), current.getChecksum())
+                || !Objects.equals(selected.getLabels(), current.getLabels())
+                || !Objects.equals(selected.getTenant_id(), current.getTenant_id())
+                || !Objects.equals(selected.getMetadata(), current.getMetadata())
+                || !address(selected).equals(address(current))) {
+            return false;
+        }
+        var original = selected.healthView();
+        var latest = current.healthView();
+        return StringKit.isNotBlank(original.getSession()) && Objects.equals(original.getSession(), latest.getSession())
+                && Objects.equals(original.getLease(), latest.getLease())
+                && (Objects.equals(original.getTime(), latest.getTime()) || latest.getTime() != null
+                        && (original.getTime() == null || latest.getTime() > original.getTime()))
+                && Objects.equals(original.getOrigin(), latest.getOrigin())
+                && Objects.equals(original.getScheme(), latest.getScheme())
+                && Objects.equals(original.getPath(), latest.getPath()) && original.getBeat() != null
+                && latest.getBeat() != null && latest.getBeat() >= original.getBeat();
+    }
+
+    /**
+     * Confirms a bound listener without selecting a replacement. Only the same live process may extend a request's
+     * lease. A gap between observed leases cannot establish continuity after the original expires.
+     *
+     * @param current  latest published definition
+     * @param selected request-local instance
+     * @param now      confirmation time in milliseconds
+     * @return the matching live replica, or {@code null} if dispatch must be refused
+     */
+    public static Instance current(Assets current, Instance selected, long now) {
+        if (current == null || current.getInstances() == null || selected == null)
+            return null;
+        for (Instance replica : current.getInstances()) {
+            if (sameTarget(selected, replica) && eligible(current, replica, now)
+                    && selected.isOnline(replica.healthView().getBeat()))
+                return replica;
+        }
+        return null;
     }
 
     /**
