@@ -19,9 +19,14 @@
 */
 package org.miaixz.bus.auth.source.protocol.oauth2;
 
+import java.util.List;
+
+import org.miaixz.bus.auth.codec.HeaderValue;
 import org.miaixz.bus.core.lang.Assert;
+import org.miaixz.bus.core.lang.Optional;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.ValidateException;
+import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.xyz.StringKit;
 
 /**
@@ -39,7 +44,7 @@ public record TokenType(String value) {
     /**
      * Bearer access-token type defined by RFC 6750.
      */
-    public static final TokenType BEARER = new TokenType("Bearer");
+    public static final TokenType BEARER = new TokenType(Http.Auth.BEARER);
 
     /**
      * Token-exchange marker for an issued token that is not usable as an OAuth access token.
@@ -101,6 +106,20 @@ public record TokenType(String value) {
     @Override
     public String toString() {
         return value;
+    }
+
+    /**
+     * Checks the access token against the supported HTTP credential syntax.
+     *
+     * @param token opaque access-token text, without the authorization scheme
+     * @throws IllegalArgumentException if the credential does not satisfy the token68 grammar
+     * @throws ValidateException        if the token type is not Bearer
+     */
+    public void validateBearer(final String token) {
+        if (!BEARER.equals(this)) {
+            throw new ValidateException("Unsupported OAuth token type");
+        }
+        new HeaderValue(Http.Auth.BEARER, Optional.of(token), List.of());
     }
 
 }

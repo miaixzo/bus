@@ -26,7 +26,6 @@ import org.miaixz.bus.auth.Capability;
 import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.source.protocol.ProtocolScheme;
 import org.miaixz.bus.auth.source.protocol.oauth2.*;
-import org.miaixz.bus.core.Version;
 import org.miaixz.bus.core.lang.Optional;
 import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.extra.json.JsonValue;
@@ -41,7 +40,7 @@ public class OAuth2ClientScheme implements ProtocolScheme<OAuth2ClientOptions> {
     /**
      * Stable Source type identifier.
      */
-    public static final String ID = "oauth2";
+    public static final String ID = OAuth2.ID;
 
     /**
      * Builds a standard authorization URL for user-agent redirection.
@@ -112,7 +111,7 @@ public class OAuth2ClientScheme implements ProtocolScheme<OAuth2ClientOptions> {
     /**
      * Formal standards implemented by the generic OAuth 2.x Source.
      */
-    private static final Conformance CONFORMANCE = new Conformance(Protocol.OAUTH2, new Version("2.0"),
+    private static final Conformance CONFORMANCE = new Conformance(Protocol.OAUTH2, OAuth2.Options.VERSION_2_0,
             Set.of(
                     citation("rfc6749", "OAuth 2.0 authorization framework"),
                     citation("rfc6750", "Bearer token usage"),
@@ -246,7 +245,7 @@ public class OAuth2ClientScheme implements ProtocolScheme<OAuth2ClientOptions> {
      */
     @Override
     public Metadata metadata() {
-        return new Metadata("OAuth 2.x Client", "Connects to a standards-based OAuth authorization server.", "oauth2");
+        return new Metadata("OAuth 2.x Client", "Connects to a standards-based OAuth authorization server.", ID);
     }
 
     /**

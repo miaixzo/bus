@@ -116,32 +116,6 @@ public class HeaderCodec implements DualCodec<HeaderValue, String> {
     }
 
     /**
-     * Tests one RFC 9110 token68 value.
-     *
-     * @param value candidate credentials text
-     * @return {@code true} when the entire value satisfies token68 grammar
-     */
-    private static boolean token68(final String value) {
-        if (value.isEmpty()) {
-            return false;
-        }
-        boolean padding = false;
-        boolean content = false;
-        for (int index = 0; index < value.length(); index++) {
-            final char character = value.charAt(index);
-            if (character == Symbol.C_EQUAL) {
-                padding = true;
-            } else {
-                if (padding || !alphaNumeric(character) && "-._~+/".indexOf(character) < 0) {
-                    return false;
-                }
-                content = true;
-            }
-        }
-        return content;
-    }
-
-    /**
      * Tests whether one character is an ASCII letter or digit.
      *
      * @param value candidate character
@@ -235,7 +209,7 @@ public class HeaderCodec implements DualCodec<HeaderValue, String> {
             return new HeaderValue(scheme, Optional.empty(), List.of());
         }
         final String credentials = encoded.substring(index, end);
-        if (token68(credentials)) {
+        if (HeaderValue.token68(credentials)) {
             return new HeaderValue(scheme, Optional.of(credentials), List.of());
         }
         final List<NameValue> parameters = new ArrayList<>();
@@ -305,6 +279,22 @@ public class HeaderCodec implements DualCodec<HeaderValue, String> {
             }
         }
         return new HeaderValue(scheme, Optional.empty(), parameters);
+    }
+
+    /**
+     * Reads an HTTP credentials scheme followed by one or more SP and a single token68.
+     *
+     * @param encoded complete value of one Authorization header
+     * @param scheme  expected HTTP authentication scheme
+     * @return the credential without its scheme or separating spaces
+     * @throws ValidateException if the scheme, separator or token68 syntax is invalid
+     */
+    public String token68(final String encoded, final String scheme) {
+        if (!encoded.regionMatches(true, 0, scheme + Symbol.SPACE, 0, scheme.length() + 1)
+                || encoded.indexOf(Symbol.C_TAB) >= 0 || encoded.endsWith(Symbol.SPACE)) {
+            throw new ValidateException("Invalid HTTP credential separator");
+        }
+        return decode(encoded).token68().orElseThrow(() -> new ValidateException("Missing HTTP token68"));
     }
 
 }

@@ -57,7 +57,7 @@ public class RedirectUriValidator {
      * @return parsed URI
      * @throws ValidateException if syntax is invalid
      */
-    private static URI parse(final String value) {
+    public static URI parse(final String value) {
         try {
             return new URI(value);
         } catch (URISyntaxException cause) {
@@ -71,7 +71,7 @@ public class RedirectUriValidator {
      * @param value parsed redirect URI
      * @throws ValidateException if a prohibited component is present
      */
-    private static void validateShape(final URI value) {
+    public static void validateShape(final URI value) {
         if (!value.isAbsolute() || value.getScheme() == null || value.getRawFragment() != null
                 || value.getRawUserInfo() != null) {
             throw new ValidateException("Redirect URI must be absolute and must not contain userinfo or fragment");
@@ -98,7 +98,7 @@ public class RedirectUriValidator {
      * @param host parsed URI host
      * @return {@code true} for {@code 127.0.0.1} or {@code ::1}
      */
-    private static boolean loopback(final String host) {
+    public static boolean loopback(final String host) {
         return IPv4.LOOPBACK_ADDRESS.equals(host) || IPv6.LOOPBACK_ADDRESS.equals(UrlKit.stripIpv6HostBrackets(host));
     }
 

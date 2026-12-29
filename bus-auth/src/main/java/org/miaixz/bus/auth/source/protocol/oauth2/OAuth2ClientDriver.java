@@ -33,6 +33,7 @@ import org.miaixz.bus.auth.source.protocol.oauth2.client.*;
 import org.miaixz.bus.auth.source.protocol.oauth2.codec.*;
 import org.miaixz.bus.auth.worker.SourceWorker;
 import org.miaixz.bus.auth.worker.WorkerSlots;
+import org.miaixz.bus.core.Version;
 import org.miaixz.bus.core.basic.normal.ErrorCode;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.exception.ValidateException;
@@ -159,6 +160,24 @@ public class OAuth2ClientDriver implements ProtocolDriver<OAuth2ClientOptions> {
      */
     @Override
     public SourceWorker compile(final Prepared<OAuth2ClientOptions> prepared, final SourceServices services) {
+        return compile(prepared, services, OAuth2.Options.VERSION_2_0);
+    }
+
+    /**
+     * Compiles one source under its trusted OAuth version. The version is never inferred from the request.
+     *
+     * @param prepared validated Source graph, options, worker slots and dependencies
+     * @param services capability-limited services for this Source
+     * @param version  trusted protocol version, exactly {@code 2.0} or {@code 2.1}
+     * @return a client worker bound to the selected version for its lifetime
+     * @throws ValidateException if the version, Source graph or registered endpoint does not match the client contract,
+     *                           including a device authorization endpoint in the OAuth 2.1 profile
+     */
+    public SourceWorker compile(
+            final Prepared<OAuth2ClientOptions> prepared,
+            final SourceServices services,
+            final Version version) {
+        final boolean strict = OAuth2.Options.strict(version);
         Assert.notNull(prepared, "OAuth 2.x Source preparation must not be null");
         Assert.notNull(services, "OAuth 2.x Source execution services must not be null");
         final Blueprint.SourceEntry entry = prepared.entry();
@@ -172,11 +191,26 @@ public class OAuth2ClientDriver implements ProtocolDriver<OAuth2ClientOptions> {
         }
         final OAuth2ClientOptions options = prepared.options();
         final Endpoint authorizationEndpoint = options.authorizationEndpoint().getOrNull();
+        if (strict) {
+            if (options.deviceAuthorizationEndpoint().isPresent()) {
+                throw new ValidateException("Device authorization is disabled for OAuth 2.1");
+            }
+            if (options.expectedIssuer().isEmpty() || authorizationEndpoint != null && !options.pkceRequired()) {
+                throw new ValidateException("OAuth 2.1 requires a trusted issuer and PKCE for authorization");
+            }
+            options.authorizationEndpoint().ifPresent(OAuth2.Parameters::validateEndpoint);
+            options.authorizationServerMetadataEndpoint().ifPresent(OAuth2.Parameters::validateEndpoint);
+            options.tokenEndpoint().ifPresent(OAuth2.Parameters::validateEndpoint);
+            options.introspectionEndpoint().ifPresent(OAuth2.Parameters::validateEndpoint);
+            options.revocationEndpoint().ifPresent(OAuth2.Parameters::validateEndpoint);
+        }
         return new CompiledClient(manifest(options),
                 authorizationEndpoint == null ? null
-                        : new AuthorizationClient(options, new AuthorizationRequestEncoder(authorizationEndpoint)),
+                        : new AuthorizationClient(options, new AuthorizationRequestEncoder(authorizationEndpoint),
+                                strict),
                 options.tokenEndpoint().isEmpty() ? null
-                        : new TokenClient(options, services, new TokenRequestEncoder(), new TokenResponseDecoder()),
+                        : new TokenClient(options, services, new TokenRequestEncoder(),
+                                new TokenResponseDecoder(strict), strict),
                 options.introspectionEndpoint().isEmpty() ? null
                         : new IntrospectionClient(options, services, new IntrospectionCodec()),
                 options.revocationEndpoint().isEmpty() ? null
@@ -185,7 +219,7 @@ public class OAuth2ClientDriver implements ProtocolDriver<OAuth2ClientOptions> {
                         : new DeviceAuthorizationClient(options, services, new DeviceAuthorizationCodec()),
                 options.authorizationServerMetadataEndpoint().isEmpty() ? null
                         : new AuthorizationServerMetadataClient(options, services,
-                                new AuthorizationServerMetadataCodec()));
+                                new AuthorizationServerMetadataCodec(strict), strict));
     }
 
     /**

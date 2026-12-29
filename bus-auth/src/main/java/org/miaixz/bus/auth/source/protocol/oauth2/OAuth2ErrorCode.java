@@ -19,7 +19,11 @@
 */
 package org.miaixz.bus.auth.source.protocol.oauth2;
 
+import java.net.URI;
+import java.net.URISyntaxException;
+
 import org.miaixz.bus.core.lang.Assert;
+import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 
 /**
@@ -138,11 +142,51 @@ public record OAuth2ErrorCode(String value) {
      */
     public OAuth2ErrorCode {
         Assert.notEmpty(value, "OAuth 2.x error code must not be empty");
+        requireNqschar(value);
+    }
+
+    /**
+     * Tests the common wire character set for error codes, descriptions and URI references.
+     *
+     * @param value text to examine
+     * @return {@code true} if every character is permitted by the OAuth error grammar
+     */
+    public static boolean nqschar(final String value) {
         for (int index = 0; index < value.length(); index++) {
             final char character = value.charAt(index);
-            if (character < 0x20 || character > 0x7e || character == 0x22 || character == 0x5c) {
-                throw new ValidateException("OAuth 2.x error code contains a character outside RFC 6749 NQSCHAR");
+            if (character < Symbol.C_SPACE || character > Symbol.C_TILDE || character == Symbol.C_DOUBLE_QUOTES
+                    || character == Symbol.C_BACKSLASH) {
+                return false;
             }
+        }
+        return true;
+    }
+
+    /**
+     * Requires the RFC 6749 NQSCHAR character set. Error URI syntax is checked separately by the response model.
+     *
+     * @param value error text to validate
+     * @throws ValidateException if the value contains a disallowed character
+     */
+    public static void requireNqschar(final String value) {
+        if (!nqschar(value)) {
+            throw new ValidateException("OAuth error field contains a character outside RFC 6749 NQSCHAR");
+        }
+    }
+
+    /**
+     * Checks the URI-reference syntax shared by authorization and token errors.
+     *
+     * @param value error URI reference as transmitted
+     * @throws IllegalArgumentException if the value is blank
+     * @throws ValidateException        if the value is not a URI reference
+     */
+    static void requireUriReference(final String value) {
+        Assert.notBlank(value, "OAuth error URI must not be blank");
+        try {
+            new URI(value);
+        } catch (URISyntaxException cause) {
+            throw new ValidateException("OAuth error URI must be a valid URI-reference", cause);
         }
     }
 

@@ -53,6 +53,17 @@ public class TokenMaterial {
     private final int tokenBytes;
 
     /**
+     * Authorization codes retain their fixed 32-byte input even when token entropy is configured separately.
+     *
+     * @param sourceId identifier of the Source that issued the credential
+     * @throws IllegalArgumentException if the Source identifier is blank
+     */
+    TokenMaterial(final String sourceId) {
+        this.sourceId = Assert.notBlank(sourceId, "OAuth 2.x Source id must not be blank");
+        this.tokenBytes = Normal._32;
+    }
+
+    /**
      * Creates a Source-isolated token generator using the runtime security rules.
      *
      * @param sourceId exact Source identifier

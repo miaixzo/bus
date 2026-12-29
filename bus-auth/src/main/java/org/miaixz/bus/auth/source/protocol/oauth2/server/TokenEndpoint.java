@@ -19,6 +19,8 @@
 */
 package org.miaixz.bus.auth.source.protocol.oauth2.server;
 
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 
@@ -73,7 +75,8 @@ public class TokenEndpoint {
      * @param service       typed token service
      * @param encoder       strict response encoder
      * @param errorMapper   standard endpoint error mapper
-     * @throws IllegalArgumentException if a collaborator is {@code null}
+     * @throws IllegalArgumentException if a collaborator is {@code null} or the OAuth 2.1 authenticator cannot share
+     *                                  the decoded request fields
      */
     public TokenEndpoint(final TokenRequestDecoder decoder, final ClientAuthenticator<Request> authenticator,
             final TokenService service, final TokenResponseEncoder encoder, final OAuth2ErrorMapper errorMapper) {
@@ -82,10 +85,14 @@ public class TokenEndpoint {
         this.service = Assert.notNull(service, "OAuth 2.x token service must not be null");
         this.encoder = Assert.notNull(encoder, "OAuth 2.x token encoder must not be null");
         this.errorMapper = Assert.notNull(errorMapper, "OAuth 2.x error mapper must not be null");
+        if (errorMapper.strict() && !(authenticator instanceof OAuth2ClientAuthenticator)) {
+            throw new IllegalArgumentException("OAuth 2.1 requires shared client authentication fields");
+        }
     }
 
     /**
-     * Decodes, executes, and encodes one token endpoint request.
+     * Decodes, executes, and encodes one token endpoint request. OAuth 2.1 validates the form once before sharing the
+     * effective fields with the authenticator and the grant decoder. OAuth 2.0 retains independent decoding.
      *
      * @param request immutable Fabric HTTP request
      * @param context immutable invocation context
@@ -97,32 +104,37 @@ public class TokenEndpoint {
         Assert.notNull(context, "OAuth 2.x token context must not be null");
         Assert.notNull(timeout, "OAuth 2.x token timeout must not be null");
         final TokenRequest decoded;
+        final CompletionStage<Outcome<ClientAuthentication>> authentication;
         try {
-            decoded = decoder.decode(request);
+            if (errorMapper.strict()) {
+                final Map<String, List<String>> fields = decoder.fields(request);
+                decoded = decoder.decodeFields(fields);
+                authentication = ((OAuth2ClientAuthenticator) authenticator)
+                        .authenticate(request, context, timeout, fields);
+            } else {
+                decoded = decoder.decode(request);
+                authentication = authenticator.authenticate(request, context, timeout);
+            }
         } catch (RuntimeException exception) {
             return CompletableFuture.completedFuture(errorMapper.tokenMalformed(request, exception));
         }
-        return authenticator.authenticate(request, context, timeout)
-                .thenCompose(authenticated -> switch (authenticated) {
-                    case Outcome.Succeeded<ClientAuthentication> success -> service.token(
-                            decoded,
-                            success.value(),
-                            context.withClientId(success.value().consumer().id()),
-                            timeout).thenApply(outcome -> switch (outcome) {
-                                case Outcome.Succeeded<TokenEndpointResponse> value -> encoder
-                                        .encode(request, value.value());
-                                case Outcome.Rejected<TokenEndpointResponse> rejected -> errorMapper
-                                        .token(request, rejected.failure());
-                                case Outcome.Failed<TokenEndpointResponse> failed -> errorMapper
-                                        .token(request, failed.failure());
-                                default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                            });
-                    case Outcome.Rejected<ClientAuthentication> rejected -> CompletableFuture
-                            .completedFuture(errorMapper.token(request, rejected.failure()));
-                    case Outcome.Failed<ClientAuthentication> failed -> CompletableFuture
-                            .completedFuture(errorMapper.token(request, failed.failure()));
-                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                });
+        return authentication.thenCompose(authenticated -> switch (authenticated) {
+            case Outcome.Succeeded<ClientAuthentication> success -> service
+                    .token(decoded, success.value(), context.withClientId(success.value().consumer().id()), timeout)
+                    .thenApply(outcome -> switch (outcome) {
+                        case Outcome.Succeeded<TokenEndpointResponse> value -> encoder.encode(request, value.value());
+                        case Outcome.Rejected<TokenEndpointResponse> rejected -> errorMapper
+                                .token(request, rejected.failure());
+                        case Outcome.Failed<TokenEndpointResponse> failed -> errorMapper
+                                .token(request, failed.failure());
+                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                    });
+            case Outcome.Rejected<ClientAuthentication> rejected -> CompletableFuture
+                    .completedFuture(errorMapper.token(request, rejected.failure()));
+            case Outcome.Failed<ClientAuthentication> failed -> CompletableFuture
+                    .completedFuture(errorMapper.token(request, failed.failure()));
+            default -> throw new IllegalStateException("Unsupported Outcome implementation");
+        });
     }
 
 }

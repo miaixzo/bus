@@ -28,10 +28,12 @@ import org.miaixz.bus.auth.FabricX.Response;
 import org.miaixz.bus.auth.Outcome;
 import org.miaixz.bus.auth.Timeout;
 import org.miaixz.bus.auth.source.protocol.oauth2.AuthorizationRequest;
+import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2;
 import org.miaixz.bus.auth.source.protocol.oauth2.codec.AuthorizationRequestDecoder;
 import org.miaixz.bus.auth.source.protocol.oauth2.codec.AuthorizationResponseEncoder;
 import org.miaixz.bus.auth.source.protocol.oauth2.grant.AuthorizationCodeIssuer;
 import org.miaixz.bus.core.lang.Assert;
+import org.miaixz.bus.core.lang.Optional;
 
 /**
  * Adapts a Fabric HTTP authorization request to the typed OAuth 2.x authorization service.
@@ -78,7 +80,9 @@ public class AuthorizationEndpoint {
     }
 
     /**
-     * Decodes, authorizes, and encodes one Fabric HTTP authorization request.
+     * Decodes, authorizes, and encodes one Fabric HTTP authorization request. In OAuth 2.1 only the client identifier
+     * and redirect are resolved before full decoding. An untrusted destination receives a local error. A trusted
+     * redirect can carry the issuer and a unique state value.
      *
      * @param request immutable Fabric HTTP request
      * @param context immutable invocation context
@@ -89,19 +93,37 @@ public class AuthorizationEndpoint {
         Assert.notNull(request, "OAuth 2.x authorization HTTP request must not be null");
         Assert.notNull(context, "OAuth 2.x authorization context must not be null");
         Assert.notNull(timeout, "OAuth 2.x authorization timeout must not be null");
-        final AuthorizationRequest decoded;
+        final CompletionStage<Outcome<AuthorizationCodeIssuer.Result>> authorization;
+        final Optional<String> state;
         try {
-            decoded = decoder.decode(request);
+            if (errorMapper.strict()) {
+                final var fields = decoder.fields(request);
+                final String clientId = OAuth2.Parameters.single(fields, OAuth2.Parameters.CLIENT_ID);
+                final String redirect = OAuth2.Parameters.single(fields, OAuth2.Parameters.REDIRECT_URI);
+                if (clientId == null) {
+                    return CompletableFuture.completedFuture(errorMapper.authorizationMalformed(request));
+                }
+                final var states = fields.get(OAuth2.Parameters.STATE);
+                state = states != null && states.size() == 1
+                        ? Optional.ofNullable(OAuth2.Parameters.single(fields, OAuth2.Parameters.STATE))
+                        : Optional.empty();
+                authorization = service
+                        .authorizeEndpoint(clientId, redirect, () -> decoder.decodeFields(fields), context, timeout);
+            } else {
+                final AuthorizationRequest decoded = decoder.decode(request);
+                state = decoded.state();
+                authorization = service.authorizeEndpoint(decoded, context, timeout);
+            }
         } catch (RuntimeException exception) {
             return CompletableFuture.completedFuture(errorMapper.authorizationMalformed(request));
         }
-        return service.authorizeEndpoint(decoded, context, timeout).thenApply(outcome -> switch (outcome) {
+        return authorization.thenApply(outcome -> switch (outcome) {
             case Outcome.Succeeded<AuthorizationCodeIssuer.Result> success -> encoder
                     .encode(request, success.value().redirectUri(), success.value().response());
             case Outcome.Rejected<AuthorizationCodeIssuer.Result> rejected -> errorMapper
-                    .authorization(request, decoded, rejected.failure());
+                    .authorization(request, state, rejected.failure());
             case Outcome.Failed<AuthorizationCodeIssuer.Result> failed -> errorMapper
-                    .authorization(request, decoded, failed.failure());
+                    .authorization(request, state, failed.failure());
             default -> throw new IllegalStateException("Unsupported Outcome implementation");
         });
     }

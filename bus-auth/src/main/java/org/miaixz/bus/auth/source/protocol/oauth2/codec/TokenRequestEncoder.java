@@ -120,7 +120,7 @@ public class TokenRequestEncoder implements Encoder<TokenRequest, List<NameValue
      * @throws ValidateException if the name is registered or the value is not a scalar
      */
     private static void extension(final List<NameValue> parameters, final String name, final JsonValue value) {
-        if (registered(name)) {
+        if (OAuth2.Parameters.token(name)) {
             throw new ValidateException("OAuth 2.x token request extension duplicates a registered parameter");
         }
         if (value instanceof JsonValue.StringValue text) {
@@ -132,19 +132,6 @@ public class TokenRequestEncoder implements Encoder<TokenRequest, List<NameValue
         } else {
             throw new ValidateException("OAuth 2.x token request extensions must be JSON scalars");
         }
-    }
-
-    /**
-     * Identifies parameters represented by the token request and supported grant objects.
-     *
-     * @param name exact form parameter name
-     * @return {@code true} for a typed token request component
-     */
-    private static boolean registered(final String name) {
-        return switch (name) {
-            case OAuth2.Parameters.GRANT_TYPE, OAuth2.Parameters.CODE, OAuth2.Parameters.REDIRECT_URI, OAuth2.Parameters.CLIENT_ID, OAuth2.Parameters.CODE_VERIFIER, OAuth2.Parameters.REFRESH_TOKEN, OAuth2.Parameters.SCOPE, OAuth2.Parameters.RESOURCE, OAuth2.Parameters.AUDIENCE, OAuth2.Parameters.SUBJECT_TOKEN, OAuth2.Parameters.SUBJECT_TOKEN_TYPE, OAuth2.Parameters.REQUESTED_TOKEN_TYPE, OAuth2.Parameters.ACTOR_TOKEN, OAuth2.Parameters.ACTOR_TOKEN_TYPE, OAuth2.Parameters.DEVICE_CODE -> true;
-            default -> false;
-        };
     }
 
     /**

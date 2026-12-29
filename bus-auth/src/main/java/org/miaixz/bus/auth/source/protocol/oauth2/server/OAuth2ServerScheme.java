@@ -27,7 +27,6 @@ import org.miaixz.bus.auth.FabricX.Request;
 import org.miaixz.bus.auth.FabricX.Response;
 import org.miaixz.bus.auth.source.protocol.ProtocolScheme;
 import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2;
-import org.miaixz.bus.core.Version;
 import org.miaixz.bus.core.lang.Optional;
 import org.miaixz.bus.core.net.Protocol;
 
@@ -41,7 +40,7 @@ public class OAuth2ServerScheme implements ProtocolScheme<OAuth2ServerOptions> {
     /**
      * Stable Source type identifier.
      */
-    public static final String ID = "oauth2-server";
+    public static final String ID = OAuth2.ID + "-server";
 
     /**
      * Processes an authorization request for an authenticated resource owner.
@@ -112,7 +111,7 @@ public class OAuth2ServerScheme implements ProtocolScheme<OAuth2ServerOptions> {
     /**
      * Formal standards implemented by the OAuth 2.x authorization server.
      */
-    private static final Conformance CONFORMANCE = new Conformance(Protocol.OAUTH2, new Version("2.0"),
+    private static final Conformance CONFORMANCE = new Conformance(Protocol.OAUTH2, OAuth2.Options.VERSION_2_0,
             Set.of(
                     citation("rfc6749", "OAuth 2.0 authorization framework"),
                     citation("rfc6750", "Bearer token usage"),
@@ -241,7 +240,7 @@ public class OAuth2ServerScheme implements ProtocolScheme<OAuth2ServerOptions> {
     @Override
     public Metadata metadata() {
         return new Metadata("OAuth 2.x Server", "Exposes standards-based OAuth authorization and token endpoints.",
-                "oauth2");
+                OAuth2.ID);
     }
 
     /**

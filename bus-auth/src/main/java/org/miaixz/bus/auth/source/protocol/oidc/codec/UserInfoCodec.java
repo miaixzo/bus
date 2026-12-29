@@ -26,6 +26,8 @@ import java.util.Map;
 
 import org.miaixz.bus.auth.Builder;
 import org.miaixz.bus.auth.FabricX.*;
+import org.miaixz.bus.auth.codec.HeaderCodec;
+import org.miaixz.bus.auth.codec.HeaderValue;
 import org.miaixz.bus.auth.shared.jwt.JwtClaims;
 import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2;
 import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2ErrorCode;
@@ -37,7 +39,6 @@ import org.miaixz.bus.auth.source.protocol.oidc.UserInfoResponse;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Optional;
-import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
@@ -72,50 +73,7 @@ public class UserInfoCodec {
      * @throws ValidateException if scheme, whitespace, or b64token grammar is invalid
      */
     private static String bearerToken(final String value) {
-        final String scheme = TokenType.BEARER.value();
-        if (value == null || value.length() <= scheme.length()
-                || !value.regionMatches(true, 0, scheme, 0, scheme.length())
-                || value.charAt(scheme.length()) != Symbol.C_SPACE) {
-            throw new ValidateException("OpenID Connect UserInfo Authorization scheme must be Bearer");
-        }
-        int index = scheme.length();
-        while (index < value.length() && value.charAt(index) == Symbol.C_SPACE) {
-            index++;
-        }
-        final String token = value.substring(index);
-        if (token.isEmpty()) {
-            throw new ValidateException("OpenID Connect UserInfo Bearer credential must not be empty");
-        }
-        boolean padding = false;
-        for (int position = 0; position < token.length(); position++) {
-            final char character = token.charAt(position);
-            if (character == Symbol.C_EQUAL) {
-                padding = true;
-                continue;
-            }
-            final boolean valid = character >= Symbol.C_UPPER_A && character <= Symbol.C_UPPER_Z
-                    || character >= Symbol.C_LOWER_A && character <= Symbol.C_LOWER_Z
-                    || character >= Symbol.C_ZERO && character <= Symbol.C_NINE || character == Symbol.C_MINUS
-                    || character == Symbol.C_DOT || character == Symbol.C_UNDERLINE || character == Symbol.C_TILDE
-                    || character == Symbol.C_PLUS || character == Symbol.C_SLASH;
-            if (!valid || padding) {
-                throw new ValidateException("OpenID Connect UserInfo Bearer credential violates b64token syntax");
-            }
-        }
-        return token;
-    }
-
-    /**
-     * Identifies standard OAuth error response members.
-     *
-     * @param name exact member name
-     * @return {@code true} for an OAuth error member
-     */
-    private static boolean errorMember(final String name) {
-        return switch (name) {
-            case OAuth2.Parameters.ERROR, OAuth2.Parameters.ERROR_DESCRIPTION, OAuth2.Parameters.ERROR_URI -> true;
-            default -> false;
-        };
+        return new HeaderCodec().token68(value, Http.Auth.BEARER);
     }
 
     /**
@@ -140,7 +98,7 @@ public class UserInfoCodec {
      */
     private static Success success(final JsonValue.ObjectValue object) {
         for (String name : object.values().keySet()) {
-            if (errorMember(name)) {
+            if (OAuth2.Parameters.error(name)) {
                 throw new ValidateException("OpenID Connect UserInfo success must not contain OAuth error members");
             }
         }
@@ -334,7 +292,7 @@ public class UserInfoCodec {
      */
     private static OAuth2ErrorResponse error(final JsonValue.ObjectValue object) {
         for (String name : object.values().keySet()) {
-            if (!errorMember(name)) {
+            if (!OAuth2.Parameters.error(name)) {
                 throw new ValidateException("OpenID Connect UserInfo OAuth error contains non-error members");
             }
         }
@@ -383,7 +341,7 @@ public class UserInfoCodec {
      * @return {@code true} for a registered Bearer challenge parameter
      */
     private static boolean challengeParameter(final String name) {
-        return "realm".equals(name) || errorMember(name) || OAuth2.Parameters.SCOPE.equals(name);
+        return HeaderValue.REALM.equals(name) || OAuth2.Parameters.error(name) || OAuth2.Parameters.SCOPE.equals(name);
     }
 
     /**
@@ -457,7 +415,9 @@ public class UserInfoCodec {
     }
 
     /**
-     * Decodes one HTTPS GET request carrying exactly one Authorization-header Bearer token.
+     * Decodes one HTTPS GET request carrying exactly one Authorization-header Bearer token. An {@code access_token}
+     * query parameter is ignored even when repeated. It cannot supply a missing credential or override the header.
+     * Other query parameters and request bodies are rejected.
      *
      * @param request immutable buffered Fabric HTTP request
      * @return standard UserInfo request model
@@ -469,9 +429,9 @@ public class UserInfoCodec {
         if (request.method() != Http.Method.GET || !Protocol.HTTPS.name.equalsIgnoreCase(request.url().scheme())) {
             throw new ValidateException("OpenID Connect UserInfo endpoint requires HTTPS GET");
         }
-        if (!request.url().query().isEmpty() || request.url().fragment() != null || request.body().length() != 0L) {
-            throw new ValidateException(
-                    "OpenID Connect UserInfo bearer token must not use query, fragment, or request body");
+        if (request.url().fragment() != null || request.body().length() != 0L || request.url().queryParameterNames()
+                .stream().anyMatch(name -> !OAuth2.Parameters.ACCESS_TOKEN.equals(name))) {
+            throw new ValidateException("OpenID Connect UserInfo request has an unexpected query, fragment or body");
         }
         final List<String> authorization = request.headers().values(Http.Header.AUTHORIZATION);
         if (authorization.size() != 1) {

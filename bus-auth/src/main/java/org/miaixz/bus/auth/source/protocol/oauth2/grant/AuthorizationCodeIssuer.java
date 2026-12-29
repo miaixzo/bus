@@ -25,6 +25,7 @@ import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
+import java.util.function.Supplier;
 
 import org.miaixz.bus.auth.Context;
 import org.miaixz.bus.auth.Outcome;
@@ -42,15 +43,9 @@ import org.miaixz.bus.auth.worker.ConsentService;
 import org.miaixz.bus.auth.worker.loader.ConsumerLoader;
 import org.miaixz.bus.core.basic.normal.ErrorCode;
 import org.miaixz.bus.core.basic.normal.Errors;
-import org.miaixz.bus.core.codec.binary.Base64;
 import org.miaixz.bus.core.lang.Assert;
-import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Optional;
-import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.ValidateException;
-import org.miaixz.bus.core.xyz.RandomKit;
-import org.miaixz.bus.crypto.Builder;
-import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.extra.json.JsonValue;
 
 /**
@@ -66,14 +61,9 @@ import org.miaixz.bus.extra.json.JsonValue;
 public class AuthorizationCodeIssuer {
 
     /**
-     * Metadata member identifying an RFC 7591 native client.
+     * Applies only to a source compiled for OAuth 2.1.
      */
-    private static final String APPLICATION_TYPE = "application_type";
-
-    /**
-     * RFC 7591 native application type lexical value.
-     */
-    private static final String NATIVE = "native";
+    private final boolean strict;
 
     /**
      * Metadata member carrying the non-sensitive registered client display name.
@@ -84,6 +74,11 @@ public class AuthorizationCodeIssuer {
      * Source identifier used to isolate persisted authorization-code digests.
      */
     private final String sourceId;
+
+    /**
+     * Source-bound generator and lookup-key derivation for opaque authorization codes.
+     */
+    private final TokenMaterial codeMaterial;
 
     /**
      * Frozen authorization-server options governing this issuer.
@@ -122,9 +117,27 @@ public class AuthorizationCodeIssuer {
      */
     public AuthorizationCodeIssuer(final String sourceId, final GrantPolicy options, final SourceServices services,
             final RedirectUriValidator redirectUriValidator, final ScopeValidator scopeValidator) {
+        this(sourceId, options, services, redirectUriValidator, scopeValidator, false);
+    }
+
+    /**
+     * Creates a plain OAuth issuer with the registered redirect policy.
+     *
+     * @param sourceId             identifier of the Source that issued the credential
+     * @param options              validated options for this Source
+     * @param services             capability-limited services for this Source
+     * @param redirectUriValidator validator for exact registration and native loopback matching
+     * @param scopeValidator       validator for registered and granted scope bounds
+     * @param strict               {@code true} for OAuth 2.1, {@code false} for the existing OAuth 2.0 contract
+     * @throws IllegalArgumentException if a required identifier is blank or a collaborator is {@code null}
+     */
+    public AuthorizationCodeIssuer(final String sourceId, final GrantPolicy options, final SourceServices services,
+            final RedirectUriValidator redirectUriValidator, final ScopeValidator scopeValidator,
+            final boolean strict) {
         this(sourceId, options, services, redirectUriValidator, scopeValidator,
                 (subject, consumer, binding, context, timeout) -> CompletableFuture
-                        .completedFuture(Outcome.succeeded(binding)));
+                        .completedFuture(Outcome.succeeded(binding)),
+                strict);
     }
 
     /**
@@ -141,7 +154,27 @@ public class AuthorizationCodeIssuer {
     public AuthorizationCodeIssuer(final String sourceId, final GrantPolicy options, final SourceServices services,
             final RedirectUriValidator redirectUriValidator, final ScopeValidator scopeValidator,
             final OpenIdBinder openIdBinder) {
+        this(sourceId, options, services, redirectUriValidator, scopeValidator, openIdBinder, false);
+    }
+
+    /**
+     * Initializes the common authorization flow for plain OAuth and the existing OpenID Connect binder.
+     *
+     * @param sourceId             identifier of the Source that issued the credential
+     * @param options              validated options for this Source
+     * @param services             capability-limited services for this Source
+     * @param redirectUriValidator validator for exact registration and native loopback matching
+     * @param scopeValidator       validator for registered and granted scope bounds
+     * @param openIdBinder         binder for an existing OpenID Connect authorization
+     * @param strict               {@code true} for OAuth 2.1, {@code false} for the existing OAuth 2.0 contract
+     * @throws IllegalArgumentException if a required identifier is blank or a collaborator is {@code null}
+     */
+    private AuthorizationCodeIssuer(final String sourceId, final GrantPolicy options, final SourceServices services,
+            final RedirectUriValidator redirectUriValidator, final ScopeValidator scopeValidator,
+            final OpenIdBinder openIdBinder, final boolean strict) {
+        this.strict = strict;
         this.sourceId = Assert.notBlank(sourceId, "OAuth 2.x Source id must not be blank");
+        this.codeMaterial = new TokenMaterial(sourceId);
         this.options = Assert.notNull(options, "OAuth 2.x authorization server options must not be null");
         this.services = Assert.notNull(services, "OAuth 2.x execution services must not be null");
         this.redirectUriValidator = Assert
@@ -189,17 +222,6 @@ public class AuthorizationCodeIssuer {
     }
 
     /**
-     * Reads the registered native-client marker without inferring it from redirect URI shape.
-     *
-     * @param client resolved client registration
-     * @return whether metadata explicitly identifies a native application
-     */
-    private static boolean nativeClient(final ConsumerMetadata client) {
-        final JsonValue value = client.metadata().values().get(APPLICATION_TYPE);
-        return value instanceof JsonValue.StringValue text && NATIVE.equals(text.value());
-    }
-
-    /**
      * Reads the non-sensitive registered client display name with the identifier as a deterministic fallback.
      *
      * @param client resolved client registration
@@ -211,73 +233,6 @@ public class AuthorizationCodeIssuer {
             return text.value();
         }
         return client.id();
-    }
-
-    /**
-     * Extracts RFC 8707 resource indicators from the implementation-neutral extension representation.
-     *
-     * @param request standard authorization request
-     * @return immutable ordered resource indicator list
-     * @throws ValidateException if the extension is not a string or string array, repeats, or contains an invalid URI
-     */
-    private static List<String> resources(final AuthorizationRequest request) {
-        final JsonValue value = request.extensions().values().get(OAuth2.Parameters.RESOURCE);
-        if (value == null) {
-            return List.of();
-        }
-        final List<String> values = new ArrayList<>();
-        if (value instanceof JsonValue.StringValue text) {
-            values.add(text.value());
-        } else if (value instanceof JsonValue.ArrayValue array) {
-            for (JsonValue element : array.values()) {
-                if (!(element instanceof JsonValue.StringValue text)) {
-                    throw new ValidateException("OAuth 2.x resource extension array must contain only strings");
-                }
-                values.add(text.value());
-            }
-        } else {
-            throw new ValidateException("OAuth 2.x resource extension must be a string or string array");
-        }
-        final Set<String> unique = new LinkedHashSet<>(values);
-        if (values.isEmpty() || unique.size() != values.size()) {
-            throw new ValidateException("OAuth 2.x resource extension must contain unique values");
-        }
-        for (String resource : values) {
-            validateResource(resource);
-        }
-        return List.copyOf(values);
-    }
-
-    /**
-     * Validates one RFC 8707 absolute resource URI without a fragment.
-     *
-     * @param value resource indicator lexical value
-     * @throws ValidateException if the value is not an absolute fragment-free URI
-     */
-    private static void validateResource(final String value) {
-        Assert.notBlank(value, "OAuth 2.x resource indicator must not be blank");
-        try {
-            final URI uri = new URI(value);
-            if (!uri.isAbsolute() || uri.getRawFragment() != null) {
-                throw new ValidateException("OAuth 2.x resource indicator must be an absolute URI without fragment");
-            }
-        } catch (URISyntaxException exception) {
-            throw new ValidateException("OAuth 2.x resource indicator must be a valid URI", exception);
-        }
-    }
-
-    /**
-     * Generates one URL-safe opaque authorization code and clears its temporary random byte array.
-     *
-     * @return unpadded Base64URL authorization code
-     */
-    private static String authorizationCode() {
-        final byte[] bytes = RandomKit.randomBytes(Normal._32, Holder.getSecureRandom());
-        try {
-            return Base64.encodeUrlSafe(bytes);
-        } finally {
-            Arrays.fill(bytes, (byte) 0);
-        }
     }
 
     /**
@@ -340,6 +295,30 @@ public class AuthorizationCodeIssuer {
         final AuthorizationRequest authorizationRequest = request.authorizationRequest();
         Assert.notNull(context, "OAuth 2.x authorization context must not be null");
         Assert.notNull(timeout, "OAuth 2.x authorization timeout must not be null");
+        return authorize(
+                authorizationRequest.clientId(),
+                authorizationRequest.redirectUri().getOrNull(),
+                () -> request,
+                context,
+                timeout);
+    }
+
+    /**
+     * Resolves the registered destination before evaluating the remaining authorization fields.
+     *
+     * @param clientId  unique client identifier extracted before decoding the remaining fields
+     * @param requested redirect supplied by the client, or {@code null} when omitted
+     * @param decode    deferred decoder of the same request, invoked only after selecting a trusted destination
+     * @param context   invocation context for this request
+     * @param timeout   shared operation deadline and clock
+     * @return the authorization outcome with a redirect only after the client and callback have been verified
+     */
+    public CompletionStage<Outcome<Result>> authorize(
+            final String clientId,
+            final String requested,
+            final Supplier<Request> decode,
+            final Context context,
+            final Timeout timeout) {
         if (timeout.expired()) {
             return completed(
                     Outcome.failed(
@@ -350,7 +329,7 @@ public class AuthorizationCodeIssuer {
                                     null)));
         }
         final Subject subject = context.authenticatedSubject().getOrNull();
-        if (subject == null) {
+        if (!strict && subject == null) {
             return completed(
                     Outcome.rejected(
                             failure(
@@ -363,12 +342,9 @@ public class AuthorizationCodeIssuer {
         final CompletionStage<Outcome<ConsumerMetadata>> resolution;
         try {
             resolution = Outcome.mapStage(
-                    () -> services.consumerLoader().load(
-                            new ConsumerLoader.Request(services.entry(), authorizationRequest.clientId()),
-                            context,
-                            timeout),
-                    loaded -> services.consumerParser()
-                            .parse(services.entry(), authorizationRequest.clientId(), loaded));
+                    () -> services.consumerLoader()
+                            .load(new ConsumerLoader.Request(services.entry(), clientId), context, timeout),
+                    loaded -> services.consumerParser().parse(services.entry(), clientId, loaded));
         } catch (RuntimeException exception) {
             return completed(
                     Outcome.failed(
@@ -396,8 +372,9 @@ public class AuthorizationCodeIssuer {
                                                     "OAuth 2.x client resolution returned no registration",
                                                     null)))
                             : authorizeRegistered(
-                                    authorizationRequest,
-                                    request.openIdBinding(),
+                                    clientId,
+                                    requested,
+                                    decode,
                                     subject,
                                     success.value(),
                                     context,
@@ -423,22 +400,24 @@ public class AuthorizationCodeIssuer {
     /**
      * Validates a resolved registration before entering the consent and code persistence flow.
      *
-     * @param request       standard authorization request
-     * @param openIdBinding optional OpenID Connect authorization context
-     * @param subject       authenticated resource owner
-     * @param client        resolved immutable client registration
-     * @param context       immutable invocation context
-     * @param timeout       shared operation timeout
+     * @param clientId  identifier used to obtain the registered consumer
+     * @param requested original redirect value or null when omitted
+     * @param decode    defers the remaining request until a safe target has been selected
+     * @param subject   authenticated resource owner, or {@code null} before interactive authentication
+     * @param client    resolved immutable client registration
+     * @param context   immutable invocation context
+     * @param timeout   shared operation timeout
      * @return asynchronous authorization outcome
      */
     private CompletionStage<Outcome<Result>> authorizeRegistered(
-            final AuthorizationRequest request,
-            final Optional<AuthorizationCodeCache.OpenIdBinding> openIdBinding,
+            final String clientId,
+            final String requested,
+            final Supplier<Request> decode,
             final Subject subject,
             final ConsumerMetadata client,
             final Context context,
             final Timeout timeout) {
-        if (!request.clientId().equals(client.id())) {
+        if (!clientId.equals(client.id())) {
             return completed(
                     Outcome.rejected(
                             failure(
@@ -447,20 +426,11 @@ public class AuthorizationCodeIssuer {
                                     "OAuth 2.x resolved client identifier does not match the request",
                                     null)));
         }
-        if (!client.grantTypes().contains(GrantType.AUTHORIZATION_CODE.value())
-                || !client.responseTypes().contains(ResponseType.CODE.value())) {
-            return completed(
-                    Outcome.rejected(
-                            failure(
-                                    ErrorCode._400,
-                                    OAuth2ErrorCode.UNAUTHORIZED_CLIENT,
-                                    "OAuth 2.x client is not registered for the authorization code flow",
-                                    null)));
-        }
-
+        final boolean allowed = client.grantTypes().contains(GrantType.AUTHORIZATION_CODE.value())
+                && client.responseTypes().contains(ResponseType.CODE.value());
         final String redirectUri;
         try {
-            redirectUri = selectRedirectUri(request, client);
+            redirectUri = strict || allowed ? selectRedirectUri(requested, client) : null;
         } catch (RuntimeException exception) {
             return completed(
                     Outcome.rejected(
@@ -469,6 +439,44 @@ public class AuthorizationCodeIssuer {
                                     OAuth2ErrorCode.INVALID_REQUEST,
                                     "OAuth 2.x redirect URI is not valid for the registered client",
                                     null)));
+        }
+        if (strict && !OAuth2.ClientMetadata.validAuthenticationRegistration(client, true)) {
+            return completed(
+                    Outcome.rejected(
+                            failure(
+                                    ErrorCode._400,
+                                    OAuth2ErrorCode.INVALID_CLIENT,
+                                    "OAuth client authentication registration is inconsistent",
+                                    redirectUri)));
+        }
+        if (!allowed) {
+            return completed(
+                    Outcome.rejected(
+                            failure(
+                                    ErrorCode._400,
+                                    OAuth2ErrorCode.UNAUTHORIZED_CLIENT,
+                                    "OAuth 2.x client is not registered for the authorization code flow",
+                                    strict ? redirectUri : null)));
+        }
+
+        final AuthorizationRequest request;
+        final Optional<AuthorizationCodeCache.OpenIdBinding> openIdBinding;
+        try {
+            final Request decoded = decode.get();
+            request = decoded.authorizationRequest();
+            openIdBinding = decoded.openIdBinding();
+            if (!clientId.equals(request.clientId()) || !Objects.equals(requested, request.redirectUri().getOrNull())
+                    || strict && openIdBinding.isPresent()) {
+                throw new ValidateException("OAuth authorization binding mismatch");
+            }
+        } catch (RuntimeException invalid) {
+            return completed(
+                    Outcome.rejected(
+                            failure(
+                                    ErrorCode._400,
+                                    OAuth2ErrorCode.INVALID_REQUEST,
+                                    "Malformed OAuth authorization request",
+                                    redirectUri)));
         }
         final Validation validation = validateAuthorizedRequest(request, client);
         if (validation == Validation.UNSUPPORTED_RESPONSE_TYPE) {
@@ -499,11 +507,22 @@ public class AuthorizationCodeIssuer {
                                     redirectUri)));
         }
 
+        if (subject == null) {
+            return completed(
+                    Outcome.rejected(
+                            failure(
+                                    ErrorCode._401,
+                                    OAuth2ErrorCode.ACCESS_DENIED,
+                                    "OAuth authorization requires an authenticated subject",
+                                    redirectUri)));
+        }
         final List<String> requestedScopes = request.scope().isEmpty() ? List.of()
                 : request.scope().getOrNull().values();
         final List<String> requestedResources;
         try {
-            requestedResources = resources(request);
+            final List<String> resources = AuthorizationRequest
+                    .resources(request.extensions().values().get(OAuth2.Parameters.RESOURCE));
+            requestedResources = strict ? AuthorizationRequest.resources(client.metadata(), resources) : resources;
         } catch (RuntimeException exception) {
             return completed(
                     Outcome.rejected(
@@ -546,32 +565,34 @@ public class AuthorizationCodeIssuer {
     /**
      * Selects and validates the exact redirect target for a resolved client registration.
      *
-     * @param request standard authorization request
-     * @param client  resolved client registration
+     * @param requested original redirect value or null when omitted
+     * @param client    resolved client registration
      * @return exact registration-validated redirect URI
      * @throws ValidateException if no unambiguous registered target exists
      */
-    private String selectRedirectUri(final AuthorizationRequest request, final ConsumerMetadata client) {
-        final String requested = request.redirectUri().getOrNull();
+    private String selectRedirectUri(final String requested, final ConsumerMetadata client) {
         if (requested == null && client.redirectUris().size() != 1) {
             throw new ValidateException(
                     "OAuth 2.x redirect URI may be omitted only when the client has one registered redirect URI");
         }
         final String selected = requested == null ? client.redirectUris().get(0) : requested;
-        redirectUriValidator.validate(selected, client.redirectUris(), nativeClient(client));
+        AuthorizationRequest.validateRedirectUri(selected, client, redirectUriValidator, strict);
         return selected;
     }
 
     /**
      * Validates the response type, scope bounds, and mandatory S256 PKCE binding after redirect safety is established.
      *
-     * @param request standard authorization request
+     * @param request decoded authorization request
      * @param client  resolved client registration
      * @return closed validation result used to select the registered OAuth error code
      */
     private Validation validateAuthorizedRequest(final AuthorizationRequest request, final ConsumerMetadata client) {
         if (!ResponseType.CODE.equals(request.responseType())) {
             return Validation.UNSUPPORTED_RESPONSE_TYPE;
+        }
+        if (strict && request.scope().isEmpty()) {
+            return Validation.INVALID_SCOPE;
         }
         if (!request.scope().isEmpty()) {
             final List<String> requested = request.scope().getOrNull().values();
@@ -582,7 +603,13 @@ public class AuthorizationCodeIssuer {
                 return Validation.INVALID_SCOPE;
             }
         }
-        if (options.pkceRequired() && (request.codeChallenge().isEmpty()
+        if (strict) {
+            try {
+                request.requireS256();
+            } catch (RuntimeException invalid) {
+                return Validation.INVALID_REQUEST;
+            }
+        } else if (options.pkceRequired() && (request.codeChallenge().isEmpty()
                 || !PkceMethod.S256.value().equals(request.codeChallengeMethod().getOrNull()))) {
             return Validation.INVALID_REQUEST;
         }
@@ -594,7 +621,7 @@ public class AuthorizationCodeIssuer {
      *
      * @param request        standard authorization request
      * @param openIdBinding  optional OpenID Connect authorization context retained with the authorization code
-     * @param subject        authenticated resource owner
+     * @param subject        authenticated resource owner, or {@code null} before interactive authentication
      * @param client         resolved client registration
      * @param redirectUri    registration-validated redirect target
      * @param consentRequest validated consent display context
@@ -680,7 +707,7 @@ public class AuthorizationCodeIssuer {
      *
      * @param request        standard authorization request
      * @param openIdBinding  optional OpenID Connect authorization context
-     * @param subject        authenticated resource owner
+     * @param subject        authenticated resource owner, or {@code null} before interactive authentication
      * @param client         resolved client registration
      * @param redirectUri    registration-validated redirect target
      * @param consentRequest validated consent display context
@@ -761,7 +788,7 @@ public class AuthorizationCodeIssuer {
      *
      * @param request       standard authorization request
      * @param openIdBinding optional OpenID Connect authorization context
-     * @param subject       authenticated resource owner
+     * @param subject       authenticated resource owner, or {@code null} before interactive authentication
      * @param client        resolved client registration
      * @param redirectUri   registration-validated redirect target
      * @param decision      approved consent decision
@@ -837,7 +864,7 @@ public class AuthorizationCodeIssuer {
      *
      * @param request       standard authorization request
      * @param openIdBinding optional OpenID Connect authorization context
-     * @param subject       authenticated resource owner
+     * @param subject       authenticated resource owner, or {@code null} before interactive authentication
      * @param client        resolved client registration
      * @param redirectUri   registration-validated redirect target
      * @param grantedScopes exact approved scope tokens
@@ -914,7 +941,7 @@ public class AuthorizationCodeIssuer {
                                         redirectUri)));
             });
         }
-        final String code = authorizationCode();
+        final String code = codeMaterial.create();
         final Instant expiresAt = timeout.clock().now().plus(options.authorizationCodeLifetime());
         final AuthorizationCodeCache.Entry entry = new AuthorizationCodeCache.Entry(sourceId, client.id(),
                 subject.key().value(), redirectUri, request.redirectUri().isPresent(), grantedScopes, resources,
@@ -922,7 +949,7 @@ public class AuthorizationCodeIssuer {
         final ExpiringValue<AuthorizationCodeCache.Entry> stored = new ExpiringValue<>(entry, expiresAt);
         final CompletionStage<Boolean> creation;
         try {
-            creation = services.authorizationCodeCache().issue(codeKey(code), stored);
+            creation = services.authorizationCodeCache().issue(codeMaterial.key(code), stored);
         } catch (RuntimeException exception) {
             return completed(
                     Outcome.failed(
@@ -978,16 +1005,6 @@ public class AuthorizationCodeIssuer {
                             new JsonValue.ObjectValue(extensions));
                     return completed(Outcome.succeeded(new Result(response, redirectUri)));
                 });
-    }
-
-    /**
-     * Produces a Source-isolated irreversible key for the opaque authorization code.
-     *
-     * @param code freshly generated opaque authorization code
-     * @return hexadecimal SHA-256 lookup key
-     */
-    private String codeKey(final String code) {
-        return Builder.sha256Hex(sourceId + Symbol.C_NUL + code);
     }
 
     /**

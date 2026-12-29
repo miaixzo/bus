@@ -34,6 +34,7 @@ import org.miaixz.bus.auth.source.protocol.oauth2.*;
 import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Charset;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Optional;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
@@ -54,10 +55,24 @@ import org.miaixz.bus.extra.json.JsonValue;
 public class AuthorizationServerMetadataCodec {
 
     /**
-     * Creates a strict RFC 8414 metadata codec that processes JSON through {@link JsonKit}.
+     * Creates an RFC 8414 metadata codec with the existing OAuth 2.0 JSON parsing rules.
      */
     public AuthorizationServerMetadataCodec() {
-        // No initialization required.
+        this(false);
+    }
+
+    /**
+     * Whether duplicate JSON member names are rejected before the metadata model is built.
+     */
+    private final boolean strict;
+
+    /**
+     * Selects OAuth 2.1 wire validation for the compiled source.
+     *
+     * @param strict {@code true} for OAuth 2.1, {@code false} for the existing OAuth 2.0 contract
+     */
+    public AuthorizationServerMetadataCodec(final boolean strict) {
+        this.strict = strict;
     }
 
     /**
@@ -379,7 +394,8 @@ public class AuthorizationServerMetadataCodec {
         final Response encoded = Assert.notNull(response, "OAuth 2.x metadata HTTP response must not be null");
         try (encoded) {
             validateResponse(encoded);
-            final JsonValue value = JsonKit.readValue(encoded.bytes(Builder.MAXIMUM_DOCUMENT_BYTES));
+            final byte[] bytes = encoded.bytes(Builder.MAXIMUM_DOCUMENT_BYTES);
+            final JsonValue value = strict ? JsonKit.readValue(bytes, Normal._64, true) : JsonKit.readValue(bytes);
             if (!(value instanceof JsonValue.ObjectValue object)) {
                 throw new ValidateException("OAuth 2.x metadata JSON root must be an object");
             }

@@ -28,6 +28,8 @@ import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.Outcome;
 import org.miaixz.bus.auth.Timeout;
 import org.miaixz.bus.auth.source.protocol.oauth2.AuthorizationRequest;
+import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2;
+import org.miaixz.bus.auth.source.protocol.oauth2.ResponseType;
 import org.miaixz.bus.auth.source.protocol.oauth2.codec.AuthorizationRequestEncoder;
 import org.miaixz.bus.core.basic.normal.ErrorCode;
 import org.miaixz.bus.core.basic.normal.Errors;
@@ -44,6 +46,11 @@ import org.miaixz.bus.extra.json.JsonValue;
  * @author Kimi Liu
  */
 public class AuthorizationClient {
+
+    /**
+     * Whether outbound requests require the OAuth 2.1 code flow and S256.
+     */
+    private final boolean strict;
 
     /**
      * Immutable configuration options used to bind the outgoing request to one Source.
@@ -63,6 +70,20 @@ public class AuthorizationClient {
      * @throws IllegalArgumentException if a collaborator is {@code null}
      */
     public AuthorizationClient(final OAuth2ClientOptions options, final AuthorizationRequestEncoder encoder) {
+        this(options, encoder, false);
+    }
+
+    /**
+     * Creates an authorization client with the selected redirect and proof-key requirements.
+     *
+     * @param options validated options for this Source
+     * @param encoder encoder bound to the registered authorization endpoint
+     * @param strict  {@code true} for OAuth 2.1, {@code false} for the existing OAuth 2.0 contract
+     * @throws IllegalArgumentException if a required collaborator is {@code null}
+     */
+    public AuthorizationClient(final OAuth2ClientOptions options, final AuthorizationRequestEncoder encoder,
+            final boolean strict) {
+        this.strict = strict;
         this.options = Assert.notNull(options, "OAuth 2.x client options must not be null");
         this.encoder = Assert.notNull(encoder, "OAuth 2.x authorization request encoder must not be null");
     }
@@ -123,7 +144,13 @@ public class AuthorizationClient {
                                     ErrorCode._400,
                                     "OAuth 2.x authorization redirect URI is not registered for the Source")));
         }
-        if (options.pkceRequired() && (request.codeChallenge().isEmpty() || request.codeChallengeMethod().isEmpty())) {
+        if (strict && (!ResponseType.CODE.equals(request.responseType()) || request.state().isEmpty()
+                || redirectUri == null && options.redirectUris().size() != 1
+                || request.extensions().values().keySet().stream().anyMatch(OAuth2.Parameters::credential))) {
+            return completed(Outcome.rejected(failure(ErrorCode._400, "Invalid OAuth authorization request binding")));
+        }
+        if (!strict && options.pkceRequired()
+                && (request.codeChallenge().isEmpty() || request.codeChallengeMethod().isEmpty())) {
             return completed(
                     Outcome.rejected(
                             failure(
@@ -131,6 +158,9 @@ public class AuthorizationClient {
                                     "OAuth 2.x authorization requires an explicit PKCE challenge and method")));
         }
         try {
+            if (strict) {
+                request.requireS256();
+            }
             return completed(Outcome.succeeded(encoder.encode(request)));
         } catch (RuntimeException exception) {
             return completed(

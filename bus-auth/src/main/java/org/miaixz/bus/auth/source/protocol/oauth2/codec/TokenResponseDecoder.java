@@ -28,6 +28,7 @@ import org.miaixz.bus.auth.source.protocol.oauth2.*;
 import org.miaixz.bus.core.codec.Decoder;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Charset;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Optional;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
@@ -47,10 +48,24 @@ import org.miaixz.bus.extra.json.JsonValue;
 public class TokenResponseDecoder implements Decoder<Response, TokenResponseDecoder.Decoded> {
 
     /**
-     * Creates a strict token endpoint response decoder that parses JSON through {@link JsonKit}.
+     * Creates a token response decoder with OAuth 2.0 compatibility rules.
      */
     public TokenResponseDecoder() {
-        // No initialization required.
+        this(false);
+    }
+
+    /**
+     * Whether to reject duplicate JSON names and validate OAuth 2.1 Bearer success responses.
+     */
+    private final boolean strict;
+
+    /**
+     * Selects OAuth 2.1 wire validation for the compiled source.
+     *
+     * @param strict {@code true} for OAuth 2.1, {@code false} for the existing OAuth 2.0 contract
+     */
+    public TokenResponseDecoder(final boolean strict) {
+        this.strict = strict;
     }
 
     /**
@@ -80,32 +95,35 @@ public class TokenResponseDecoder implements Decoder<Response, TokenResponseDeco
      * @return discriminated successful token response
      * @throws ValidateException if required or optional registered members have invalid types or values
      */
-    private static Success success(final JsonValue.ObjectValue object) {
+    private Success success(final JsonValue.ObjectValue object) {
         final Map<String, JsonValue> values = object.values();
         for (String name : values.keySet()) {
-            if (errorMember(name)) {
+            if (OAuth2.Parameters.error(name)) {
                 throw new ValidateException("OAuth 2.x token success response must not contain error members");
             }
         }
         final String accessToken = requiredString(values, OAuth2.Parameters.ACCESS_TOKEN);
-        final String tokenType = requiredString(values, OAuth2.Parameters.TOKEN_TYPE);
+        final TokenType tokenType = new TokenType(requiredString(values, OAuth2.Parameters.TOKEN_TYPE));
+        if (strict) {
+            tokenType.validateBearer(accessToken);
+        }
         final Long expiresIn = optionalLong(values, OAuth2.Parameters.EXPIRES_IN);
         final String refreshToken = optionalString(values, OAuth2.Parameters.REFRESH_TOKEN);
         final String scope = optionalString(values, OAuth2.Parameters.SCOPE);
         final String issuedTokenType = optionalString(values, OAuth2.Parameters.ISSUED_TOKEN_TYPE);
         final Map<String, JsonValue> extensions = new LinkedHashMap<>();
         values.forEach((name, value) -> {
-            if (!successMember(name) && !errorMember(name)) {
+            if (!strict && !OAuth2.Parameters.tokenSuccess(name) && !OAuth2.Parameters.error(name)) {
                 extensions.put(name, value);
             }
         });
         final JsonValue.ObjectValue extensionValues = new JsonValue.ObjectValue(extensions);
         if (issuedTokenType != null) {
-            return new Success(new TokenExchangeResponse(accessToken, issuedTokenType, new TokenType(tokenType),
+            return new Success(new TokenExchangeResponse(accessToken, issuedTokenType, tokenType,
                     Optional.ofNullable(expiresIn), scope == null ? Optional.empty() : Optional.of(Scope.parse(scope)),
                     Optional.ofNullable(refreshToken), extensionValues));
         }
-        return new Success(new TokenResponse(accessToken, new TokenType(tokenType), Optional.ofNullable(expiresIn),
+        return new Success(new TokenResponse(accessToken, tokenType, Optional.ofNullable(expiresIn),
                 Optional.ofNullable(refreshToken), scope == null ? Optional.empty() : Optional.of(Scope.parse(scope)),
                 extensionValues));
     }
@@ -118,19 +136,23 @@ public class TokenResponseDecoder implements Decoder<Response, TokenResponseDeco
      * @return discriminated standard OAuth error response
      * @throws ValidateException if the response is missing error or mixes success and error members
      */
-    private static Error error(final JsonValue.ObjectValue object, final int status) {
+    private Error error(final JsonValue.ObjectValue object, final int status) {
         final Map<String, JsonValue> values = object.values();
         for (String name : values.keySet()) {
-            if (successMember(name)) {
+            if (OAuth2.Parameters.tokenSuccess(name)) {
                 throw new ValidateException("OAuth 2.x token error response must not contain success members");
             }
         }
         final Map<String, JsonValue> extensions = new LinkedHashMap<>();
         values.forEach((name, value) -> {
-            if (!errorMember(name)) {
+            if (!strict && !OAuth2.Parameters.error(name)) {
                 extensions.put(name, value);
             }
         });
+        if (strict) {
+            Optional.ofNullable(optionalString(values, OAuth2.Parameters.ERROR_URI))
+                    .ifPresent(OAuth2ErrorCode::requireNqschar);
+        }
         return new Error(new TokenErrorResponse(new OAuth2ErrorCode(requiredString(values, OAuth2.Parameters.ERROR)),
                 Optional.ofNullable(optionalString(values, OAuth2.Parameters.ERROR_DESCRIPTION)),
                 Optional.ofNullable(optionalString(values, OAuth2.Parameters.ERROR_URI)),
@@ -180,13 +202,13 @@ public class TokenResponseDecoder implements Decoder<Response, TokenResponseDeco
      * @return decoded lifetime, or {@code null} when absent
      * @throws ValidateException if the member is not an exact non-negative long JSON number
      */
-    private static Long optionalLong(final Map<String, JsonValue> values, final String name) {
+    private Long optionalLong(final Map<String, JsonValue> values, final String name) {
         final JsonValue value = values.get(name);
         if (value == null) {
             return null;
         }
-        if (!(value instanceof JsonValue.NumberValue number)) {
-            throw new ValidateException("OAuth 2.x token response member must be a JSON number: " + name);
+        if (!(value instanceof JsonValue.NumberValue number) || strict && number.value().scale() != 0) {
+            throw new ValidateException("OAuth 2.x token response member must be an integer: " + name);
         }
         try {
             final long decoded = number.value().longValueExact();
@@ -197,32 +219,6 @@ public class TokenResponseDecoder implements Decoder<Response, TokenResponseDeco
         } catch (ArithmeticException exception) {
             throw new ValidateException("OAuth 2.x token response lifetime must be an exact integral long", exception);
         }
-    }
-
-    /**
-     * Identifies successful OAuth token response members.
-     *
-     * @param name exact JSON member name
-     * @return {@code true} for an OAuth token success member
-     */
-    private static boolean successMember(final String name) {
-        return switch (name) {
-            case OAuth2.Parameters.ACCESS_TOKEN, OAuth2.Parameters.TOKEN_TYPE, OAuth2.Parameters.EXPIRES_IN, OAuth2.Parameters.REFRESH_TOKEN, OAuth2.Parameters.SCOPE, OAuth2.Parameters.ISSUED_TOKEN_TYPE -> true;
-            default -> false;
-        };
-    }
-
-    /**
-     * Identifies standard OAuth token error members.
-     *
-     * @param name exact JSON member name
-     * @return {@code true} for an OAuth token error member
-     */
-    private static boolean errorMember(final String name) {
-        return switch (name) {
-            case OAuth2.Parameters.ERROR, OAuth2.Parameters.ERROR_DESCRIPTION, OAuth2.Parameters.ERROR_URI -> true;
-            default -> false;
-        };
     }
 
     /**
@@ -238,7 +234,8 @@ public class TokenResponseDecoder implements Decoder<Response, TokenResponseDeco
         final Response response = Assert.notNull(encoded, "OAuth 2.x token HTTP response must not be null");
         try (response) {
             validateMedia(response);
-            final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES));
+            final byte[] bytes = response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES);
+            final JsonValue value = strict ? JsonKit.readValue(bytes, Normal._64, true) : JsonKit.readValue(bytes);
             if (!(value instanceof JsonValue.ObjectValue object)) {
                 throw new ValidateException("OAuth 2.x token response JSON root must be an object");
             }
@@ -247,7 +244,8 @@ public class TokenResponseDecoder implements Decoder<Response, TokenResponseDeco
     }
 
     /**
-     * Decodes a parsed token endpoint object while preserving its HTTP status branch.
+     * Decodes a parsed token endpoint object while preserving its HTTP status branch. Only {@link #decode(Response)}
+     * can check duplicate member names before parsing the original JSON bytes.
      *
      * @param status original token endpoint HTTP status
      * @param body   parsed token endpoint JSON object

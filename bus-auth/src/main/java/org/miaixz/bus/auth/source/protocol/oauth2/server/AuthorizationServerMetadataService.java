@@ -29,6 +29,7 @@ import org.miaixz.bus.auth.Context;
 import org.miaixz.bus.auth.Endpoint;
 import org.miaixz.bus.auth.Outcome;
 import org.miaixz.bus.auth.Timeout;
+import org.miaixz.bus.auth.shared.jose.JwaAlgorithm;
 import org.miaixz.bus.auth.shared.pkce.PkceMethod;
 import org.miaixz.bus.auth.source.protocol.oauth2.*;
 import org.miaixz.bus.core.basic.normal.ErrorCode;
@@ -55,12 +56,29 @@ public class AuthorizationServerMetadataService {
     private final OAuth2ServerOptions options;
 
     /**
+     * Signing algorithms available to the compiled token authenticator, in discovery order.
+     */
+    private final List<JwaAlgorithm> signing;
+
+    /**
      * Creates a metadata service for one validated OAuth authorization server.
      *
      * @param options validated immutable authorization-server options
      * @throws IllegalArgumentException if options are {@code null}
      */
     public AuthorizationServerMetadataService(final OAuth2ServerOptions options) {
+        this(options, List.of());
+    }
+
+    /**
+     * Projects only the signing algorithms available to the configured token authenticator.
+     *
+     * @param options validated options for this Source
+     * @param signing usable asymmetric signing algorithms, empty when private key JWT is disabled
+     * @throws IllegalArgumentException if the server options are {@code null}
+     */
+    public AuthorizationServerMetadataService(final OAuth2ServerOptions options, final List<JwaAlgorithm> signing) {
+        this.signing = List.copyOf(signing);
         this.options = Assert.notNull(options, "OAuth 2.x authorization server options must not be null");
     }
 
@@ -155,7 +173,7 @@ public class AuthorizationServerMetadataService {
                 options.grantTypesSupported().stream().sorted(Comparator.comparing(GrantType::value)).toList(),
                 options.tokenEndpointAuthMethodsSupported().stream()
                         .sorted(Comparator.comparing(ClientAuthenticationMethod::value)).toList(),
-                List.of(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), url(revocation),
+                signing, Optional.empty(), List.of(), Optional.empty(), Optional.empty(), url(revocation),
                 authentication(revocation), List.of(), url(introspection), authentication(introspection), List.of(),
                 authorizationEnabled && options.pkceRequired() ? List.of(PkceMethod.S256) : List.of(), Optional.empty(),
                 url(device), authorizationEnabled ? Optional.of(Boolean.TRUE) : Optional.empty(), List.of(),

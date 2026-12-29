@@ -30,9 +30,11 @@ import java.util.concurrent.CompletionStage;
 
 import org.miaixz.bus.auth.Builder;
 import org.miaixz.bus.auth.Context;
+import org.miaixz.bus.auth.Endpoint;
 import org.miaixz.bus.auth.Outcome;
 import org.miaixz.bus.auth.Timeout;
 import org.miaixz.bus.auth.cache.*;
+import org.miaixz.bus.auth.guard.verify.RedirectUriValidator;
 import org.miaixz.bus.auth.guard.verify.ScopeValidator;
 import org.miaixz.bus.auth.resolver.ConsumerMetadata;
 import org.miaixz.bus.auth.resolver.ProtectedResource;
@@ -61,6 +63,11 @@ import org.miaixz.bus.extra.json.JsonValue;
  * @author Kimi Liu
  */
 public class AccessTokenIssuer {
+
+    /**
+     * Whether this issuer enforces OAuth 2.1 binding, replay and lifetime rules.
+     */
+    private final boolean strict;
 
     /**
      * RFC 8628 interval increment applied after every successful excessive-poll update.
@@ -123,6 +130,27 @@ public class AccessTokenIssuer {
     public AccessTokenIssuer(final String sourceId, final String tenantId, final GrantPolicy options,
             final SourceServices services, final ScopeValidator scopeValidator, final PkceValidator pkceValidator,
             final Augmenter augmenter, final TokenMaterial tokenMaterial) {
+        this(sourceId, tenantId, options, services, scopeValidator, pkceValidator, augmenter, tokenMaterial, false);
+    }
+
+    /**
+     * Creates a Source-bound issuer with the selected code redemption, scope and lifetime rules.
+     *
+     * @param sourceId       identifier of the Source that issued the credential
+     * @param tenantId       tenant identifier from the owning Library
+     * @param options        validated options for this Source
+     * @param services       capability-limited services for this Source
+     * @param scopeValidator validator for registered and granted scope bounds
+     * @param pkceValidator  verifier for the stored PKCE challenge
+     * @param augmenter      response augmenter selected when compiling the Source
+     * @param tokenMaterial  Source-bound opaque token generator and key derivation service
+     * @param strict         {@code true} for OAuth 2.1, {@code false} for the existing OAuth 2.0 contract
+     * @throws IllegalArgumentException if a required identifier is blank or a collaborator is {@code null}
+     */
+    public AccessTokenIssuer(final String sourceId, final String tenantId, final GrantPolicy options,
+            final SourceServices services, final ScopeValidator scopeValidator, final PkceValidator pkceValidator,
+            final Augmenter augmenter, final TokenMaterial tokenMaterial, final boolean strict) {
+        this.strict = strict;
         this.sourceId = Assert.notBlank(sourceId, "OAuth 2.x Source id must not be blank");
         this.tenantId = Assert.notBlank(tenantId, "OAuth 2.x owning Library tenant id must not be blank");
         this.options = Assert.notNull(options, "OAuth 2.x authorization server options must not be null");
@@ -131,23 +159,6 @@ public class AccessTokenIssuer {
         this.pkceValidator = Assert.notNull(pkceValidator, "OAuth 2.x PKCE validator must not be null");
         this.augmenter = Assert.notNull(augmenter, "OAuth 2.x token response augmenter must not be null");
         this.tokenMaterial = Assert.notNull(tokenMaterial, "OAuth 2.x token material service must not be null");
-    }
-
-    /**
-     * Maps one concrete request grant to its registered grant type.
-     *
-     * @param grant standard grant variant
-     * @return registered grant type, or {@code null} for an impossible unknown implementation
-     */
-    private static GrantType grantType(final TokenRequest.Grant grant) {
-        return switch (grant) {
-            case AuthorizationCodeGrant ignored -> GrantType.AUTHORIZATION_CODE;
-            case RefreshTokenGrant ignored -> GrantType.REFRESH_TOKEN;
-            case ClientCredentialsGrant ignored -> GrantType.CLIENT_CREDENTIALS;
-            case TokenExchangeGrant ignored -> GrantType.TOKEN_EXCHANGE;
-            case DeviceCodeGrant ignored -> GrantType.DEVICE_CODE;
-            default -> throw new IllegalStateException("Unsupported protocol model implementation");
-        };
     }
 
     /**
@@ -236,7 +247,7 @@ public class AccessTokenIssuer {
                                     "OAuth 2.x token request has no remaining timeout")));
         }
         final ConsumerMetadata client = authentication.consumer();
-        final GrantType grantType = grantType(request.grant());
+        final GrantType grantType = request.grant().type();
         if (grantType == null || request.grant() instanceof RefreshTokenGrant) {
             return completed(
                     Outcome.rejected(
@@ -261,6 +272,18 @@ public class AccessTokenIssuer {
                                     ErrorCode._400,
                                     OAuth2ErrorCode.UNAUTHORIZED_CLIENT,
                                     "Federated client authentication is restricted to client_credentials")));
+        }
+        if (strict && GrantType.CLIENT_CREDENTIALS.equals(grantType) && authentication.method().isPresent()
+                && (!OAuth2.ClientMetadata.validAuthenticationRegistration(client, true)
+                        || ClientAuthenticationMethod.NONE.equals(authentication.method().getOrNull())
+                        || !client.authenticationMethods()
+                                .contains(new Endpoint.Authentication(authentication.method().getOrNull().value())))) {
+            return completed(
+                    Outcome.rejected(
+                            failure(
+                                    ErrorCode._400,
+                                    OAuth2ErrorCode.UNAUTHORIZED_CLIENT,
+                                    "Client credentials require a confidential client")));
         }
         if (!client.grantTypes().contains(grantType.value())) {
             return completed(
@@ -326,9 +349,12 @@ public class AccessTokenIssuer {
             final ConsumerMetadata client,
             final Context context,
             final Timeout timeout) {
+        final String codeKey = tokenMaterial.key(grant.code());
         final CompletionStage<ExpiringValue<AuthorizationCodeCache.Entry>> consumption;
         try {
-            consumption = services.authorizationCodeCache().consume(tokenMaterial.key(grant.code()));
+            consumption = Assert.notNull(
+                    services.authorizationCodeCache().consume(codeKey),
+                    "Authorization code consumption returned no stage");
         } catch (RuntimeException exception) {
             return completed(storeFailure("OAuth 2.x authorization code consumption failed"));
         }
@@ -337,53 +363,188 @@ public class AccessTokenIssuer {
                 return completed(storeFailure("OAuth 2.x authorization code consumption failed"));
             }
             final ExpiringValue<AuthorizationCodeCache.Entry> stored = result.value();
+            if (strict && timeout.expired()) {
+                return completed(storeFailure("Authorization code consumption timed out"));
+            }
+            if (strict && stored == null) {
+                return rejectReplay(codeKey, grant, client.id(), timeout);
+            }
             if (stored == null || !stored.expiresAt().isAfter(timeout.clock().now())) {
                 return completed(invalidGrant("OAuth 2.x authorization code is invalid or expired"));
             }
             final AuthorizationCodeCache.Entry entry = stored.value();
-            if (!validAuthorizationCode(grant, client.id(), entry)) {
+            if (!validAuthorizationCode(grant, client, entry)
+                    || strict && (entry.scope().isEmpty() || !validResources(client, entry.resource())
+                            || !validScope(entry.scope(), client.scopes(), options.scopesSupported()))) {
                 return completed(invalidGrant("OAuth 2.x authorization code binding is invalid"));
             }
-            return issue(
-                    new Grant(client, entry.subjectId(), entry.scope(), entry.resource(), GrantType.AUTHORIZATION_CODE,
-                            options.grantTypesSupported().contains(GrantType.REFRESH_TOKEN), Optional.empty(),
-                            Optional.empty(), Optional.empty(), entry.openIdBinding()),
-                    context,
-                    timeout);
+            final Grant authorized = new Grant(client, entry.subjectId(), entry.scope(), entry.resource(),
+                    GrantType.AUTHORIZATION_CODE,
+                    options.grantTypesSupported().contains(GrantType.REFRESH_TOKEN)
+                            && (!strict || client.grantTypes().contains(GrantType.REFRESH_TOKEN.value())),
+                    Optional.empty(), Optional.empty(), Optional.empty(), entry.openIdBinding());
+            return issue(authorized, context, timeout, strict ? codeKey : null, strict ? stored : null);
+        });
+    }
+
+    /**
+     * Checks the scoped redemption proof only after a successful cache miss. Only a matching client, callback digest
+     * and proof key can invalidate an active family. A failed cache operation never implies a miss.
+     *
+     * @param key      Source-bound lookup key already computed for the consumed code
+     * @param grant    authorization-code grant presented by the client
+     * @param clientId identifier of the authenticated client
+     * @param timeout  shared operation deadline and clock
+     * @return an invalid-grant rejection after verification, or a storage failure if the binding cannot be checked
+     */
+    private CompletionStage<Outcome<TokenEndpointResponse>> rejectReplay(
+            final String key,
+            final AuthorizationCodeGrant grant,
+            final String clientId,
+            final Timeout timeout) {
+        final Outcome<TokenEndpointResponse> rejected = invalidGrant("Invalid or expired authorization code");
+        try {
+            return services.authorizationCodeCache().redemption(key).thenCompose(stored -> {
+                if (timeout.expired()) {
+                    return completed(storeFailure("Authorization replay verification timed out"));
+                }
+                if (stored == null || !stored.expiresAt().isAfter(timeout.clock().now())) {
+                    return completed(rejected);
+                }
+                final var proof = stored.value();
+                final String redirect = grant.redirectUri().getOrNull();
+                if (redirect != null
+                        && !proof.redirectDigest().equals(org.miaixz.bus.crypto.Builder.sha256Hex(redirect))
+                        || !validProof(
+                                grant,
+                                clientId,
+                                proof.sourceId(),
+                                proof.clientId(),
+                                proof.challenge(),
+                                proof.method())) {
+                    return completed(rejected);
+                }
+                return services.authorizationCache()
+                        .compromiseFamily(sourceId, clientId, proof.authorizationId(), timeout)
+                        .thenApply(ignored -> rejected);
+            }).exceptionally(failure -> storeFailure("Authorization replay verification failed"));
+        } catch (RuntimeException invalid) {
+            return completed(storeFailure("Authorization replay lookup failed"));
+        }
+    }
+
+    /**
+     * Publishes the token response only after storing the redemption proof with the original code deadline. A conflict
+     * or failure removes the newly issued tokens. The caller then removes the new family.
+     *
+     * @param key             Source-bound lookup key already computed for the consumed code
+     * @param code            consumed authorization code with its original expiration
+     * @param authorizationId identifier of the authorization family created by this exchange
+     * @param response        persisted token response awaiting publication
+     * @param accessExpiry    absolute expiration of the persisted access token
+     * @param timeout         shared operation deadline and clock
+     * @return the issued tokens only after the proof is stored, otherwise a failure after compensating cleanup
+     */
+    private CompletionStage<Outcome<TokenEndpointResponse>> recordExchange(
+            final String key,
+            final ExpiringValue<AuthorizationCodeCache.Entry> code,
+            final String authorizationId,
+            final TokenResponse response,
+            final Instant accessExpiry,
+            final Timeout timeout) {
+        final var entry = code.value();
+        final var proof = new AuthorizationCodeCache.Redemption(entry.sourceId(), entry.clientId(),
+                org.miaixz.bus.crypto.Builder.sha256Hex(entry.redirectUri()), entry.codeChallenge().getOrNull(),
+                entry.codeChallengeMethod().getOrNull(), authorizationId);
+        CompletionStage<Boolean> recording;
+        try {
+            recording = timeout.expired() || !code.expiresAt().isAfter(timeout.clock().now())
+                    ? CompletableFuture.completedFuture(false)
+                    : services.authorizationCodeCache().record(key, new ExpiringValue<>(proof, code.expiresAt()))
+                            .handle((created, failure) -> failure == null && Boolean.TRUE.equals(created));
+        } catch (RuntimeException failure) {
+            recording = CompletableFuture.completedFuture(false);
+        }
+        return recording.thenCompose(created -> {
+            final Instant now = timeout.clock().now();
+            if (!created || timeout.expired() || !code.expiresAt().isAfter(now) || !accessExpiry.isAfter(now)) {
+                return cleanupIssued(
+                        tokenMaterial.key(response.accessToken()),
+                        response.refreshToken().map(tokenMaterial::key).getOrNull(),
+                        storeFailure("Authorization exchange persistence failed"));
+            }
+            return completed(
+                    Outcome.succeeded(
+                            new TokenResponse(response.accessToken(), response.tokenType(),
+                                    Optional.of(remaining(accessExpiry, timeout)), response.refreshToken(),
+                                    response.scope(), response.extensions())));
         });
     }
 
     /**
      * Validates every client, redirect, and PKCE binding stored with a consumed authorization code.
      *
-     * @param grant    presented authorization-code grant
-     * @param clientId verified client identifier
-     * @param entry    consumed authorization-code binding
+     * @param grant  presented authorization-code grant
+     * @param client verified client registration
+     * @param entry  consumed authorization-code binding
      * @return whether every binding is valid
      */
     private boolean validAuthorizationCode(
             final AuthorizationCodeGrant grant,
-            final String clientId,
+            final ConsumerMetadata client,
             final AuthorizationCodeCache.Entry entry) {
-        if (!sourceId.equals(entry.sourceId()) || !clientId.equals(entry.clientId())) {
-            return false;
-        }
-        final String grantClient = grant.clientId().getOrNull();
-        if (grantClient != null && !clientId.equals(grantClient)) {
-            return false;
-        }
         final String redirect = grant.redirectUri().getOrNull();
-        if (entry.redirectUriRequired() != (redirect != null)
-                || redirect != null && !entry.redirectUri().equals(redirect)) {
+        if (redirect != null && !entry.redirectUri().equals(redirect)) {
             return false;
         }
-        final String challenge = entry.codeChallenge().getOrNull();
+        if (strict) {
+            if (entry.openIdBinding().isPresent() || !client.responseTypes().contains(ResponseType.CODE.value())) {
+                return false;
+            }
+            try {
+                AuthorizationRequest.validateRedirectUri(entry.redirectUri(), client, new RedirectUriValidator(), true);
+            } catch (RuntimeException invalid) {
+                return false;
+            }
+        } else if (entry.redirectUriRequired() != (redirect != null)) {
+            return false;
+        }
+        return validProof(
+                grant,
+                client.id(),
+                entry.sourceId(),
+                entry.clientId(),
+                entry.codeChallenge().getOrNull(),
+                entry.codeChallengeMethod().orElse(PkceMethod.PLAIN.value()));
+    }
+
+    /**
+     * Checks the Source, client and PKCE proof for both the first exchange and a previously redeemed code.
+     *
+     * @param grant       authorization-code grant presented by the client
+     * @param clientId    identifier of the authenticated client
+     * @param boundSource Source identifier in the stored binding
+     * @param boundClient client identifier in the stored binding
+     * @param challenge   PKCE challenge recorded at authorization
+     * @param method      registered PKCE method for the challenge
+     * @return {@code true} only for a matching binding and a verified proof key
+     */
+    private boolean validProof(
+            final AuthorizationCodeGrant grant,
+            final String clientId,
+            final String boundSource,
+            final String boundClient,
+            final String challenge,
+            final String method) {
+        if (!sourceId.equals(boundSource) || !clientId.equals(boundClient)
+                || !clientId.equals(grant.clientId().orElse(clientId))) {
+            return false;
+        }
         final String verifier = grant.codeVerifier().getOrNull();
-        if (challenge == null || verifier == null) {
+        if (challenge == null || verifier == null || strict && !PkceMethod.S256.value().equals(method)) {
             return false;
         }
         try {
-            final String method = entry.codeChallengeMethod().orElse(PkceMethod.PLAIN.value());
             pkceValidator.validate(new CodeVerifier(verifier), new CodeChallenge(challenge, PkceMethod.of(method)));
             return true;
         } catch (RuntimeException exception) {
@@ -408,7 +569,7 @@ public class AccessTokenIssuer {
             final Context context,
             final Timeout timeout) {
         final List<String> scope = grant.scope().isEmpty() ? List.of() : grant.scope().getOrNull().values();
-        if (!validScope(scope, client.scopes(), options.scopesSupported())) {
+        if (strict && scope.isEmpty() || !validScope(scope, client.scopes(), options.scopesSupported())) {
             return completed(
                     Outcome.rejected(
                             failure(
@@ -416,8 +577,19 @@ public class AccessTokenIssuer {
                                     OAuth2ErrorCode.INVALID_SCOPE,
                                     "OAuth 2.x client scope is not allowed")));
         }
+        final List<String> targets;
+        try {
+            targets = strict ? AuthorizationRequest.resources(client.metadata(), List.of()) : List.of();
+        } catch (RuntimeException invalid) {
+            return completed(
+                    Outcome.rejected(
+                            failure(
+                                    ErrorCode._400,
+                                    OAuth2ErrorCode.INVALID_SCOPE,
+                                    "OAuth machine grant requires a unique registered resource")));
+        }
         return issue(
-                new Grant(client, authenticatedSubject, scope, List.of(), GrantType.CLIENT_CREDENTIALS, false,
+                new Grant(client, authenticatedSubject, scope, targets, GrantType.CLIENT_CREDENTIALS, false,
                         Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()),
                 context,
                 timeout);
@@ -924,29 +1096,62 @@ public class AccessTokenIssuer {
         Assert.notNull(grant, "OAuth 2.x internal token grant must not be null");
         Assert.notNull(context, "OAuth 2.x token context must not be null");
         Assert.notNull(timeout, "OAuth 2.x token timeout must not be null");
-        if (grant.authorizationId().isPresent()) {
-            return createAccess(grant, context, timeout, 1);
-        }
-        return createAuthorization(grant, context, timeout, 1);
+        return issue(grant, context, timeout, null, null);
+    }
+
+    /**
+     * Fixes the authorization and access deadlines before the first storage attempt.
+     *
+     * @param grant   validated initial grant without an authorization family
+     * @param context invocation context for this request
+     * @param timeout shared operation deadline and clock
+     * @param codeKey consumed code lookup key, or {@code null} when no redemption proof is required
+     * @param code    consumed code and its original expiration, or {@code null} outside an OAuth 2.1 code exchange
+     * @return the asynchronous outcome of persisting the family and issuing its credentials
+     */
+    private CompletionStage<Outcome<TokenEndpointResponse>> issue(
+            final Grant grant,
+            final Context context,
+            final Timeout timeout,
+            final String codeKey,
+            final ExpiringValue<AuthorizationCodeCache.Entry> code) {
+        final Instant now = timeout.clock().now();
+        final Instant deadline = now
+                .plus(grant.refreshToken() ? options.refreshTokenLifetime() : options.accessTokenLifetime());
+        return createAuthorization(
+                grant,
+                context,
+                timeout,
+                1,
+                codeKey,
+                code,
+                deadline,
+                strict ? accessExpiry(now, deadline) : null);
     }
 
     /**
      * Allocates and persists a new authorization lifecycle before issuing its credentials.
      *
-     * @param grant   validated internal grant without an authorization identifier
-     * @param context immutable invocation context
-     * @param timeout shared end-to-end operation timeout
-     * @param attempt one-based collision retry attempt
+     * @param grant        validated internal grant without an authorization identifier
+     * @param context      immutable invocation context
+     * @param timeout      shared end-to-end operation timeout
+     * @param attempt      one-based collision retry attempt
+     * @param codeKey      consumed code lookup key, or {@code null} when no redemption proof is required
+     * @param code         consumed code and its original expiration, or {@code null} outside an OAuth 2.1 code exchange
+     * @param expiresAt    absolute authorization deadline retained across allocation retries
+     * @param accessExpiry fixed access-token expiration for OAuth 2.1, or {@code null} for legacy lifetime calculation
      * @return asynchronous token response outcome
      */
     private CompletionStage<Outcome<TokenEndpointResponse>> createAuthorization(
             final Grant grant,
             final Context context,
             final Timeout timeout,
-            final int attempt) {
+            final int attempt,
+            final String codeKey,
+            final ExpiringValue<AuthorizationCodeCache.Entry> code,
+            final Instant expiresAt,
+            final Instant accessExpiry) {
         final String authorizationId = tokenMaterial.create();
-        final Instant expiresAt = timeout.clock().now()
-                .plus(grant.refreshToken() ? options.refreshTokenLifetime() : options.accessTokenLifetime());
         final AuthorizationCache.Entry entry = new AuthorizationCache.Entry(sourceId, grant.clientId(),
                 AuthorizationCache.Status.ACTIVE);
         final CompletionStage<Boolean> creation;
@@ -962,41 +1167,105 @@ public class AccessTokenIssuer {
                         return completed(storeFailure("OAuth 2.x authorization state persistence failed"));
                     }
                     if (!result.created() && attempt < Builder.MAXIMUM_RETRY_ATTEMPTS) {
-                        return createAuthorization(grant, context, timeout, attempt + 1);
+                        return createAuthorization(
+                                grant,
+                                context,
+                                timeout,
+                                attempt + 1,
+                                codeKey,
+                                code,
+                                expiresAt,
+                                accessExpiry);
                     }
                     if (!result.created()) {
                         return completed(storeFailure("OAuth 2.x authorization state allocation failed"));
                     }
                     final Grant authorized = grant.withAuthorizationId(authorizationId);
-                    return createAccess(authorized, context, timeout, 1).thenCompose(outcome -> {
-                        if (outcome instanceof Outcome.Succeeded<?>) {
-                            return completed(outcome);
-                        }
-                        try {
-                            return services.authorizationCache()
-                                    .delete(AuthorizationCache.key(sourceId, authorizationId))
-                                    .handle((ignored, failure) -> outcome);
-                        } catch (RuntimeException exception) {
-                            return completed(outcome);
-                        }
-                    });
+                    return createAccess(authorized, context, timeout, 1, expiresAt, accessExpiry)
+                            .thenCompose(outcome -> {
+                                if (code != null && outcome instanceof Outcome.Succeeded<TokenEndpointResponse> success
+                                        && success.value() instanceof TokenResponse token) {
+                                    return recordExchange(codeKey, code, authorizationId, token, accessExpiry, timeout);
+                                }
+                                return completed(outcome);
+                            }).thenCompose(outcome -> {
+                                if (outcome instanceof Outcome.Succeeded<?>) {
+                                    return completed(outcome);
+                                }
+                                try {
+                                    return services.authorizationCache()
+                                            .delete(AuthorizationCache.key(sourceId, authorizationId))
+                                            .handle((ignored, failure) -> outcome);
+                                } catch (RuntimeException exception) {
+                                    return completed(outcome);
+                                }
+                            });
                 });
+    }
+
+    /**
+     * Checks that every stored resource is still permitted by the current registration.
+     *
+     * @param client    current consumer registration
+     * @param resources resource indicators retained in the grant
+     * @return {@code true} if the stored targets are nonempty and registered
+     */
+    boolean validResources(final ConsumerMetadata client, final List<String> resources) {
+        try {
+            if (resources.isEmpty()) {
+                return false;
+            }
+            AuthorizationRequest.resources(client.metadata(), resources);
+            return true;
+        } catch (RuntimeException invalid) {
+            return false;
+        }
+    }
+
+    /**
+     * Reports the rules shared with the refresh-token rotator.
+     *
+     * @return {@code true} when rotation preserves the original authorization scope
+     */
+    boolean strict() {
+        return strict;
+    }
+
+    /**
+     * Issues only the access token for a previously validated refresh family.
+     *
+     * @param grant    access grant of the validated refresh family
+     * @param context  invocation context for this request
+     * @param timeout  shared operation deadline and clock
+     * @param deadline fixed access-token expiration for OAuth 2.1, or {@code null} for legacy lifetime calculation
+     * @return the access-token outcome before the old refresh token is rotated
+     */
+    CompletionStage<Outcome<TokenEndpointResponse>> issue(
+            final Grant grant,
+            final Context context,
+            final Timeout timeout,
+            final Instant deadline) {
+        return createAccess(grant, context, timeout, 1, null, deadline);
     }
 
     /**
      * Creates one opaque access-token entry, retrying only create-if-absent collisions.
      *
-     * @param grant   authorized token grant
-     * @param context immutable invocation context
-     * @param timeout shared operation timeout
-     * @param attempt one-based create attempt number
+     * @param grant        authorized token grant
+     * @param context      immutable invocation context
+     * @param timeout      shared operation timeout
+     * @param attempt      one-based create attempt number
+     * @param deadline     family expiration for initial refresh-token issuance, otherwise unused
+     * @param accessExpiry fixed access-token expiration for OAuth 2.1, or {@code null} for legacy lifetime calculation
      * @return asynchronous token outcome
      */
     private CompletionStage<Outcome<TokenEndpointResponse>> createAccess(
             final Grant grant,
             final Context context,
             final Timeout timeout,
-            final int attempt) {
+            final int attempt,
+            final Instant deadline,
+            final Instant accessExpiry) {
         if (timeout.expired()) {
             return completed(
                     Outcome.failed(
@@ -1007,7 +1276,11 @@ public class AccessTokenIssuer {
         }
         final String accessToken = tokenMaterial.create();
         final String accessKey = tokenMaterial.key(accessToken);
-        final Instant expiresAt = timeout.clock().now().plus(options.accessTokenLifetime());
+        final Instant now = timeout.clock().now();
+        final Instant expiresAt = strict ? accessExpiry : now.plus(options.accessTokenLifetime());
+        if (!expiresAt.isAfter(now)) {
+            return completed(invalidGrant("OAuth authorization expired before issuance"));
+        }
         final ExpiringValue<AccessTokenCache.Entry> value = new ExpiringValue<>(new AccessTokenCache.Entry(sourceId,
                 grant.clientId(), grant.subjectId(), grant.authorizationId().getOrNull(), grant.scope(),
                 grant.audience(), grant.actorSubjectId(), grant.confirmation(), grant.openIdBinding()), expiresAt);
@@ -1023,30 +1296,35 @@ public class AccessTokenIssuer {
                         return completed(storeFailure("OAuth 2.x access token persistence failed"));
                     }
                     if (!result.created() && attempt < Builder.MAXIMUM_RETRY_ATTEMPTS) {
-                        return createAccess(grant, context, timeout, attempt + 1);
+                        return createAccess(grant, context, timeout, attempt + 1, deadline, accessExpiry);
                     }
                     if (!result.created()) {
                         return completed(storeFailure("OAuth 2.x access token allocation failed"));
                     }
+                    if (strict && (timeout.expired() || !expiresAt.isAfter(timeout.clock().now()))) {
+                        return cleanupAccess(accessKey, "OAuth access token expired during issuance");
+                    }
                     if (!grant.refreshToken()) {
-                        final TokenEndpointResponse response = response(accessToken, null, grant);
+                        final TokenEndpointResponse response = response(accessToken, null, grant, expiresAt, timeout);
                         return response instanceof TokenResponse tokenResponse
                                 ? augment(tokenResponse, grant, accessKey, null, context, timeout)
                                 : completed(Outcome.succeeded(response));
                     }
-                    return createRefresh(accessToken, accessKey, grant, context, timeout, 1);
+                    return createRefresh(accessToken, accessKey, grant, context, timeout, 1, deadline, expiresAt);
                 });
     }
 
     /**
      * Creates an initial active refresh-token family after its access token has been persisted.
      *
-     * @param accessToken already persisted opaque access token
-     * @param accessKey   isolated access-token digest used for compensating cleanup
-     * @param grant       authorized token grant
-     * @param context     immutable invocation context
-     * @param timeout     shared operation timeout
-     * @param attempt     one-based refresh create attempt
+     * @param accessToken  already persisted opaque access token
+     * @param accessKey    isolated access-token digest used for compensating cleanup
+     * @param grant        authorized token grant
+     * @param context      immutable invocation context
+     * @param timeout      shared operation timeout
+     * @param attempt      one-based refresh create attempt
+     * @param deadline     absolute expiration of the authorization family
+     * @param accessExpiry expiration of the access token already written
      * @return asynchronous complete token response outcome
      */
     private CompletionStage<Outcome<TokenEndpointResponse>> createRefresh(
@@ -1055,17 +1333,20 @@ public class AccessTokenIssuer {
             final Grant grant,
             final Context context,
             final Timeout timeout,
-            final int attempt) {
+            final int attempt,
+            final Instant deadline,
+            final Instant accessExpiry) {
         final String refreshToken = tokenMaterial.create();
+        final String refreshKey = tokenMaterial.key(refreshToken);
         final String familyId = grant.authorizationId().getOrNull();
-        final Instant expiresAt = timeout.clock().now().plus(options.refreshTokenLifetime());
+        final Instant expiresAt = strict ? deadline : timeout.clock().now().plus(options.refreshTokenLifetime());
         final ExpiringValue<RefreshTokenCache.Entry> value = new ExpiringValue<>(
                 new RefreshTokenCache.Entry(sourceId, grant.clientId(), grant.subjectId(), familyId, 0L, grant.scope(),
                         grant.audience(), grant.confirmation(), grant.openIdBinding(), RefreshTokenCache.Status.ACTIVE),
                 expiresAt);
         final CompletionStage<Boolean> creation;
         try {
-            creation = services.refreshTokenCache().issue(tokenMaterial.key(refreshToken), value);
+            creation = services.refreshTokenCache().issue(refreshKey, value);
         } catch (RuntimeException exception) {
             return cleanupAccess(accessKey, "OAuth 2.x refresh token persistence failed");
         }
@@ -1075,16 +1356,27 @@ public class AccessTokenIssuer {
                         return cleanupAccess(accessKey, "OAuth 2.x refresh token persistence failed");
                     }
                     if (!result.created() && attempt < Builder.MAXIMUM_RETRY_ATTEMPTS) {
-                        return createRefresh(accessToken, accessKey, grant, context, timeout, attempt + 1);
+                        return createRefresh(
+                                accessToken,
+                                accessKey,
+                                grant,
+                                context,
+                                timeout,
+                                attempt + 1,
+                                deadline,
+                                accessExpiry);
                     }
                     if (!result.created()) {
                         return cleanupAccess(accessKey, "OAuth 2.x refresh token allocation failed");
                     }
+                    if (strict && (timeout.expired() || !accessExpiry.isAfter(timeout.clock().now()))) {
+                        return cleanupIssued(accessKey, refreshKey, storeFailure("OAuth token issuance expired"));
+                    }
                     return augment(
-                            (TokenResponse) response(accessToken, refreshToken, grant),
+                            (TokenResponse) response(accessToken, refreshToken, grant, accessExpiry, timeout),
                             grant,
                             accessKey,
-                            tokenMaterial.key(refreshToken),
+                            refreshKey,
                             context,
                             timeout);
                 });
@@ -1189,22 +1481,54 @@ public class AccessTokenIssuer {
     }
 
     /**
+     * Freezes the access-token deadline before storage, including retries and refresh rotation.
+     *
+     * @param now      issuance time from the operation clock
+     * @param deadline absolute expiration of the authorization family
+     * @return the earlier of the configured access expiry and the authorization deadline
+     */
+    Instant accessExpiry(final Instant now, final Instant deadline) {
+        final Instant configured = now.plus(options.accessTokenLifetime());
+        return deadline.isBefore(configured) ? deadline : configured;
+    }
+
+    /**
+     * Computes the lifetime advertised when the response becomes available.
+     *
+     * @param expiresAt absolute access-token expiration
+     * @param timeout   shared operation deadline and clock
+     * @return remaining whole seconds for OAuth 2.1 or the configured lifetime for OAuth 2.0
+     */
+    long remaining(final Instant expiresAt, final Timeout timeout) {
+        return strict ? Math.max(0L, Duration.between(timeout.clock().now(), expiresAt).toSeconds())
+                : options.accessTokenLifetime().toSeconds();
+    }
+
+    /**
      * Creates the standard successful bearer response for persisted token state.
      *
      * @param accessToken  issued opaque access token
      * @param refreshToken optional issued opaque refresh token, or {@code null}
      * @param grant        authorized internal grant
+     * @param expiresAt    absolute access-token expiration
+     * @param timeout      shared operation deadline and clock
      * @return immutable standard token response
      */
-    private TokenEndpointResponse response(final String accessToken, final String refreshToken, final Grant grant) {
+    private TokenEndpointResponse response(
+            final String accessToken,
+            final String refreshToken,
+            final Grant grant,
+            final Instant expiresAt,
+            final Timeout timeout) {
+        final long remaining = remaining(expiresAt, timeout);
         final Optional<Scope> scope = grant.scope().isEmpty() ? Optional.empty()
                 : Optional.of(new Scope(grant.scope()));
         if (grant.grantType() == GrantType.TOKEN_EXCHANGE) {
             return new TokenExchangeResponse(accessToken, grant.issuedTokenType().getOrNull(), TokenType.BEARER,
-                    Optional.of(options.accessTokenLifetime().toSeconds()), scope, Optional.ofNullable(refreshToken),
+                    Optional.of(remaining), scope, Optional.ofNullable(refreshToken),
                     new JsonValue.ObjectValue(Map.of()));
         }
-        return new TokenResponse(accessToken, TokenType.BEARER, Optional.of(options.accessTokenLifetime().toSeconds()),
+        return new TokenResponse(accessToken, TokenType.BEARER, Optional.of(remaining),
                 Optional.ofNullable(refreshToken), scope, new JsonValue.ObjectValue(Map.of()));
     }
 
@@ -1216,7 +1540,7 @@ public class AccessTokenIssuer {
      * @return whether the scope is syntactically valid and contained by every allowlist
      */
     @SafeVarargs
-    private final boolean validScope(final List<String> scope, final Set<String>... allowed) {
+    final boolean validScope(final List<String> scope, final Set<String>... allowed) {
         try {
             for (Set<String> values : allowed) {
                 scopeValidator.validateRequested(scope, values);

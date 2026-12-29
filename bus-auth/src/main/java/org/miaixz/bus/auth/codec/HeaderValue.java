@@ -42,6 +42,11 @@ import org.miaixz.bus.core.xyz.StringKit;
 public record HeaderValue(String scheme, Optional<String> token68, List<NameValue> parameters) {
 
     /**
+     * Registered HTTP authentication protection-space parameter.
+     */
+    public static final String REALM = "realm";
+
+    /**
      * Creates an immutable single authentication Header value.
      *
      * @param scheme     RFC 9110 token identifying the authentication scheme
@@ -99,7 +104,7 @@ public record HeaderValue(String scheme, Optional<String> token68, List<NameValu
      * @param value candidate token68 text
      * @return {@code true} when the value satisfies the token68 grammar
      */
-    private static boolean token68(final String value) {
+    static boolean token68(final String value) {
         if (value == null || value.isEmpty()) {
             return false;
         }

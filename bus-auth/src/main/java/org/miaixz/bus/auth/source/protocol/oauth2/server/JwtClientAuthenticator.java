@@ -27,12 +27,14 @@ import java.util.concurrent.CompletionStage;
 
 import org.miaixz.bus.auth.*;
 import org.miaixz.bus.auth.guard.verify.AlgorithmGuard;
+import org.miaixz.bus.auth.guard.verify.IssuerValidator;
 import org.miaixz.bus.auth.guard.verify.ReplayGuard;
 import org.miaixz.bus.auth.guard.verify.TimeGuard;
 import org.miaixz.bus.auth.resolver.ConsumerMetadata;
 import org.miaixz.bus.auth.resolver.FederationMetadata;
 import org.miaixz.bus.auth.resolver.KeyMaterial;
 import org.miaixz.bus.auth.shared.jose.JoseHeader;
+import org.miaixz.bus.auth.shared.jose.JwaAlgorithm;
 import org.miaixz.bus.auth.shared.jose.JwsService;
 import org.miaixz.bus.auth.shared.jwt.JwtClaims;
 import org.miaixz.bus.auth.source.SourceServices;
@@ -43,6 +45,7 @@ import org.miaixz.bus.auth.worker.loader.KeyLoader;
 import org.miaixz.bus.core.basic.normal.ErrorCode;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Charset;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Optional;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.ValidateException;
@@ -61,6 +64,11 @@ import org.miaixz.bus.extra.json.JsonValue;
  * @author Kimi Liu
  */
 public class JwtClientAuthenticator {
+
+    /**
+     * Whether a standard client assertion must identify the issuer as its sole audience.
+     */
+    private final boolean strict;
 
     /**
      * Replay-cache purpose discriminator for client assertions.
@@ -88,7 +96,8 @@ public class JwtClientAuthenticator {
     private final String sourceId;
 
     /**
-     * Exact token-endpoint audience required in assertions.
+     * Token endpoint audience used for OAuth 2.0 and federated assertions. Standard OAuth 2.1 assertions use the
+     * configured authorization server issuer instead.
      */
     private final String tokenAudience;
 
@@ -121,6 +130,21 @@ public class JwtClientAuthenticator {
      */
     public JwtClientAuthenticator(final String tenantId, final OAuth2ServerOptions options,
             final SourceServices services) {
+        this(tenantId, options, services, false);
+    }
+
+    /**
+     * Creates the JWT verifier for standard client assertions and any independently enabled federation.
+     *
+     * @param tenantId tenant identifier from the owning Library
+     * @param options  validated options for this Source
+     * @param services capability-limited services for this Source
+     * @param strict   {@code true} for OAuth 2.1, {@code false} for the existing OAuth 2.0 contract
+     * @throws IllegalArgumentException if a required identifier is blank or a collaborator is {@code null}
+     */
+    public JwtClientAuthenticator(final String tenantId, final OAuth2ServerOptions options,
+            final SourceServices services, final boolean strict) {
+        this.strict = strict;
         this.tenantId = Assert.notBlank(tenantId, "OAuth 2.x owning Library tenant id must not be blank");
         this.options = Assert.notNull(options, "OAuth 2.x JWT client options must not be null");
         this.services = Assert.notNull(services, "OAuth 2.x JWT client services must not be null");
@@ -160,7 +184,9 @@ public class JwtClientAuthenticator {
     }
 
     /**
-     * Verifies one client assertion under exactly one selected trust profile.
+     * Verifies one client assertion under exactly one selected trust profile. Standard OAuth 2.1 authentication
+     * requires exactly one audience equal to the configured issuer. The OAuth 2.0 and federated profiles keep the token
+     * endpoint audience. Successful verification also registers the assertion identifier for replay detection.
      *
      * @param consumer       already parsed immutable consumer snapshot
      * @param requestedGrant requested token grant
@@ -187,6 +213,22 @@ public class JwtClientAuthenticator {
         }
         final boolean standard = consumer.id().equals(assertion.issuer()) && consumer.id().equals(assertion.subject())
                 && consumer.clientAssertionKeyId().isPresent();
+        final var audiences = assertion.claims().audiences();
+        if (standard && strict) {
+            if (!signingAlgorithm(JwaAlgorithm.of(assertion.algorithm()))) {
+                return completed(Outcome.rejected(failure(false, "Unsupported private-key signing algorithm")));
+            }
+            try {
+                if (audiences.size() != 1) {
+                    throw new ValidateException("Expected one issuer audience");
+                }
+                new IssuerValidator().validate(options.issuer(), audiences.getFirst());
+            } catch (RuntimeException invalid) {
+                return completed(Outcome.rejected(failure(false, "OAuth client assertion issuer audience is invalid")));
+            }
+        } else if (!audiences.contains(tokenAudience)) {
+            return completed(Outcome.rejected(failure(false, "OAuth client assertion audience is invalid")));
+        }
         if (standard) {
             if (!options.tokenEndpointAuthMethodsSupported().contains(ClientAuthenticationMethod.PRIVATE_KEY_JWT)
                     || !consumer.authenticationMethods().contains(Endpoint.Authentication.PRIVATE_KEY_JWT)) {
@@ -208,11 +250,14 @@ public class JwtClientAuthenticator {
     }
 
     /**
-     * Parses and validates the bounded assertion structure and temporal claims.
+     * Parses a bounded assertion and checks its time window. The caller must still validate the audience, bind the
+     * registered key, verify the signature and register the replay identifier.
      *
      * @param compact compact client assertion
      * @param timeout shared operation timeout
-     * @return validated assertion facts awaiting signature verification
+     * @return parsed claims awaiting client binding and signature verification
+     * @throws ValidateException if the assertion exceeds the size limit, uses a disallowed algorithm or lacks a
+     *                           required claim
      */
     private Assertion parse(final String compact, final Timeout timeout) {
         Assert.notBlank(compact, "OAuth 2.x client assertion must not be blank");
@@ -225,7 +270,8 @@ public class JwtClientAuthenticator {
         if (!rule.algorithms().contains(header.algorithm())) {
             throw new ValidateException("OAuth 2.x client assertion algorithm is not allowed");
         }
-        final JsonValue decoded = JsonKit.readValue(parsed.payload());
+        final JsonValue decoded = strict ? JsonKit.readValue(parsed.payload(), Normal._64, true)
+                : JsonKit.readValue(parsed.payload());
         if (!(decoded instanceof JsonValue.ObjectValue object)) {
             throw new ValidateException("OAuth 2.x client assertion claims must be an object");
         }
@@ -240,9 +286,6 @@ public class JwtClientAuthenticator {
                 .orElseThrow(() -> new ValidateException("OAuth 2.x client assertion requires exp"));
         final String jwtId = claims.jwtId()
                 .orElseThrow(() -> new ValidateException("OAuth 2.x client assertion requires jti"));
-        if (!claims.audiences().contains(tokenAudience)) {
-            throw new ValidateException("OAuth 2.x client assertion audience does not contain the token endpoint");
-        }
         timeGuard.validateWindow(issuedAt, claims.notBefore(), expiresAt, timeout);
         return new Assertion(parsed, header.algorithm(), header.keyId().getOrNull(), claims, issuer, subject, jwtId,
                 expiresAt);
@@ -390,14 +433,27 @@ public class JwtClientAuthenticator {
      * @param algorithm asserted signing algorithm
      * @param keyId     selected verification key identifier
      * @param claims    parsed bounded JWT claims
-     * @param issuer    verified assertion issuer
-     * @param subject   verified assertion subject
-     * @param jwtId     verified unique assertion identifier
-     * @param expiresAt verified assertion expiration instant
+     * @param issuer    claimed issuer used to select the verification key
+     * @param subject   claimed subject used to identify the client or federation
+     * @param jwtId     assertion identifier to register after signature verification
+     * @param expiresAt expiration instant checked against the permitted time window
      */
     private record Assertion(JwsService.Jws jws, String algorithm, String keyId, JwtClaims claims, String issuer,
             String subject, String jwtId, Instant expiresAt) {
 
+    }
+
+    /**
+     * Uses the registered JWS mapping for both authentication and discovery, excluding shared secrets.
+     *
+     * @param algorithm registered JOSE algorithm to examine
+     * @return {@code true} for a supported asymmetric signature algorithm
+     */
+    public static boolean signingAlgorithm(final JwaAlgorithm algorithm) {
+        final var registration = algorithm.registration().getOrNull();
+        return registration != null && registration.kind() == JwaAlgorithm.Kind.SIGNATURE
+                && registration.coreAlgorithm().isPresent()
+                && !registration.keyTypes().equals(JwaAlgorithm.HS256.registration().getOrNull().keyTypes());
     }
 
 }

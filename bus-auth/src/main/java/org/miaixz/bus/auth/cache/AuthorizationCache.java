@@ -20,9 +20,11 @@
 package org.miaixz.bus.auth.cache;
 
 import java.io.Serializable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 
 import org.miaixz.bus.auth.FabricX.Clock;
+import org.miaixz.bus.auth.Timeout;
 import org.miaixz.bus.cache.CacheX;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Symbol;
@@ -127,6 +129,97 @@ public class AuthorizationCache extends AuthCache<AuthorizationCache.Entry> {
      */
     public CompletionStage<Boolean> delete(final String key) {
         return super.doRevoke(key);
+    }
+
+    /**
+     * Atomically invalidates a bound authorization family, rechecking its state after a lost update.
+     *
+     * @param sourceId identifier of the Source that issued the credential
+     * @param clientId identifier of the authenticated client
+     * @param familyId identifier of the family to invalidate
+     * @param timeout  shared operation deadline and clock
+     * @return a stage completing with {@code true} only for a confirmed inactive family, or exceptionally on lookup,
+     *         binding or update failure
+     */
+    public CompletionStage<Boolean> compromiseFamily(
+            final String sourceId,
+            final String clientId,
+            final String familyId,
+            final Timeout timeout) {
+        return compromiseFamily(sourceId, clientId, familyId, timeout, 1);
+    }
+
+    /**
+     * Uses the stored value and expiration for a conditional update. A lost race requires a fresh read before retrying.
+     *
+     * @param sourceId identifier of the Source that issued the credential
+     * @param clientId identifier of the authenticated client
+     * @param familyId identifier of the family to invalidate
+     * @param timeout  shared operation deadline and clock
+     * @param attempt  one-based update attempt, including a final read after the retry limit
+     * @return a stage confirming inactivity or failing if the family cannot be verified
+     */
+    private CompletionStage<Boolean> compromiseFamily(
+            final String sourceId,
+            final String clientId,
+            final String familyId,
+            final Timeout timeout,
+            final int attempt) {
+        if (timeout.expired()) {
+            return CompletableFuture
+                    .failedFuture(new IllegalStateException("Authorization family transition exhausted its timeout"));
+        }
+        final String key = AuthorizationCache.key(sourceId, familyId);
+        final CompletionStage<ExpiringValue<AuthorizationCache.Entry>> lookup;
+        try {
+            lookup = find(key);
+        } catch (RuntimeException exception) {
+            return CompletableFuture.failedFuture(exception);
+        }
+        if (lookup == null) {
+            return CompletableFuture
+                    .failedFuture(new IllegalStateException("Authorization family lookup returned no stage"));
+        }
+        return lookup.thenCompose(family -> {
+            if (timeout.expired()) {
+                return CompletableFuture
+                        .failedFuture(new IllegalStateException("Authorization family lookup timed out"));
+            }
+            if (family == null || !family.expiresAt().isAfter(timeout.clock().now())
+                    || !sourceId.equals(family.value().sourceId()) || !clientId.equals(family.value().clientId())) {
+                return CompletableFuture
+                        .failedFuture(new IllegalStateException("Authorization family binding is invalid"));
+            }
+            if (family.value().status() != AuthorizationCache.Status.ACTIVE) {
+                return CompletableFuture.completedFuture(true);
+            }
+            if (attempt > org.miaixz.bus.auth.Builder.MAXIMUM_RETRY_ATTEMPTS) {
+                return CompletableFuture
+                        .failedFuture(new IllegalStateException("Authorization family changed concurrently"));
+            }
+            final AuthorizationCache.Entry compromised = new AuthorizationCache.Entry(sourceId, clientId,
+                    AuthorizationCache.Status.COMPROMISED);
+            final CompletionStage<Boolean> transition;
+            try {
+                transition = update(key, family, new ExpiringValue<>(compromised, family.expiresAt()));
+            } catch (RuntimeException exception) {
+                return CompletableFuture.failedFuture(exception);
+            }
+            if (transition == null) {
+                return CompletableFuture
+                        .failedFuture(new IllegalStateException("Authorization family transition returned no stage"));
+            }
+            return transition.thenCompose(updated -> {
+                if (updated == null || timeout.expired()) {
+                    return CompletableFuture.failedFuture(
+                            new IllegalStateException("Authorization family update was not confirmed in time"));
+                }
+                if (updated) {
+                    return CompletableFuture.completedFuture(true);
+                }
+                return compromiseFamily(sourceId, clientId, familyId, timeout, attempt + 1);
+            });
+        });
     }
 
     /**

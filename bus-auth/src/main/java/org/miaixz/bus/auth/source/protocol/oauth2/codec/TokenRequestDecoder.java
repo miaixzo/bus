@@ -23,7 +23,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
+import org.miaixz.bus.auth.Endpoint;
 import org.miaixz.bus.auth.FabricX.Request;
 import org.miaixz.bus.auth.codec.FormCodec;
 import org.miaixz.bus.auth.codec.NameValue;
@@ -39,8 +41,9 @@ import org.miaixz.bus.extra.json.JsonValue;
 /**
  * Decodes every enabled OAuth token grant from the single standard form-encoded token endpoint.
  * <p>
- * Client credentials remain in the original HTTP request for {@code ClientAuthenticator}; they are never retained in
- * the protocol request model or its extensions.
+ * OAuth 2.1 uses {@link #fields(Request)} to share one immutable form view with client authentication. The view
+ * contains sensitive material and must not be logged. {@link #decodeFields(Map)} removes authentication evidence from a
+ * private copy. The original {@link #decode(Request)} entry point keeps OAuth 2.0 parsing semantics.
  * </p>
  *
  * @author Kimi Liu
@@ -48,9 +51,15 @@ import org.miaixz.bus.extra.json.JsonValue;
 public class TokenRequestDecoder implements Decoder<Request, TokenRequest> {
 
     /**
-     * Maximum form body materialized by the token endpoint decoder.
+     * Exact query of the registered token endpoint, or {@code null} when no query is permitted.
      */
-    private static final long MAXIMUM_FORM_BYTES = 64 * Normal.KIBI;
+    private final String fixedQuery;
+
+    /**
+     * Maximum form size in bytes shared by token decoding and independent client authentication. The limit applies
+     * before any form fields are decoded.
+     */
+    public static final long MAXIMUM_FORM_BYTES = 64 * Normal.KIBI;
 
     /**
      * Shared stateless UTF-8 form codec.
@@ -58,9 +67,20 @@ public class TokenRequestDecoder implements Decoder<Request, TokenRequest> {
     private final FormCodec formCodec;
 
     /**
-     * Creates a strict token request decoder using the shared form codec.
+     * Creates a decoder for a token endpoint without a fixed query.
      */
     public TokenRequestDecoder() {
+        this(null);
+    }
+
+    /**
+     * Binds only the deployment-owned query, independently of per-request OAuth fields.
+     *
+     * @param endpoint registered endpoint whose fixed query is separate from request fields, or {@code null} for no
+     *                 fixed query
+     */
+    public TokenRequestDecoder(final Endpoint endpoint) {
+        this.fixedQuery = endpoint == null ? null : endpoint.url().toUri().getRawQuery();
         this.formCodec = new FormCodec();
     }
 
@@ -70,12 +90,13 @@ public class TokenRequestDecoder implements Decoder<Request, TokenRequest> {
      * @param request immutable Fabric HTTP request
      * @throws ValidateException if method, URL, media type, charset, or body size is invalid
      */
-    private static void validateTransport(final Request request) {
+    private void validateTransport(final Request request) {
         if (request.method() != Http.Method.POST) {
             throw new ValidateException("OAuth 2.x token endpoint requires HTTP POST");
         }
-        if (!request.url().query().isEmpty() || request.url().fragment() != null) {
-            throw new ValidateException("OAuth 2.x token request parameters must not use URL query or fragment");
+        if (request.url().fragment() != null || (fixedQuery == null ? !request.url().query().isEmpty()
+                : !Objects.equals(fixedQuery, request.url().toUri().getRawQuery()))) {
+            throw new ValidateException("OAuth 2.x token request contains an unexpected query or fragment");
         }
         final MediaType media = request.body().media();
         if (!MediaType.APPLICATION_FORM_URLENCODED_TYPE.isCompatible(media)) {
@@ -261,19 +282,6 @@ public class TokenRequestDecoder implements Decoder<Request, TokenRequest> {
     }
 
     /**
-     * Identifies token request parameters owned by a standard supported grant.
-     *
-     * @param name exact form parameter name
-     * @return {@code true} for a typed token request component
-     */
-    private static boolean registered(final String name) {
-        return switch (name) {
-            case OAuth2.Parameters.GRANT_TYPE, OAuth2.Parameters.CODE, OAuth2.Parameters.REDIRECT_URI, OAuth2.Parameters.CLIENT_ID, OAuth2.Parameters.CODE_VERIFIER, OAuth2.Parameters.REFRESH_TOKEN, OAuth2.Parameters.SCOPE, OAuth2.Parameters.RESOURCE, OAuth2.Parameters.AUDIENCE, OAuth2.Parameters.SUBJECT_TOKEN, OAuth2.Parameters.SUBJECT_TOKEN_TYPE, OAuth2.Parameters.REQUESTED_TOKEN_TYPE, OAuth2.Parameters.ACTOR_TOKEN, OAuth2.Parameters.ACTOR_TOKEN_TYPE, OAuth2.Parameters.DEVICE_CODE -> true;
-            default -> false;
-        };
-    }
-
-    /**
      * Decodes one standard token endpoint request and selects its exact grant record.
      *
      * @param encoded immutable Fabric HTTP request
@@ -288,6 +296,62 @@ public class TokenRequestDecoder implements Decoder<Request, TokenRequest> {
         validateTransport(encoded);
         final Map<String, List<String>> parameters = parameters(
                 formCodec.decode(encoded.body().bytes(MAXIMUM_FORM_BYTES)));
+        return request(parameters);
+    }
+
+    /**
+     * Decodes the bounded token form exactly once.
+     *
+     * @param encoded incoming HTTP request
+     * @return immutable effective fields for both authentication and grant decoding
+     * @throws ValidateException if transport, form size, encoding or parameter cardinality is invalid
+     */
+    public Map<String, List<String>> fields(final Request encoded) {
+        validateTransport(encoded);
+        return fields(formCodec.decode(encoded.body().bytes(MAXIMUM_FORM_BYTES)));
+    }
+
+    /**
+     * Selects OAuth 2.1 token parameters without losing duplicates or passing credentials to extensions.
+     *
+     * @param pairs ordered, already decoded name-value pairs, including repeated and empty entries
+     * @return the immutable effective token fields including authentication evidence
+     * @throws ValidateException if a parameter is unnamed or a single-valued field is repeated
+     */
+    public Map<String, List<String>> fields(final List<NameValue> pairs) {
+        final var grouped = OAuth2.Parameters
+                .group(pairs, name -> OAuth2.Parameters.token(name) || OAuth2.Parameters.credential(name));
+        final boolean exchange = GrantType.TOKEN_EXCHANGE.value()
+                .equals(OAuth2.Parameters.single(grouped, OAuth2.Parameters.GRANT_TYPE));
+        return OAuth2.Parameters.effective(
+                grouped,
+                name -> exchange
+                        && (OAuth2.Parameters.RESOURCE.equals(name) || OAuth2.Parameters.AUDIENCE.equals(name)));
+    }
+
+    /**
+     * Decodes a private copy of the same fields used for authentication.
+     *
+     * @param fields effective token fields shared with client authentication
+     * @return the typed grant without client authentication material in its extensions
+     * @throws ValidateException if a grant field is missing, malformed or inapplicable
+     * @throws ProtocolException if the grant type is unsupported
+     */
+    public TokenRequest decodeFields(final Map<String, List<String>> fields) {
+        final Map<String, List<String>> parameters = new LinkedHashMap<>(fields);
+        parameters.keySet().removeIf(OAuth2.Parameters::credential);
+        return request(parameters);
+    }
+
+    /**
+     * Consumes a private parameter map according to the selected grant and rejects fields belonging to other grants.
+     *
+     * @param parameters private parameter map consumed while building the request
+     * @return the decoded request for the selected grant
+     * @throws ValidateException if the supplied fields do not match the selected grant
+     * @throws ProtocolException if the grant type is unsupported
+     */
+    private TokenRequest request(final Map<String, List<String>> parameters) {
         final GrantType grantType = new GrantType(required(parameters, OAuth2.Parameters.GRANT_TYPE));
         optional(parameters, OAuth2.Parameters.CLIENT_SECRET);
 
@@ -308,7 +372,7 @@ public class TokenRequestDecoder implements Decoder<Request, TokenRequest> {
         }
 
         for (String name : parameters.keySet()) {
-            if (registered(name)) {
+            if (OAuth2.Parameters.token(name)) {
                 throw new ValidateException(
                         "OAuth 2.x token request contains a parameter not defined for its grant: " + name);
             }

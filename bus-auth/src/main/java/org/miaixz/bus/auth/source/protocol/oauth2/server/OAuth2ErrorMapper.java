@@ -19,16 +19,17 @@
 */
 package org.miaixz.bus.auth.source.protocol.oauth2.server;
 
-import java.net.URI;
-import java.net.URISyntaxException;
 import java.util.*;
+import java.util.function.Predicate;
 
 import org.miaixz.bus.auth.Builder;
 import org.miaixz.bus.auth.FabricX.*;
 import org.miaixz.bus.auth.Outcome;
+import org.miaixz.bus.auth.codec.HeaderCodec;
+import org.miaixz.bus.auth.codec.HeaderValue;
 import org.miaixz.bus.auth.codec.NameValue;
-import org.miaixz.bus.auth.codec.QueryCodec;
 import org.miaixz.bus.auth.source.protocol.oauth2.*;
+import org.miaixz.bus.auth.source.protocol.oauth2.codec.AuthorizationResponseEncoder;
 import org.miaixz.bus.core.basic.normal.ErrorCode;
 import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Assert;
@@ -36,7 +37,6 @@ import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Optional;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.UncheckedException;
-import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.net.Protocol;
@@ -120,27 +120,54 @@ public class OAuth2ErrorMapper {
      * Creates a standard OAuth error mapper that serializes JSON errors through {@link JsonKit}.
      */
     public OAuth2ErrorMapper() {
-        // No initialization required.
+        this(null);
     }
 
     /**
-     * Converts an internal failure to a validated standard error parameter set.
+     * Trusted issuer attached to OAuth 2.1 authorization errors, or {@code null} for the legacy contract.
+     */
+    private final String issuer;
+
+    /**
+     * Reports whether this mapper was constructed with an issuer for OAuth 2.1.
      *
-     * @param failure  closed internal failure
-     * @param allowed  exact endpoint error allow-list
-     * @param fallback protocol fallback error
-     * @param state    decoded authorization state or empty
+     * @return {@code true} when errors must carry the configured issuer on a trusted redirect
+     */
+    boolean strict() {
+        return issuer != null;
+    }
+
+    /**
+     * Uses the trusted issuer only when the authorization source supports issuer-bound errors.
+     *
+     * @param issuer trusted authorization server issuer, or {@code null} for OAuth 2.0
+     * @throws IllegalArgumentException if a supplied issuer is blank
+     */
+    public OAuth2ErrorMapper(final String issuer) {
+        this.issuer = issuer == null ? null : Assert.notBlank(issuer, "OAuth issuer must not be blank");
+    }
+
+    /**
+     * Builds the authorization error for a previously validated redirect or a local OAuth 2.0 response. Only the
+     * issuer-bound flow may return {@code invalid_client} to the registered redirect URI.
+     *
+     * @param failure closed internal failure
+     * @param state   decoded authorization state or empty
      * @return immutable standard error response
      */
-    private static AuthorizationErrorResponse authorizationResponse(
+    private AuthorizationErrorResponse authorizationResponse(
             final Outcome.Failure failure,
-            final Set<OAuth2ErrorCode> allowed,
-            final OAuth2ErrorCode fallback,
             final Optional<String> state) {
-        final OAuth2ErrorCode error = operational(failure, allowed, fallback);
-        final String description = nqschar(failure.safeDescription()) ? failure.safeDescription() : null;
+        final OAuth2ErrorCode error = operational(
+                failure,
+                candidate -> AUTHORIZATION_ERRORS.contains(candidate)
+                        || strict() && OAuth2ErrorCode.INVALID_CLIENT.equals(candidate),
+                OAuth2ErrorCode.INVALID_REQUEST);
+        final String description = OAuth2ErrorCode.nqschar(failure.safeDescription()) ? failure.safeDescription()
+                : null;
         return new AuthorizationErrorResponse(error, Optional.ofNullable(description), Optional.empty(), state,
-                new JsonValue.ObjectValue(Map.of()));
+                new JsonValue.ObjectValue(
+                        issuer == null ? Map.of() : Map.of(OAuth2.Parameters.ISS, new JsonValue.StringValue(issuer))));
     }
 
     /**
@@ -151,12 +178,13 @@ public class OAuth2ErrorMapper {
      * @param fallback protocol fallback error
      * @return immutable token error response
      */
-    private static TokenErrorResponse tokenResponse(
+    private TokenErrorResponse tokenResponse(
             final Outcome.Failure failure,
             final Set<OAuth2ErrorCode> allowed,
             final OAuth2ErrorCode fallback) {
-        final OAuth2ErrorCode error = operational(failure, allowed, fallback);
-        final String description = nqschar(failure.safeDescription()) ? failure.safeDescription() : null;
+        final OAuth2ErrorCode error = operational(failure, allowed::contains, fallback);
+        final String description = OAuth2ErrorCode.nqschar(failure.safeDescription()) ? failure.safeDescription()
+                : null;
         return new TokenErrorResponse(error, Optional.ofNullable(description), Optional.empty(),
                 new JsonValue.ObjectValue(Map.of()));
     }
@@ -165,13 +193,13 @@ public class OAuth2ErrorMapper {
      * Resolves operational errors first and otherwise accepts only an endpoint-allowed detail value.
      *
      * @param failure  closed internal failure
-     * @param allowed  exact endpoint error allow-list
+     * @param allowed  predicate selecting errors that the endpoint may disclose
      * @param fallback protocol fallback error
      * @return allowed registered OAuth error
      */
     private static OAuth2ErrorCode operational(
             final Outcome.Failure failure,
-            final Set<OAuth2ErrorCode> allowed,
+            final Predicate<OAuth2ErrorCode> allowed,
             final OAuth2ErrorCode fallback) {
         if (same(failure, ErrorCode._408)) {
             return OAuth2ErrorCode.TEMPORARILY_UNAVAILABLE;
@@ -183,7 +211,7 @@ public class OAuth2ErrorMapper {
         if (value instanceof JsonValue.StringValue text) {
             try {
                 final OAuth2ErrorCode candidate = new OAuth2ErrorCode(text.value());
-                if (allowed.contains(candidate)) {
+                if (allowed.test(candidate)) {
                     return candidate;
                 }
             } catch (RuntimeException ignored) {
@@ -204,48 +232,6 @@ public class OAuth2ErrorMapper {
         final JsonValue redirect = failure.details().values().get(OAuth2.Parameters.REDIRECT_URI);
         return validated instanceof JsonValue.BooleanValue flag && flag.value()
                 && redirect instanceof JsonValue.StringValue text ? text.value() : null;
-    }
-
-    /**
-     * Appends standard authorization error parameters to an absolute native- or web-client redirect URI.
-     *
-     * @param redirectUri exact redirect URI previously validated against client registration
-     * @param error       standard authorization error response
-     * @return complete Location field value
-     * @throws ValidateException if URI syntax or existing response-parameter multiplicity is unsafe
-     */
-    private static String redirectLocation(final String redirectUri, final AuthorizationErrorResponse error) {
-        final URI target;
-        try {
-            target = new URI(redirectUri);
-        } catch (URISyntaxException exception) {
-            throw new ValidateException("OAuth 2.x authorization error redirect URI is invalid", exception);
-        }
-        if (!target.isAbsolute() || target.getRawUserInfo() != null || target.getRawFragment() != null) {
-            throw new ValidateException(
-                    "OAuth 2.x authorization error redirect must be absolute, userinfo-free, and fragment-free");
-        }
-        final QueryCodec codec = new QueryCodec();
-        final List<NameValue> existing = target.getRawQuery() == null ? List.of() : codec.decode(target.getRawQuery());
-        final Set<String> reserved = Set.of(
-                OAuth2.Parameters.ERROR,
-                OAuth2.Parameters.ERROR_DESCRIPTION,
-                OAuth2.Parameters.ERROR_URI,
-                OAuth2.Parameters.STATE);
-        if (existing.stream().anyMatch(parameter -> reserved.contains(parameter.name()))) {
-            throw new ValidateException("OAuth 2.x redirect URI predefines an authorization error parameter");
-        }
-        final List<NameValue> parameters = new ArrayList<>();
-        parameters.add(new NameValue(OAuth2.Parameters.ERROR, error.error().value()));
-        error.errorDescription()
-                .ifPresent(value -> parameters.add(new NameValue(OAuth2.Parameters.ERROR_DESCRIPTION, value)));
-        error.errorUri().ifPresent(value -> parameters.add(new NameValue(OAuth2.Parameters.ERROR_URI, value)));
-        error.state().ifPresent(value -> parameters.add(new NameValue(OAuth2.Parameters.STATE, value)));
-        final String query = codec.encode(parameters);
-        final String separator = target.getRawQuery() == null ? Symbol.QUESTION_MARK
-                : target.getRawQuery().isEmpty() || target.getRawQuery().endsWith(Symbol.AND) ? Normal.EMPTY
-                        : Symbol.AND;
-        return redirectUri + separator + query;
     }
 
     /**
@@ -314,24 +300,8 @@ public class OAuth2ErrorMapper {
      */
     private static boolean basic(final Request request) {
         final String authorization = request.headers().get(Http.Header.AUTHORIZATION);
-        return authorization != null && authorization.length() > 6
-                && authorization.regionMatches(true, 0, "Basic ", 0, 6);
-    }
-
-    /**
-     * Tests whether an internal description is safe for the RFC 6749 NQSCHAR wire grammar.
-     *
-     * @param value internal safe description
-     * @return whether every character may be emitted as error_description
-     */
-    private static boolean nqschar(final String value) {
-        for (int index = 0; index < value.length(); index++) {
-            final char character = value.charAt(index);
-            if (character < 0x20 || character > 0x7e || character == 0x22 || character == 0x5c) {
-                return false;
-            }
-        }
-        return true;
+        final String prefix = Http.Auth.BASIC + Symbol.SPACE;
+        return authorization != null && authorization.regionMatches(true, 0, prefix, 0, prefix.length());
     }
 
     /**
@@ -370,32 +340,43 @@ public class OAuth2ErrorMapper {
             final Outcome.Failure failure) {
         Assert.notNull(request, "OAuth 2.x authorization HTTP request must not be null");
         Assert.notNull(authorization, "OAuth 2.x decoded authorization request must not be null");
+        return authorization(request, authorization.state(), failure);
+    }
+
+    /**
+     * Returns a redirect only when the failure carries a destination validated for this request.
+     *
+     * @param request originating HTTP request
+     * @param state   unique nonempty state from the incoming query, empty when unavailable
+     * @param failure authorization failure with any previously verified redirect binding
+     * @return a non-cacheable authorization error response
+     */
+    Response authorization(final Request request, final Optional<String> state, final Outcome.Failure failure) {
         Assert.notNull(failure, "OAuth 2.x authorization failure must not be null");
-        final AuthorizationErrorResponse error = authorizationResponse(
-                failure,
-                AUTHORIZATION_ERRORS,
-                OAuth2ErrorCode.INVALID_REQUEST,
-                authorization.state());
         final String redirectUri = validatedRedirect(failure);
-        if (redirectUri == null) {
-            return authorizationJson(request, error, status(error.error(), failure));
+        if (issuer != null && redirectUri == null) {
+            return authorizationMalformed(request);
         }
+        final AuthorizationErrorResponse error;
         try {
-            final String location = redirectLocation(redirectUri, error);
-            var decision = ProtocolErrorBoundary.decide(Protocol.OAUTH2, Http.Status.FOUND, null);
-            return Response.builder().request(request).code(decision.status())
-                    .headers(
-                            Headers.of(
-                                    Http.Header.LOCATION,
-                                    location,
-                                    Http.Header.CACHE_CONTROL,
-                                    Http.Cache.NO_STORE,
-                                    Http.Header.PRAGMA,
-                                    Http.Cache.NO_CACHE))
-                    .build();
-        } catch (RuntimeException exception) {
-            return authorizationJson(request, error, status(error.error(), failure));
+            error = authorizationResponse(failure, state);
+        } catch (RuntimeException invalid) {
+            return authorizationMalformed(request);
         }
+        if (redirectUri != null) {
+            try {
+                return new AuthorizationResponseEncoder().encode(request, redirectUri, error);
+            } catch (RuntimeException invalid) {
+                if (strict()) {
+                    return authorizationMalformed(request);
+                }
+            }
+        }
+        return errorJson(
+                request,
+                new TokenErrorResponse(error.error(), error.errorDescription(), error.errorUri(), error.extensions()),
+                error.state(),
+                status(error.error(), failure));
     }
 
     /**
@@ -433,9 +414,10 @@ public class OAuth2ErrorMapper {
                 && OAuth2ErrorCode.UNSUPPORTED_GRANT_TYPE.value().equals(unchecked.getError().getKey())
                         ? OAuth2ErrorCode.UNSUPPORTED_GRANT_TYPE
                         : OAuth2ErrorCode.INVALID_REQUEST;
-        return tokenJson(
+        return errorJson(
                 request,
                 new TokenErrorResponse(error, Optional.empty(), Optional.empty(), new JsonValue.ObjectValue(Map.of())),
+                Optional.empty(),
                 Http.Status.BAD_REQUEST);
     }
 
@@ -540,8 +522,18 @@ public class OAuth2ErrorMapper {
             final Set<OAuth2ErrorCode> allowed) {
         Assert.notNull(request, "OAuth 2.x HTTP request must not be null");
         Assert.notNull(failure, "OAuth 2.x endpoint failure must not be null");
-        final TokenErrorResponse error = tokenResponse(failure, allowed, OAuth2ErrorCode.INVALID_REQUEST);
-        return tokenJson(request, error, status(error.error(), failure));
+        final TokenErrorResponse error = tokenResponse(
+                failure,
+                allowed,
+                strict() && same(failure, ErrorCode._401) ? OAuth2ErrorCode.INVALID_CLIENT
+                        : OAuth2ErrorCode.INVALID_REQUEST);
+        return errorJson(
+                request,
+                error,
+                Optional.empty(),
+                strict() && OAuth2ErrorCode.INVALID_CLIENT.equals(error.error()) && !basic(request)
+                        ? Http.Status.BAD_REQUEST
+                        : status(error.error(), failure));
     }
 
     /**
@@ -552,10 +544,11 @@ public class OAuth2ErrorMapper {
      */
     private Response malformed(final Request request) {
         Assert.notNull(request, "OAuth 2.x malformed HTTP request must not be null");
-        return tokenJson(
+        return errorJson(
                 request,
                 new TokenErrorResponse(OAuth2ErrorCode.INVALID_REQUEST, Optional.empty(), Optional.empty(),
                         new JsonValue.ObjectValue(Map.of())),
+                Optional.empty(),
                 Http.Status.BAD_REQUEST);
     }
 
@@ -564,42 +557,14 @@ public class OAuth2ErrorMapper {
      *
      * @param request originating HTTP request
      * @param error   standard OAuth error parameters
+     * @param state   validated state for a local OAuth 2.0 authorization error, empty for form endpoints
      * @param status  HTTP status
      * @return complete JSON response
      */
-    private Response tokenJson(final Request request, final TokenErrorResponse error, final int status) {
-        var decision = ProtocolErrorBoundary.decide(
-                Protocol.OAUTH2,
-                status,
-                Errors.Entry.of(error.error().value(), error.errorDescription().orElse(Normal.EMPTY)));
-        final Map<String, JsonValue> members = new LinkedHashMap<>();
-        members.put(OAuth2.Parameters.ERROR, new JsonValue.StringValue(decision.publicError().getKey()));
-        error.errorDescription().ifPresent(
-                value -> members.put(
-                        OAuth2.Parameters.ERROR_DESCRIPTION,
-                        new JsonValue.StringValue(decision.publicError().getValue())));
-        error.errorUri().ifPresent(value -> members.put(OAuth2.Parameters.ERROR_URI, new JsonValue.StringValue(value)));
-        error.extensions().values().forEach(members::put);
-        final HeadersBuilder headers = noStoreHeaders();
-        if (status == Http.Status.UNAUTHORIZED && basic(request)) {
-            headers.add(Http.Header.WWW_AUTHENTICATE, "Basic realm=\"oauth2\"");
-        }
-        final byte[] body = JsonKit.writeValue(new JsonValue.ObjectValue(members));
-        return Response.builder().request(request).code(decision.status()).headers(headers.build())
-                .body(Body.of(body, MediaType.APPLICATION_JSON_TYPE)).build();
-    }
-
-    /**
-     * Serializes a standard authorization error for a local non-redirect response.
-     *
-     * @param request originating HTTP request
-     * @param error   standard authorization error response
-     * @param status  HTTP status
-     * @return complete JSON response
-     */
-    private Response authorizationJson(
+    private static Response errorJson(
             final Request request,
-            final AuthorizationErrorResponse error,
+            final TokenErrorResponse error,
+            final Optional<String> state,
             final int status) {
         var decision = ProtocolErrorBoundary.decide(
                 Protocol.OAUTH2,
@@ -612,10 +577,18 @@ public class OAuth2ErrorMapper {
                         OAuth2.Parameters.ERROR_DESCRIPTION,
                         new JsonValue.StringValue(decision.publicError().getValue())));
         error.errorUri().ifPresent(value -> members.put(OAuth2.Parameters.ERROR_URI, new JsonValue.StringValue(value)));
-        error.state().ifPresent(value -> members.put(OAuth2.Parameters.STATE, new JsonValue.StringValue(value)));
+        state.ifPresent(value -> members.put(OAuth2.Parameters.STATE, new JsonValue.StringValue(value)));
         error.extensions().values().forEach(members::put);
+        final HeadersBuilder headers = noStoreHeaders();
+        if (status == Http.Status.UNAUTHORIZED && basic(request)) {
+            headers.add(
+                    Http.Header.WWW_AUTHENTICATE,
+                    new HeaderCodec().encode(
+                            new HeaderValue(Http.Auth.BASIC, Optional.empty(),
+                                    List.of(new NameValue(HeaderValue.REALM, OAuth2.ID)))));
+        }
         final byte[] body = JsonKit.writeValue(new JsonValue.ObjectValue(members));
-        return Response.builder().request(request).code(decision.status()).headers(noStoreHeaders().build())
+        return Response.builder().request(request).code(decision.status()).headers(headers.build())
                 .body(Body.of(body, MediaType.APPLICATION_JSON_TYPE)).build();
     }
 

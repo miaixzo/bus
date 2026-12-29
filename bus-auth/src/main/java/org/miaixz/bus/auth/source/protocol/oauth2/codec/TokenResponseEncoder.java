@@ -51,7 +51,21 @@ public class TokenResponseEncoder {
      * Creates a standard token response encoder that serializes JSON through {@link JsonKit}.
      */
     public TokenResponseEncoder() {
-        // No initialization required.
+        this(false);
+    }
+
+    /**
+     * Whether to check Bearer credentials and reject conflicting response extensions before encoding.
+     */
+    private final boolean strict;
+
+    /**
+     * Selects OAuth 2.1 wire validation for the compiled source.
+     *
+     * @param strict {@code true} for OAuth 2.1, {@code false} for the existing OAuth 2.0 contract
+     */
+    public TokenResponseEncoder(final boolean strict) {
+        this.strict = strict;
     }
 
     /**
@@ -60,8 +74,12 @@ public class TokenResponseEncoder {
      * @param members mutable insertion-ordered response members
      * @param name    extension member name
      * @param value   immutable implementation-neutral JSON value
+     * @throws ValidateException if an OAuth 2.1 extension would change the response branch
      */
-    private static void extension(final Map<String, JsonValue> members, final String name, final JsonValue value) {
+    private void extension(final Map<String, JsonValue> members, final String name, final JsonValue value) {
+        if (strict && (OAuth2.Parameters.error(name) || OAuth2.Parameters.ISSUED_TOKEN_TYPE.equals(name))) {
+            throw new ValidateException("OAuth token extension conflicts with the response type");
+        }
         members.put(name, value);
     }
 
@@ -75,13 +93,16 @@ public class TokenResponseEncoder {
      * @param refreshToken optional refresh token
      * @param scope        optional effective scope
      */
-    private static void common(
+    private void common(
             final Map<String, JsonValue> members,
             final String accessToken,
             final TokenType tokenType,
             final Optional<Long> expiresIn,
             final Optional<String> refreshToken,
             final Optional<Scope> scope) {
+        if (strict) {
+            tokenType.validateBearer(accessToken);
+        }
         members.put(OAuth2.Parameters.ACCESS_TOKEN, new JsonValue.StringValue(accessToken));
         members.put(OAuth2.Parameters.TOKEN_TYPE, new JsonValue.StringValue(tokenType.value()));
         expiresIn.ifPresent(

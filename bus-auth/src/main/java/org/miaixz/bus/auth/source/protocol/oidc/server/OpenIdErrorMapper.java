@@ -19,6 +19,7 @@
 */
 package org.miaixz.bus.auth.source.protocol.oidc.server;
 
+import java.util.List;
 import java.util.Set;
 
 import org.miaixz.bus.auth.Builder;
@@ -27,8 +28,13 @@ import org.miaixz.bus.auth.FabricX.HeadersBuilder;
 import org.miaixz.bus.auth.FabricX.Request;
 import org.miaixz.bus.auth.FabricX.Response;
 import org.miaixz.bus.auth.Outcome;
+import org.miaixz.bus.auth.codec.HeaderCodec;
+import org.miaixz.bus.auth.codec.HeaderValue;
+import org.miaixz.bus.auth.codec.NameValue;
+import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2;
 import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2ErrorCode;
 import org.miaixz.bus.core.lang.Assert;
+import org.miaixz.bus.core.lang.Optional;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.Protocol;
@@ -171,17 +177,32 @@ public class OpenIdErrorMapper {
         final OAuth2ErrorCode error = bearerError(failure, OAuth2ErrorCode.INVALID_TOKEN);
         final int status = OAuth2ErrorCode.INSUFFICIENT_SCOPE.equals(error) ? Http.Status.FORBIDDEN
                 : OAuth2ErrorCode.INVALID_REQUEST.equals(error) ? Http.Status.BAD_REQUEST : Http.Status.UNAUTHORIZED;
-        return empty(request, status, "Bearer error=\"" + error.value() + Symbol.DOUBLE_QUOTES);
+        return empty(request, status, challenge(error));
     }
 
     /**
-     * Maps an undecodable UserInfo request to the RFC 6750 invalid-request challenge.
+     * Distinguishes a missing Bearer credential from malformed authentication evidence. A missing header on an empty
+     * request receives a bare challenge without an error code or token status.
      *
      * @param request originating Fabric HTTP request
-     * @return complete empty bad-request response
+     * @return HTTP 401 with a bare Bearer challenge or HTTP 400 with {@code invalid_request}
      */
     public Response userInfoMalformed(final Request request) {
-        return empty(request, Http.Status.BAD_REQUEST, "Bearer error=\"invalid_request\"");
+        return request.headers().values(Http.Header.AUTHORIZATION).isEmpty() && request.body().length() == 0
+                ? empty(request, Http.Status.UNAUTHORIZED, Http.Auth.BEARER)
+                : empty(request, Http.Status.BAD_REQUEST, challenge(OAuth2ErrorCode.INVALID_REQUEST));
+    }
+
+    /**
+     * Encodes one Bearer challenge with a single error attribute.
+     *
+     * @param error registered OAuth resource error safe to disclose
+     * @return the encoded value of the WWW-Authenticate header
+     */
+    private static String challenge(final OAuth2ErrorCode error) {
+        return new HeaderCodec().encode(
+                new HeaderValue(Http.Auth.BEARER, Optional.empty(),
+                        List.of(new NameValue(OAuth2.Parameters.ERROR, error.value()))));
     }
 
     /**
