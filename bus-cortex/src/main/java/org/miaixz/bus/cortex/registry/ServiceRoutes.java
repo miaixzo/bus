@@ -61,29 +61,44 @@ public final class ServiceRoutes {
     }
 
     /**
-     * Builds an address-free definition with a complete eligible pool and a structural revision. Retired instances are
-     * retained as revision evidence; expiry changes the projection without a database write.
+     * Computes the delivery fence from all process records, including withdrawals. Expiration only changes routing for
+     * a listener which could have carried traffic. The revision of a withdrawal itself is always retained.
      *
-     * @param definition authoritative API contract
-     * @param instances  all service announcements for its application, including tombstones
-     * @param now        server evaluation time in milliseconds
-     * @return detached runtime projection preserving the API ID, scope, method, version and verb
+     * @param definition API definition with its application revision
+     * @param instances  complete process history of this application
+     * @param now        registry time in milliseconds
+     * @return latest change that can affect the projection
      */
-    public static Assets project(Assets definition, Collection<? extends Instance> instances, long now) {
-        Assets result = BeanKit.toBean(definition, Assets.class);
+    public static long revision(Assets definition, Collection<? extends Instance> instances, long now) {
         long revision = Objects.requireNonNull(definition.getModified(), "API modification time required");
         for (Instance instance : instances) {
             if (!Objects.equals(definition.getApp_id(), instance.getApp_id()))
                 throw new IllegalArgumentException("Instance belongs to another application");
             revision = Math.max(revision, instance.getModified() == null ? Normal._0 : instance.getModified());
             var health = instance.healthView();
-            if (health.getBeat() != null && health.getLease() != null) {
+            if (health.getBeat() != null && eligible(instance, health.getBeat())) {
                 long expires = Math.addExact(health.getBeat(), health.getLease() * (long) Normal._1000);
                 if (expires <= now)
                     revision = Math.max(revision, expires);
             }
         }
-        result.setModified(revision);
+        return revision;
+    }
+
+    /**
+     * Attaches eligible listeners without overwriting the version used to confirm the API contract.
+     *
+     * @param definition registered operation
+     * @param instances  complete process history of the owning application
+     * @param now        registry time in milliseconds
+     * @return detached operation with a deterministically ordered listener pool
+     */
+    public static Assets project(Assets definition, Collection<? extends Instance> instances, long now) {
+        for (Instance instance : instances) {
+            if (!Objects.equals(definition.getApp_id(), instance.getApp_id()))
+                throw new IllegalArgumentException("Instance belongs to another application");
+        }
+        Assets result = BeanKit.toBean(definition, Assets.class);
         result.setInstances(
                 instances.stream().filter(instance -> eligible(definition, instance, now))
                         .sorted(Comparator.comparing(Instance::getId))
@@ -92,9 +107,25 @@ public final class ServiceRoutes {
     }
 
     /**
-     * Computes the incremental delivery watermark of a projected operation. Its structural revision includes
-     * withdrawals and expired leases, even when no listener remains. Only a lease actually delivered in this snapshot
-     * can advance the watermark beyond that revision.
+     * Computes the verifiable structural watermark from the API and the listeners present on the wire. Withdrawals
+     * trigger delivery separately and do not advance the cursor without visible evidence.
+     *
+     * @param asset published operation
+     * @return latest visible structural modification
+     */
+    public static long revision(Assets asset) {
+        long latest = Objects.requireNonNull(asset.getModified(), "API modification time required");
+        if (asset.getInstances() != null) {
+            for (Instance instance : asset.getInstances()) {
+                if (instance.getModified() != null)
+                    latest = Math.max(latest, instance.getModified());
+            }
+        }
+        return latest;
+    }
+
+    /**
+     * Includes delivered heartbeats when deciding whether to send an operation or advance the local cursor.
      *
      * @param asset projected operation
      * @param now   registry snapshot time in milliseconds
@@ -104,8 +135,11 @@ public final class ServiceRoutes {
         long latest = Objects.requireNonNull(asset.getModified(), "API modification time required");
         if (asset.getInstances() != null) {
             for (Instance instance : asset.getInstances()) {
-                if (eligible(asset, instance, now))
+                if (eligible(asset, instance, now)) {
                     latest = Math.max(latest, instance.healthView().getBeat());
+                    if (instance.getModified() != null)
+                        latest = Math.max(latest, instance.getModified());
+                }
             }
         }
         return latest;

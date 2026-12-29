@@ -75,35 +75,115 @@ public class Octets {
     }
 
     /**
-     * Reads a bounded response into exact-sized heap segments for later atomic relay.
+     * Exposes a buffered body as bounded direct chunks for a backpressure-aware network write.
      * <p>
-     * A known Content-Length acquires its exact logical size before source subscription. A response without
-     * Content-Length grows its reservation one bounded segment at a time before allocating the corresponding heap
-     * storage. This prevents a small chunked response from monopolizing its complete {@code maxBytes} allowance while
-     * ensuring that no copied byte is ever uncharged. When the global budget is genuinely saturated, the existing
-     * bounded acquisition timeout cancels the current body and returns all of its partial reservation. In both cases
-     * the retained logical size remains owned by the returned body until that body is closed.
+     * Each heap segment is copied into a bounded direct buffer from the unified Vortex allocator. This avoids the JDK
+     * NIO heap-to-direct temporary-buffer cache; the network write owns and reference-count releases each direct
+     * buffer. This publisher does not close the body; use {@link #chunksAndClose(BufferedBody)} when transferring body
+     * ownership to the network response.
+     * </p>
      *
-     * @param body           source response buffers
-     * @param maxBytes       per-body materialization limit
-     * @param budget         process-wide response-byte budget
-     * @param expectedLength declared Content-Length
-     * @return buffered response with an attached logical-byte lease
+     * @param body buffered body
+     * @return lazily generated direct write chunks
      */
-    public static Mono<BufferedBody> readForRelay(
-            Flux<? extends DataBuffer> body,
-            int maxBytes,
-            AsyncByteBudget budget,
-            long expectedLength) {
-        Mono<Void> validation = validateLength(body, maxBytes, budget, expectedLength);
-        if (validation != null) {
-            return validation.then(Mono.empty());
+    public static Flux<DataBuffer> chunks(BufferedBody body) {
+        if (body == null) {
+            return Flux.error(new IllegalArgumentException("body must not be null"));
         }
-        if (expectedLength < 0) {
-            return awaitBufferingCapacity().then(readIncrementalSegmented(body, maxBytes, budget));
+        byte[][] segments = body.segments();
+        return Flux.<DataBuffer, int[]>generate(() -> new int[2], (cursor, sink) -> {
+            if (cursor[0] >= segments.length) {
+                sink.complete();
+                return cursor;
+            }
+            byte[] segment = segments[cursor[0]];
+            int length = Math.min(WRITE_CHUNK_SIZE, segment.length - cursor[1]);
+            DataBuffer writeBuffer = WRITE_BUFFER_FACTORY.allocateBuffer(length);
+            writeBuffer.write(segment, cursor[1], length);
+            sink.next(writeBuffer);
+            cursor[1] += length;
+            if (cursor[1] >= segment.length) {
+                cursor[0]++;
+                cursor[1] = 0;
+            }
+            return cursor;
+        }).doOnDiscard(DataBuffer.class, Octets::release);
+    }
+
+    /**
+     * Transfers a buffered body to a network write and closes its logical-byte lease on every terminal signal.
+     *
+     * @param body buffered body whose ownership is transferred to the returned publisher
+     * @return bounded direct-buffer chunks tied to the body lifecycle
+     */
+    public static Flux<DataBuffer> chunksAndClose(BufferedBody body) {
+        return chunks(body).doFinally(signal -> body.close());
+    }
+
+    /**
+     * Releases a response-owned buffered body when the response will never be written.
+     *
+     * @param response potentially owned response
+     */
+    public static void closeOwnedResponse(ServerResponse response) {
+        if (response instanceof OwnedServerResponse owned) {
+            owned.close();
         }
-        return awaitBufferingCapacity().then(acquire(budget, expectedLength))
-                .flatMap(lease -> readReservedSegmented(body, maxBytes, expectedLength, lease));
+    }
+
+    /**
+     * Drains a body that cannot be forwarded and releases each received buffer.
+     *
+     * @param body source body
+     * @return completion after the source has been consumed
+     */
+    public static Mono<Void> discard(Flux<? extends DataBuffer> body) {
+        if (body == null) {
+            return Mono.empty();
+        }
+        return body.doOnNext(Octets::release).doOnDiscard(DataBuffer.class, Octets::release).then();
+    }
+
+    /**
+     * Decorates a deferred response write while retaining ownership of any underlying buffered response.
+     *
+     * @param response  original response
+     * @param lifecycle operator around the response write
+     * @return a response preserving status, headers, cookies and body
+     */
+    public static ServerResponse onWrite(ServerResponse response, FunctionX<Mono<Void>, Mono<Void>> lifecycle) {
+        return new OwnedServerResponse(response, null, lifecycle);
+    }
+
+    /**
+     * Attaches a buffered body's ownership to the complete server-response write lifecycle.
+     * <p>
+     * The wrapper also supports explicit cleanup when a response is abandoned before its body publisher is subscribed.
+     *
+     * @param response built server response
+     * @param body     buffered body retained by that response
+     * @return response that closes the body after writing or explicit abandonment
+     */
+    public static ServerResponse own(ServerResponse response, BufferedBody body) {
+        if (response == null || body == null) {
+            throw new IllegalArgumentException("response and body are required");
+        }
+        return new OwnedServerResponse(response, body, null);
+    }
+
+    /**
+     * Builds an owned response while closing the body if response construction fails or is cancelled.
+     *
+     * @param response response construction publisher
+     * @param body     buffered body retained by the response
+     * @return safely owned response publisher
+     */
+    public static Mono<ServerResponse> own(Mono<ServerResponse> response, BufferedBody body) {
+        if (response == null || body == null) {
+            return Mono.error(new IllegalArgumentException("response and body are required"));
+        }
+        return response.map(value -> own(value, body)).doOnError(error -> body.close()).doOnCancel(body::close)
+                .doOnDiscard(ServerResponse.class, Octets::closeOwnedResponse);
     }
 
     /**
@@ -166,29 +246,56 @@ public class Octets {
     }
 
     /**
-     * Validates prerequisites before a budget is acquired or the source is subscribed.
+     * Reads a bounded response into exact-sized heap segments for later atomic relay.
+     * <p>
+     * A known Content-Length acquires its exact logical size before source subscription. A response without
+     * Content-Length grows its reservation one bounded segment at a time before allocating the corresponding heap
+     * storage. This prevents a small chunked response from monopolizing its complete {@code maxBytes} allowance while
+     * ensuring that no copied byte is ever uncharged. When the global budget is genuinely saturated, the existing
+     * bounded acquisition timeout cancels the current body and returns all of its partial reservation. In both cases
+     * the retained logical size remains owned by the returned body until that body is closed.
      *
-     * @param body           source body
-     * @param maxBytes       positive per-body limit
-     * @param budget         category-specific process-wide budget
+     * @param body           source response buffers
+     * @param maxBytes       per-body materialization limit
+     * @param budget         process-wide response-byte budget
      * @param expectedLength declared Content-Length
-     * @return an error publisher when validation fails, or {@code null} when validation succeeds
+     * @return buffered response with an attached logical-byte lease
      */
-    private static Mono<Void> validateLength(
+    public static Mono<BufferedBody> readForRelay(
             Flux<? extends DataBuffer> body,
             int maxBytes,
             AsyncByteBudget budget,
             long expectedLength) {
-        if (body == null || budget == null || maxBytes <= 0) {
-            return Mono.error(new IllegalArgumentException("body, positive maxBytes and budget are required"));
+        Mono<Void> validation = validateLength(body, maxBytes, budget, expectedLength);
+        if (validation != null) {
+            return validation.then(Mono.empty());
         }
-        if (expectedLength < -1) {
-            return Mono.error(new IllegalArgumentException("expectedLength must be -1 or non-negative"));
+        if (expectedLength < 0) {
+            return awaitBufferingCapacity().then(readIncrementalSegmented(body, maxBytes, budget));
         }
-        if (expectedLength > maxBytes) {
-            return Mono.error(new DataBufferLimitException("Exceeded buffered body limit of " + maxBytes + " bytes"));
-        }
-        return null;
+        return awaitBufferingCapacity().then(acquire(budget, expectedLength))
+                .flatMap(lease -> readReservedSegmented(body, maxBytes, expectedLength, lease));
+    }
+
+    /**
+     * Releases one pooled buffer reference or closes a closeable buffer. Other buffers need no cleanup.
+     *
+     * @param buffer buffer to release
+     */
+    public static void release(DataBuffer buffer) {
+        DataBuffers.release(buffer);
+    }
+
+    /**
+     * Acquires logical buffering capacity using the configured bounded wait.
+     *
+     * @param budget byte budget
+     * @param bytes  exact bytes to acquire
+     * @return acquired lease
+     */
+    private static Mono<AsyncByteBudget.Lease> acquire(AsyncByteBudget budget, long bytes) {
+        return budget.acquire(bytes).timeout(Duration.ofSeconds(Holder.get().getBufferAcquireTimeoutSeconds()))
+                .onErrorMap(TimeoutException.class, Octets::capacityTimeout);
     }
 
     /**
@@ -202,6 +309,53 @@ public class Octets {
         }
         return Flux.interval(Duration.ofMillis(Holder.get().getMemorySampleIntervalMillis()))
                 .filter(tick -> !Holder.memoryPressure().rejectBuffering()).next().then();
+    }
+
+    /**
+     * Maps a buffering capacity timeout to the gateway's service unavailable response.
+     *
+     * @param cause timeout while waiting for capacity
+     * @return HTTP failure retaining the original cause
+     */
+    private static ResponseStatusException capacityTimeout(TimeoutException cause) {
+        return new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.SERVICE_UNAVAILABLE),
+                "Buffered-byte capacity wait timed out", cause);
+    }
+
+    /**
+     * Consumes an unknown-length relay body while acquiring capacity only as heap segments are needed.
+     *
+     * @param body     source response buffers
+     * @param maxBytes per-body materialization limit
+     * @param budget   process-wide response-byte budget
+     * @return segmented buffered body owning all incremental leases
+     */
+    private static Mono<BufferedBody> readIncrementalSegmented(
+            Flux<? extends DataBuffer> body,
+            int maxBytes,
+            AsyncByteBudget budget) {
+        SegmentAccumulator accumulator = new SegmentAccumulator(maxBytes);
+        SegmentedReservation reservation = new SegmentedReservation();
+        FunctionX<DataBuffer, Mono<Void>> append = buffer -> Mono.<Void>defer(() -> {
+            int readable = buffer.readableByteCount();
+            long nextLength = (long) accumulator.length() + readable;
+            if (nextLength > maxBytes) {
+                return Mono
+                        .error(new DataBufferLimitException("Exceeded buffered body limit of " + maxBytes + " bytes"));
+            }
+            long reservedBytes = reservation.bytes();
+            long requiredCapacity = Math
+                    .min(maxBytes, ((nextLength + WRITE_CHUNK_SIZE - 1) / WRITE_CHUNK_SIZE) * WRITE_CHUNK_SIZE);
+            long additional = requiredCapacity - reservedBytes;
+            Mono<Void> capacity = additional == 0 ? Mono.empty()
+                    : acquire(budget, additional).doOnNext(reservation::add).then();
+            return capacity.then(Mono.<Void>fromRunnable(() -> accumulator.append(buffer)));
+        }).doFinally(signal -> release(buffer));
+        return body.concatMap(append, 1).then(Mono.fromCallable(() -> {
+            reservation.shrinkTo(accumulator.length());
+            return accumulator.body(reservation);
+        })).doOnError(error -> reservation.close()).doOnCancel(reservation::close)
+                .doOnDiscard(BufferedBody.class, BufferedBody::close).doOnDiscard(DataBuffer.class, Octets::release);
     }
 
     /**
@@ -246,183 +400,29 @@ public class Octets {
     }
 
     /**
-     * Consumes an unknown-length relay body while acquiring capacity only as heap segments are needed.
+     * Validates prerequisites before a budget is acquired or the source is subscribed.
      *
-     * @param body     source response buffers
-     * @param maxBytes per-body materialization limit
-     * @param budget   process-wide response-byte budget
-     * @return segmented buffered body owning all incremental leases
+     * @param body           source body
+     * @param maxBytes       positive per-body limit
+     * @param budget         category-specific process-wide budget
+     * @param expectedLength declared Content-Length
+     * @return an error publisher when validation fails, or {@code null} when validation succeeds
      */
-    private static Mono<BufferedBody> readIncrementalSegmented(
+    private static Mono<Void> validateLength(
             Flux<? extends DataBuffer> body,
             int maxBytes,
-            AsyncByteBudget budget) {
-        SegmentAccumulator accumulator = new SegmentAccumulator(maxBytes);
-        SegmentedReservation reservation = new SegmentedReservation();
-        FunctionX<DataBuffer, Mono<Void>> append = buffer -> Mono.<Void>defer(() -> {
-            int readable = buffer.readableByteCount();
-            long nextLength = (long) accumulator.length() + readable;
-            if (nextLength > maxBytes) {
-                return Mono
-                        .error(new DataBufferLimitException("Exceeded buffered body limit of " + maxBytes + " bytes"));
-            }
-            long reservedBytes = reservation.bytes();
-            long requiredCapacity = Math
-                    .min(maxBytes, ((nextLength + WRITE_CHUNK_SIZE - 1) / WRITE_CHUNK_SIZE) * WRITE_CHUNK_SIZE);
-            long additional = requiredCapacity - reservedBytes;
-            Mono<Void> capacity = additional == 0 ? Mono.empty()
-                    : acquire(budget, additional).doOnNext(reservation::add).then();
-            return capacity.then(Mono.<Void>fromRunnable(() -> accumulator.append(buffer)));
-        }).doFinally(signal -> release(buffer));
-        return body.concatMap(append, 1).then(Mono.fromCallable(() -> {
-            reservation.shrinkTo(accumulator.length());
-            return accumulator.body(reservation);
-        })).doOnError(error -> reservation.close()).doOnCancel(reservation::close)
-                .doOnDiscard(BufferedBody.class, BufferedBody::close).doOnDiscard(DataBuffer.class, Octets::release);
-    }
-
-    /**
-     * Maps a buffering capacity timeout to the gateway's service unavailable response.
-     *
-     * @param cause timeout while waiting for capacity
-     * @return HTTP failure retaining the original cause
-     */
-    private static ResponseStatusException capacityTimeout(TimeoutException cause) {
-        return new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.SERVICE_UNAVAILABLE),
-                "Buffered-byte capacity wait timed out", cause);
-    }
-
-    /**
-     * Acquires logical buffering capacity using the configured bounded wait.
-     *
-     * @param budget byte budget
-     * @param bytes  exact bytes to acquire
-     * @return acquired lease
-     */
-    private static Mono<AsyncByteBudget.Lease> acquire(AsyncByteBudget budget, long bytes) {
-        return budget.acquire(bytes).timeout(Duration.ofSeconds(Holder.get().getBufferAcquireTimeoutSeconds()))
-                .onErrorMap(TimeoutException.class, Octets::capacityTimeout);
-    }
-
-    /**
-     * Releases one pooled buffer reference or closes a closeable buffer. Other buffers need no cleanup.
-     *
-     * @param buffer buffer to release
-     */
-    public static void release(DataBuffer buffer) {
-        DataBuffers.release(buffer);
-    }
-
-    /**
-     * Drains a body that cannot be forwarded and releases each received buffer.
-     *
-     * @param body source body
-     * @return completion after the source has been consumed
-     */
-    public static Mono<Void> discard(Flux<? extends DataBuffer> body) {
-        if (body == null) {
-            return Mono.empty();
+            AsyncByteBudget budget,
+            long expectedLength) {
+        if (body == null || budget == null || maxBytes <= 0) {
+            return Mono.error(new IllegalArgumentException("body, positive maxBytes and budget are required"));
         }
-        return body.doOnNext(Octets::release).doOnDiscard(DataBuffer.class, Octets::release).then();
-    }
-
-    /**
-     * Exposes a buffered body as bounded direct chunks for a backpressure-aware network write.
-     * <p>
-     * Each heap segment is copied into a bounded direct buffer from the unified Vortex allocator. This avoids the JDK
-     * NIO heap-to-direct temporary-buffer cache; the network write owns and reference-count releases each direct
-     * buffer. This publisher does not close the body; use {@link #chunksAndClose(BufferedBody)} when transferring body
-     * ownership to the network response.
-     * </p>
-     *
-     * @param body buffered body
-     * @return lazily generated direct write chunks
-     */
-    public static Flux<DataBuffer> chunks(BufferedBody body) {
-        if (body == null) {
-            return Flux.error(new IllegalArgumentException("body must not be null"));
+        if (expectedLength < -1) {
+            return Mono.error(new IllegalArgumentException("expectedLength must be -1 or non-negative"));
         }
-        byte[][] segments = body.segments();
-        return Flux.<DataBuffer, int[]>generate(() -> new int[2], (cursor, sink) -> {
-            if (cursor[0] >= segments.length) {
-                sink.complete();
-                return cursor;
-            }
-            byte[] segment = segments[cursor[0]];
-            int length = Math.min(WRITE_CHUNK_SIZE, segment.length - cursor[1]);
-            DataBuffer writeBuffer = WRITE_BUFFER_FACTORY.allocateBuffer(length);
-            writeBuffer.write(segment, cursor[1], length);
-            sink.next(writeBuffer);
-            cursor[1] += length;
-            if (cursor[1] >= segment.length) {
-                cursor[0]++;
-                cursor[1] = 0;
-            }
-            return cursor;
-        }).doOnDiscard(DataBuffer.class, Octets::release);
-    }
-
-    /**
-     * Transfers a buffered body to a network write and closes its logical-byte lease on every terminal signal.
-     *
-     * @param body buffered body whose ownership is transferred to the returned publisher
-     * @return bounded direct-buffer chunks tied to the body lifecycle
-     */
-    public static Flux<DataBuffer> chunksAndClose(BufferedBody body) {
-        return chunks(body).doFinally(signal -> body.close());
-    }
-
-    /**
-     * Attaches a buffered body's ownership to the complete server-response write lifecycle.
-     * <p>
-     * The wrapper also supports explicit cleanup when a response is abandoned before its body publisher is subscribed.
-     *
-     * @param response built server response
-     * @param body     buffered body retained by that response
-     * @return response that closes the body after writing or explicit abandonment
-     */
-    public static ServerResponse own(ServerResponse response, BufferedBody body) {
-        if (response == null || body == null) {
-            throw new IllegalArgumentException("response and body are required");
+        if (expectedLength > maxBytes) {
+            return Mono.error(new DataBufferLimitException("Exceeded buffered body limit of " + maxBytes + " bytes"));
         }
-        return new OwnedServerResponse(response, body, null);
-    }
-
-    /**
-     * Decorates a deferred response write while retaining ownership of any underlying buffered response.
-     *
-     * @param response  original response
-     * @param lifecycle operator around the response write
-     * @return a response preserving status, headers, cookies and body
-     */
-    public static ServerResponse onWrite(ServerResponse response, FunctionX<Mono<Void>, Mono<Void>> lifecycle) {
-        return new OwnedServerResponse(response, null, lifecycle);
-    }
-
-    /**
-     * Builds an owned response while closing the body if response construction fails or is cancelled.
-     *
-     * @param response response construction publisher
-     * @param body     buffered body retained by the response
-     * @return safely owned response publisher
-     */
-    public static Mono<ServerResponse> own(Mono<ServerResponse> response, BufferedBody body) {
-        if (response == null || body == null) {
-            return Mono.error(new IllegalArgumentException("response and body are required"));
-        }
-        return response.map(value -> own(value, body)).doOnError(error -> body.close()).doOnCancel(body::close)
-                .doOnDiscard(ServerResponse.class, Octets::closeOwnedResponse);
-    }
-
-    /**
-     * Releases a response-owned buffered body when the response will never be written.
-     *
-     * @param response potentially owned response
-     */
-    public static void closeOwnedResponse(ServerResponse response) {
-        if (response instanceof OwnedServerResponse owned) {
-            owned.close();
-        }
+        return null;
     }
 
     /**
@@ -453,12 +453,21 @@ public class Octets {
         }
 
         /**
-         * Returns the current reserved-byte count.
-         *
-         * @return reserved bytes
+         * Releases all owned byte-budget leases exactly once.
          */
-        private synchronized long bytes() {
-            return this.bytes;
+        @Override
+        public void close() {
+            List<AsyncByteBudget.Lease> owned;
+            synchronized (this) {
+                if (this.closed) {
+                    return;
+                }
+                this.closed = true;
+                this.bytes = 0;
+                owned = List.copyOf(this.leases);
+                this.leases.clear();
+            }
+            owned.forEach(AsyncByteBudget.Lease::close);
         }
 
         /**
@@ -473,6 +482,15 @@ public class Octets {
             }
             this.leases.add(lease);
             this.bytes += lease.bytes();
+        }
+
+        /**
+         * Returns the current reserved-byte count.
+         *
+         * @return reserved bytes
+         */
+        private synchronized long bytes() {
+            return this.bytes;
         }
 
         /**
@@ -491,24 +509,6 @@ public class Octets {
                 last.shrinkTo(last.bytes() - unused);
                 this.bytes = retainedBytes;
             }
-        }
-
-        /**
-         * Releases all owned byte-budget leases exactly once.
-         */
-        @Override
-        public void close() {
-            List<AsyncByteBudget.Lease> owned;
-            synchronized (this) {
-                if (this.closed) {
-                    return;
-                }
-                this.closed = true;
-                this.bytes = 0;
-                owned = List.copyOf(this.leases);
-                this.leases.clear();
-            }
-            owned.forEach(AsyncByteBudget.Lease::close);
         }
 
     }
@@ -566,15 +566,6 @@ public class Octets {
         }
 
         /**
-         * Returns the number of source bytes copied into this accumulator.
-         *
-         * @return copied source bytes
-         */
-        private int length() {
-            return this.length;
-        }
-
-        /**
          * Transfers the accumulated segments into a leased buffered body.
          *
          * @param reservation logical-byte lease acquired before source subscription
@@ -590,6 +581,15 @@ public class Octets {
                 }
             }
             return new BufferedBody(this.segments.toArray(byte[][]::new), this.length, reservation);
+        }
+
+        /**
+         * Returns the number of source bytes copied into this accumulator.
+         *
+         * @return copied source bytes
+         */
+        private int length() {
+            return this.length;
         }
 
     }
@@ -630,6 +630,18 @@ public class Octets {
         }
 
         /**
+         * Releases the buffered response body and returns its byte-budget lease.
+         */
+        @Override
+        public void close() {
+            if (body != null) {
+                body.close();
+            } else {
+                closeOwnedResponse(delegate);
+            }
+        }
+
+        /**
          * Writes the delegated response and releases its owned body when the write terminates.
          *
          * @param exchange client exchange that receives the response
@@ -640,18 +652,6 @@ public class Octets {
         public Mono<Void> writeTo(ServerWebExchange exchange, ServerResponse.Context context) {
             Mono<Void> write = Mono.defer(() -> this.delegate.writeTo(exchange, context));
             return lifecycle == null ? write.doFinally(signal -> close()) : lifecycle.apply(write);
-        }
-
-        /**
-         * Releases the buffered response body and returns its byte-budget lease.
-         */
-        @Override
-        public void close() {
-            if (body != null) {
-                body.close();
-            } else {
-                closeOwnedResponse(delegate);
-            }
         }
 
     }
@@ -714,6 +714,19 @@ public class Octets {
         }
 
         /**
+         * Drops byte-array references and releases this body's process-wide budget ownership. Repeated calls are safe.
+         */
+        @Override
+        public void close() {
+            discardBytes();
+            try {
+                this.reservation.close();
+            } catch (Exception ignored) {
+                // Terminal cleanup must not mask the original reactive signal.
+            }
+        }
+
+        /**
          * Returns contiguous bytes, materializing them only for parsers that require an array.
          *
          * @return contiguous body bytes
@@ -738,6 +751,25 @@ public class Octets {
                 }
                 return result;
             }
+        }
+
+        /**
+         * Drops this container's byte-array references while retaining the lease for an equivalent live representation.
+         * <p>
+         * This method is terminal for byte access: callers must not invoke {@link #bytes()} or relay chunks afterward.
+         */
+        public synchronized void discardBytes() {
+            this.segments = null;
+            this.materialized = null;
+        }
+
+        /**
+         * Returns the declared and verified body length.
+         *
+         * @return exact body length
+         */
+        public int length() {
+            return this.length;
         }
 
         /**
@@ -766,44 +798,12 @@ public class Octets {
         }
 
         /**
-         * Returns the declared and verified body length.
-         *
-         * @return exact body length
-         */
-        public int length() {
-            return this.length;
-        }
-
-        /**
          * Returns the current relay segments.
          *
          * @return relay segments, valid only before discard or close
          */
         private byte[][] segments() {
             return this.segments;
-        }
-
-        /**
-         * Drops this container's byte-array references while retaining the lease for an equivalent live representation.
-         * <p>
-         * This method is terminal for byte access: callers must not invoke {@link #bytes()} or relay chunks afterward.
-         */
-        public synchronized void discardBytes() {
-            this.segments = null;
-            this.materialized = null;
-        }
-
-        /**
-         * Drops byte-array references and releases this body's process-wide budget ownership. Repeated calls are safe.
-         */
-        @Override
-        public void close() {
-            discardBytes();
-            try {
-                this.reservation.close();
-            } catch (Exception ignored) {
-                // Terminal cleanup must not mask the original reactive signal.
-            }
         }
 
     }

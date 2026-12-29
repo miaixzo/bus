@@ -136,6 +136,16 @@ public class Args {
     }
 
     /**
+     * Identifies a parameter supplied by the verified identity projection.
+     *
+     * @param name request parameter name
+     * @return whether only the authorization provider can supply this field
+     */
+    public static boolean isAuthorizationParameter(String name) {
+        return AccessClaims.canonical(name) != null;
+    }
+
+    /**
      * Checks whether a request parameter is a gateway control parameter that must not be forwarded downstream.
      * <p>
      * Matching is case-insensitive because clients may send these gateway fields with different key casing.
@@ -166,16 +176,6 @@ public class Args {
      */
     public static boolean isPrivateHeader(String name) {
         return isPrivateCredentialHeader(name) || isAuthorizationParameter(name);
-    }
-
-    /**
-     * Identifies a parameter supplied by the verified identity projection.
-     *
-     * @param name request parameter name
-     * @return whether only the authorization provider can supply this field
-     */
-    public static boolean isAuthorizationParameter(String name) {
-        return AccessClaims.canonical(name) != null;
     }
 
     /**

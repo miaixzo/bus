@@ -79,6 +79,20 @@ public class Limiter {
     }
 
     /**
+     * Attempts to acquire a permit from the rate limiter in a non-blocking manner.
+     * <p>
+     * This method uses {@code tryAcquire()}, which returns immediately. If no permit is available, it does not wait.
+     * Instead, it throws a {@link ValidateException}, signaling that the request has been rate-limited.
+     *
+     * @throws ValidateException with error code {@link ErrorCode#_LIMITER} if no permit is available.
+     */
+    public void acquire() {
+        if (!fetchRateLimiter().tryAcquire()) {
+            throw new RouteFailure(ErrorCode._LIMITER, HttpStatus.TOO_MANY_REQUESTS, HttpHeaders.EMPTY);
+        }
+    }
+
+    /**
      * Lazily initializes and retrieves the underlying {@link RateLimiter} instance using thread-safe double-checked
      * locking.
      *
@@ -93,20 +107,6 @@ public class Limiter {
             }
         }
         return rateLimiter;
-    }
-
-    /**
-     * Attempts to acquire a permit from the rate limiter in a non-blocking manner.
-     * <p>
-     * This method uses {@code tryAcquire()}, which returns immediately. If no permit is available, it does not wait.
-     * Instead, it throws a {@link ValidateException}, signaling that the request has been rate-limited.
-     *
-     * @throws ValidateException with error code {@link ErrorCode#_LIMITER} if no permit is available.
-     */
-    public void acquire() {
-        if (!fetchRateLimiter().tryAcquire()) {
-            throw new RouteFailure(ErrorCode._LIMITER, HttpStatus.TOO_MANY_REQUESTS, HttpHeaders.EMPTY);
-        }
     }
 
     /**

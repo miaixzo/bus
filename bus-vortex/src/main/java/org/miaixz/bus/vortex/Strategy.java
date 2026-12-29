@@ -42,25 +42,6 @@ import reactor.core.publisher.Mono;
 public interface Strategy {
 
     /**
-     * Returns the optional protocol this strategy contributes to dynamic route chains.
-     *
-     * @return protocol number, or {@code null} for fixed legacy chains
-     */
-    default Integer protocol() {
-        return null;
-    }
-
-    /**
-     * Reports whether a fixed gateway chain uses this strategy.
-     *
-     * @param family requested gateway family
-     * @return whether the strategy contributes to the chain
-     */
-    default boolean supports(Family family) {
-        return family.matches(protocol());
-    }
-
-    /**
      * Applies the strategy's logic to the given request and delegates to the next strategy in the chain.
      * <p>
      * An implementation of this method should perform its specific task. To access the request-specific state, it must
@@ -83,6 +64,25 @@ public interface Strategy {
      * @return A {@code Mono<Void>} that signals the completion of this strategy's execution.
      */
     Mono<Void> apply(ServerWebExchange exchange, Chain chain);
+
+    /**
+     * Returns the optional protocol this strategy contributes to dynamic route chains.
+     *
+     * @return protocol number, or {@code null} for fixed legacy chains
+     */
+    default Integer protocol() {
+        return null;
+    }
+
+    /**
+     * Reports whether a fixed gateway chain uses this strategy.
+     *
+     * @param family requested gateway family
+     * @return whether the strategy contributes to the chain
+     */
+    default boolean supports(Family family) {
+        return family.matches(protocol());
+    }
 
     /**
      * Represents the ongoing execution of the strategy chain, implementing the Chain of Responsibility pattern.

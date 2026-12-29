@@ -291,7 +291,7 @@ public class VortexConfiguration {
         ServerCodecConfigurer configurer = ServerCodecConfigurer.create();
         configurer.defaultCodecs()
                 .maxInMemorySize(Math.toIntExact(this.properties.getPerformance().getMaxBufferedRequestSize()));
-        DefaultPartHttpMessageReader partReader = new DefaultPartHttpMessageReader();
+        DefaultPartHttpMessageReader partReader = new RequestStrategy.MultipartReader();
         partReader.setMaxInMemorySize(this.properties.getPerformance().getMultipartMemoryThresholdBytes());
         partReader.setMaxDiskUsagePerPart(this.properties.getPerformance().getMaxMultipartRequestSize());
         configurer.defaultCodecs().multipartReader(new MultipartHttpMessageReader(partReader));

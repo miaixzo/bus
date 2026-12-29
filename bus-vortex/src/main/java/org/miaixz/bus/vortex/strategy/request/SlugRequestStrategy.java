@@ -66,38 +66,6 @@ public class SlugRequestStrategy extends RequestStrategy {
     }
 
     /**
-     * Returns this strategy's dynamic protocol.
-     *
-     * @return slug protocol number
-     */
-    @Override
-    public Integer protocol() {
-        return Family.SLUG.code();
-    }
-
-    /**
-     * Selects a visible slug or a method mismatch that affects the configured route status.
-     *
-     * @param exchange current exchange
-     * @return {@code true} when matched
-     */
-    @Override
-    protected boolean matches(ServerWebExchange exchange) {
-        if (this.matcher.match(exchange) != null) {
-            return true;
-        }
-        if (!ReactiveErrorHandler.needsRouteMethodFacts(exchange)) {
-            return false;
-        }
-        var methods = this.matcher.publicMethods(exchange);
-        if (methods.isEmpty()) {
-            return false;
-        }
-        exchange.getAttributes().put(ALLOWED_METHODS, Set.copyOf(methods));
-        return true;
-    }
-
-    /**
      * Initializes slug request metadata and continues the strategy chain.
      *
      * @param exchange current exchange
@@ -129,6 +97,38 @@ public class SlugRequestStrategy extends RequestStrategy {
                     context.getParameters().keySet());
             return passthrough(prepared, chain, context);
         });
+    }
+
+    /**
+     * Returns this strategy's dynamic protocol.
+     *
+     * @return slug protocol number
+     */
+    @Override
+    public Integer protocol() {
+        return Family.SLUG.code();
+    }
+
+    /**
+     * Selects a visible slug or a method mismatch that affects the configured route status.
+     *
+     * @param exchange current exchange
+     * @return {@code true} when matched
+     */
+    @Override
+    protected boolean matches(ServerWebExchange exchange) {
+        if (this.matcher.match(exchange) != null) {
+            return true;
+        }
+        if (!ReactiveErrorHandler.needsRouteMethodFacts(exchange)) {
+            return false;
+        }
+        var methods = this.matcher.publicMethods(exchange);
+        if (methods.isEmpty()) {
+            return false;
+        }
+        exchange.getAttributes().put(ALLOWED_METHODS, Set.copyOf(methods));
+        return true;
     }
 
 }

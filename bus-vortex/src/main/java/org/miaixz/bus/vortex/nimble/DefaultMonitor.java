@@ -156,39 +156,6 @@ public class DefaultMonitor implements Monitor {
     }
 
     /**
-     * Records a gateway request outcome and its total duration.
-     *
-     * @param duration request duration
-     * @param success  whether the request completed successfully
-     */
-    @Override
-    public void request(Duration duration, boolean success) {
-        requestCount.incrementAndGet();
-        totalDurationNs.addAndGet(duration.toNanos());
-
-        if (success) {
-            successCount.incrementAndGet();
-        } else {
-            failureCount.incrementAndGet();
-        }
-    }
-
-    /**
-     * Records a backend or database operation observed during request processing.
-     *
-     * @param type     operation category
-     * @param duration operation duration
-     * @param rowCount affected row count or item count
-     */
-    @Override
-    public void operation(String type, Duration duration, int rowCount) {
-        dbOperationCount.incrementAndGet();
-        dbDurationNs.addAndGet(duration.toNanos());
-
-        Logger.debug(true, "Vortex", "type={}, duration={}ms, rows={}", type, duration.toMillis(), rowCount);
-    }
-
-    /**
      * Builds a snapshot of the current in-memory monitoring counters.
      *
      * @return aggregated metrics snapshot
@@ -207,6 +174,39 @@ public class DefaultMonitor implements Monitor {
                 .p95DurationMs(0.0).p99DurationMs(0.0).cacheHits(hits).cacheMisses(misses)
                 .cacheHitRate((hits + misses) > 0 ? (double) hits / (hits + misses) : 0).totalDbOperations(dbOps)
                 .avgDbDurationMs(dbOps > 0 ? dbNs / 1_000_000.0 / dbOps : 0).build();
+    }
+
+    /**
+     * Records a backend or database operation observed during request processing.
+     *
+     * @param type     operation category
+     * @param duration operation duration
+     * @param rowCount affected row count or item count
+     */
+    @Override
+    public void operation(String type, Duration duration, int rowCount) {
+        dbOperationCount.incrementAndGet();
+        dbDurationNs.addAndGet(duration.toNanos());
+
+        Logger.debug(true, "Vortex", "type={}, duration={}ms, rows={}", type, duration.toMillis(), rowCount);
+    }
+
+    /**
+     * Records a gateway request outcome and its total duration.
+     *
+     * @param duration request duration
+     * @param success  whether the request completed successfully
+     */
+    @Override
+    public void request(Duration duration, boolean success) {
+        requestCount.incrementAndGet();
+        totalDurationNs.addAndGet(duration.toNanos());
+
+        if (success) {
+            successCount.incrementAndGet();
+        } else {
+            failureCount.incrementAndGet();
+        }
     }
 
     /**

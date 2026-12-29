@@ -45,6 +45,25 @@ public class LlmFactory {
     }
 
     /**
+     * Clears the provider cache. Useful for testing or when configuration changes.
+     */
+    public void clearCache() {
+        synchronized (providerCache) {
+            providerCache.clear();
+        }
+        Logger.info(true, "Vortex", "Provider cache cleared");
+    }
+
+    /**
+     * Gets the number of cached providers.
+     *
+     * @return The cache size.
+     */
+    public int getCacheSize() {
+        return Math.toIntExact(providerCache.getL1Size());
+    }
+
+    /**
      * Gets or creates an LLM provider for the specified configuration.
      *
      * @param type     The deployment name of an OpenAI-compatible service.
@@ -84,25 +103,6 @@ public class LlmFactory {
             }
             return current;
         }
-    }
-
-    /**
-     * Clears the provider cache. Useful for testing or when configuration changes.
-     */
-    public void clearCache() {
-        synchronized (providerCache) {
-            providerCache.clear();
-        }
-        Logger.info(true, "Vortex", "Provider cache cleared");
-    }
-
-    /**
-     * Gets the number of cached providers.
-     *
-     * @return The cache size.
-     */
-    public int getCacheSize() {
-        return Math.toIntExact(providerCache.getL1Size());
     }
 
     /**

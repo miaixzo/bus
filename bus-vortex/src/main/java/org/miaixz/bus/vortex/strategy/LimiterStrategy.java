@@ -171,6 +171,29 @@ public class LimiterStrategy extends AbstractStrategy {
     }
 
     /**
+     * Acquires permits from all resolved limiters.
+     *
+     * @param limiters resolved limiter set
+     */
+    private void acquireAll(Set<Limiter> limiters) {
+        for (Limiter limiter : limiters) {
+            limiter.acquire();
+        }
+    }
+
+    /**
+     * Adds a limiter when it is present.
+     *
+     * @param limiters resolved limiter set
+     * @param limiter  limiter candidate
+     */
+    private void addLimiter(Set<Limiter> limiters, Limiter limiter) {
+        if (limiter != null) {
+            limiters.add(limiter);
+        }
+    }
+
+    /**
      * Finds all applicable limiters for a given request.
      * <p>
      * This method preserves legacy global and per-IP rules alongside an exact registered-route lookup:
@@ -207,29 +230,6 @@ public class LimiterStrategy extends AbstractStrategy {
         addLimiter(limiters, registry.get(methodVersion));
         addLimiter(limiters, registry.get(ip, asset.getMethod(), asset.getVersion()));
         return limiters;
-    }
-
-    /**
-     * Adds a limiter when it is present.
-     *
-     * @param limiters resolved limiter set
-     * @param limiter  limiter candidate
-     */
-    private void addLimiter(Set<Limiter> limiters, Limiter limiter) {
-        if (limiter != null) {
-            limiters.add(limiter);
-        }
-    }
-
-    /**
-     * Acquires permits from all resolved limiters.
-     *
-     * @param limiters resolved limiter set
-     */
-    private void acquireAll(Set<Limiter> limiters) {
-        for (Limiter limiter : limiters) {
-            limiter.acquire();
-        }
     }
 
 }

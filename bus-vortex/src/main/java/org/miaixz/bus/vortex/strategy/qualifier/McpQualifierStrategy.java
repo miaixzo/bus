@@ -59,29 +59,6 @@ public class McpQualifierStrategy extends QualifierStrategy {
     }
 
     /**
-     * Reports whether the gateway chain uses this stage.
-     *
-     * @param family requested gateway family
-     * @return whether this stage serves the requested family
-     */
-    @Override
-    public boolean supports(Family family) {
-        return family == Family.MCP;
-    }
-
-    /**
-     * Resolves the MCP route version and supplies the default when the request does not carry one.
-     *
-     * @param exchange current web exchange
-     * @param context  current request context
-     * @return resolved MCP route version
-     */
-    @Override
-    protected String version(ServerWebExchange exchange, Context context) {
-        return StringKit.defaultIfBlank(super.version(exchange, context), Args.DEFAULT_VERSION);
-    }
-
-    /**
      * Resolves the MCP service-prefix asset and stores it in the request context.
      *
      * @param exchange current exchange
@@ -139,6 +116,29 @@ public class McpQualifierStrategy extends QualifierStrategy {
                                                 .then(Mono.defer(() -> chain.apply(validated))))));
             });
         });
+    }
+
+    /**
+     * Reports whether the gateway chain uses this stage.
+     *
+     * @param family requested gateway family
+     * @return whether this stage serves the requested family
+     */
+    @Override
+    public boolean supports(Family family) {
+        return family == Family.MCP;
+    }
+
+    /**
+     * Resolves the MCP route version and supplies the default when the request does not carry one.
+     *
+     * @param exchange current web exchange
+     * @param context  current request context
+     * @return resolved MCP route version
+     */
+    @Override
+    protected String version(ServerWebExchange exchange, Context context) {
+        return StringKit.defaultIfBlank(super.version(exchange, context), Args.DEFAULT_VERSION);
     }
 
 }

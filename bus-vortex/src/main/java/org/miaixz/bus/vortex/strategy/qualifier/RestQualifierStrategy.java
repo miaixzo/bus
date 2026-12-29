@@ -62,6 +62,16 @@ public class RestQualifierStrategy extends QualifierStrategy {
     }
 
     /**
+     * Provides the REST route lookup error retained for legacy callers.
+     *
+     * @return REST asset lookup error
+     */
+    @Override
+    protected Errors missingRoute() {
+        return ErrorCode._100103;
+    }
+
+    /**
      * Validates the REST signature configured by the resolved asset.
      *
      * @param context current gateway request context
@@ -71,16 +81,6 @@ public class RestQualifierStrategy extends QualifierStrategy {
     @Override
     protected Mono<Void> signature(Context context, Assets assets) {
         return SignatureVerifier.verifyRest(context, assets);
-    }
-
-    /**
-     * Provides the REST route lookup error retained for legacy callers.
-     *
-     * @return REST asset lookup error
-     */
-    @Override
-    protected Errors missingRoute() {
-        return ErrorCode._100103;
     }
 
 }

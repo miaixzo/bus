@@ -54,12 +54,11 @@ public interface Monitor {
     void access(String key, boolean hit, long durationNanos);
 
     /**
-     * Records a request event.
+     * Retrieves a summary of collected metrics.
      *
-     * @param duration request duration
-     * @param success  whether the request was successful
+     * @return unified metrics containing both system and application-level data
      */
-    void request(Duration duration, boolean success);
+    Metrics getSummary();
 
     /**
      * Records a database operation.
@@ -71,15 +70,16 @@ public interface Monitor {
     void operation(String type, Duration duration, int rowCount);
 
     /**
+     * Records a request event.
+     *
+     * @param duration request duration
+     * @param success  whether the request was successful
+     */
+    void request(Duration duration, boolean success);
+
+    /**
      * Resets all collected statistics.
      */
     void reset();
-
-    /**
-     * Retrieves a summary of collected metrics.
-     *
-     * @return unified metrics containing both system and application-level data
-     */
-    Metrics getSummary();
 
 }

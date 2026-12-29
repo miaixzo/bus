@@ -230,22 +230,6 @@ public class VortexHandler {
     }
 
     /**
-     * Sequentially executes the pre-handle logic of all interceptors.
-     * <p>
-     * Interceptors are invoked in registration order. If any interceptor returns {@code false}, the chain is
-     * immediately terminated, preventing subsequent routing.
-     * </p>
-     *
-     * @param exchange the current request/response context
-     * @param router   the selected routing strategy instance (with wildcard return type)
-     * @return {@link Mono<Boolean>} indicating whether all pre-handle steps passed (true = all passed)
-     */
-    private Mono<Boolean> executePreHandle(ServerWebExchange exchange, Router<ServerRequest, ?> router) {
-        FunctionX<Handler, Mono<Boolean>> pre = handler -> handler.preHandle(exchange, router, null);
-        return Flux.fromIterable(handlers).concatMap(pre).all(Boolean::booleanValue);
-    }
-
-    /**
      * Completes the interceptor chain after the response write or a failure before the write started. A failed callback
      * is reported independently so subsequent handlers still see the original outcome.
      *
@@ -279,23 +263,19 @@ public class VortexHandler {
     }
 
     /**
-     * Resolves the downstream routing timeout in seconds for one request.
+     * Sequentially executes the pre-handle logic of all interceptors.
      * <p>
-     * Standard routes use {@link Assets#getTimeout()}. MCP GET requests are commonly used for SSE or other long-lived
-     * stream reads, so their configured timeout is expanded to keep the stream open longer while still retaining an
-     * upper bound.
+     * Interceptors are invoked in registration order. If any interceptor returns {@code false}, the chain is
+     * immediately terminated, preventing subsequent routing.
+     * </p>
      *
-     * @param assets  route asset containing timeout and protocol configuration
-     * @param request current server request
-     * @return timeout in seconds
+     * @param exchange the current request/response context
+     * @param router   the selected routing strategy instance (with wildcard return type)
+     * @return {@link Mono<Boolean>} indicating whether all pre-handle steps passed (true = all passed)
      */
-    private long routeTimeoutSeconds(Assets assets, ServerRequest request) {
-        long timeout = Egress.timeoutSeconds(assets);
-        if (Family.MCP.matches(assets.getProtocol())
-                && Http.Method.GET.value().equalsIgnoreCase(request.method().name())) {
-            return timeout * 10;
-        }
-        return timeout;
+    private Mono<Boolean> executePreHandle(ServerWebExchange exchange, Router<ServerRequest, ?> router) {
+        FunctionX<Handler, Mono<Boolean>> pre = handler -> handler.preHandle(exchange, router, null);
+        return Flux.fromIterable(handlers).concatMap(pre).all(Boolean::booleanValue);
     }
 
     /**
@@ -348,6 +328,26 @@ public class VortexHandler {
                     context.getX_request_ip(),
                     duration);
         });
+    }
+
+    /**
+     * Resolves the downstream routing timeout in seconds for one request.
+     * <p>
+     * Standard routes use {@link Assets#getTimeout()}. MCP GET requests are commonly used for SSE or other long-lived
+     * stream reads, so their configured timeout is expanded to keep the stream open longer while still retaining an
+     * upper bound.
+     *
+     * @param assets  route asset containing timeout and protocol configuration
+     * @param request current server request
+     * @return timeout in seconds
+     */
+    private long routeTimeoutSeconds(Assets assets, ServerRequest request) {
+        long timeout = Egress.timeoutSeconds(assets);
+        if (Family.MCP.matches(assets.getProtocol())
+                && Http.Method.GET.value().equalsIgnoreCase(request.method().name())) {
+            return timeout * 10;
+        }
+        return timeout;
     }
 
 }

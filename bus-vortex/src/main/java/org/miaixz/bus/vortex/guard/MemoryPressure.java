@@ -155,23 +155,11 @@ public class MemoryPressure implements AutoCloseable {
     }
 
     /**
-     * Samples both memory domains and advances or recovers the pressure state.
+     * Stops the daemon sampler immediately.
      */
-    private void sample() {
-        Runtime runtime = Runtime.getRuntime();
-        double heapRatio = (double) (runtime.totalMemory() - runtime.freeMemory()) / runtime.maxMemory();
-        double directRatio = (double) Math.max(0, this.directUsed.getAsLong()) / this.directMaximum;
-        if (heapRatio >= heapEmergency || directRatio >= this.directEmergencyThreshold) {
-            this.level = Level.EMERGENCY;
-        } else if (heapRatio >= heapHigh) {
-            this.level = Level.BUFFERING_THROTTLED;
-        } else if (directRatio >= this.directStreamingThreshold) {
-            this.level = Level.STREAMING_THROTTLED;
-        } else if (directRatio >= this.directDownloadThreshold) {
-            this.level = Level.DOWNLOAD_THROTTLED;
-        } else if (heapRatio < heapLow && directRatio < this.directRecoveryThreshold) {
-            this.level = Level.NORMAL;
-        }
+    @Override
+    public void close() {
+        this.sampler.shutdownNow();
     }
 
     /**
@@ -202,15 +190,6 @@ public class MemoryPressure implements AutoCloseable {
     }
 
     /**
-     * Reports whether direct-memory pressure blocks new realtime streams.
-     *
-     * @return whether new realtime streams must be rejected
-     */
-    public boolean rejectStreaming() {
-        return this.level == Level.STREAMING_THROTTLED || rejectAll();
-    }
-
-    /**
      * Reports whether direct-memory pressure blocks new downloads.
      *
      * @return whether new file downloads must be rejected
@@ -220,11 +199,32 @@ public class MemoryPressure implements AutoCloseable {
     }
 
     /**
-     * Stops the daemon sampler immediately.
+     * Reports whether direct-memory pressure blocks new realtime streams.
+     *
+     * @return whether new realtime streams must be rejected
      */
-    @Override
-    public void close() {
-        this.sampler.shutdownNow();
+    public boolean rejectStreaming() {
+        return this.level == Level.STREAMING_THROTTLED || rejectAll();
+    }
+
+    /**
+     * Samples both memory domains and advances or recovers the pressure state.
+     */
+    private void sample() {
+        Runtime runtime = Runtime.getRuntime();
+        double heapRatio = (double) (runtime.totalMemory() - runtime.freeMemory()) / runtime.maxMemory();
+        double directRatio = (double) Math.max(0, this.directUsed.getAsLong()) / this.directMaximum;
+        if (heapRatio >= heapEmergency || directRatio >= this.directEmergencyThreshold) {
+            this.level = Level.EMERGENCY;
+        } else if (heapRatio >= heapHigh) {
+            this.level = Level.BUFFERING_THROTTLED;
+        } else if (directRatio >= this.directStreamingThreshold) {
+            this.level = Level.STREAMING_THROTTLED;
+        } else if (directRatio >= this.directDownloadThreshold) {
+            this.level = Level.DOWNLOAD_THROTTLED;
+        } else if (heapRatio < heapLow && directRatio < this.directRecoveryThreshold) {
+            this.level = Level.NORMAL;
+        }
     }
 
     /**

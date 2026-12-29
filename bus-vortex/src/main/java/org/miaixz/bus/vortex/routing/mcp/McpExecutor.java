@@ -265,35 +265,60 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
     }
 
     /**
-     * Handles a JSON MCP request body.
-     * <p>
-     * MCP POST requests have already been validated as JSON-compatible before reaching this executor. This method
-     * forwards the original request body as a data-buffer publisher so the executor does not aggregate the body in
-     * memory.
+     * Builds a JSON error response using the gateway error envelope.
      *
-     * @param bodySpec The request body specification.
-     * @param request  The ServerRequest object.
-     * @param context  The request context.
-     * @param ip       The client IP for logging.
-     * @param method   The HTTP method for logging.
-     * @param path     The request path for logging.
+     * @param status The HTTP status to apply to the response.
+     * @param code   The gateway error code.
+     * @param desc   The gateway error message.
+     * @return A {@link Mono} emitting the error {@link ServerResponse}.
      */
-    private void handleJsonRequestBody(
-            WebClient.RequestBodySpec bodySpec,
-            ServerRequest request,
-            Context context,
-            String ip,
-            String method,
-            String path) {
-        MediaType mediaType = request.headers().contentType().orElse(MediaType.APPLICATION_JSON);
-        bodySpec.contentType(mediaType).body(BodyInserters.fromDataBuffers(request.exchange().getRequest().getBody()));
-        Logger.info(
-                true,
-                "Vortex",
-                "JSON content configured: protocol=mcp, clientIp={}, method={}, path={}, event=MCP_ROUTER_JSON",
-                ip,
-                method,
-                path);
+    private Mono<ServerResponse> buildErrorResponse(HttpStatusCode status, String code, String desc) {
+        Errors.Type type = status.is5xxServerError() ? Errors.Type.CONFIGURATION_FAILURE : Errors.Type.INVALID_REQUEST;
+        return ReactiveErrorHandler.render(
+                status,
+                type,
+                null,
+                Errors.Entry.of(code, desc),
+                error -> ServerResponse.status(status).contentType(MediaType.APPLICATION_JSON).bodyValue(
+                        JsonKit.toJsonString(Map.of(Consts.CODE, error.getKey(), Consts.DESC, error.getValue()))));
+    }
+
+    /**
+     * Builds the downstream query string after removing gateway control parameters.
+     *
+     * @param request incoming MCP request
+     * @return raw query string for the downstream request
+     */
+    private String buildForwardQuery(ServerRequest request) {
+        boolean hasControlParameter = request.queryParams().keySet().stream()
+                .anyMatch(name -> Args.isForwardingControlParameter(name) || Args.isAuthorizationParameter(name));
+        if (!hasControlParameter) {
+            return request.uri().getRawQuery();
+        }
+        return request.queryParams().entrySet().stream()
+                .filter(
+                        entry -> !Args.isForwardingControlParameter(entry.getKey())
+                                && !Args.isAuthorizationParameter(entry.getKey()))
+                .flatMap(
+                        entry -> entry.getValue().stream().map(
+                                value -> UrlKit.toQuery(
+                                        Map.of(entry.getKey(), StringKit.toStringOrEmpty(value)),
+                                        Charset.UTF_8)))
+                .collect(Collectors.joining(Symbol.AND));
+    }
+
+    /**
+     * Resolves a relative MCP route URL against the target service base URL.
+     *
+     * @param assets  The configured MCP route asset.
+     * @param context The request context.
+     * @return The route base URL, or {@code null} when host configuration is missing.
+     */
+    private String buildRelativeRouteBaseUrl(Assets assets, Context context) {
+        if (context == null || assets.getInstances() == null) {
+            return null;
+        }
+        return ServiceRoutes.joinPath(ServiceRoutes.resolve(context.getAssets()).toASCIIString(), assets.getUrl());
     }
 
     /**
@@ -337,61 +362,15 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
     }
 
     /**
-     * Resolves a relative MCP route URL against the target service base URL.
+     * Builds the downstream messages endpoint prefix that may be emitted in legacy MCP SSE endpoint events.
      *
-     * @param assets  The configured MCP route asset.
-     * @param context The request context.
-     * @return The route base URL, or {@code null} when host configuration is missing.
+     * @param target actual downstream SSE URI
+     * @return downstream messages prefix, such as {@code /mcp/messages}
      */
-    private String buildRelativeRouteBaseUrl(Assets assets, Context context) {
-        if (context == null || assets.getInstances() == null) {
-            return null;
-        }
-        return ServiceRoutes.joinPath(ServiceRoutes.resolve(context.getAssets()).toASCIIString(), assets.getUrl());
-    }
-
-    /**
-     * Builds the downstream query string after removing gateway control parameters.
-     *
-     * @param request incoming MCP request
-     * @return raw query string for the downstream request
-     */
-    private String buildForwardQuery(ServerRequest request) {
-        boolean hasControlParameter = request.queryParams().keySet().stream()
-                .anyMatch(name -> Args.isForwardingControlParameter(name) || Args.isAuthorizationParameter(name));
-        if (!hasControlParameter) {
-            return request.uri().getRawQuery();
-        }
-        return request.queryParams().entrySet().stream()
-                .filter(
-                        entry -> !Args.isForwardingControlParameter(entry.getKey())
-                                && !Args.isAuthorizationParameter(entry.getKey()))
-                .flatMap(
-                        entry -> entry.getValue().stream().map(
-                                value -> UrlKit.toQuery(
-                                        Map.of(entry.getKey(), StringKit.toStringOrEmpty(value)),
-                                        Charset.UTF_8)))
-                .collect(Collectors.joining(Symbol.AND));
-    }
-
-    /**
-     * Calculates the raw remaining path from the inbound request path and matched gateway route prefix.
-     *
-     * @param rawPath         incoming raw request path
-     * @param routePrefix     matched gateway route prefix
-     * @param decodedFallback decoded remaining path from route matching
-     * @return raw remaining path suitable for downstream proxying
-     */
-    private String rawRemainingPath(String rawPath, String routePrefix, String decodedFallback) {
-        if (StringKit.isNotBlank(rawPath) && StringKit.isNotBlank(routePrefix)) {
-            if (rawPath.equals(routePrefix)) {
-                return Normal.EMPTY;
-            }
-            if (rawPath.startsWith(routePrefix + Symbol.SLASH)) {
-                return rawPath.substring(routePrefix.length());
-            }
-        }
-        return encodeDecodedPath(decodedFallback);
+    private String downstreamMessagesPrefix(URI target) {
+        String path = target.getRawPath();
+        return path.endsWith(Symbol.SLASH + "sse") ? target.resolve("messages").getRawPath()
+                : ServiceRoutes.joinPath(path, "messages");
     }
 
     /**
@@ -411,6 +390,109 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
         } catch (RuntimeException ex) {
             return decodedPath;
         }
+    }
+
+    /**
+     * Handles an atomic MCP response under the bounded response-byte budget.
+     * <p>
+     * This path mirrors REST buffering behavior by consuming the downstream response body inside the WebClient exchange
+     * before the {@link ServerResponse} is returned. Known lengths reserve their exact size; unknown lengths reserve
+     * the configured response maximum. The logical-byte lease is retained until the gateway response write terminates.
+     *
+     * @param bodySpec The request body specification.
+     * @param context  qualified MCP request context
+     * @param ip       The client IP for logging.
+     * @param method   The HTTP method for logging.
+     * @param path     The request path for logging.
+     * @return A {@link Mono} emitting the proxied buffering response.
+     */
+    private Mono<ServerResponse> executeBuffering(
+            WebClient.RequestBodySpec bodySpec,
+            Context context,
+            String ip,
+            String method,
+            String path) {
+        return bodySpec.retrieve().onStatus(status -> status.isError(), ReactiveErrorHandler::upstreamFailure)
+                .toEntityFlux(DataBuffer.class).flatMap(responseEntity -> {
+                    Logger.info(
+                            false,
+                            "Vortex",
+                            "Downstream response header names: protocol=mcp, clientIp={}, method={}, path={}, event=MCP_ROUTER_RECV_HEADERS, {}",
+                            ip,
+                            method,
+                            path,
+                            responseEntity.getHeaders().headerNames());
+
+                    ServerResponse.BodyBuilder responseBuilder = ServerResponse.status(responseEntity.getStatusCode());
+                    responseBuilder.headers(headers -> {
+                        headers.addAll(responseEntity.getHeaders());
+                        headers.remove(Http.Header.HOST);
+                        headers.remove(Http.Header.TRANSFER_ENCODING);
+                        headers.remove(Http.Header.CONTENT_LENGTH);
+                    });
+
+                    Flux<DataBuffer> bodyFlux = responseEntity.getBody() == null ? Flux.empty()
+                            : responseEntity.getBody();
+                    boolean bodyForbidden = HttpMethod.HEAD.matches(method)
+                            || responseEntity.getStatusCode().is1xxInformational()
+                            || responseEntity.getStatusCode().value() == 204
+                            || responseEntity.getStatusCode().value() == 304;
+                    if (bodyForbidden) {
+                        return Octets.discard(bodyFlux).then(responseBuilder.build());
+                    }
+
+                    long declaredLength = responseEntity.getHeaders().getContentLength();
+                    if (declaredLength > Math.toIntExact(Holder.get().getMaxBufferedResponseSize())) {
+                        return Octets.discard(bodyFlux).then(
+                                Mono.error(
+                                        new DataBufferLimitException("Atomic MCP response exceeds buffered limit of "
+                                                + Math.toIntExact(Holder.get().getMaxBufferedResponseSize())
+                                                + " bytes")));
+                    }
+                    return Octets.readForRelay(
+                            bodyFlux,
+                            Math.toIntExact(Holder.get().getMaxBufferedResponseSize()),
+                            Holder.responseBufferBudget(),
+                            declaredLength).flatMap(bufferedBody -> {
+                                int bodyLength = bufferedBody.length();
+                                if (declaredLength >= 0 && bodyLength != declaredLength) {
+                                    bufferedBody.close();
+                                    return Mono.error(
+                                            new DataBufferLimitException(
+                                                    "Atomic MCP response length mismatch: declared=" + declaredLength
+                                                            + ", actual=" + bodyLength));
+                                }
+                                MediaType media = responseEntity.getHeaders().getContentType();
+                                if (media != null && MediaType.APPLICATION_JSON.isCompatibleWith(media)) {
+                                    return writePublicJson(
+                                            responseBuilder,
+                                            bufferedBody,
+                                            responseEntity.getStatusCode().value());
+                                }
+                                return Octets.own(
+                                        responseBuilder.contentLength(bodyLength)
+                                                .body(BodyInserters.fromDataBuffers(Octets.chunks(bufferedBody))),
+                                        bufferedBody);
+                            });
+                })
+                .doOnSubscribe(
+                        (ConsumerX<Object>) ignored -> Logger.info(
+                                true,
+                                "Vortex",
+                                "Request subscribed (Buffering).: protocol=mcp, clientIp={}, method={}, path={}, event=MCP_ROUTER_SUBSCRIBE",
+                                ip,
+                                method,
+                                path))
+                .doOnSuccess(
+                        serverResponse -> Logger.info(
+                                false,
+                                "Vortex",
+                                "Successfully built ServerResponse with status: protocol=mcp, clientIp={}, method={}, path={}, event=MCP_ROUTER_SUCCESS, {} (Buffering)",
+                                ip,
+                                method,
+                                path,
+                                serverResponse.statusCode()))
+                .doOnCancel(() -> FAILURES.failed(Errors.Type.CANCELLED, 0, null, context.getX_request_id()));
     }
 
     /**
@@ -526,6 +608,80 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
     }
 
     /**
+     * Filters complete SSE frames so an error split across network chunks is still recognized.
+     *
+     * @param body     response body owned by the relay
+     * @param exchange active gateway exchange
+     * @return SSE frames with safe error payloads
+     */
+    private static Flux<DataBuffer> filterSseErrors(Flux<DataBuffer> body, ServerWebExchange exchange) {
+        var decoder = StringDecoder.allMimeTypes(
+                List.of(
+                        Symbol.CRLF + Symbol.CRLF,
+                        Symbol.CRLF + Symbol.LF,
+                        Symbol.LF + Symbol.CRLF,
+                        Symbol.CRLF + Symbol.CR,
+                        Symbol.CR + Symbol.CRLF,
+                        Symbol.LF + Symbol.LF,
+                        Symbol.CR + Symbol.CR,
+                        Symbol.LF + Symbol.CR),
+                false);
+        decoder.setMaxInMemorySize(Math.toIntExact(Holder.get().getMaxBufferedResponseSize()));
+        return decoder.decode(body, ResolvableType.forClass(String.class), MediaType.TEXT_EVENT_STREAM, Map.of())
+                .map(frame -> DefaultDataBufferFactory.sharedInstance.wrap(publicSseFrame(frame, exchange)));
+    }
+
+    /**
+     * Derives the gateway messages endpoint prefix from the current SSE route prefix.
+     *
+     * @param assets current MCP route asset
+     * @return gateway messages prefix, such as {@code /router/mcp/messages}
+     */
+    private String gatewayMessagesPrefix(Assets assets) {
+        String routePrefix = assets.getMethod();
+        if (StringKit.isBlank(routePrefix)) {
+            return null;
+        }
+        String sseSuffix = Symbol.SLASH + "sse";
+        if (routePrefix.endsWith(sseSuffix)) {
+            return routePrefix.substring(0, routePrefix.length() - sseSuffix.length()) + Symbol.SLASH + "messages";
+        }
+        return routePrefix;
+    }
+
+    /**
+     * Handles a JSON MCP request body.
+     * <p>
+     * MCP POST requests have already been validated as JSON-compatible before reaching this executor. This method
+     * forwards the original request body as a data-buffer publisher so the executor does not aggregate the body in
+     * memory.
+     *
+     * @param bodySpec The request body specification.
+     * @param request  The ServerRequest object.
+     * @param context  The request context.
+     * @param ip       The client IP for logging.
+     * @param method   The HTTP method for logging.
+     * @param path     The request path for logging.
+     */
+    private void handleJsonRequestBody(
+            WebClient.RequestBodySpec bodySpec,
+            ServerRequest request,
+            Context context,
+            String ip,
+            String method,
+            String path) {
+        MediaType mediaType = request.headers().contentType().orElse(MediaType.APPLICATION_JSON);
+        bodySpec.contentType(mediaType).body(BodyInserters.fromDataBuffers(request.exchange().getRequest().getBody()));
+        Logger.info(
+                true,
+                "Vortex",
+                "JSON content configured: protocol=mcp, clientIp={}, method={}, path={}, event=MCP_ROUTER_JSON",
+                ip,
+                method,
+                path);
+    }
+
+    /**
      * Rebuilds recognizable JSON-RPC errors even when the upstream HTTP status is successful. Successful JSON-RPC data
      * is left byte-for-byte intact.
      *
@@ -567,51 +723,6 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
     }
 
     /**
-     * Creates a fixed JSON-RPC error without copying upstream message or data.
-     *
-     * @param id    numeric identifier or JSON null
-     * @param error approved JSON-RPC error definition
-     * @return public error document
-     */
-    private static JsonValue.ObjectValue rpcError(JsonValue id, Errors.Entry error) {
-        return new JsonValue.ObjectValue(Map.of(
-                Consts.JSON_RPC,
-                new JsonValue.StringValue(Consts.JSON_RPC_VERSION),
-                Consts.ID,
-                id,
-                Consts.ERROR,
-                new JsonValue.ObjectValue(Map.of(
-                        Consts.CODE,
-                        new JsonValue.NumberValue(new BigDecimal(error.getKey())),
-                        Consts.MESSAGE,
-                        new JsonValue.StringValue(error.getValue())))));
-    }
-
-    /**
-     * Filters complete SSE frames so an error split across network chunks is still recognized.
-     *
-     * @param body     response body owned by the relay
-     * @param exchange active gateway exchange
-     * @return SSE frames with safe error payloads
-     */
-    private static Flux<DataBuffer> filterSseErrors(Flux<DataBuffer> body, ServerWebExchange exchange) {
-        var decoder = StringDecoder.allMimeTypes(
-                List.of(
-                        Symbol.CRLF + Symbol.CRLF,
-                        Symbol.CRLF + Symbol.LF,
-                        Symbol.LF + Symbol.CRLF,
-                        Symbol.CRLF + Symbol.CR,
-                        Symbol.CR + Symbol.CRLF,
-                        Symbol.LF + Symbol.LF,
-                        Symbol.CR + Symbol.CR,
-                        Symbol.LF + Symbol.CR),
-                false);
-        decoder.setMaxInMemorySize(Math.toIntExact(Holder.get().getMaxBufferedResponseSize()));
-        return decoder.decode(body, ResolvableType.forClass(String.class), MediaType.TEXT_EVENT_STREAM, Map.of())
-                .map(frame -> DefaultDataBufferFactory.sharedInstance.wrap(publicSseFrame(frame, exchange)));
-    }
-
-    /**
      * Recognizes named error events and JSON-RPC error messages within an SSE frame.
      *
      * @param frame    complete decoded event with its original delimiter
@@ -649,6 +760,124 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
             return (event + SSE_DATA_PREFIX + Symbol.SPACE + new String(JsonKit.writeValue(document), Charset.UTF_8)
                     + Symbol.LF + Symbol.LF).getBytes(Charset.UTF_8);
         });
+    }
+
+    /**
+     * Calculates the raw remaining path from the inbound request path and matched gateway route prefix.
+     *
+     * @param rawPath         incoming raw request path
+     * @param routePrefix     matched gateway route prefix
+     * @param decodedFallback decoded remaining path from route matching
+     * @return raw remaining path suitable for downstream proxying
+     */
+    private String rawRemainingPath(String rawPath, String routePrefix, String decodedFallback) {
+        if (StringKit.isNotBlank(rawPath) && StringKit.isNotBlank(routePrefix)) {
+            if (rawPath.equals(routePrefix)) {
+                return Normal.EMPTY;
+            }
+            if (rawPath.startsWith(routePrefix + Symbol.SLASH)) {
+                return rawPath.substring(routePrefix.length());
+            }
+        }
+        return encodeDecodedPath(decodedFallback);
+    }
+
+    /**
+     * Rewrites one SSE data chunk when it contains a legacy MCP messages endpoint.
+     *
+     * @param dataBuffer       downstream response chunk
+     * @param downstreamPrefix endpoint prefix emitted by downstream
+     * @param gatewayPrefix    endpoint prefix exposed by the gateway
+     * @param ip               client IP for logging
+     * @param method           HTTP method for logging
+     * @param path             inbound request path for logging
+     * @return original or rewritten data buffer
+     */
+    private DataBuffer rewriteEndpointChunk(
+            DataBuffer dataBuffer,
+            String downstreamPrefix,
+            String gatewayPrefix,
+            String ip,
+            String method,
+            String path) {
+        String text = dataBuffer.toString(Charset.UTF_8);
+        String rewritten = text.replace("data: " + downstreamPrefix, "data: " + gatewayPrefix)
+                .replace("data:" + downstreamPrefix, "data:" + gatewayPrefix);
+        if (text.equals(rewritten)) {
+            return dataBuffer;
+        }
+        Logger.debug(
+                false,
+                "Vortex",
+                "Rewrote MCP SSE endpoint: protocol=mcp, clientIp={}, method={}, path={}, event=MCP_ROUTER_REWRITE_ENDPOINT, from={}, to={}",
+                ip,
+                method,
+                path,
+                downstreamPrefix,
+                gatewayPrefix);
+        var bufferFactory = dataBuffer.factory();
+        Octets.release(dataBuffer);
+        return bufferFactory.wrap(rewritten.getBytes(Charset.UTF_8));
+    }
+
+    /**
+     * Rewrites legacy MCP SSE endpoint events so clients continue posting messages through the gateway route.
+     * <p>
+     * Downstream MCP servers commonly emit {@code data: /mcp/messages/...}; when the public entrypoint is
+     * {@code /router/mcp/sse/...}, a standard SSE MCP client resolves that relative endpoint against the gateway
+     * origin. This method rewrites only SSE data chunks that contain the downstream messages prefix.
+     *
+     * @param bodyFlux response body from downstream
+     * @param context  current request context
+     * @param headers  downstream response headers
+     * @param target   actual downstream SSE URI
+     * @param ip       client IP for logging
+     * @param method   HTTP method for logging
+     * @param path     inbound request path for logging
+     * @return response body with gateway endpoint data when applicable
+     */
+    private Flux<DataBuffer> rewriteSseEndpointIfNeeded(
+            Flux<DataBuffer> bodyFlux,
+            Context context,
+            HttpHeaders headers,
+            URI target,
+            String ip,
+            String method,
+            String path) {
+        if (context == null || context.getAssets() == null || context.getHttpMethod() != Http.Method.GET
+                || headers.getContentType() == null
+                || !MediaType.TEXT_EVENT_STREAM.isCompatibleWith(headers.getContentType())) {
+            return bodyFlux;
+        }
+        String downstreamPrefix = downstreamMessagesPrefix(target);
+        String gatewayPrefix = gatewayMessagesPrefix(context.getAssets());
+        if (StringKit.isBlank(downstreamPrefix) || StringKit.isBlank(gatewayPrefix)
+                || downstreamPrefix.equals(gatewayPrefix)) {
+            return bodyFlux;
+        }
+        return bodyFlux
+                .map(dataBuffer -> rewriteEndpointChunk(dataBuffer, downstreamPrefix, gatewayPrefix, ip, method, path));
+    }
+
+    /**
+     * Creates a fixed JSON-RPC error without copying upstream message or data.
+     *
+     * @param id    numeric identifier or JSON null
+     * @param error approved JSON-RPC error definition
+     * @return public error document
+     */
+    private static JsonValue.ObjectValue rpcError(JsonValue id, Errors.Entry error) {
+        return new JsonValue.ObjectValue(Map.of(
+                Consts.JSON_RPC,
+                new JsonValue.StringValue(Consts.JSON_RPC_VERSION),
+                Consts.ID,
+                id,
+                Consts.ERROR,
+                new JsonValue.ObjectValue(Map.of(
+                        Consts.CODE,
+                        new JsonValue.NumberValue(new BigDecimal(error.getKey())),
+                        Consts.MESSAGE,
+                        new JsonValue.StringValue(error.getValue())))));
     }
 
     /**
@@ -700,235 +929,6 @@ public class McpExecutor extends Coordinator<ServerRequest, ServerResponse> {
                 RPC_ERROR,
                 error -> ServerResponse.status(status).contentType(MediaType.APPLICATION_JSON)
                         .bodyValue(JsonKit.writeValue(safe)));
-    }
-
-    /**
-     * Rewrites legacy MCP SSE endpoint events so clients continue posting messages through the gateway route.
-     * <p>
-     * Downstream MCP servers commonly emit {@code data: /mcp/messages/...}; when the public entrypoint is
-     * {@code /router/mcp/sse/...}, a standard SSE MCP client resolves that relative endpoint against the gateway
-     * origin. This method rewrites only SSE data chunks that contain the downstream messages prefix.
-     *
-     * @param bodyFlux response body from downstream
-     * @param context  current request context
-     * @param headers  downstream response headers
-     * @param target   actual downstream SSE URI
-     * @param ip       client IP for logging
-     * @param method   HTTP method for logging
-     * @param path     inbound request path for logging
-     * @return response body with gateway endpoint data when applicable
-     */
-    private Flux<DataBuffer> rewriteSseEndpointIfNeeded(
-            Flux<DataBuffer> bodyFlux,
-            Context context,
-            HttpHeaders headers,
-            URI target,
-            String ip,
-            String method,
-            String path) {
-        if (context == null || context.getAssets() == null || context.getHttpMethod() != Http.Method.GET
-                || headers.getContentType() == null
-                || !MediaType.TEXT_EVENT_STREAM.isCompatibleWith(headers.getContentType())) {
-            return bodyFlux;
-        }
-        String downstreamPrefix = downstreamMessagesPrefix(target);
-        String gatewayPrefix = gatewayMessagesPrefix(context.getAssets());
-        if (StringKit.isBlank(downstreamPrefix) || StringKit.isBlank(gatewayPrefix)
-                || downstreamPrefix.equals(gatewayPrefix)) {
-            return bodyFlux;
-        }
-        return bodyFlux
-                .map(dataBuffer -> rewriteEndpointChunk(dataBuffer, downstreamPrefix, gatewayPrefix, ip, method, path));
-    }
-
-    /**
-     * Rewrites one SSE data chunk when it contains a legacy MCP messages endpoint.
-     *
-     * @param dataBuffer       downstream response chunk
-     * @param downstreamPrefix endpoint prefix emitted by downstream
-     * @param gatewayPrefix    endpoint prefix exposed by the gateway
-     * @param ip               client IP for logging
-     * @param method           HTTP method for logging
-     * @param path             inbound request path for logging
-     * @return original or rewritten data buffer
-     */
-    private DataBuffer rewriteEndpointChunk(
-            DataBuffer dataBuffer,
-            String downstreamPrefix,
-            String gatewayPrefix,
-            String ip,
-            String method,
-            String path) {
-        String text = dataBuffer.toString(Charset.UTF_8);
-        String rewritten = text.replace("data: " + downstreamPrefix, "data: " + gatewayPrefix)
-                .replace("data:" + downstreamPrefix, "data:" + gatewayPrefix);
-        if (text.equals(rewritten)) {
-            return dataBuffer;
-        }
-        Logger.debug(
-                false,
-                "Vortex",
-                "Rewrote MCP SSE endpoint: protocol=mcp, clientIp={}, method={}, path={}, event=MCP_ROUTER_REWRITE_ENDPOINT, from={}, to={}",
-                ip,
-                method,
-                path,
-                downstreamPrefix,
-                gatewayPrefix);
-        var bufferFactory = dataBuffer.factory();
-        Octets.release(dataBuffer);
-        return bufferFactory.wrap(rewritten.getBytes(Charset.UTF_8));
-    }
-
-    /**
-     * Builds the downstream messages endpoint prefix that may be emitted in legacy MCP SSE endpoint events.
-     *
-     * @param target actual downstream SSE URI
-     * @return downstream messages prefix, such as {@code /mcp/messages}
-     */
-    private String downstreamMessagesPrefix(URI target) {
-        String path = target.getRawPath();
-        return path.endsWith(Symbol.SLASH + "sse") ? target.resolve("messages").getRawPath()
-                : ServiceRoutes.joinPath(path, "messages");
-    }
-
-    /**
-     * Derives the gateway messages endpoint prefix from the current SSE route prefix.
-     *
-     * @param assets current MCP route asset
-     * @return gateway messages prefix, such as {@code /router/mcp/messages}
-     */
-    private String gatewayMessagesPrefix(Assets assets) {
-        String routePrefix = assets.getMethod();
-        if (StringKit.isBlank(routePrefix)) {
-            return null;
-        }
-        String sseSuffix = Symbol.SLASH + "sse";
-        if (routePrefix.endsWith(sseSuffix)) {
-            return routePrefix.substring(0, routePrefix.length() - sseSuffix.length()) + Symbol.SLASH + "messages";
-        }
-        return routePrefix;
-    }
-
-    /**
-     * Handles an atomic MCP response under the bounded response-byte budget.
-     * <p>
-     * This path mirrors REST buffering behavior by consuming the downstream response body inside the WebClient exchange
-     * before the {@link ServerResponse} is returned. Known lengths reserve their exact size; unknown lengths reserve
-     * the configured response maximum. The logical-byte lease is retained until the gateway response write terminates.
-     *
-     * @param bodySpec The request body specification.
-     * @param context  qualified MCP request context
-     * @param ip       The client IP for logging.
-     * @param method   The HTTP method for logging.
-     * @param path     The request path for logging.
-     * @return A {@link Mono} emitting the proxied buffering response.
-     */
-    private Mono<ServerResponse> executeBuffering(
-            WebClient.RequestBodySpec bodySpec,
-            Context context,
-            String ip,
-            String method,
-            String path) {
-        return bodySpec.retrieve().onStatus(status -> status.isError(), ReactiveErrorHandler::upstreamFailure)
-                .toEntityFlux(DataBuffer.class).flatMap(responseEntity -> {
-                    Logger.info(
-                            false,
-                            "Vortex",
-                            "Downstream response header names: protocol=mcp, clientIp={}, method={}, path={}, event=MCP_ROUTER_RECV_HEADERS, {}",
-                            ip,
-                            method,
-                            path,
-                            responseEntity.getHeaders().headerNames());
-
-                    ServerResponse.BodyBuilder responseBuilder = ServerResponse.status(responseEntity.getStatusCode());
-                    responseBuilder.headers(headers -> {
-                        headers.addAll(responseEntity.getHeaders());
-                        headers.remove(Http.Header.HOST);
-                        headers.remove(Http.Header.TRANSFER_ENCODING);
-                        headers.remove(Http.Header.CONTENT_LENGTH);
-                    });
-
-                    Flux<DataBuffer> bodyFlux = responseEntity.getBody() == null ? Flux.empty()
-                            : responseEntity.getBody();
-                    boolean bodyForbidden = HttpMethod.HEAD.matches(method)
-                            || responseEntity.getStatusCode().is1xxInformational()
-                            || responseEntity.getStatusCode().value() == 204
-                            || responseEntity.getStatusCode().value() == 304;
-                    if (bodyForbidden) {
-                        return Octets.discard(bodyFlux).then(responseBuilder.build());
-                    }
-
-                    long declaredLength = responseEntity.getHeaders().getContentLength();
-                    if (declaredLength > Math.toIntExact(Holder.get().getMaxBufferedResponseSize())) {
-                        return Octets.discard(bodyFlux).then(
-                                Mono.error(
-                                        new DataBufferLimitException("Atomic MCP response exceeds buffered limit of "
-                                                + Math.toIntExact(Holder.get().getMaxBufferedResponseSize())
-                                                + " bytes")));
-                    }
-                    return Octets.readForRelay(
-                            bodyFlux,
-                            Math.toIntExact(Holder.get().getMaxBufferedResponseSize()),
-                            Holder.responseBufferBudget(),
-                            declaredLength).flatMap(bufferedBody -> {
-                                int bodyLength = bufferedBody.length();
-                                if (declaredLength >= 0 && bodyLength != declaredLength) {
-                                    bufferedBody.close();
-                                    return Mono.error(
-                                            new DataBufferLimitException(
-                                                    "Atomic MCP response length mismatch: declared=" + declaredLength
-                                                            + ", actual=" + bodyLength));
-                                }
-                                MediaType media = responseEntity.getHeaders().getContentType();
-                                if (media != null && MediaType.APPLICATION_JSON.isCompatibleWith(media)) {
-                                    return writePublicJson(
-                                            responseBuilder,
-                                            bufferedBody,
-                                            responseEntity.getStatusCode().value());
-                                }
-                                return Octets.own(
-                                        responseBuilder.contentLength(bodyLength)
-                                                .body(BodyInserters.fromDataBuffers(Octets.chunks(bufferedBody))),
-                                        bufferedBody);
-                            });
-                })
-                .doOnSubscribe(
-                        (ConsumerX<Object>) ignored -> Logger.info(
-                                true,
-                                "Vortex",
-                                "Request subscribed (Buffering).: protocol=mcp, clientIp={}, method={}, path={}, event=MCP_ROUTER_SUBSCRIBE",
-                                ip,
-                                method,
-                                path))
-                .doOnSuccess(
-                        serverResponse -> Logger.info(
-                                false,
-                                "Vortex",
-                                "Successfully built ServerResponse with status: protocol=mcp, clientIp={}, method={}, path={}, event=MCP_ROUTER_SUCCESS, {} (Buffering)",
-                                ip,
-                                method,
-                                path,
-                                serverResponse.statusCode()))
-                .doOnCancel(() -> FAILURES.failed(Errors.Type.CANCELLED, 0, null, context.getX_request_id()));
-    }
-
-    /**
-     * Builds a JSON error response using the gateway error envelope.
-     *
-     * @param status The HTTP status to apply to the response.
-     * @param code   The gateway error code.
-     * @param desc   The gateway error message.
-     * @return A {@link Mono} emitting the error {@link ServerResponse}.
-     */
-    private Mono<ServerResponse> buildErrorResponse(HttpStatusCode status, String code, String desc) {
-        Errors.Type type = status.is5xxServerError() ? Errors.Type.CONFIGURATION_FAILURE : Errors.Type.INVALID_REQUEST;
-        return ReactiveErrorHandler.render(
-                status,
-                type,
-                null,
-                Errors.Entry.of(code, desc),
-                error -> ServerResponse.status(status).contentType(MediaType.APPLICATION_JSON).bodyValue(
-                        JsonKit.toJsonString(Map.of(Consts.CODE, error.getKey(), Consts.DESC, error.getValue()))));
     }
 
 }

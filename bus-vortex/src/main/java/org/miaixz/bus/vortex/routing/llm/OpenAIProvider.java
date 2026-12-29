@@ -155,16 +155,6 @@ public class OpenAIProvider implements LlmProvider {
     }
 
     /**
-     * Checks whether the cached client still uses the configured credential.
-     *
-     * @param credential current provider key, or {@code null} for caller relay
-     * @return whether this client can be reused
-     */
-    boolean accepts(String credential) {
-        return java.util.Objects.equals(apiKey, credential);
-    }
-
-    /**
      * Sends a non-streaming chat completion request to the LLM service.
      * <p>
      * This method sends a POST request to the {@code /v1/chat/completions} endpoint with the provided request
@@ -221,6 +211,32 @@ public class OpenAIProvider implements LlmProvider {
     }
 
     /**
+     * Returns the provider type identifier.
+     * <p>
+     * This identifier is used to distinguish between different LLM service providers in the system.
+     * </p>
+     *
+     * @return The provider type (e.g., "openai", "gemini", "qwen", "vllm", "ollama").
+     */
+    @Override
+    public String getType() {
+        return type;
+    }
+
+    /**
+     * Returns the base endpoint URL of the LLM service.
+     * <p>
+     * This URL is used as the base for all API requests to the LLM service.
+     * </p>
+     *
+     * @return The endpoint URL (e.g., "https://api.openai.com").
+     */
+    @Override
+    public String getUrl() {
+        return endpoint;
+    }
+
+    /**
      * Sends a streaming chat completion request to the LLM service.
      * <p>
      * This method sends a POST request to the {@code /v1/chat/completions} endpoint with streaming enabled. The
@@ -273,6 +289,45 @@ public class OpenAIProvider implements LlmProvider {
     }
 
     /**
+     * Checks whether the cached client still uses the configured credential.
+     *
+     * @param credential current provider key, or {@code null} for caller relay
+     * @return whether this client can be reused
+     */
+    boolean accepts(String credential) {
+        return java.util.Objects.equals(apiKey, credential);
+    }
+
+    /**
+     * Builds the absolute OpenAI-compatible chat completions endpoint.
+     *
+     * @return chat completions endpoint URI
+     */
+    private URI chatCompletionsUri() {
+        return UrlKit.toURI(endpoint + Symbol.SLASH + "v1" + Symbol.SLASH + "chat" + Symbol.SLASH + "completions");
+    }
+
+    /**
+     * Parses the JSON response string into an {@link LlmResponse} object.
+     * <p>
+     * This method deserializes the JSON response received from the LLM service into a structured {@link LlmResponse}
+     * object. If parsing fails, an error is logged and a {@link RuntimeException} is thrown.
+     * </p>
+     *
+     * @param json The JSON response string received from the LLM service.
+     * @return The parsed {@link LlmResponse} object containing the completion result, usage statistics, and other
+     *         metadata.
+     * @throws RuntimeException if the JSON cannot be parsed into an {@link LlmResponse} object.
+     */
+    private LlmResponse parseResponse(final String json) {
+        try {
+            return JsonKit.toPojo(json, LlmResponse.class);
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to parse LLM response", e);
+        }
+    }
+
+    /**
      * Rejects an error payload sent under a successful provider HTTP status.
      *
      * @param body detached provider JSON or event data
@@ -282,32 +337,6 @@ public class OpenAIProvider implements LlmProvider {
                 && object.values().containsKey("error")) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
         }
-    }
-
-    /**
-     * Returns the provider type identifier.
-     * <p>
-     * This identifier is used to distinguish between different LLM service providers in the system.
-     * </p>
-     *
-     * @return The provider type (e.g., "openai", "gemini", "qwen", "vllm", "ollama").
-     */
-    @Override
-    public String getType() {
-        return type;
-    }
-
-    /**
-     * Returns the base endpoint URL of the LLM service.
-     * <p>
-     * This URL is used as the base for all API requests to the LLM service.
-     * </p>
-     *
-     * @return The endpoint URL (e.g., "https://api.openai.com").
-     */
-    @Override
-    public String getUrl() {
-        return endpoint;
     }
 
     /**
@@ -357,35 +386,6 @@ public class OpenAIProvider implements LlmProvider {
         }
 
         return body;
-    }
-
-    /**
-     * Builds the absolute OpenAI-compatible chat completions endpoint.
-     *
-     * @return chat completions endpoint URI
-     */
-    private URI chatCompletionsUri() {
-        return UrlKit.toURI(endpoint + Symbol.SLASH + "v1" + Symbol.SLASH + "chat" + Symbol.SLASH + "completions");
-    }
-
-    /**
-     * Parses the JSON response string into an {@link LlmResponse} object.
-     * <p>
-     * This method deserializes the JSON response received from the LLM service into a structured {@link LlmResponse}
-     * object. If parsing fails, an error is logged and a {@link RuntimeException} is thrown.
-     * </p>
-     *
-     * @param json The JSON response string received from the LLM service.
-     * @return The parsed {@link LlmResponse} object containing the completion result, usage statistics, and other
-     *         metadata.
-     * @throws RuntimeException if the JSON cannot be parsed into an {@link LlmResponse} object.
-     */
-    private LlmResponse parseResponse(final String json) {
-        try {
-            return JsonKit.toPojo(json, LlmResponse.class);
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to parse LLM response", e);
-        }
     }
 
 }

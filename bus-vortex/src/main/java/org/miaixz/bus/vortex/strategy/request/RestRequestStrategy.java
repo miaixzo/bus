@@ -47,17 +47,6 @@ public class RestRequestStrategy extends RequestStrategy {
     }
 
     /**
-     * Reports whether the gateway chain uses this stage.
-     *
-     * @param family requested gateway family
-     * @return whether this stage serves the requested family
-     */
-    @Override
-    public boolean supports(Family family) {
-        return family == Family.REST;
-    }
-
-    /**
      * Initializes request metadata and parses REST-like request parameters.
      *
      * @param exchange current exchange
@@ -71,6 +60,17 @@ public class RestRequestStrategy extends RequestStrategy {
             ServerWebExchange mutate = prepare(exchange, context, true);
             return parse(mutate, chain, context);
         });
+    }
+
+    /**
+     * Reports whether the gateway chain uses this stage.
+     *
+     * @param family requested gateway family
+     * @return whether this stage serves the requested family
+     */
+    @Override
+    public boolean supports(Family family) {
+        return family == Family.REST;
     }
 
 }

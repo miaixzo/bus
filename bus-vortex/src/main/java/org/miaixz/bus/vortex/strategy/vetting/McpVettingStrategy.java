@@ -66,17 +66,6 @@ public class McpVettingStrategy extends VettingStrategy {
     }
 
     /**
-     * Reports whether the gateway chain uses this stage.
-     *
-     * @param family requested gateway family
-     * @return whether this stage serves the requested family
-     */
-    @Override
-    public boolean supports(Family family) {
-        return family == Family.MCP;
-    }
-
-    /**
      * Applies MCP protocol validation.
      *
      * @param exchange current exchange
@@ -90,6 +79,17 @@ public class McpVettingStrategy extends VettingStrategy {
             return validateAndEnrichMcpRequest(exchange, context)
                     .map(validatedExchange -> sanitizeForwardHeaders(validatedExchange, context)).flatMap(chain::apply);
         });
+    }
+
+    /**
+     * Reports whether the gateway chain uses this stage.
+     *
+     * @param family requested gateway family
+     * @return whether this stage serves the requested family
+     */
+    @Override
+    public boolean supports(Family family) {
+        return family == Family.MCP;
     }
 
     /**
@@ -140,30 +140,6 @@ public class McpVettingStrategy extends VettingStrategy {
     }
 
     /**
-     * Attaches MCP response headers while retaining the reason used by the existing Vortex error response.
-     *
-     * @param status  HTTP status for the validation error
-     * @param reason  original Vortex error description
-     * @param headers protocol response headers
-     * @return status exception carrying the supplied headers
-     */
-    private static ResponseStatusException withHeaders(HttpStatus status, String reason, HttpHeaders headers) {
-        return new ResponseStatusException(status, reason) {
-
-            /**
-             * Returns the protocol headers for the validation error.
-             *
-             * @return response headers
-             */
-            @Override
-            public HttpHeaders getHeaders() {
-                return headers;
-            }
-
-        };
-    }
-
-    /**
      * Checks whether the request Accept header allows the expected response media type.
      *
      * @param request  current request
@@ -173,6 +149,65 @@ public class McpVettingStrategy extends VettingStrategy {
     private boolean accepts(ServerHttpRequest request, MediaType expected) {
         List<MediaType> accepted = request.getHeaders().getAccept();
         return accepted.stream().anyMatch(mediaType -> mediaType.isCompatibleWith(expected));
+    }
+
+    /**
+     * Validates the scheme and authority of an HTTP origin.
+     *
+     * @param origin parsed origin URI
+     * @return whether it has HTTP origin form
+     */
+    private static boolean httpOrigin(URI origin) {
+        return origin != null
+                && (Protocol.HTTP.name.equalsIgnoreCase(origin.getScheme())
+                        || Protocol.HTTPS.name.equalsIgnoreCase(origin.getScheme()))
+                && origin.getHost() != null && origin.getUserInfo() == null && origin.getRawQuery() == null
+                && origin.getRawFragment() == null && (StringKit.isBlank(origin.getRawPath())
+                        || org.miaixz.bus.core.lang.Symbol.SLASH.equals(origin.getRawPath()));
+    }
+
+    /**
+     * Resolves the default HTTP or HTTPS port when an origin omits its port.
+     *
+     * @param uri parsed HTTP URI
+     * @return effective port
+     */
+    private static int port(URI uri) {
+        if (uri.getPort() >= 0) {
+            return uri.getPort();
+        }
+        return Protocol.HTTPS.name.equalsIgnoreCase(uri.getScheme()) ? Port._443.getPort() : Port._80.getPort();
+    }
+
+    /**
+     * Compares HTTP origins using scheme, host and effective port.
+     *
+     * @param expected trusted or current request URI
+     * @param actual   parsed request Origin
+     * @return whether the URIs share an origin
+     */
+    private static boolean sameOrigin(URI expected, URI actual) {
+        return actual.getScheme().equalsIgnoreCase(expected.getScheme())
+                && actual.getHost().equalsIgnoreCase(expected.getHost()) && port(expected) == port(actual);
+    }
+
+    /**
+     * Checks a configured trusted origin against the request Origin.
+     *
+     * @param candidate explicitly configured origin
+     * @param actual    parsed request Origin
+     * @return whether the configured origin matches
+     */
+    private boolean trustedOriginMatches(String candidate, URI actual) {
+        if (StringKit.isBlank(candidate)) {
+            return false;
+        }
+        try {
+            URI configured = UrlKit.toURI(candidate.trim());
+            return httpOrigin(configured) && sameOrigin(configured, actual);
+        } catch (RuntimeException invalid) {
+            return false;
+        }
     }
 
     /**
@@ -203,62 +238,27 @@ public class McpVettingStrategy extends VettingStrategy {
     }
 
     /**
-     * Checks a configured trusted origin against the request Origin.
+     * Attaches MCP response headers while retaining the reason used by the existing Vortex error response.
      *
-     * @param candidate explicitly configured origin
-     * @param actual    parsed request Origin
-     * @return whether the configured origin matches
+     * @param status  HTTP status for the validation error
+     * @param reason  original Vortex error description
+     * @param headers protocol response headers
+     * @return status exception carrying the supplied headers
      */
-    private boolean trustedOriginMatches(String candidate, URI actual) {
-        if (StringKit.isBlank(candidate)) {
-            return false;
-        }
-        try {
-            URI configured = UrlKit.toURI(candidate.trim());
-            return httpOrigin(configured) && sameOrigin(configured, actual);
-        } catch (RuntimeException invalid) {
-            return false;
-        }
-    }
+    private static ResponseStatusException withHeaders(HttpStatus status, String reason, HttpHeaders headers) {
+        return new ResponseStatusException(status, reason) {
 
-    /**
-     * Validates the scheme and authority of an HTTP origin.
-     *
-     * @param origin parsed origin URI
-     * @return whether it has HTTP origin form
-     */
-    private static boolean httpOrigin(URI origin) {
-        return origin != null
-                && (Protocol.HTTP.name.equalsIgnoreCase(origin.getScheme())
-                        || Protocol.HTTPS.name.equalsIgnoreCase(origin.getScheme()))
-                && origin.getHost() != null && origin.getUserInfo() == null && origin.getRawQuery() == null
-                && origin.getRawFragment() == null && (StringKit.isBlank(origin.getRawPath())
-                        || org.miaixz.bus.core.lang.Symbol.SLASH.equals(origin.getRawPath()));
-    }
+            /**
+             * Returns the protocol headers for the validation error.
+             *
+             * @return response headers
+             */
+            @Override
+            public HttpHeaders getHeaders() {
+                return headers;
+            }
 
-    /**
-     * Compares HTTP origins using scheme, host and effective port.
-     *
-     * @param expected trusted or current request URI
-     * @param actual   parsed request Origin
-     * @return whether the URIs share an origin
-     */
-    private static boolean sameOrigin(URI expected, URI actual) {
-        return actual.getScheme().equalsIgnoreCase(expected.getScheme())
-                && actual.getHost().equalsIgnoreCase(expected.getHost()) && port(expected) == port(actual);
-    }
-
-    /**
-     * Resolves the default HTTP or HTTPS port when an origin omits its port.
-     *
-     * @param uri parsed HTTP URI
-     * @return effective port
-     */
-    private static int port(URI uri) {
-        if (uri.getPort() >= 0) {
-            return uri.getPort();
-        }
-        return Protocol.HTTPS.name.equalsIgnoreCase(uri.getScheme()) ? Port._443.getPort() : Port._80.getPort();
+        };
     }
 
 }

@@ -21,6 +21,7 @@ package org.miaixz.bus.vortex.registry;
 
 import java.net.URI;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
@@ -36,6 +37,7 @@ import org.miaixz.bus.core.lang.selector.SmoothWeightSelector;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.core.xyz.BeanKit;
+import org.miaixz.bus.core.xyz.CollKit;
 import org.miaixz.bus.core.xyz.DateKit;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.cortex.Assets;
@@ -44,11 +46,13 @@ import org.miaixz.bus.cortex.Keying;
 import org.miaixz.bus.cortex.Signing;
 import org.miaixz.bus.cortex.Type;
 import org.miaixz.bus.cortex.builtin.RegistryGenerator;
+import org.miaixz.bus.cortex.health.TcpProber;
 import org.miaixz.bus.cortex.registry.RegistryAssets;
 import org.miaixz.bus.cortex.registry.ServiceRoutes;
 import org.miaixz.bus.errors.ClassifiedException;
 import org.miaixz.bus.errors.transport.http.RouteFailure;
 import org.miaixz.bus.logger.Logger;
+import org.miaixz.bus.vortex.Egress;
 import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.Registry;
 import org.miaixz.bus.vortex.magic.Limiter;
@@ -113,6 +117,13 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
     private final Object instancePoolLock = new Object();
 
     /**
+     * Local failures keyed by listener ID. Each value pairs the observed session with the failure time in milliseconds.
+     * Only a subsequent heartbeat and a successful connection can restore that session. A local network interruption
+     * cannot withdraw a replica from other gateways.
+     */
+    private volatile Map<String, Map.Entry<Instance, Long>> unreachable;
+
+    /**
      * Routes with identical eligible replicas share a pool, with independent round-robin state for each purpose.
      */
     private final Map<InstancePoolKey, InstancePool> instances = new HashMap<>();
@@ -145,35 +156,107 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
     }
 
     /**
-     * Derives the canonical key shared by registration and quota lookup.
+     * Removes an asset, its compatibility aliases and its native gRPC index entry.
+     * <p>
+     * The supplied key may be a canonical route key or one unique compatibility alias. A selector is discarded when the
+     * removed route held its last assignment.
      *
-     * @param asset resolved asset definition
-     * @return the registry-specific route key
+     * @param key canonical or compatibility key
      */
-    public final String routeKey(Assets asset) {
-        return keying.key(Keying.RegistrySpec.route(asset));
+    @Override
+    public synchronized void destroy(String key) {
+        Registry<Assets> target = changes == null ? null : initializer.get();
+        if (target != null) {
+            target.destroy(key);
+            return;
+        }
+        String resolvedPrimary = resolvePrimary(key);
+        if (resolvedPrimary == null) {
+            return;
+        }
+        List<String> keys = keysByPrimary.remove(resolvedPrimary);
+        if (keys != null) {
+            for (String alias : keys) {
+                aliasIndex.computeIfPresent(alias, (ignored, targets) -> {
+                    targets.remove(resolvedPrimary);
+                    return targets.isEmpty() ? null : targets;
+                });
+            }
+        }
+        synchronized (instancePoolLock) {
+            removePrefix(resolvedPrimary);
+            quotas.remove(resolvedPrimary);
+            super.destroy(resolvedPrimary);
+            if (changes != null) {
+                changes.add(resolvedPrimary);
+            }
+            grpcRegistry.remove(resolvedPrimary);
+            releaseRoutePools(resolvedPrimary);
+        }
     }
 
     /**
-     * Resolves a positive per-minute throttle against the currently published route.
+     * Removes one asset registration by asset instance.
+     * <p>
+     * Removal is delegated to key-based destruction so compatibility aliases are cleaned consistently.
      *
-     * @param key canonical route key
-     * @return shared quota or {@code null} when the route has no throttle
+     * @param item asset to remove
      */
-    public final Limiter quota(String key) {
-        synchronized (instancePoolLock) {
-            Assets asset = super.get(key);
-            if (asset == null || asset.getThrottle() == null || asset.getThrottle() <= 0) {
-                return null;
-            }
-            return quotas.computeIfAbsent(key, ignored -> {
-                Limiter limiter = new Limiter();
-                limiter.setMethod(asset.getMethod());
-                limiter.setVersion(asset.getVersion());
-                limiter.setThrottle(asset.getThrottle());
-                return limiter;
-            });
+    @Override
+    public void destroy(Assets item) {
+        super.destroy(item);
+    }
+
+    /**
+     * Resolves one canonical or compatibility key to the associated asset.
+     *
+     * @param key canonical or compatibility route key
+     * @return matching asset or {@code null}
+     */
+    @Override
+    public synchronized Assets get(String key) {
+        Assets direct = super.get(key);
+        if (direct != null) {
+            return direct;
         }
+        String primary = resolvePrimary(key);
+        if (primary == null || primary.equals(key)) {
+            return null;
+        }
+        return super.get(primary);
+    }
+
+    /**
+     * Returns an immutable snapshot of the currently published assets.
+     *
+     * @return current asset definitions
+     */
+    @Override
+    public synchronized Collection<Assets> getAll() {
+        return super.getAll();
+    }
+
+    /**
+     * Loads routes independently of live writes. On success the latest value or deletion of every concurrently modified
+     * key takes priority over the incoming snapshot. Failure and cancellation leave live state untouched.
+     *
+     * @return completion of the publication, or an error if another refresh is already running
+     */
+    @Override
+    public Mono<Void> refresh() {
+        return Mono.defer(() -> {
+            Set<String> modified = new LinkedHashSet<>();
+            AssetsRegistry candidate = new AssetsRegistry(keying);
+            candidate.setKeyGenerator(keyGenerator);
+            synchronized (this) {
+                if (changes != null) {
+                    return Mono.error(new IllegalStateException("Route refresh already in progress"));
+                }
+                changes = modified;
+            }
+            return Mono.defer(() -> init(candidate)).doOnSuccess(ignored -> finish(modified, candidate))
+                    .doOnError(error -> finish(modified, null)).doOnCancel(() -> finish(modified, null));
+        });
     }
 
     /**
@@ -261,49 +344,6 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
     }
 
     /**
-     * Publishes an asset, its gRPC index entry and its instance-pool assignment under the same lock.
-     *
-     * @param key  runtime route key
-     * @param item route definition
-     */
-    private void storeRoute(String key, Assets item) {
-        GrpcRegistry.Route grpc = grpcRoute(item);
-        synchronized (instancePoolLock) {
-            Limiter quota = quotas.get(key);
-            if (quota != null && !Objects.equals(quota.getThrottle(), item.getThrottle())) {
-                quotas.remove(key);
-            }
-            removePrefix(key);
-            super.register(key, item);
-            if (changes != null) {
-                changes.add(key);
-            }
-            if (isMcp(item) || isLlm(item)) {
-                prefixes.computeIfAbsent(item.getMethod(), ignored -> new LinkedHashSet<>()).add(key);
-            }
-            grpcRegistry.put(key, grpc);
-            if (item.getInstances() == null || item.getInstances().size() < 2) {
-                releaseRoutePools(key);
-            }
-        }
-    }
-
-    /**
-     * Rejects unsupported policy and protocol combinations before registry mutation.
-     *
-     * @param asset candidate routing metadata
-     * @throws IllegalArgumentException if the required checks cannot be performed
-     */
-    private static void validateAccess(Assets asset) {
-        var signing = Signing.of(asset.getSigning());
-        var protocol = asset.getProtocol();
-        if (Policy.of(asset.getPolicy()) == null || signing != Signing.NONE && !Family.REST.matches(protocol)
-                && (signing != Signing.LEGACY || !Family.SLUG.matches(protocol) && !Family.MCP.matches(protocol))) {
-            throw new IllegalArgumentException("Invalid access policy or unsupported signing profile");
-        }
-    }
-
-    /**
      * Updates an asset by replacing any existing registration associated with the supplied key.
      * <p>
      * A stable canonical key and alias chain allows in-place replacement of the runtime definition. The native gRPC
@@ -348,202 +388,142 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
     }
 
     /**
-     * Removes an asset, its compatibility aliases and its native gRPC index entry.
-     * <p>
-     * The supplied key may be a canonical route key or one unique compatibility alias. A selector is discarded when the
-     * removed route held its last assignment.
+     * Selects a different listener for the same operation following a failed connection. The caller rechecks the frozen
+     * admission before selection and again before sending. No published instance list is mutated.
      *
-     * @param key canonical or compatibility key
+     * @param spec     original lookup coordinates
+     * @param selected original single-instance binding
+     * @return a request-local binding or null when there is no distinct listener
      */
-    @Override
-    public synchronized void destroy(String key) {
-        Registry<Assets> target = changes == null ? null : initializer.get();
-        if (target != null) {
-            target.destroy(key);
-            return;
-        }
-        String resolvedPrimary = resolvePrimary(key);
-        if (resolvedPrimary == null) {
-            return;
-        }
-        List<String> keys = keysByPrimary.remove(resolvedPrimary);
-        if (keys != null) {
-            for (String alias : keys) {
-                aliasIndex.computeIfPresent(alias, (ignored, targets) -> {
-                    targets.remove(resolvedPrimary);
-                    return targets.isEmpty() ? null : targets;
-                });
-            }
-        }
-        synchronized (instancePoolLock) {
-            removePrefix(resolvedPrimary);
-            quotas.remove(resolvedPrimary);
-            super.destroy(resolvedPrimary);
-            if (changes != null) {
-                changes.add(resolvedPrimary);
-            }
-            grpcRegistry.remove(resolvedPrimary);
-            releaseRoutePools(resolvedPrimary);
-        }
+    public synchronized Assets alternative(Keying.RegistrySpec spec, Assets selected) {
+        RouteMatch match = get(spec);
+        if (match == null)
+            throw RouteFailure.unavailable();
+        Assets candidates = alternatives(match.assets(), selected);
+        return candidates == null ? null : bind(candidates);
     }
 
     /**
-     * Removes one asset registration by asset instance.
-     * <p>
-     * Removal is delegated to key-based destruction so compatibility aliases are cleaned consistently.
+     * Binds an already matched route to one eligible service instance. Returns the supplied definition for routes
+     * without an instance pool.
      *
-     * @param item asset to remove
+     * @param definition matched route definition
+     * @return route for forwarding
+     * @throws IllegalArgumentException if the selected instance or the operation path is invalid
+     * @throws ResponseStatusException  if the route has an instance pool with no eligible upstream
      */
-    @Override
-    public void destroy(Assets item) {
-        super.destroy(item);
+    public Assets bind(Assets definition) {
+        return bind(definition, null);
     }
 
     /**
-     * Removes the old path index entry before replacing or deleting a route.
+     * Freezes the matched operation and rechecks the published definition without selecting another instance.
      *
-     * @param key canonical route key
+     * @param spec  original route coordinates
+     * @param match selected route and remaining path
+     * @return check to run before committing admission and before dispatch
      */
-    private void removePrefix(String key) {
-        Assets previous = super.get(key);
-        if (previous != null && (isMcp(previous) || isLlm(previous))) {
-            prefixes.computeIfPresent(previous.getMethod(), (path, entries) -> {
-                entries.remove(key);
-                return entries.isEmpty() ? null : entries;
-            });
-        }
-    }
-
-    /**
-     * Loads one complete set of routes. Asynchronous implementations must write to the supplied destination, including
-     * after scheduler changes. The destination belongs to this subscription only.
-     * <p>
-     * The default implementation supports existing {@link #init()} hooks that register synchronously when subscribed.
-     * No binding remains on the calling thread while waiting for asynchronous completion.
-     *
-     * @param target isolated destination for this load
-     * @return completion of all writes to the destination
-     */
-    protected Mono<Void> init(Registry<Assets> target) {
-        return new Mono<>() {
-
-            /**
-             * Scopes synchronous registrations to the subscription without retaining the target on a worker thread.
-             *
-             * @param subscriber downstream recipient of the initialization result
-             */
-            @Override
-            public void subscribe(CoreSubscriber<? super Void> subscriber) {
-                initializer.set(target);
-                try {
-                    Mono.defer(AssetsRegistry.this::init).subscribe(subscriber);
-                } finally {
-                    initializer.remove();
-                }
-            }
-
-        };
-    }
-
-    /**
-     * Loads routes independently of live writes. On success the latest value or deletion of every concurrently modified
-     * key takes priority over the incoming snapshot. Failure and cancellation leave live state untouched.
-     *
-     * @return completion of the publication, or an error if another refresh is already running
-     */
-    @Override
-    public Mono<Void> refresh() {
-        return Mono.defer(() -> {
-            Set<String> modified = new LinkedHashSet<>();
-            AssetsRegistry candidate = new AssetsRegistry(keying);
-            candidate.setKeyGenerator(keyGenerator);
-            synchronized (this) {
-                if (changes != null) {
-                    return Mono.error(new IllegalStateException("Route refresh already in progress"));
-                }
-                changes = modified;
-            }
-            return Mono.defer(() -> init(candidate)).doOnSuccess(ignored -> finish(modified, candidate))
-                    .doOnError(error -> finish(modified, null)).doOnCancel(() -> finish(modified, null));
+    public Runnable confirmation(Keying.RegistrySpec spec, RouteMatch match) {
+        long directory = grpcPublication();
+        return confirmation(match.assets(), () -> {
+            var current = get(spec);
+            return current != null && directory == grpcPublication()
+                    && Objects.equals(match.remainingPath(), current.remainingPath()) ? current.assets() : null;
         });
     }
 
     /**
-     * Publishes a completed load under the same locks used by route lookups. Identity comparison prevents a late
-     * terminal signal from an earlier subscription from affecting the next load.
+     * Captures the selected target independently of the mutable registry and the request asset.
      *
-     * @param modified  keys owned by the terminating refresh
-     * @param candidate completed routes, or {@code null} when the load failed or was cancelled
+     * @param selected bound operation
+     * @param lookup   read-only lookup of the current operation
+     * @return a check rejecting changes to policy, target or membership of the selected instance
      */
-    private synchronized void finish(Set<String> modified, AssetsRegistry candidate) {
-        if (changes != modified) {
-            return;
-        }
-        changes = null;
-        if (candidate == null) {
-            return;
-        }
-        synchronized (candidate) {
-            for (String key : modified) {
-                if (candidate.cacheManager.get(key) != null) {
-                    candidate.destroy(key);
-                }
-                Assets current = super.get(key);
-                if (current != null) {
-                    if (keysByPrimary.containsKey(key)) {
-                        candidate.register(current);
-                    } else {
-                        candidate.register(key, current);
-                    }
-                }
+    public static Runnable confirmation(Assets selected, Supplier<Assets> lookup) {
+        var expected = RegistryAssets.copy(selected);
+        URI address = selected.getInstances() == null ? null : ServiceRoutes.resolve(selected);
+        Instance original = address == null ? null : BeanKit.toBean(selected.getInstances().getFirst(), Instance.class);
+        return (Confirmation) candidate -> {
+            var current = lookup.get();
+            if (!samePolicy(expected, selected) || !samePolicy(expected, current)
+                    || (address == null) != (current.getInstances() == null)
+                    || (address == null) != (selected.getInstances() == null)) {
+                throw RouteFailure.unavailable();
             }
-            synchronized (instancePoolLock) {
-                replaceEntries(candidate);
-                aliasIndex.clear();
-                aliasIndex.putAll(candidate.aliasIndex);
-                keysByPrimary.clear();
-                keysByPrimary.putAll(candidate.keysByPrimary);
-                prefixes.clear();
-                prefixes.putAll(candidate.prefixes);
-                // Transfer ownership so a retained load target cannot mutate the published indexes.
-                candidate.aliasIndex.clear();
-                candidate.prefixes.clear();
-                grpcRegistry = candidate.grpcRegistry;
-                candidate.grpcRegistry = new GrpcRegistry();
-                quotas.clear();
-                routePools.clear();
-                instances.clear();
+            if (address != null) {
+                long now = DateKit.current();
+                if (selected.getInstances().size() != 1)
+                    throw RouteFailure.unavailable();
+                Instance bound = selected.getInstances().getFirst();
+                if (!Objects.equals(original.getHealth(), bound.getHealth())
+                        || !ServiceRoutes.sameTarget(original, bound))
+                    throw RouteFailure.unavailable();
+                Instance replica = ServiceRoutes.current(current, original, now);
+                if (replica == null)
+                    throw RouteFailure.unavailable();
+                // Advance both private copies together so a later confirmation still detects request mutations.
+                if (!Objects.equals(original.getHealth(), replica.getHealth())) {
+                    original.setHealth(replica.getHealth());
+                    bound.setHealth(replica.getHealth());
+                }
+                if (!address.equals(ServiceRoutes.resolve(selected)))
+                    throw RouteFailure.unavailable();
             }
+            if (candidate != null) {
+                if (address == null || !samePolicy(expected, candidate) || candidate.getInstances() == null
+                        || candidate.getInstances().size() != 1
+                        || ServiceRoutes
+                                .current(current, candidate.getInstances().getFirst(), DateKit.current()) == null
+                        || !distinct(address, ServiceRoutes.resolve(candidate)))
+                    throw RouteFailure.unavailable();
+            }
+        };
+    }
+
+    /**
+     * Revalidates the route, asset policy and selected target against the current registry before opening Egress.
+     * Confirmation does not select another instance or advance the shared instance selector.
+     *
+     * @param expected resolution evaluated by the authorization strategies
+     * @return the confirmed target
+     * @throws ResponseStatusException if the authorized route or target is no longer usable
+     */
+    public GrpcTarget confirmGrpc(GrpcResolution expected) {
+        synchronized (instancePoolLock) {
+            if (expected.target() == null) {
+                throw new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.SERVICE_UNAVAILABLE),
+                        "No ready gRPC upstream");
+            }
+            var match = grpcRegistry.lookup(expected.route().key());
+            if (match == null || !match.primary().equals(expected.primary()) || !match.route().equals(expected.route())
+                    || expected.publication() != grpcPublication()) {
+                throw new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.SERVICE_UNAVAILABLE),
+                        "gRPC route changed");
+            }
+            Assets current = super.get(match.primary());
+            GrpcTarget selected = expected.target();
+            if (!samePolicy(expected.asset(), current) || !validGrpcTarget(current, expected, selected)) {
+                throw new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.SERVICE_UNAVAILABLE),
+                        "gRPC target changed");
+            }
+            return selected;
         }
     }
 
     /**
-     * Returns an immutable snapshot of the currently published assets.
+     * Tracks a refused upstream connection without attributing a business rejection or read timeout to the host. The
+     * failure record affects future selections without changing the admitted operation.
      *
-     * @return current asset definitions
+     * @param bound   operation with a single selected listener
+     * @param failure connection failure reported by the transport
      */
-    @Override
-    public synchronized Collection<Assets> getAll() {
-        return super.getAll();
-    }
-
-    /**
-     * Resolves one canonical or compatibility key to the associated asset.
-     *
-     * @param key canonical or compatibility route key
-     * @return matching asset or {@code null}
-     */
-    @Override
-    public synchronized Assets get(String key) {
-        Assets direct = super.get(key);
-        if (direct != null) {
-            return direct;
+    public void failed(Assets bound, Throwable failure) {
+        if (unreachable == null || bound.getInstances() == null || bound.getInstances().size() != 1)
+            return;
+        if (Egress.Http.refused(failure)) {
+            Instance instance = bound.getInstances().getFirst();
+            unreachable.put(instance.getId(), Map.entry(instance, DateKit.current()));
         }
-        String primary = resolvePrimary(key);
-        if (primary == null || primary.equals(key)) {
-            return null;
-        }
-        return super.get(primary);
     }
 
     /**
@@ -625,515 +605,6 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
     }
 
     /**
-     * Matches a route for forwarding and binds its upstream on a request-local copy when an instance is selected.
-     *
-     * @param spec runtime route dimensions
-     * @return route match for forwarding, or {@code null} if no route matches
-     * @throws IllegalArgumentException if the selected instance or the operation path is invalid
-     * @throws ResponseStatusException  if the matched route has an instance pool with no eligible upstream
-     */
-    public RouteMatch resolve(Keying.RegistrySpec spec) {
-        return resolve(spec, definition -> true);
-    }
-
-    /**
-     * Binds an upstream after the caller accepts the matched route definition.
-     *
-     * @param spec    runtime route dimensions
-     * @param accepts protocol-specific check on the matched definition
-     * @return route match for forwarding, or {@code null} if the lookup or check fails
-     * @throws IllegalArgumentException if the selected instance or the operation path is invalid
-     * @throws ResponseStatusException  if the matched route has an instance pool with no eligible upstream
-     */
-    public RouteMatch resolve(Keying.RegistrySpec spec, PredicateX<Assets> accepts) {
-        RouteMatch match = get(spec);
-        if (match == null || !accepts.test(match.assets())) {
-            return null;
-        }
-        Assets bound = bind(match.assets());
-        return bound == match.assets() ? match : new RouteMatch(bound, match.remainingPath());
-    }
-
-    /**
-     * Resolves the registered asset by authority and RPC path. Selects a fixed origin or invokes the shared instance
-     * selector once under the instance-pool lock. An unavailable upstream still yields an asset for authorization.
-     *
-     * @param request normalized authority and exact RPC path
-     * @return detached asset view and optional selected target, or {@code null} on a route miss
-     * @throws ResponseStatusException if multiple registered assets claim the route
-     */
-    public GrpcResolution resolveGrpc(GrpcRegistry.Key request) {
-        synchronized (instancePoolLock) {
-            var match = grpcRegistry.lookup(request);
-            if (match == null) {
-                return null;
-            }
-            Assets definition = super.get(match.primary());
-            Assets snapshot = RegistryAssets.copy(definition);
-            if (definition.getInstances() != null) {
-                snapshot.setInstances(
-                        definition.getInstances().stream().map(instance -> BeanKit.toBean(instance, Instance.class))
-                                .toList());
-            }
-            Set<URI> origins = Set.of();
-            GrpcTarget target = null;
-            try {
-                if (match.route().upstream() == null) {
-                    origins = grpcInstanceAddresses(definition);
-                }
-                target = selectGrpc(match.route(), definition);
-            } catch (IllegalArgumentException | ResponseStatusException | ClassifiedException unavailable) {
-                // Allow the matched asset to authorize the caller before revealing an unavailable target.
-            }
-            return new GrpcResolution(match.primary(), match.route(), snapshot, grpcPublication(), origins, target);
-        }
-    }
-
-    /**
-     * Revalidates the route, asset policy and selected target against the current registry before opening Egress.
-     * Confirmation does not select another instance or advance the shared instance selector.
-     *
-     * @param expected resolution evaluated by the authorization strategies
-     * @return the confirmed target
-     * @throws ResponseStatusException if the authorized route or target is no longer usable
-     */
-    public GrpcTarget confirmGrpc(GrpcResolution expected) {
-        synchronized (instancePoolLock) {
-            if (expected.target() == null) {
-                throw new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.SERVICE_UNAVAILABLE),
-                        "No ready gRPC upstream");
-            }
-            var match = grpcRegistry.lookup(expected.route().key());
-            if (match == null || !match.primary().equals(expected.primary()) || !match.route().equals(expected.route())
-                    || expected.publication() != grpcPublication()) {
-                throw new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.SERVICE_UNAVAILABLE),
-                        "gRPC route changed");
-            }
-            Assets current = super.get(match.primary());
-            GrpcTarget selected = expected.target();
-            if (!samePolicy(expected.asset(), current) || !validGrpcTarget(current, expected, selected)) {
-                throw new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.SERVICE_UNAVAILABLE),
-                        "gRPC target changed");
-            }
-            return selected;
-        }
-    }
-
-    /**
-     * Selects a fixed target or binds the current registered definition through the shared instance selector.
-     *
-     * @param route      registered gRPC route
-     * @param definition current asset object owned by the registry
-     * @return target and its trusted binding identity, or {@code null} if unavailable
-     */
-    private GrpcTarget selectGrpc(GrpcRegistry.Route route, Assets definition) {
-        String appId = definition.getApp_id();
-        if (route.upstream() != null) {
-            return allowsGrpcOrigin(appId, route.upstream()) ? new GrpcTarget(route.upstream(), null, null, null)
-                    : null;
-        }
-        Assets bound = bind(definition);
-        if (bound == definition || bound.getInstances() == null) {
-            return null;
-        }
-        URI origin = GrpcRegistry.origin(ServiceRoutes.resolve(bound));
-        URI configured = grpcConfiguredOrigin(appId);
-        String instanceId = configured == null ? bound.getInstances().getFirst().getId() : null;
-        if (configured != null && !configured.equals(origin)) {
-            return null;
-        }
-        return new GrpcTarget(origin, appId, grpcAudience(appId), instanceId);
-    }
-
-    /**
-     * Validates the selected origin and identity against the current asset and application directory.
-     *
-     * @param current  registered asset
-     * @param expected authorization view
-     * @param selected previously selected target
-     * @return whether the same target is still eligible
-     */
-    private boolean validGrpcTarget(Assets current, GrpcResolution expected, GrpcTarget selected) {
-        if (expected.route().upstream() != null) {
-            return allowsGrpcOrigin(current.getApp_id(), selected.origin());
-        }
-        if (!Objects.equals(grpcAudience(current.getApp_id()), selected.audience())
-                || !expected.instanceAddresses().equals(grpcInstanceAddresses(current))) {
-            return false;
-        }
-        URI configured = grpcConfiguredOrigin(current.getApp_id());
-        if (selected.instanceId() == null) {
-            return selected.origin().equals(configured);
-        }
-        long now = DateKit.current();
-        Instance original = expected.asset().getInstances().stream()
-                .filter(instance -> selected.instanceId().equals(instance.getId())).findFirst().orElse(null);
-        return configured == null && original != null
-                && selected.origin().equals(GrpcRegistry.origin(ServiceRoutes.address(original)))
-                && ServiceRoutes.current(current, original, now) != null;
-    }
-
-    /**
-     * Captures the registered instance addresses for later comparison after authorization.
-     *
-     * @param asset request-local asset definition
-     * @return immutable address set for the observed instance pool
-     */
-    private static Set<URI> grpcInstanceAddresses(Assets asset) {
-        if (asset.getInstances() == null) {
-            return Set.of();
-        }
-        Set<URI> addresses = new HashSet<>();
-        for (Instance instance : asset.getInstances()) {
-            addresses.add(ServiceRoutes.address(instance));
-        }
-        return Set.copyOf(addresses);
-    }
-
-    /**
-     * Freezes the matched operation and rechecks the published definition without selecting another instance.
-     *
-     * @param spec  original route coordinates
-     * @param match selected route and remaining path
-     * @return check to run before committing admission and before dispatch
-     */
-    public Runnable confirmation(Keying.RegistrySpec spec, RouteMatch match) {
-        long directory = grpcPublication();
-        return confirmation(match.assets(), () -> {
-            var current = get(spec);
-            return current != null && directory == grpcPublication()
-                    && Objects.equals(match.remainingPath(), current.remainingPath()) ? current.assets() : null;
-        });
-    }
-
-    /**
-     * Captures the selected target independently of the mutable registry and the request asset.
-     *
-     * @param selected bound operation
-     * @param lookup   read-only lookup of the current operation
-     * @return a check rejecting changes to policy, target or membership of the selected instance
-     */
-    public static Runnable confirmation(Assets selected, Supplier<Assets> lookup) {
-        var expected = RegistryAssets.copy(selected);
-        URI address = selected.getInstances() == null ? null : ServiceRoutes.resolve(selected);
-        Instance original = address == null ? null : BeanKit.toBean(selected.getInstances().getFirst(), Instance.class);
-        return () -> {
-            var current = lookup.get();
-            if (!samePolicy(expected, selected) || !samePolicy(expected, current)
-                    || (address == null) != (current.getInstances() == null)
-                    || (address == null) != (selected.getInstances() == null)) {
-                throw RouteFailure.unavailable();
-            }
-            if (address != null) {
-                long now = DateKit.current();
-                if (selected.getInstances().size() != 1)
-                    throw RouteFailure.unavailable();
-                Instance bound = selected.getInstances().getFirst();
-                if (!Objects.equals(original.getHealth(), bound.getHealth())
-                        || !ServiceRoutes.sameTarget(original, bound))
-                    throw RouteFailure.unavailable();
-                Instance replica = ServiceRoutes.current(current, original, now);
-                if (replica == null)
-                    throw RouteFailure.unavailable();
-                // Advance both private copies together so a later confirmation still detects request mutations.
-                if (!Objects.equals(original.getHealth(), replica.getHealth())) {
-                    original.setHealth(replica.getHealth());
-                    bound.setHealth(replica.getHealth());
-                }
-                if (!address.equals(ServiceRoutes.resolve(selected)))
-                    throw RouteFailure.unavailable();
-            }
-        };
-    }
-
-    /**
-     * Compares asset identity, authorization inputs and quota fields across the authorization boundary.
-     *
-     * @param expected asset used for the authorization decision
-     * @param current  asset observed before binding the outgoing target
-     * @return whether the relevant fields still match
-     */
-    protected static boolean samePolicy(Assets expected, Assets current) {
-        return current != null && Objects.equals(expected.getId(), current.getId())
-                && Objects.equals(expected.getType(), current.getType())
-                && Objects.equals(expected.getProtocol(), current.getProtocol())
-                && Objects.equals(expected.getSigning(), current.getSigning())
-                && Objects.equals(expected.getVerb(), current.getVerb())
-                && Objects.equals(expected.getUrl(), current.getUrl())
-                && Objects.equals(expected.getApp_id(), current.getApp_id())
-                && Objects.equals(expected.getTenant_id(), current.getTenant_id())
-                && Objects.equals(expected.getStatus(), current.getStatus())
-                && Objects.equals(expected.getModified(), current.getModified())
-                && Objects.equals(expected.getPolicy(), current.getPolicy())
-                && Objects.equals(expected.getVisible(), current.getVisible())
-                && Objects.equals(expected.getScope(), current.getScope())
-                && Objects.equals(expected.getMethod(), current.getMethod())
-                && Objects.equals(expected.getVersion(), current.getVersion())
-                && Objects.equals(expected.getThrottle(), current.getThrottle())
-                && Objects.equals(expected.getStream(), current.getStream())
-                && Objects.equals(expected.getBalance(), current.getBalance())
-                && Objects.equals(expected.getWeight(), current.getWeight())
-                && Objects.equals(expected.getTimeout(), current.getTimeout())
-                && Objects.equals(expected.getRetries(), current.getRetries())
-                && Objects.equals(expected.getMetadata(), current.getMetadata());
-    }
-
-    /**
-     * Provides the application directory generation captured during matching. Registries publishing an application
-     * directory override this hook so binding can detect changes to owners and configured targets.
-     *
-     * @return published directory generation
-     */
-    protected long grpcPublication() {
-        return Normal._0;
-    }
-
-    /**
-     * Checks deployment permission to use a fixed origin. The base registry denies fixed origins by default.
-     *
-     * @param appId  application that owns the route
-     * @param origin validated requested origin
-     * @return whether the deployment permits this target
-     */
-    protected boolean allowsGrpcOrigin(String appId, URI origin) {
-        return false;
-    }
-
-    /**
-     * Returns the origin used by the application override of the shared instance binder.
-     *
-     * @param appId owning application
-     * @return configured origin or {@code null} when the application uses registered instances
-     */
-    protected URI grpcConfiguredOrigin(String appId) {
-        return null;
-    }
-
-    /**
-     * Resolves the trusted downstream service identity of an application.
-     *
-     * @param appId selected application
-     * @return trusted audience or {@code null} when none is bound
-     */
-    protected String grpcAudience(String appId) {
-        return null;
-    }
-
-    /**
-     * Captures the route view used in a gRPC authorization decision.
-     *
-     * @param primary           canonical registration key
-     * @param route             exact inbound route and optional fixed origin
-     * @param asset             request-local asset definition used for policy and quota checks
-     * @param publication       application directory generation observed during matching
-     * @param instanceAddresses registered instance addresses observed at match time
-     * @param target            selected upstream, or {@code null} if unavailable
-     */
-    public record GrpcResolution(String primary, GrpcRegistry.Route route, Assets asset, long publication,
-            Set<URI> instanceAddresses, GrpcTarget target) {
-
-    }
-
-    /**
-     * Carries the destination authorized for one native gRPC exchange.
-     *
-     * @param origin        upstream HTTP or HTTPS origin
-     * @param applicationId owning application ID for an application-bound target, or {@code null} for a fixed origin
-     * @param audience      trusted next-hop service audience or {@code null} when no audience was bound
-     * @param instanceId    selected registered instance, or {@code null} for a configured target
-     */
-    public record GrpcTarget(URI origin, String applicationId, String audience, String instanceId) {
-
-    }
-
-    /**
-     * Returns the validated native route for an active asset and leaves invalid declarations unindexed.
-     *
-     * @param asset definition stored by the registry
-     * @return route to index or {@code null} when the asset is ineligible
-     */
-    private static GrpcRegistry.Route grpcRoute(Assets asset) {
-        if (!isGrpc(asset) || !Integer.valueOf(Normal._1).equals(asset.getStatus())) {
-            return null;
-        }
-        try {
-            return GrpcRegistry.from(asset);
-        } catch (IllegalArgumentException invalid) {
-            Logger.warn(
-                    false,
-                    "Vortex",
-                    "Invalid gRPC route ignored: assetId={}, reason={}",
-                    asset.getId(),
-                    invalid.getMessage());
-            return null;
-        }
-    }
-
-    /**
-     * Checks whether the asset declares the native gRPC protocol.
-     *
-     * @param asset asset to inspect
-     * @return whether its protocol is native gRPC
-     */
-    private static boolean isGrpc(Assets asset) {
-        return Family.GRPC.matches(asset.getProtocol());
-    }
-
-    /**
-     * Binds an already matched route to one eligible service instance. Returns the supplied definition for routes
-     * without an instance pool.
-     *
-     * @param definition matched route definition
-     * @return route for forwarding
-     * @throws IllegalArgumentException if the selected instance or the operation path is invalid
-     * @throws ResponseStatusException  if the route has an instance pool with no eligible upstream
-     */
-    public Assets bind(Assets definition) {
-        return bind(definition, null);
-    }
-
-    /**
-     * Binds an instance-backed route with an optional upstream scheme constraint.
-     * <p>
-     * Evaluates instance eligibility at the time of binding. A single eligible instance is used directly, and multiple
-     * eligible instances are selected by smooth weighted round-robin.
-     *
-     * @param definition matched route definition
-     * @param scheme     required upstream scheme, or {@code null} to accept any eligible scheme
-     * @return route for forwarding
-     * @throws IllegalArgumentException if the selected instance or the operation path is invalid
-     * @throws ResponseStatusException  if an instance pool has no eligible upstream
-     */
-    protected final Assets bind(Assets definition, Protocol scheme) {
-        return bind(definition, scheme, Purpose.FORWARD);
-    }
-
-    /**
-     * Distinguishes selections that may occur in pairs during a single gateway request.
-     *
-     * @author Kimi Liu
-     */
-    protected enum Purpose {
-
-        /**
-         * Dispatch of the requested operation.
-         */
-        FORWARD,
-
-        /**
-         * Private credential verification or exchange before dispatch.
-         */
-        CREDENTIAL
-
-    }
-
-    /**
-     * Binds an eligible instance without advancing the sequence used by another purpose. Both sequences use the same
-     * membership, weights and route assignment lifecycle.
-     *
-     * @param definition matched route definition
-     * @param scheme     required upstream scheme, or {@code null} for any eligible scheme
-     * @param purpose    operation for which the destination is selected
-     * @return the route bound for this request, or the original definition for a fixed destination
-     * @throws IllegalArgumentException if the selected instance or operation path is invalid
-     * @throws ResponseStatusException  if an instance pool has no eligible upstream
-     */
-    protected final Assets bind(Assets definition, Protocol scheme, Purpose purpose) {
-        if (definition.getInstances() == null) {
-            return definition;
-        }
-        long now = DateKit.current();
-        List<Instance> eligible = definition.getInstances().stream()
-                .filter(
-                        instance -> ServiceRoutes.eligible(definition, instance, now)
-                                && (scheme == null || scheme.name.equalsIgnoreCase(instance.getScheme())))
-                .toList();
-        InstancePool pool = assignPool(definition, scheme, eligible);
-        if (eligible.isEmpty()) {
-            throw new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.SERVICE_UNAVAILABLE),
-                    "No ready service instance");
-        }
-        if (pool == null) {
-            return ServiceRoutes.bind(definition, eligible.getFirst(), now);
-        }
-        String selectedId = pool.select(purpose);
-        Instance selected = eligible.stream().filter(instance -> Objects.equals(selectedId, instance.getId()))
-                .findFirst().orElseThrow();
-        return ServiceRoutes.bind(definition, selected, now);
-    }
-
-    /**
-     * Shares state only across identical eligible pools, and releases a route's previous assignment when it changes.
-     *
-     * @param definition route definition used by this request
-     * @param scheme     optional upstream scheme constraint
-     * @param eligible   current eligible instances in their selection order
-     * @return multi-instance selector, or {@code null} for an empty or singleton pool
-     */
-    private InstancePool assignPool(Assets definition, Protocol scheme, List<Instance> eligible) {
-        String routeKey = keying.key(Keying.RegistrySpec.route(definition));
-        InstancePoolKey key = null;
-        if (eligible.size() > 1) {
-            Map<String, Integer> weights = new LinkedHashMap<>();
-            eligible.forEach(instance -> weights.put(instance.getId(), instance.getWeight()));
-            key = new InstancePoolKey(definition.getTenant_id(), definition.getApp_id(), scheme,
-                    Collections.unmodifiableMap(weights));
-        }
-        synchronized (instancePoolLock) {
-            // A request using a replaced definition may finish, but only the current registration owns cached state.
-            if (routeKey == null || super.get(routeKey) != definition) {
-                if (key == null) {
-                    return null;
-                }
-                InstancePool existing = instances.get(key);
-                return existing == null ? new InstancePool(key) : existing;
-            }
-            Map<Protocol, InstancePool> assignments = routePools.get(routeKey);
-            InstancePool previous = assignments == null ? null : assignments.get(scheme);
-            if (previous != null && previous.key.equals(key)) {
-                return previous;
-            }
-            if (previous != null) {
-                assignments.remove(scheme);
-                releasePool(previous);
-                if (assignments.isEmpty()) {
-                    routePools.remove(routeKey);
-                }
-            }
-            if (key == null) {
-                return null;
-            }
-            InstancePool pool = instances.computeIfAbsent(key, InstancePool::new);
-            routePools.computeIfAbsent(routeKey, ignored -> new HashMap<>()).put(scheme, pool);
-            pool.assignments++;
-            return pool;
-        }
-    }
-
-    /**
-     * Releases every scheme-specific pool assigned to a route. The caller holds the pool lock.
-     *
-     * @param key canonical route key
-     */
-    private void releaseRoutePools(String key) {
-        Map<Protocol, InstancePool> assignments = routePools.remove(key);
-        if (assignments != null) {
-            assignments.values().forEach(this::releasePool);
-        }
-    }
-
-    /**
-     * Drops an assignment and discards the selector when its last reference is released.
-     *
-     * @param pool assigned selector state
-     */
-    private void releasePool(InstancePool pool) {
-        if (--pool.assignments == 0) {
-            instances.remove(pool.key);
-        }
-    }
-
-    /**
      * Resolves alternate methods for an unambiguously visible public route. A credential-protected or signed route, or
      * an alias pointing to a different application, never contributes to Allow.
      *
@@ -1199,6 +670,474 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
     }
 
     /**
+     * Resolves a positive per-minute throttle against the currently published route.
+     *
+     * @param key canonical route key
+     * @return shared quota or {@code null} when the route has no throttle
+     */
+    public final Limiter quota(String key) {
+        synchronized (instancePoolLock) {
+            Assets asset = super.get(key);
+            if (asset == null || asset.getThrottle() == null || asset.getThrottle() <= 0) {
+                return null;
+            }
+            return quotas.computeIfAbsent(key, ignored -> {
+                Limiter limiter = new Limiter();
+                limiter.setMethod(asset.getMethod());
+                limiter.setVersion(asset.getVersion());
+                limiter.setThrottle(asset.getThrottle());
+                return limiter;
+            });
+        }
+    }
+
+    /**
+     * Matches a route for forwarding and binds its upstream on a request-local copy when an instance is selected.
+     *
+     * @param spec runtime route dimensions
+     * @return route match for forwarding, or {@code null} if no route matches
+     * @throws IllegalArgumentException if the selected instance or the operation path is invalid
+     * @throws ResponseStatusException  if the matched route has an instance pool with no eligible upstream
+     */
+    public RouteMatch resolve(Keying.RegistrySpec spec) {
+        return resolve(spec, definition -> true);
+    }
+
+    /**
+     * Binds an upstream after the caller accepts the matched route definition.
+     *
+     * @param spec    runtime route dimensions
+     * @param accepts protocol-specific check on the matched definition
+     * @return route match for forwarding, or {@code null} if the lookup or check fails
+     * @throws IllegalArgumentException if the selected instance or the operation path is invalid
+     * @throws ResponseStatusException  if the matched route has an instance pool with no eligible upstream
+     */
+    public RouteMatch resolve(Keying.RegistrySpec spec, PredicateX<Assets> accepts) {
+        RouteMatch match = get(spec);
+        if (match == null || !accepts.test(match.assets())) {
+            return null;
+        }
+        Assets bound = bind(match.assets());
+        return bound == match.assets() ? match : new RouteMatch(bound, match.remainingPath());
+    }
+
+    /**
+     * Resolves the registered asset by authority and RPC path. Selects a fixed origin or invokes the shared instance
+     * selector once under the instance-pool lock. An unavailable upstream still yields an asset for authorization.
+     *
+     * @param request normalized authority and exact RPC path
+     * @return detached asset view and optional selected target, or {@code null} on a route miss
+     * @throws ResponseStatusException if multiple registered assets claim the route
+     */
+    public GrpcResolution resolveGrpc(GrpcRegistry.Key request) {
+        synchronized (instancePoolLock) {
+            var match = grpcRegistry.lookup(request);
+            if (match == null) {
+                return null;
+            }
+            Assets definition = super.get(match.primary());
+            Assets snapshot = RegistryAssets.copy(definition);
+            if (definition.getInstances() != null) {
+                snapshot.setInstances(
+                        definition.getInstances().stream().map(instance -> BeanKit.toBean(instance, Instance.class))
+                                .toList());
+            }
+            Set<URI> origins = Set.of();
+            GrpcTarget target = null;
+            try {
+                if (match.route().upstream() == null) {
+                    origins = grpcInstanceAddresses(definition);
+                }
+                target = selectGrpc(match.route(), definition);
+            } catch (IllegalArgumentException | ResponseStatusException | ClassifiedException unavailable) {
+                // Allow the matched asset to authorize the caller before revealing an unavailable target.
+            }
+            return new GrpcResolution(match.primary(), match.route(), snapshot, grpcPublication(), origins, target);
+        }
+    }
+
+    /**
+     * Derives the canonical key shared by registration and quota lookup.
+     *
+     * @param asset resolved asset definition
+     * @return the registry-specific route key
+     */
+    public final String routeKey(Assets asset) {
+        return keying.key(Keying.RegistrySpec.route(asset));
+    }
+
+    /**
+     * Returns whether one incoming asset can be written without breaking strongest-key ownership.
+     * <p>
+     * A route asset must provide enough dimensions to build a runtime route key. On update, the retained primary key is
+     * allowed to keep ownership while duplicate writes from other assets are rejected.
+     *
+     * @param primary         incoming strongest route key
+     * @param spec            incoming route specification
+     * @param retainedPrimary current primary to keep on update, or {@code null} during fresh registration
+     * @return {@code true} when the write may proceed
+     */
+    protected boolean accept(String primary, Keying.RegistrySpec spec, String retainedPrimary) {
+        if (spec == null || !spec.routable()) {
+            Logger.warn(
+                    false,
+                    "Vortex",
+                    "Assets skipped registration because method/version/verb are required for runtime route keys: {}",
+                    spec);
+            return false;
+        }
+        if (primary == null) {
+            Logger.warn(
+                    false,
+                    "Vortex",
+                    "Assets skipped registration because the strongest runtime route key is missing: {}",
+                    spec);
+            return false;
+        }
+        Assets existing = super.get(primary);
+        if (existing == null || primary.equals(retainedPrimary)) {
+            return true;
+        }
+        if (retainedPrimary == null) {
+            Logger.warn(
+                    false,
+                    "Vortex",
+                    "Assets skipped registration because primary route key '{}' is already owned and incoming route '{}' was rejected",
+                    primary,
+                    spec);
+        } else {
+            Logger.warn(
+                    false,
+                    "Vortex",
+                    "Assets skipped update because primary route key '{}' is already owned and source '{}' was kept",
+                    primary,
+                    retainedPrimary);
+        }
+        return false;
+    }
+
+    /**
+     * Checks deployment permission to use a fixed origin. The base registry denies fixed origins by default.
+     *
+     * @param appId  application that owns the route
+     * @param origin validated requested origin
+     * @return whether the deployment permits this target
+     */
+    protected boolean allowsGrpcOrigin(String appId, URI origin) {
+        return false;
+    }
+
+    /**
+     * Excludes every registration of the failed socket while retaining the original transport and policy.
+     *
+     * @param current  published definition with its complete pool
+     * @param selected failed request binding
+     * @return detached definition for normal balancing, or null when no candidate remains
+     */
+    protected static Assets alternatives(Assets current, Assets selected) {
+        if (!samePolicy(selected, current) || selected.getInstances() == null || selected.getInstances().size() != 1
+                || ServiceRoutes.current(current, selected.getInstances().getFirst(), DateKit.current()) == null)
+            throw RouteFailure.unavailable();
+        URI failed = ServiceRoutes.resolve(selected);
+        long now = DateKit.current();
+        var remaining = current.getInstances().stream().filter(instance -> {
+            if (!ServiceRoutes.eligible(current, instance, now))
+                return false;
+            return distinct(failed, ServiceRoutes.address(instance));
+        }).toList();
+        if (remaining.isEmpty())
+            return null;
+        var candidates = RegistryAssets.copy(current);
+        candidates.setInstances(remaining);
+        return candidates;
+    }
+
+    /**
+     * Binds an instance-backed route with an optional upstream scheme constraint.
+     * <p>
+     * Evaluates instance eligibility at the time of binding. A single eligible instance is used directly, and multiple
+     * eligible instances are selected by smooth weighted round-robin.
+     *
+     * @param definition matched route definition
+     * @param scheme     required upstream scheme, or {@code null} to accept any eligible scheme
+     * @return route for forwarding
+     * @throws IllegalArgumentException if the selected instance or the operation path is invalid
+     * @throws ResponseStatusException  if an instance pool has no eligible upstream
+     */
+    protected final Assets bind(Assets definition, Protocol scheme) {
+        return bind(definition, scheme, Purpose.FORWARD);
+    }
+
+    /**
+     * Binds an eligible instance without advancing the sequence used by another purpose. Both sequences use the same
+     * membership, weights and route assignment lifecycle.
+     *
+     * @param definition matched route definition
+     * @param scheme     required upstream scheme, or {@code null} for any eligible scheme
+     * @param purpose    operation for which the destination is selected
+     * @return the route bound for this request, or the original definition for a fixed destination
+     * @throws IllegalArgumentException if the selected instance or operation path is invalid
+     * @throws ResponseStatusException  if an instance pool has no eligible upstream
+     */
+    protected final Assets bind(Assets definition, Protocol scheme, Purpose purpose) {
+        if (definition.getInstances() == null) {
+            return definition;
+        }
+        long now = DateKit.current();
+        List<Instance> eligible = definition.getInstances().stream()
+                .filter(
+                        instance -> ServiceRoutes.eligible(definition, instance, now)
+                                && (scheme == null || scheme.name.equalsIgnoreCase(instance.getScheme())))
+                .toList();
+        if (unreachable != null && !unreachable.isEmpty()) {
+            eligible = eligible.stream().filter(instance -> {
+                var failure = unreachable.get(instance.getId());
+                return failure == null || !ServiceRoutes.sameTarget(failure.getKey(), instance);
+            }).toList();
+        }
+        InstancePool pool = assignPool(definition, scheme, eligible);
+        if (eligible.isEmpty()) {
+            throw new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.SERVICE_UNAVAILABLE),
+                    "No ready service instance");
+        }
+        if (pool == null) {
+            return ServiceRoutes.bind(definition, eligible.getFirst(), now);
+        }
+        String selectedId = pool.select(purpose);
+        Instance selected = eligible.stream().filter(instance -> Objects.equals(selectedId, instance.getId()))
+                .findFirst().orElseThrow();
+        return ServiceRoutes.bind(definition, selected, now);
+    }
+
+    /**
+     * Resolves the trusted downstream service identity of an application.
+     *
+     * @param appId selected application
+     * @return trusted audience or {@code null} when none is bound
+     */
+    protected String grpcAudience(String appId) {
+        return null;
+    }
+
+    /**
+     * Returns the origin used by the application override of the shared instance binder.
+     *
+     * @param appId owning application
+     * @return configured origin or {@code null} when the application uses registered instances
+     */
+    protected URI grpcConfiguredOrigin(String appId) {
+        return null;
+    }
+
+    /**
+     * Provides the application directory generation captured during matching. Registries publishing an application
+     * directory override this hook so binding can detect changes to owners and configured targets.
+     *
+     * @return published directory generation
+     */
+    protected long grpcPublication() {
+        return Normal._0;
+    }
+
+    /**
+     * Loads one complete set of routes. Asynchronous implementations must write to the supplied destination, including
+     * after scheduler changes. The destination belongs to this subscription only.
+     * <p>
+     * The default implementation supports existing {@link #init()} hooks that register synchronously when subscribed.
+     * No binding remains on the calling thread while waiting for asynchronous completion.
+     *
+     * @param target isolated destination for this load
+     * @return completion of all writes to the destination
+     */
+    protected Mono<Void> init(Registry<Assets> target) {
+        return new Mono<>() {
+
+            /**
+             * Scopes synchronous registrations to the subscription without retaining the target on a worker thread.
+             *
+             * @param subscriber downstream recipient of the initialization result
+             */
+            @Override
+            public void subscribe(CoreSubscriber<? super Void> subscriber) {
+                initializer.set(target);
+                try {
+                    Mono.defer(AssetsRegistry.this::init).subscribe(subscriber);
+                } finally {
+                    initializer.remove();
+                }
+            }
+
+        };
+    }
+
+    /**
+     * Checks each distinct listener of replicated applications once per pass, outside the publication lock. Two failed
+     * connects suppress new selections. Successful probes only clear the observed local failure. A probe never renews a
+     * lease or publishes a change to the registry.
+     *
+     * @return completion of the bounded probe batch
+     */
+    protected CompletableFuture<Void> probeListeners() {
+        Collection<Assets> routes;
+        synchronized (this) {
+            if (unreachable == null)
+                unreachable = new ConcurrentHashMap<>();
+            routes = super.getAll();
+        }
+        var targets = new HashMap<String, Instance>();
+        var owners = new HashSet<String>();
+        long now = DateKit.current();
+        for (Assets route : routes) {
+            var pool = route.getInstances();
+            if (pool == null || pool.isEmpty() || !owners.add(route.getApp_id()))
+                continue;
+            for (Instance instance : pool) {
+                if ((pool.size() > 1 || unreachable.containsKey(instance.getId()))
+                        && ServiceRoutes.eligible(route, instance, now))
+                    targets.put(instance.getId(), instance);
+            }
+        }
+        unreachable.entrySet()
+                .removeIf(entry -> !ServiceRoutes.sameTarget(entry.getValue().getKey(), targets.get(entry.getKey())));
+
+        // Multiple replica IDs may advertise one service address. Probe that socket only once per batch.
+        var endpoints = new HashMap<String, List<Instance>>();
+        for (Instance target : targets.values()) {
+            // A different process may have reopened the same port. Require a newer lease from this exact
+            // session before a successful connect can restore it. Never keep probing a stopped process.
+            var previous = unreachable.get(target.getId());
+            if (previous != null && target.healthView().getBeat() <= previous.getValue())
+                continue;
+            String authority = ServiceRoutes.address(target).getRawAuthority();
+            endpoints.computeIfAbsent(authority, ignored -> new ArrayList<>()).add(target);
+        }
+        var prober = new TcpProber(Normal._500);
+        CompletableFuture<Void> completion = CompletableFuture.completedFuture(null);
+        for (var batch : CollKit.partition(endpoints.values(), Normal._8)) {
+            completion = completion.thenCompose(
+                    ignored -> CompletableFuture.allOf(
+                            batch.stream()
+                                    .map(
+                                            group -> CompletableFuture
+                                                    .runAsync(() -> probe(prober, group), Thread::startVirtualThread))
+                                    .toArray(CompletableFuture[]::new)));
+        }
+        return completion;
+    }
+
+    /**
+     * Resolves one canonical primary key from either a primary key or one unique compatibility alias.
+     *
+     * @param key canonical or compatibility key
+     * @return resolved canonical primary key or {@code null}
+     */
+    protected String resolvePrimary(String key) {
+        if (key == null) {
+            return null;
+        }
+        if (super.get(key) != null) {
+            return key;
+        }
+        Set<String> targets = aliasIndex.get(key);
+        if (targets == null || targets.isEmpty() || targets.size() != 1) {
+            return null;
+        }
+        return targets.iterator().next();
+    }
+
+    /**
+     * Compares asset identity, authorization inputs and quota fields across the authorization boundary.
+     *
+     * @param expected asset used for the authorization decision
+     * @param current  asset observed before binding the outgoing target
+     * @return whether the relevant fields still match
+     */
+    protected static boolean samePolicy(Assets expected, Assets current) {
+        return current != null && Objects.equals(expected.getId(), current.getId())
+                && Objects.equals(expected.getType(), current.getType())
+                && Objects.equals(expected.getProtocol(), current.getProtocol())
+                && Objects.equals(expected.getSigning(), current.getSigning())
+                && Objects.equals(expected.getVerb(), current.getVerb())
+                && Objects.equals(expected.getUrl(), current.getUrl())
+                && Objects.equals(expected.getApp_id(), current.getApp_id())
+                && Objects.equals(expected.getTenant_id(), current.getTenant_id())
+                && Objects.equals(expected.getStatus(), current.getStatus())
+                && Objects.equals(expected.getModified(), current.getModified())
+                && Objects.equals(expected.getPolicy(), current.getPolicy())
+                && Objects.equals(expected.getVisible(), current.getVisible())
+                && Objects.equals(expected.getScope(), current.getScope())
+                && Objects.equals(expected.getMethod(), current.getMethod())
+                && Objects.equals(expected.getVersion(), current.getVersion())
+                && Objects.equals(expected.getThrottle(), current.getThrottle())
+                && Objects.equals(expected.getStream(), current.getStream())
+                && Objects.equals(expected.getBalance(), current.getBalance())
+                && Objects.equals(expected.getWeight(), current.getWeight())
+                && Objects.equals(expected.getTimeout(), current.getTimeout())
+                && Objects.equals(expected.getRetries(), current.getRetries())
+                && Objects.equals(expected.getMetadata(), current.getMetadata());
+    }
+
+    /**
+     * Shares state only across identical eligible pools, and releases a route's previous assignment when it changes.
+     *
+     * @param definition route definition used by this request
+     * @param scheme     optional upstream scheme constraint
+     * @param eligible   current eligible instances in their selection order
+     * @return multi-instance selector, or {@code null} for an empty or singleton pool
+     */
+    private InstancePool assignPool(Assets definition, Protocol scheme, List<Instance> eligible) {
+        String routeKey = keying.key(Keying.RegistrySpec.route(definition));
+        InstancePoolKey key = null;
+        if (eligible.size() > 1) {
+            Map<String, Integer> weights = new LinkedHashMap<>();
+            eligible.forEach(instance -> weights.put(instance.getId(), instance.getWeight()));
+            key = new InstancePoolKey(definition.getTenant_id(), definition.getApp_id(), scheme,
+                    Collections.unmodifiableMap(weights));
+        }
+        synchronized (instancePoolLock) {
+            // A request using a replaced definition may finish, but only the current registration owns cached state.
+            if (routeKey == null || super.get(routeKey) != definition) {
+                if (key == null) {
+                    return null;
+                }
+                InstancePool existing = instances.get(key);
+                return existing == null ? new InstancePool(key) : existing;
+            }
+            Map<Protocol, InstancePool> assignments = routePools.get(routeKey);
+            InstancePool previous = assignments == null ? null : assignments.get(scheme);
+            if (previous != null && previous.key.equals(key)) {
+                return previous;
+            }
+            if (previous != null) {
+                assignments.remove(scheme);
+                releasePool(previous);
+                if (assignments.isEmpty()) {
+                    routePools.remove(routeKey);
+                }
+            }
+            if (key == null) {
+                return null;
+            }
+            InstancePool pool = instances.computeIfAbsent(key, InstancePool::new);
+            routePools.computeIfAbsent(routeKey, ignored -> new HashMap<>()).put(scheme, pool);
+            pool.assignments++;
+            return pool;
+        }
+    }
+
+    /**
+     * Compares sockets independently of process IDs and application context paths.
+     *
+     * @param failed    original deployment
+     * @param candidate proposed destination
+     * @return whether the same protocol reaches a different authority
+     */
+    private static boolean distinct(URI failed, URI candidate) {
+        return failed.getScheme().equalsIgnoreCase(candidate.getScheme())
+                && !failed.getRawAuthority().equalsIgnoreCase(candidate.getRawAuthority());
+    }
+
+    /**
      * Resolves one route by the ordered exact route-key chain.
      *
      * @param spec runtime route dimensions
@@ -1231,6 +1170,150 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
             }
         }
         return null;
+    }
+
+    /**
+     * Publishes a completed load under the same locks used by route lookups. Identity comparison prevents a late
+     * terminal signal from an earlier subscription from affecting the next load.
+     *
+     * @param modified  keys owned by the terminating refresh
+     * @param candidate completed routes, or {@code null} when the load failed or was cancelled
+     */
+    private synchronized void finish(Set<String> modified, AssetsRegistry candidate) {
+        if (changes != modified) {
+            return;
+        }
+        changes = null;
+        if (candidate == null) {
+            return;
+        }
+        synchronized (candidate) {
+            for (String key : modified) {
+                if (candidate.cacheManager.get(key) != null) {
+                    candidate.destroy(key);
+                }
+                Assets current = super.get(key);
+                if (current != null) {
+                    if (keysByPrimary.containsKey(key)) {
+                        candidate.register(current);
+                    } else {
+                        candidate.register(key, current);
+                    }
+                }
+            }
+            synchronized (instancePoolLock) {
+                replaceEntries(candidate);
+                aliasIndex.clear();
+                aliasIndex.putAll(candidate.aliasIndex);
+                keysByPrimary.clear();
+                keysByPrimary.putAll(candidate.keysByPrimary);
+                prefixes.clear();
+                prefixes.putAll(candidate.prefixes);
+                // Transfer ownership so a retained load target cannot mutate the published indexes.
+                candidate.aliasIndex.clear();
+                candidate.prefixes.clear();
+                grpcRegistry = candidate.grpcRegistry;
+                candidate.grpcRegistry = new GrpcRegistry();
+                quotas.clear();
+                routePools.clear();
+                instances.clear();
+            }
+        }
+    }
+
+    /**
+     * Captures the registered instance addresses for later comparison after authorization.
+     *
+     * @param asset request-local asset definition
+     * @return immutable address set for the observed instance pool
+     */
+    private static Set<URI> grpcInstanceAddresses(Assets asset) {
+        if (asset.getInstances() == null) {
+            return Set.of();
+        }
+        Set<URI> addresses = new HashSet<>();
+        for (Instance instance : asset.getInstances()) {
+            addresses.add(ServiceRoutes.address(instance));
+        }
+        return Set.copyOf(addresses);
+    }
+
+    /**
+     * Returns the validated native route for an active asset and leaves invalid declarations unindexed.
+     *
+     * @param asset definition stored by the registry
+     * @return route to index or {@code null} when the asset is ineligible
+     */
+    private static GrpcRegistry.Route grpcRoute(Assets asset) {
+        if (!isGrpc(asset) || !Integer.valueOf(Normal._1).equals(asset.getStatus())) {
+            return null;
+        }
+        try {
+            return GrpcRegistry.from(asset);
+        } catch (IllegalArgumentException invalid) {
+            Logger.warn(
+                    false,
+                    "Vortex",
+                    "Invalid gRPC route ignored: assetId={}, reason={}",
+                    asset.getId(),
+                    invalid.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Checks whether the asset declares the native gRPC protocol.
+     *
+     * @param asset asset to inspect
+     * @return whether its protocol is native gRPC
+     */
+    private static boolean isGrpc(Assets asset) {
+        return Family.GRPC.matches(asset.getProtocol());
+    }
+
+    /**
+     * Returns whether the asset belongs to LLM routing.
+     *
+     * @param asset asset to inspect
+     * @return {@code true} when the asset uses the LLM protocol
+     */
+    private boolean isLlm(Assets asset) {
+        return asset != null && Family.LLM.matches(asset.getProtocol());
+    }
+
+    /**
+     * Returns whether the asset is an MCP registry asset using the MCP protocol code.
+     *
+     * @param asset asset to inspect
+     * @return {@code true} when the asset belongs to MCP routing
+     */
+    private boolean isMcp(Assets asset) {
+        return asset != null && Type.MCP.is(RegistryAssets.typeOf(asset)) && Family.MCP.matches(asset.getProtocol());
+    }
+
+    /**
+     * Normalizes and validates the public MCP service prefix stored in {@code assets.method}.
+     *
+     * @param method public MCP service prefix
+     * @return normalized route method, or {@code null} when invalid
+     */
+    private String normalizeMcpRouteMethod(String method) {
+        if (StringKit.isBlank(method)) {
+            return null;
+        }
+        String normalized = method.trim();
+        while (normalized.length() > Family.MCP.path().length() + 1 && normalized.endsWith(Symbol.SLASH)) {
+            normalized = normalized.substring(0, normalized.length() - 1);
+        }
+        if (!normalized.startsWith(Family.MCP.path() + Symbol.SLASH)) {
+            return null;
+        }
+        String servicePath = normalized.substring((Family.MCP.path() + Symbol.SLASH).length());
+        if (StringKit.isBlank(servicePath) || servicePath.contains(Symbol.STAR)
+                || servicePath.contains(Symbol.DOUBLE_DOT) || servicePath.contains(Symbol.FORWARDSLASH)) {
+            return null;
+        }
+        return normalized;
     }
 
     /**
@@ -1290,53 +1373,94 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
     }
 
     /**
-     * Returns whether one incoming asset can be written without breaking strongest-key ownership.
-     * <p>
-     * A route asset must provide enough dimensions to build a runtime route key. On update, the retained primary key is
-     * allowed to keep ownership while duplicate writes from other assets are rejected.
+     * Applies an endpoint observation only to the sampled sessions. A newer connection failure takes precedence over a
+     * successful probe which started earlier.
      *
-     * @param primary         incoming strongest route key
-     * @param spec            incoming route specification
-     * @param retainedPrimary current primary to keep on update, or {@code null} during fresh registration
-     * @return {@code true} when the write may proceed
+     * @param prober shared TCP connectivity check
+     * @param group  eligible listeners sharing a host and port
      */
-    protected boolean accept(String primary, Keying.RegistrySpec spec, String retainedPrimary) {
-        if (spec == null || !spec.routable()) {
-            Logger.warn(
-                    false,
-                    "Vortex",
-                    "Assets skipped registration because method/version/verb are required for runtime route keys: {}",
-                    spec);
-            return false;
+    private void probe(TcpProber prober, List<Instance> group) {
+        Instance sample = group.getFirst();
+        if (sample.getPort() == null) {
+            sample = BeanKit.toBean(sample, Instance.class);
+            sample.setPort(ServiceRoutes.address(sample).getPort());
         }
-        if (primary == null) {
-            Logger.warn(
-                    false,
-                    "Vortex",
-                    "Assets skipped registration because the strongest runtime route key is missing: {}",
-                    spec);
-            return false;
+        Map<String, Map.Entry<Instance, Long>> previous = new HashMap<>();
+        for (Instance instance : group) {
+            var failure = unreachable.get(instance.getId());
+            if (failure != null)
+                previous.put(instance.getId(), failure);
         }
-        Assets existing = super.get(primary);
-        if (existing == null || primary.equals(retainedPrimary)) {
-            return true;
-        }
-        if (retainedPrimary == null) {
-            Logger.warn(
-                    false,
-                    "Vortex",
-                    "Assets skipped registration because primary route key '{}' is already owned and incoming route '{}' was rejected",
-                    primary,
-                    spec);
+        if (prober.check(sample).isHealthy() || previous.size() < group.size() && prober.check(sample).isHealthy()) {
+            previous.forEach(unreachable::remove);
         } else {
-            Logger.warn(
-                    false,
-                    "Vortex",
-                    "Assets skipped update because primary route key '{}' is already owned and source '{}' was kept",
-                    primary,
-                    retainedPrimary);
+            for (Instance instance : group) {
+                String id = instance.getId();
+                var observation = Map.entry(instance, DateKit.current());
+                if (previous.containsKey(id))
+                    unreachable.replace(id, previous.get(id), observation);
+                else
+                    unreachable.putIfAbsent(id, observation);
+            }
         }
-        return false;
+    }
+
+    /**
+     * Drops an assignment and discards the selector when its last reference is released.
+     *
+     * @param pool assigned selector state
+     */
+    private void releasePool(InstancePool pool) {
+        if (--pool.assignments == 0) {
+            instances.remove(pool.key);
+        }
+    }
+
+    /**
+     * Releases every scheme-specific pool assigned to a route. The caller holds the pool lock.
+     *
+     * @param key canonical route key
+     */
+    private void releaseRoutePools(String key) {
+        Map<Protocol, InstancePool> assignments = routePools.remove(key);
+        if (assignments != null) {
+            assignments.values().forEach(this::releasePool);
+        }
+    }
+
+    /**
+     * Returns the remaining request path for one already matched route prefix.
+     *
+     * @param requestPath request route path
+     * @param routePrefix registered route path prefix
+     * @return remaining path, empty string for exact match, or {@code null} when the prefix does not match
+     */
+    private String remainingPath(String requestPath, String routePrefix) {
+        if (StringKit.isBlank(routePrefix) || StringKit.isBlank(requestPath)) {
+            return null;
+        }
+        if (requestPath.equals(routePrefix)) {
+            return Normal.EMPTY;
+        }
+        if (requestPath.startsWith(routePrefix + Symbol.SLASH)) {
+            return requestPath.substring(routePrefix.length());
+        }
+        return null;
+    }
+
+    /**
+     * Removes the old path index entry before replacing or deleting a route.
+     *
+     * @param key canonical route key
+     */
+    private void removePrefix(String key) {
+        Assets previous = super.get(key);
+        if (previous != null && (isMcp(previous) || isLlm(previous))) {
+            prefixes.computeIfPresent(previous.getMethod(), (path, entries) -> {
+                entries.remove(key);
+                return entries.isEmpty() ? null : entries;
+            });
+        }
     }
 
     /**
@@ -1365,88 +1489,127 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
     }
 
     /**
-     * Returns the remaining request path for one already matched route prefix.
+     * Selects a fixed target or binds the current registered definition through the shared instance selector.
      *
-     * @param requestPath request route path
-     * @param routePrefix registered route path prefix
-     * @return remaining path, empty string for exact match, or {@code null} when the prefix does not match
+     * @param route      registered gRPC route
+     * @param definition current asset object owned by the registry
+     * @return target and its trusted binding identity, or {@code null} if unavailable
      */
-    private String remainingPath(String requestPath, String routePrefix) {
-        if (StringKit.isBlank(routePrefix) || StringKit.isBlank(requestPath)) {
+    private GrpcTarget selectGrpc(GrpcRegistry.Route route, Assets definition) {
+        String appId = definition.getApp_id();
+        if (route.upstream() != null) {
+            return allowsGrpcOrigin(appId, route.upstream()) ? new GrpcTarget(route.upstream(), null, null, null)
+                    : null;
+        }
+        Assets bound = bind(definition);
+        if (bound == definition || bound.getInstances() == null) {
             return null;
         }
-        if (requestPath.equals(routePrefix)) {
-            return Normal.EMPTY;
+        URI origin = GrpcRegistry.origin(ServiceRoutes.resolve(bound));
+        URI configured = grpcConfiguredOrigin(appId);
+        String instanceId = configured == null ? bound.getInstances().getFirst().getId() : null;
+        if (configured != null && !configured.equals(origin)) {
+            return null;
         }
-        if (requestPath.startsWith(routePrefix + Symbol.SLASH)) {
-            return requestPath.substring(routePrefix.length());
-        }
-        return null;
+        return new GrpcTarget(origin, appId, grpcAudience(appId), instanceId);
     }
 
     /**
-     * Returns whether the asset is an MCP registry asset using the MCP protocol code.
+     * Publishes an asset, its gRPC index entry and its instance-pool assignment under the same lock.
      *
-     * @param asset asset to inspect
-     * @return {@code true} when the asset belongs to MCP routing
+     * @param key  runtime route key
+     * @param item route definition
      */
-    private boolean isMcp(Assets asset) {
-        return asset != null && Type.MCP.is(RegistryAssets.typeOf(asset)) && Family.MCP.matches(asset.getProtocol());
+    private void storeRoute(String key, Assets item) {
+        GrpcRegistry.Route grpc = grpcRoute(item);
+        synchronized (instancePoolLock) {
+            Limiter quota = quotas.get(key);
+            if (quota != null && !Objects.equals(quota.getThrottle(), item.getThrottle())) {
+                quotas.remove(key);
+            }
+            removePrefix(key);
+            super.register(key, item);
+            if (changes != null) {
+                changes.add(key);
+            }
+            if (isMcp(item) || isLlm(item)) {
+                prefixes.computeIfAbsent(item.getMethod(), ignored -> new LinkedHashSet<>()).add(key);
+            }
+            grpcRegistry.put(key, grpc);
+            if (item.getInstances() == null || item.getInstances().size() < 2) {
+                releaseRoutePools(key);
+            }
+        }
     }
 
     /**
-     * Returns whether the asset belongs to LLM routing.
+     * Rejects unsupported policy and protocol combinations before registry mutation.
      *
-     * @param asset asset to inspect
-     * @return {@code true} when the asset uses the LLM protocol
+     * @param asset candidate routing metadata
+     * @throws IllegalArgumentException if the required checks cannot be performed
      */
-    private boolean isLlm(Assets asset) {
-        return asset != null && Family.LLM.matches(asset.getProtocol());
+    private static void validateAccess(Assets asset) {
+        var signing = Signing.of(asset.getSigning());
+        var protocol = asset.getProtocol();
+        if (Policy.of(asset.getPolicy()) == null || signing != Signing.NONE && !Family.REST.matches(protocol)
+                && (signing != Signing.LEGACY || !Family.SLUG.matches(protocol) && !Family.MCP.matches(protocol))) {
+            throw new IllegalArgumentException("Invalid access policy or unsupported signing profile");
+        }
     }
 
     /**
-     * Normalizes and validates the public MCP service prefix stored in {@code assets.method}.
+     * Validates the selected origin and identity against the current asset and application directory.
      *
-     * @param method public MCP service prefix
-     * @return normalized route method, or {@code null} when invalid
+     * @param current  registered asset
+     * @param expected authorization view
+     * @param selected previously selected target
+     * @return whether the same target is still eligible
      */
-    private String normalizeMcpRouteMethod(String method) {
-        if (StringKit.isBlank(method)) {
-            return null;
+    private boolean validGrpcTarget(Assets current, GrpcResolution expected, GrpcTarget selected) {
+        if (expected.route().upstream() != null) {
+            return allowsGrpcOrigin(current.getApp_id(), selected.origin());
         }
-        String normalized = method.trim();
-        while (normalized.length() > Family.MCP.path().length() + 1 && normalized.endsWith(Symbol.SLASH)) {
-            normalized = normalized.substring(0, normalized.length() - 1);
+        if (!Objects.equals(grpcAudience(current.getApp_id()), selected.audience())
+                || !expected.instanceAddresses().equals(grpcInstanceAddresses(current))) {
+            return false;
         }
-        if (!normalized.startsWith(Family.MCP.path() + Symbol.SLASH)) {
-            return null;
+        URI configured = grpcConfiguredOrigin(current.getApp_id());
+        if (selected.instanceId() == null) {
+            return selected.origin().equals(configured);
         }
-        String servicePath = normalized.substring((Family.MCP.path() + Symbol.SLASH).length());
-        if (StringKit.isBlank(servicePath) || servicePath.contains(Symbol.STAR)
-                || servicePath.contains(Symbol.DOUBLE_DOT) || servicePath.contains(Symbol.FORWARDSLASH)) {
-            return null;
-        }
-        return normalized;
+        long now = DateKit.current();
+        Instance original = expected.asset().getInstances().stream()
+                .filter(instance -> selected.instanceId().equals(instance.getId())).findFirst().orElse(null);
+        return configured == null && original != null
+                && selected.origin().equals(GrpcRegistry.origin(ServiceRoutes.address(original)))
+                && ServiceRoutes.current(current, original, now) != null;
     }
 
     /**
-     * Resolves one canonical primary key from either a primary key or one unique compatibility alias.
+     * Captures the route view used in a gRPC authorization decision.
      *
-     * @param key canonical or compatibility key
-     * @return resolved canonical primary key or {@code null}
+     * @param primary           canonical registration key
+     * @param route             exact inbound route and optional fixed origin
+     * @param asset             request-local asset definition used for policy and quota checks
+     * @param publication       application directory generation observed during matching
+     * @param instanceAddresses registered instance addresses observed at match time
+     * @param target            selected upstream, or {@code null} if unavailable
      */
-    protected String resolvePrimary(String key) {
-        if (key == null) {
-            return null;
-        }
-        if (super.get(key) != null) {
-            return key;
-        }
-        Set<String> targets = aliasIndex.get(key);
-        if (targets == null || targets.isEmpty() || targets.size() != 1) {
-            return null;
-        }
-        return targets.iterator().next();
+    public record GrpcResolution(String primary, GrpcRegistry.Route route, Assets asset, long publication,
+            Set<URI> instanceAddresses, GrpcTarget target) {
+
+    }
+
+    /**
+     * Carries the destination authorized for one native gRPC exchange.
+     *
+     * @param origin        upstream HTTP or HTTPS origin
+     * @param applicationId owning application ID for an application-bound target, or {@code null} for a fixed origin
+     * @param audience      trusted next-hop service audience or {@code null} when no audience was bound
+     * @param instanceId    selected registered instance, or {@code null} for a configured target
+     */
+    public record GrpcTarget(URI origin, String applicationId, String audience, String instanceId) {
+
     }
 
     /**
@@ -1468,6 +1631,51 @@ public class AssetsRegistry extends AbstractRegistry<Assets> {
      * @param weights  eligible instance IDs and weights
      */
     private record InstancePoolKey(String tenantId, String appId, Protocol scheme, Map<String, Integer> weights) {
+
+    }
+
+    /**
+     * Revalidates the original dispatch and an optional connection candidate against one lookup. The ordinary admission
+     * checks continue to use the Runnable contract.
+     *
+     * @author Kimi Liu
+     */
+    @FunctionalInterface
+    public interface Confirmation extends Runnable {
+
+        /**
+         * Checks both bindings without advancing the load balancer.
+         *
+         * @param candidate distinct replacement listener, or null to check only the original
+         */
+        void confirm(Assets candidate);
+
+        /**
+         * Checks the original binding before admission or dispatch.
+         */
+        @Override
+        default void run() {
+            confirm(null);
+        }
+
+    }
+
+    /**
+     * Distinguishes selections that may occur in pairs during a single gateway request.
+     *
+     * @author Kimi Liu
+     */
+    protected enum Purpose {
+
+        /**
+         * Dispatch of the requested operation.
+         */
+        FORWARD,
+
+        /**
+         * Private credential verification or exchange before dispatch.
+         */
+        CREDENTIAL
 
     }
 

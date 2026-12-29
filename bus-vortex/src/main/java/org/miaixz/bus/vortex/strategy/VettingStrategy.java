@@ -87,18 +87,6 @@ public class VettingStrategy extends AbstractStrategy {
     }
 
     /**
-     * Selects the declared protocol of a specialized strategy or the protocols that use the generic stage.
-     *
-     * @param family requested gateway family
-     * @return whether this stage participates in the chain
-     */
-    @Override
-    public boolean supports(Family family) {
-        Integer declared = protocol();
-        return declared != null ? family.matches(declared) : family == Family.MQ || family == Family.WS;
-    }
-
-    /**
      * Applies common validation.
      *
      * @param exchange current exchange
@@ -115,24 +103,30 @@ public class VettingStrategy extends AbstractStrategy {
     }
 
     /**
-     * Runs common request validation.
+     * Selects the declared protocol of a specialized strategy or the protocols that use the generic stage.
      *
-     * @param exchange current exchange
-     * @param context  request context
-     * @return validation completion signal
+     * @param family requested gateway family
+     * @return whether this stage participates in the chain
      */
-    protected Mono<Void> validateAndEnrich(ServerWebExchange exchange, Context context) {
-        return validateParameters(context);
+    @Override
+    public boolean supports(Family family) {
+        Integer declared = protocol();
+        return declared != null ? family.matches(declared) : family == Family.MQ || family == Family.WS;
     }
 
     /**
-     * Performs basic request-parameter validation shared by all generic routes.
+     * Rejects request parameters that contain the literal {@code undefined} token.
      *
-     * @param context request context
-     * @return validation completion signal
+     * @param params request parameters
      */
-    protected Mono<Void> validateParameters(Context context) {
-        return Mono.fromRunnable(() -> checkForUndefinedValues(context.getParameters()));
+    protected void checkForUndefinedValues(Map<String, Object> params) {
+        boolean hasUndefinedValue = params.entrySet().stream().anyMatch(
+                entry -> Normal.UNDEFINED.equalsIgnoreCase(entry.getKey())
+                        || Normal.UNDEFINED.equalsIgnoreCase(String.valueOf(entry.getValue())));
+
+        if (hasUndefinedValue) {
+            throw new ValidateException(ErrorCode._100101);
+        }
     }
 
     /**
@@ -177,6 +171,27 @@ public class VettingStrategy extends AbstractStrategy {
     }
 
     /**
+     * Runs common request validation.
+     *
+     * @param exchange current exchange
+     * @param context  request context
+     * @return validation completion signal
+     */
+    protected Mono<Void> validateAndEnrich(ServerWebExchange exchange, Context context) {
+        return validateParameters(context);
+    }
+
+    /**
+     * Performs basic request-parameter validation shared by all generic routes.
+     *
+     * @param context request context
+     * @return validation completion signal
+     */
+    protected Mono<Void> validateParameters(Context context) {
+        return Mono.fromRunnable(() -> checkForUndefinedValues(context.getParameters()));
+    }
+
+    /**
      * Removes connection-level and proxy-derived headers from one mutable header collection.
      *
      * @param headers request headers to sanitize
@@ -199,21 +214,6 @@ public class VettingStrategy extends AbstractStrategy {
         }
         FORWARD_EXCLUDED_HEADERS.forEach(headers::remove);
         PROXY_HEADERS.forEach(headers::remove);
-    }
-
-    /**
-     * Rejects request parameters that contain the literal {@code undefined} token.
-     *
-     * @param params request parameters
-     */
-    protected void checkForUndefinedValues(Map<String, Object> params) {
-        boolean hasUndefinedValue = params.entrySet().stream().anyMatch(
-                entry -> Normal.UNDEFINED.equalsIgnoreCase(entry.getKey())
-                        || Normal.UNDEFINED.equalsIgnoreCase(String.valueOf(entry.getValue())));
-
-        if (hasUndefinedValue) {
-            throw new ValidateException(ErrorCode._100101);
-        }
     }
 
 }

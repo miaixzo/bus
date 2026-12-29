@@ -37,6 +37,37 @@ import reactor.core.publisher.Mono;
 public interface Registry<T> {
 
     /**
+     * Removes an item from the registry using its key. (This is a fast, non-blocking in-memory operation).
+     *
+     * @param key The key of the item to remove.
+     */
+    void destroy(String key);
+
+    /**
+     * Removes an item from the registry using a key derived from the item itself. (This is a fast, non-blocking
+     * in-memory operation).
+     *
+     * @param item The item to remove.
+     */
+    void destroy(T item);
+
+    /**
+     * Retrieves an item from the registry by its key. (This is a fast, non-blocking in-memory operation).
+     *
+     * @param key The key of the item to retrieve.
+     * @return The item associated with the key, or {@code null} if not found.
+     */
+    T get(String key);
+
+    /**
+     * Retrieves a collection of all items currently in the registry. (This is a fast, non-blocking in-memory
+     * operation).
+     *
+     * @return An unmodifiable {@link Collection} of all registered items.
+     */
+    Collection<T> getAll();
+
+    /**
      * A hook for subclasses to perform asynchronous initialization logic, such as loading data from a database or
      * remote service.
      *
@@ -45,6 +76,14 @@ public interface Registry<T> {
     default Mono<Void> init() {
         return Mono.empty();
     }
+
+    /**
+     * Clears all items from the registry and re-initializes it by calling {@link #init()}. This operation is now
+     * asynchronous.
+     *
+     * @return A {@code Mono<Void>} that completes when the registry is cleared and re-initialized.
+     */
+    Mono<Void> refresh();
 
     /**
      * Registers an item in the registry using a key derived from the item itself by the registry's key generation
@@ -63,21 +102,6 @@ public interface Registry<T> {
     void register(String key, T item);
 
     /**
-     * Removes an item from the registry using its key. (This is a fast, non-blocking in-memory operation).
-     *
-     * @param key The key of the item to remove.
-     */
-    void destroy(String key);
-
-    /**
-     * Removes an item from the registry using a key derived from the item itself. (This is a fast, non-blocking
-     * in-memory operation).
-     *
-     * @param item The item to remove.
-     */
-    void destroy(T item);
-
-    /**
      * Updates an item in the registry using a key derived from the item itself. If the item does not exist, it will be
      * registered. (This is a fast, non-blocking in-memory operation).
      *
@@ -93,29 +117,5 @@ public interface Registry<T> {
      * @param item The new item.
      */
     void update(String key, T item);
-
-    /**
-     * Clears all items from the registry and re-initializes it by calling {@link #init()}. This operation is now
-     * asynchronous.
-     *
-     * @return A {@code Mono<Void>} that completes when the registry is cleared and re-initialized.
-     */
-    Mono<Void> refresh();
-
-    /**
-     * Retrieves an item from the registry by its key. (This is a fast, non-blocking in-memory operation).
-     *
-     * @param key The key of the item to retrieve.
-     * @return The item associated with the key, or {@code null} if not found.
-     */
-    T get(String key);
-
-    /**
-     * Retrieves a collection of all items currently in the registry. (This is a fast, non-blocking in-memory
-     * operation).
-     *
-     * @return An unmodifiable {@link Collection} of all registered items.
-     */
-    Collection<T> getAll();
 
 }

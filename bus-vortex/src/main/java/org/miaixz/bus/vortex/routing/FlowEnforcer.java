@@ -74,6 +74,27 @@ public class FlowEnforcer {
     }
 
     /**
+     * Acquires the mode-specific streaming lease after checking sampled memory pressure.
+     *
+     * @param delivery realtime-stream or download delivery
+     * @return lease containing both shared and mode-specific permits
+     * @throws ResponseStatusException when memory pressure or admission capacity rejects the stream
+     */
+    private static AdmissionGate.Lease acquire(Delivery delivery) {
+        boolean pressure = delivery == Delivery.DOWNLOAD ? Holder.memoryPressure().rejectDownloads()
+                : Holder.memoryPressure().rejectStreaming();
+        if (pressure) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Streaming paused by memory pressure");
+        }
+        AdmissionGate.Lease lease = delivery == Delivery.DOWNLOAD ? Holder.admissionGate().tryAcquireDownload()
+                : Holder.admissionGate().tryAcquireRealtimeStream();
+        if (lease == null) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Streaming capacity exhausted");
+        }
+        return lease;
+    }
+
+    /**
      * Adds download progress checks while preserving the source publisher for realtime streams.
      *
      * @param source   downstream response buffers
@@ -104,27 +125,6 @@ public class FlowEnforcer {
             return Flux.defer(monitored).timeout(progressTimeout);
         }
         return protectedSource;
-    }
-
-    /**
-     * Acquires the mode-specific streaming lease after checking sampled memory pressure.
-     *
-     * @param delivery realtime-stream or download delivery
-     * @return lease containing both shared and mode-specific permits
-     * @throws ResponseStatusException when memory pressure or admission capacity rejects the stream
-     */
-    private static AdmissionGate.Lease acquire(Delivery delivery) {
-        boolean pressure = delivery == Delivery.DOWNLOAD ? Holder.memoryPressure().rejectDownloads()
-                : Holder.memoryPressure().rejectStreaming();
-        if (pressure) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Streaming paused by memory pressure");
-        }
-        AdmissionGate.Lease lease = delivery == Delivery.DOWNLOAD ? Holder.admissionGate().tryAcquireDownload()
-                : Holder.admissionGate().tryAcquireRealtimeStream();
-        if (lease == null) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Streaming capacity exhausted");
-        }
-        return lease;
     }
 
 }

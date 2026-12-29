@@ -21,15 +21,18 @@ package org.miaixz.bus.cortex.registry;
 
 import java.time.Duration;
 import java.util.Map;
+import java.util.Objects;
 
 import org.miaixz.bus.core.basic.normal.ErrorCode;
 import org.miaixz.bus.core.center.function.BiFunctionX;
+import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.xyz.BeanKit;
 import org.miaixz.bus.core.xyz.DateKit;
 import org.miaixz.bus.cortex.Instance;
+import org.miaixz.bus.cortex.Status;
 import org.miaixz.bus.extra.json.JsonKit;
 import org.miaixz.bus.fabric.Context;
 import org.miaixz.bus.fabric.Fabric;
@@ -123,6 +126,31 @@ public final class InstanceClient {
         }
         acknowledged = exchange(endpoint, request);
         return BeanKit.toBean(acknowledged, Instance.class);
+    }
+
+    /**
+     * Withdraws a current listener through its existing lease channel without registering a new process. The server
+     * keeps the session so that earlier announcements cannot claim another process's identity.
+     *
+     * @param current most recent acknowledged lease
+     * @param submit  authenticated lease update using the host's existing registry protocol
+     * @return whether a live listener was withdrawn
+     * @throws IllegalStateException if the reply belongs to another session or did not remove the weight
+     */
+    public static boolean drain(Instance current, FunctionX<Instance, Instance> submit) {
+        if (current == null || !current.isOnline(DateKit.current()) || Integer.valueOf(0).equals(current.getWeight()))
+            return false;
+        Instance request = BeanKit.toBean(current, Instance.class);
+        request.setWeight(0);
+        request.setStatus(Status.Health.MAINTENANCE.getKey());
+        Instance result = submit.apply(request);
+        if (result == null || !Integer.valueOf(0).equals(result.getWeight())
+                || !Objects.equals(current.getId(), result.getId())
+                || !Objects.equals(current.getApp_id(), result.getApp_id())
+                || !Objects.equals(current.healthView().getSession(), result.healthView().getSession())
+                || !ServiceRoutes.address(current).equals(ServiceRoutes.address(result)))
+            throw new IllegalStateException("Registry did not withdraw the acknowledged listener");
+        return true;
     }
 
     /**

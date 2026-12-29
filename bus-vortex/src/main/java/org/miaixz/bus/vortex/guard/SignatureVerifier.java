@@ -69,69 +69,6 @@ public class SignatureVerifier {
     }
 
     /**
-     * Verifies the REST signature required by the resolved asset.
-     *
-     * @param context current request context
-     * @param assets  resolved route asset
-     * @return verification completion signal
-     */
-    public static Mono<Void> verifyRest(Context context, Assets assets) {
-        return verifyParameters(context, assets, true);
-    }
-
-    /**
-     * Verifies the legacy parameter signature used by public Slug routes.
-     *
-     * @param context current request context
-     * @param assets  resolved Slug route asset
-     * @return verification completion signal
-     */
-    public static Mono<Void> verifySlug(Context context, Assets assets) {
-        return verifyParameters(context, assets, false);
-    }
-
-    /**
-     * Verifies the original signed parameters using the frozen signing material.
-     *
-     * @param context    current request context
-     * @param assets     resolved route asset
-     * @param supportsV1 whether the protocol supports credential-bound signatures
-     * @return verification completion signal
-     */
-    private static Mono<Void> verifyParameters(Context context, Assets assets, boolean supportsV1) {
-        if (assets == null) {
-            return Mono.empty();
-        }
-        RequestMode mode = context.requestMode(supportsV1);
-        if (mode == RequestMode.SKIP) {
-            return Mono.empty();
-        }
-        if (mode == RequestMode.UNSUPPORTED) {
-            return Mono.error(new ValidateException(ErrorCode._116000));
-        }
-        if (StringKit.isBlank(value(context, Args.SIGN))) {
-            return Mono.error(new ValidateException(ErrorCode._100108));
-        }
-        return Mono.fromCallable(() -> {
-            var result = SignValidator.verifyRequest(
-                    mode,
-                    context.getHttpMethod(),
-                    context.getParameters(),
-                    name -> value(context, name),
-                    () -> context.parameter(Args.SIGN),
-                    context::signingCredential,
-                    context.limit(true),
-                    context.limit(false));
-            return switch (result) {
-                case MISSING_CREDENTIAL -> throw new ValidateException(ErrorCode._116001);
-                case INVALID_CREDENTIAL -> throw new ValidateException(ErrorCode._100109);
-                case INVALID_SIGNATURE -> throw new SignatureException(ErrorCode._100109);
-                case VALID -> (Void) null;
-            };
-        }).subscribeOn(Schedulers.boundedElastic());
-    }
-
-    /**
      * Verifies an MCP route signature, exposes any restored POST body to the continuation, and releases the body lease
      * when downstream processing terminates.
      *
@@ -159,6 +96,81 @@ public class SignatureVerifier {
         return verified.flatMap(
                 validatedExchange -> Mono.defer(() -> continuation.apply(validatedExchange))
                         .doFinally(signal -> releaseMcpBody(validatedExchange)));
+    }
+
+    /**
+     * Verifies the REST signature required by the resolved asset.
+     *
+     * @param context current request context
+     * @param assets  resolved route asset
+     * @return verification completion signal
+     */
+    public static Mono<Void> verifyRest(Context context, Assets assets) {
+        return verifyParameters(context, assets, true);
+    }
+
+    /**
+     * Verifies the legacy parameter signature used by public Slug routes.
+     *
+     * @param context current request context
+     * @param assets  resolved Slug route asset
+     * @return verification completion signal
+     */
+    public static Mono<Void> verifySlug(Context context, Assets assets) {
+        return verifyParameters(context, assets, false);
+    }
+
+    /**
+     * Replaces a consumed MCP request body with a replay publisher backed by the leased byte array.
+     *
+     * @param exchange current web exchange
+     * @param body     cached body and its request-byte lease
+     * @return exchange carrying the restored request body
+     */
+    private static ServerWebExchange cacheMcpBody(ServerWebExchange exchange, Octets.BufferedBody body) {
+        exchange.getAttributes().put(MCP_CACHED_BODY, body);
+        return exchange.mutate().request(body.replay(exchange, false)).build();
+    }
+
+    /**
+     * Builds the stable sorted MCP query representation.
+     *
+     * @param request current HTTP request
+     * @return query parameters sorted by key and value
+     */
+    private static String canonicalMcpQuery(ServerHttpRequest request) {
+        Map<String, List<String>> sorted = new TreeMap<>();
+        request.getQueryParams().forEach((key, values) -> sorted.put(key, values.stream().sorted().toList()));
+        return sorted.entrySet().stream()
+                .flatMap(entry -> entry.getValue().stream().map(value -> entry.getKey() + Symbol.EQUAL + value))
+                .collect(Collectors.joining(Symbol.AND));
+    }
+
+    /**
+     * Releases an MCP replay body owned by the supplied exchange.
+     *
+     * @param exchange exchange that may own a cached signed body
+     */
+    private static void releaseMcpBody(ServerWebExchange exchange) {
+        Object cached = exchange.getAttributes().remove(MCP_CACHED_BODY);
+        if (cached instanceof Octets.BufferedBody body) {
+            body.close();
+        }
+    }
+
+    /**
+     * Resolves one request parameter from the parsed parameter and query maps.
+     *
+     * @param context current request context
+     * @param key     canonical parameter name
+     * @return resolved value, or {@code null}
+     */
+    private static String value(Context context, String key) {
+        if (context == null) {
+            return null;
+        }
+        String value = context.parameter(key);
+        return value != null ? value : Parameter.value(context.getQueryValues(), key, true);
     }
 
     /**
@@ -211,18 +223,6 @@ public class SignatureVerifier {
     }
 
     /**
-     * Releases an MCP replay body owned by the supplied exchange.
-     *
-     * @param exchange exchange that may own a cached signed body
-     */
-    private static void releaseMcpBody(ServerWebExchange exchange) {
-        Object cached = exchange.getAttributes().remove(MCP_CACHED_BODY);
-        if (cached instanceof Octets.BufferedBody body) {
-            body.close();
-        }
-    }
-
-    /**
      * Extracts MCP canonical fields and delegates body signature verification to Auth.
      *
      * @param request current HTTP request
@@ -251,44 +251,44 @@ public class SignatureVerifier {
     }
 
     /**
-     * Builds the stable sorted MCP query representation.
+     * Verifies the original signed parameters using the frozen signing material.
      *
-     * @param request current HTTP request
-     * @return query parameters sorted by key and value
+     * @param context    current request context
+     * @param assets     resolved route asset
+     * @param supportsV1 whether the protocol supports credential-bound signatures
+     * @return verification completion signal
      */
-    private static String canonicalMcpQuery(ServerHttpRequest request) {
-        Map<String, List<String>> sorted = new TreeMap<>();
-        request.getQueryParams().forEach((key, values) -> sorted.put(key, values.stream().sorted().toList()));
-        return sorted.entrySet().stream()
-                .flatMap(entry -> entry.getValue().stream().map(value -> entry.getKey() + Symbol.EQUAL + value))
-                .collect(Collectors.joining(Symbol.AND));
-    }
-
-    /**
-     * Replaces a consumed MCP request body with a replay publisher backed by the leased byte array.
-     *
-     * @param exchange current web exchange
-     * @param body     cached body and its request-byte lease
-     * @return exchange carrying the restored request body
-     */
-    private static ServerWebExchange cacheMcpBody(ServerWebExchange exchange, Octets.BufferedBody body) {
-        exchange.getAttributes().put(MCP_CACHED_BODY, body);
-        return exchange.mutate().request(body.replay(exchange, false)).build();
-    }
-
-    /**
-     * Resolves one request parameter from the parsed parameter and query maps.
-     *
-     * @param context current request context
-     * @param key     canonical parameter name
-     * @return resolved value, or {@code null}
-     */
-    private static String value(Context context, String key) {
-        if (context == null) {
-            return null;
+    private static Mono<Void> verifyParameters(Context context, Assets assets, boolean supportsV1) {
+        if (assets == null) {
+            return Mono.empty();
         }
-        String value = context.parameter(key);
-        return value != null ? value : Parameter.value(context.getQueryValues(), key, true);
+        RequestMode mode = context.requestMode(supportsV1);
+        if (mode == RequestMode.SKIP) {
+            return Mono.empty();
+        }
+        if (mode == RequestMode.UNSUPPORTED) {
+            return Mono.error(new ValidateException(ErrorCode._116000));
+        }
+        if (StringKit.isBlank(value(context, Args.SIGN))) {
+            return Mono.error(new ValidateException(ErrorCode._100108));
+        }
+        return Mono.fromCallable(() -> {
+            var result = SignValidator.verifyRequest(
+                    mode,
+                    context.getHttpMethod(),
+                    context.getParameters(),
+                    name -> value(context, name),
+                    () -> context.parameter(Args.SIGN),
+                    context::signingCredential,
+                    context.limit(true),
+                    context.limit(false));
+            return switch (result) {
+                case MISSING_CREDENTIAL -> throw new ValidateException(ErrorCode._116001);
+                case INVALID_CREDENTIAL -> throw new ValidateException(ErrorCode._100109);
+                case INVALID_SIGNATURE -> throw new SignatureException(ErrorCode._100109);
+                case VALID -> (Void) null;
+            };
+        }).subscribeOn(Schedulers.boundedElastic());
     }
 
 }

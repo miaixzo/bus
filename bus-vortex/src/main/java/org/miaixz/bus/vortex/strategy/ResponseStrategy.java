@@ -128,6 +128,39 @@ public class ResponseStrategy extends AbstractStrategy {
     }
 
     /**
+     * Creates a response decorator to handle binary data streams.
+     * <p>
+     * This method wraps the original response and ensures binary data is properly handled without string conversion. It
+     * sets the appropriate Content-Type header and preserves the original binary data stream.
+     * </p>
+     *
+     * @param exchange The {@link ServerWebExchange} object.
+     * @param context  The request context (for logging).
+     * @return The decorated {@link ServerHttpResponseDecorator}.
+     */
+    private ServerHttpResponseDecorator processBinary(ServerWebExchange exchange, Context context) {
+        return ReactiveResponseGuard.decorate(exchange.getResponse(), (response, body) -> {
+            Logger.debug(
+                    true,
+                    "Vortex",
+                    "Binary stream response processing started: strategy=response, clientIp={}",
+                    context.getX_request_ip());
+
+            response.getHeaders().setContentType(Formats.BINARY.getMediaType());
+
+            Flux<? extends DataBuffer> flux = body.doOnNext(dataBuffer -> {
+                Logger.debug(
+                        true,
+                        "Vortex",
+                        "Binary data chunk emitted: strategy=response, clientIp={}, bytes={}",
+                        context.getX_request_ip(),
+                        dataBuffer.readableByteCount());
+            });
+            return response.writeWith(flux);
+        });
+    }
+
+    /**
      * Creates a response decorator to serialize the response body to XML.
      * <p>
      * This method wraps the original response and intercepts its bounded JSON body. Input and worst-case output
@@ -175,39 +208,6 @@ public class ResponseStrategy extends AbstractStrategy {
                                 }).doFinally(signalType -> outputLease.close()))
                                 .doFinally(signalType -> bufferedBody.close());
                     });
-        });
-    }
-
-    /**
-     * Creates a response decorator to handle binary data streams.
-     * <p>
-     * This method wraps the original response and ensures binary data is properly handled without string conversion. It
-     * sets the appropriate Content-Type header and preserves the original binary data stream.
-     * </p>
-     *
-     * @param exchange The {@link ServerWebExchange} object.
-     * @param context  The request context (for logging).
-     * @return The decorated {@link ServerHttpResponseDecorator}.
-     */
-    private ServerHttpResponseDecorator processBinary(ServerWebExchange exchange, Context context) {
-        return ReactiveResponseGuard.decorate(exchange.getResponse(), (response, body) -> {
-            Logger.debug(
-                    true,
-                    "Vortex",
-                    "Binary stream response processing started: strategy=response, clientIp={}",
-                    context.getX_request_ip());
-
-            response.getHeaders().setContentType(Formats.BINARY.getMediaType());
-
-            Flux<? extends DataBuffer> flux = body.doOnNext(dataBuffer -> {
-                Logger.debug(
-                        true,
-                        "Vortex",
-                        "Binary data chunk emitted: strategy=response, clientIp={}, bytes={}",
-                        context.getX_request_ip(),
-                        dataBuffer.readableByteCount());
-            });
-            return response.writeWith(flux);
         });
     }
 

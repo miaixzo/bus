@@ -110,19 +110,6 @@ public class RestVettingStrategy extends VettingStrategy {
     }
 
     /**
-     * Requires a non-blank request parameter.
-     *
-     * @param context request context
-     * @param key     required parameter name
-     * @param errors  error code raised when the parameter is missing
-     */
-    private void requireParameter(Context context, String key, Errors errors) {
-        if (StringKit.isBlank(value(context, key))) {
-            throw new ValidateException(errors);
-        }
-    }
-
-    /**
      * Validates the request timestamp against the configured tolerance window.
      *
      * @param context request context
@@ -147,6 +134,19 @@ public class RestVettingStrategy extends VettingStrategy {
             }
             return (Void) null;
         }).onErrorMap(NumberFormatException.class, ex -> new ValidateException(ErrorCode._100111));
+    }
+
+    /**
+     * Requires a non-blank request parameter.
+     *
+     * @param context request context
+     * @param key     required parameter name
+     * @param errors  error code raised when the parameter is missing
+     */
+    private void requireParameter(Context context, String key, Errors errors) {
+        if (StringKit.isBlank(value(context, key))) {
+            throw new ValidateException(errors);
+        }
     }
 
 }

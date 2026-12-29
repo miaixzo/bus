@@ -48,17 +48,6 @@ public class McpRequestStrategy extends RequestStrategy {
     }
 
     /**
-     * Reports whether the gateway chain uses this stage.
-     *
-     * @param family requested gateway family
-     * @return whether this stage serves the requested family
-     */
-    @Override
-    public boolean supports(Family family) {
-        return family == Family.MCP;
-    }
-
-    /**
      * Initializes metadata and continues without defaulting content type or parsing the body.
      *
      * @param exchange current exchange
@@ -78,6 +67,17 @@ public class McpRequestStrategy extends RequestStrategy {
                     mutate.getRequest().getURI().getPath());
             return chain.apply(mutate);
         });
+    }
+
+    /**
+     * Reports whether the gateway chain uses this stage.
+     *
+     * @param family requested gateway family
+     * @return whether this stage serves the requested family
+     */
+    @Override
+    public boolean supports(Family family) {
+        return family == Family.MCP;
     }
 
 }

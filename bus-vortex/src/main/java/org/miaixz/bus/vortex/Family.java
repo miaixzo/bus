@@ -95,6 +95,16 @@ public enum Family {
     }
 
     /**
+     * Checks the resource protocol accepted by this entry point. CST has its own request chain and uses REST assets.
+     *
+     * @param protocol protocol declared by the resource
+     * @return whether this entry point can dispatch the resource
+     */
+    public boolean accepts(Integer protocol) {
+        return this == CST ? REST.matches(protocol) : matches(protocol);
+    }
+
+    /**
      * Returns the route protocol identifier carried by registry assets.
      *
      * @return protocol identifier, or {@code null} for the dedicated CST chain
@@ -104,12 +114,24 @@ public enum Family {
     }
 
     /**
-     * Returns the fixed HTTP path used by the family.
+     * Checks whether a declared protocol belongs to this family.
      *
-     * @return fixed request path prefix, or {@code null} when the route is identified separately
+     * @param declared advertised strategy protocol
+     * @return whether the declaration matches this family
      */
-    public String path() {
-        return path;
+    public boolean matches(Integer declared) {
+        return code != null && code.equals(declared);
+    }
+
+    /**
+     * Matches the fixed entry point and its child paths on a path-segment boundary.
+     *
+     * @param requestPath request path within the application
+     * @return whether the path belongs to this family's fixed entry point
+     */
+    public boolean matchesPath(String requestPath) {
+        return path != null && requestPath != null
+                && (requestPath.equals(path) || requestPath.startsWith(path + Symbol.SLASH));
     }
 
     /**
@@ -128,6 +150,15 @@ public enum Family {
     }
 
     /**
+     * Returns the fixed HTTP path used by the family.
+     *
+     * @return fixed request path prefix, or {@code null} when the route is identified separately
+     */
+    public String path() {
+        return path;
+    }
+
+    /**
      * Resolves the fixed entry point shared by chain selection and asset lookup.
      *
      * @param requestPath request path within the application
@@ -140,37 +171,6 @@ public enum Family {
             }
         }
         return null;
-    }
-
-    /**
-     * Checks the resource protocol accepted by this entry point. CST has its own request chain and uses REST assets.
-     *
-     * @param protocol protocol declared by the resource
-     * @return whether this entry point can dispatch the resource
-     */
-    public boolean accepts(Integer protocol) {
-        return this == CST ? REST.matches(protocol) : matches(protocol);
-    }
-
-    /**
-     * Matches the fixed entry point and its child paths on a path-segment boundary.
-     *
-     * @param requestPath request path within the application
-     * @return whether the path belongs to this family's fixed entry point
-     */
-    public boolean matchesPath(String requestPath) {
-        return path != null && requestPath != null
-                && (requestPath.equals(path) || requestPath.startsWith(path + Symbol.SLASH));
-    }
-
-    /**
-     * Checks whether a declared protocol belongs to this family.
-     *
-     * @param declared advertised strategy protocol
-     * @return whether the declaration matches this family
-     */
-    public boolean matches(Integer declared) {
-        return code != null && code.equals(declared);
     }
 
 }

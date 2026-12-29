@@ -71,6 +71,16 @@ public class Vortex implements SmartLifecycle {
     }
 
     /**
+     * Checks if the server is currently running.
+     *
+     * @return {@code true} if the server is running, {@code false} otherwise.
+     */
+    @Override
+    public boolean isRunning() {
+        return running.get();
+    }
+
+    /**
      * Binds the configured gateway listener to its port if it is not already running.
      *
      * @throws RuntimeException if the listener cannot be bound
@@ -92,19 +102,6 @@ public class Vortex implements SmartLifecycle {
                 throw new RuntimeException("Failed to bind Vortex server", e);
             }
         }
-    }
-
-    /**
-     * Blocks the calling thread until the bound listener is disposed.
-     *
-     * @throws IllegalStateException if the listener has not been started
-     */
-    public void await() {
-        DisposableServer server = disposableServer;
-        if (server == null) {
-            throw new IllegalStateException("Vortex listener has not started");
-        }
-        server.onDispose().block();
     }
 
     /**
@@ -134,13 +131,16 @@ public class Vortex implements SmartLifecycle {
     }
 
     /**
-     * Checks if the server is currently running.
+     * Blocks the calling thread until the bound listener is disposed.
      *
-     * @return {@code true} if the server is running, {@code false} otherwise.
+     * @throws IllegalStateException if the listener has not been started
      */
-    @Override
-    public boolean isRunning() {
-        return running.get();
+    public void await() {
+        DisposableServer server = disposableServer;
+        if (server == null) {
+            throw new IllegalStateException("Vortex listener has not started");
+        }
+        server.onDispose().block();
     }
 
 }

@@ -101,28 +101,41 @@ public final class GrpcCall {
     }
 
     /**
-     * Marks a native gRPC candidate before admission. The vetting strategy validates the transport and metadata.
+     * Returns the verified caller for next-hop identity issuance.
      *
-     * @param exchange current server exchange
-     * @return whether the first content type denotes native gRPC
+     * @return verified service caller or {@code null} when absent
      */
-    public static boolean markCandidate(ServerWebExchange exchange) {
-        boolean candidate = isGrpcContentType(exchange.getRequest().getHeaders().getFirst(HttpHeaders.CONTENT_TYPE));
-        if (candidate) {
-            exchange.getAttributes().put(CANDIDATE_ATTRIBUTE, true);
-        }
-        return candidate;
+    public GuardEvaluator.Verified caller() {
+        return caller;
     }
 
     /**
-     * Checks the final gRPC status, including requests rejected before a call could be started.
+     * Records the terminal status emitted by the response relay.
+     *
+     * @param status gRPC wire status
+     */
+    public void complete(String status) {
+        this.status = status;
+    }
+
+    /**
+     * Measures call time from request setup.
+     *
+     * @return elapsed monotonic duration
+     */
+    public Duration elapsed() {
+        return Duration.ofNanos(DateKit.spendNt(started));
+    }
+
+    /**
+     * Retrieves the call state established during request setup.
      *
      * @param exchange current server exchange
-     * @return true only when the call completed with an OK status
+     * @return installed call state
+     * @throws IllegalArgumentException if the exchange has no call state
      */
-    public static boolean succeeded(ServerWebExchange exchange) {
-        GrpcCall call = exchange.getAttribute(ATTRIBUTE);
-        return call != null && call.succeeded();
+    public static GrpcCall get(ServerWebExchange exchange) {
+        return exchange.getRequiredAttribute(ATTRIBUTE);
     }
 
     /**
@@ -149,6 +162,63 @@ public final class GrpcCall {
         String type = (separator < Normal._0 ? contentType : contentType.substring(Normal._0, separator)).trim()
                 .toLowerCase(Locale.ROOT);
         return MediaType.APPLICATION_GRPC.equals(type) || MediaType.APPLICATION_GRPC_PROTO.equals(type);
+    }
+
+    /**
+     * Returns the inbound route key.
+     *
+     * @return normalized authority and exact RPC path
+     */
+    public GrpcRegistry.Key key() {
+        return key;
+    }
+
+    /**
+     * Marks a native gRPC candidate before admission. The vetting strategy validates the transport and metadata.
+     *
+     * @param exchange current server exchange
+     * @return whether the first content type denotes native gRPC
+     */
+    public static boolean markCandidate(ServerWebExchange exchange) {
+        boolean candidate = isGrpcContentType(exchange.getRequest().getHeaders().getFirst(HttpHeaders.CONTENT_TYPE));
+        if (candidate) {
+            exchange.getAttributes().put(CANDIDATE_ATTRIBUTE, true);
+        }
+        return candidate;
+    }
+
+    /**
+     * Stores the route resolution and caller after the security checks pass.
+     *
+     * @param resolution asset view and target selected during qualification
+     * @param caller     verified service caller or {@code null} when absent
+     */
+    public void qualified(GrpcResolution resolution, GuardEvaluator.Verified caller) {
+        this.resolution = resolution;
+        this.caller = caller;
+    }
+
+    /**
+     * Computes the remaining time budget against the monotonic clock.
+     *
+     * @return positive duration still available
+     * @throws RuntimeException wrapping a {@link TimeoutException} if the budget has expired
+     */
+    public Duration remaining() {
+        long remaining = budget - DateKit.spendNt(started);
+        if (remaining <= Normal._0) {
+            throw Exceptions.propagate(new TimeoutException("gRPC deadline expired"));
+        }
+        return Duration.ofNanos(remaining);
+    }
+
+    /**
+     * Returns the authorized resolution for confirmation at response write time.
+     *
+     * @return resolution retained by the qualification strategy
+     */
+    public GrpcResolution resolution() {
+        return resolution;
     }
 
     /**
@@ -202,61 +272,14 @@ public final class GrpcCall {
     }
 
     /**
-     * Retrieves the call state established during request setup.
+     * Checks the final gRPC status, including requests rejected before a call could be started.
      *
      * @param exchange current server exchange
-     * @return installed call state
-     * @throws IllegalArgumentException if the exchange has no call state
+     * @return true only when the call completed with an OK status
      */
-    public static GrpcCall get(ServerWebExchange exchange) {
-        return exchange.getRequiredAttribute(ATTRIBUTE);
-    }
-
-    /**
-     * Returns the inbound route key.
-     *
-     * @return normalized authority and exact RPC path
-     */
-    public GrpcRegistry.Key key() {
-        return key;
-    }
-
-    /**
-     * Stores the route resolution and caller after the security checks pass.
-     *
-     * @param resolution asset view and target selected during qualification
-     * @param caller     verified service caller or {@code null} when absent
-     */
-    public void qualified(GrpcResolution resolution, GuardEvaluator.Verified caller) {
-        this.resolution = resolution;
-        this.caller = caller;
-    }
-
-    /**
-     * Returns the authorized resolution for confirmation at response write time.
-     *
-     * @return resolution retained by the qualification strategy
-     */
-    public GrpcResolution resolution() {
-        return resolution;
-    }
-
-    /**
-     * Returns the verified caller for next-hop identity issuance.
-     *
-     * @return verified service caller or {@code null} when absent
-     */
-    public GuardEvaluator.Verified caller() {
-        return caller;
-    }
-
-    /**
-     * Records the terminal status emitted by the response relay.
-     *
-     * @param status gRPC wire status
-     */
-    public void complete(String status) {
-        this.status = status;
+    public static boolean succeeded(ServerWebExchange exchange) {
+        GrpcCall call = exchange.getAttribute(ATTRIBUTE);
+        return call != null && call.succeeded();
     }
 
     /**
@@ -266,29 +289,6 @@ public final class GrpcCall {
      */
     public boolean succeeded() {
         return Symbol.ZERO.equals(status);
-    }
-
-    /**
-     * Measures call time from request setup.
-     *
-     * @return elapsed monotonic duration
-     */
-    public Duration elapsed() {
-        return Duration.ofNanos(DateKit.spendNt(started));
-    }
-
-    /**
-     * Computes the remaining time budget against the monotonic clock.
-     *
-     * @return positive duration still available
-     * @throws RuntimeException wrapping a {@link TimeoutException} if the budget has expired
-     */
-    public Duration remaining() {
-        long remaining = budget - DateKit.spendNt(started);
-        if (remaining <= Normal._0) {
-            throw Exceptions.propagate(new TimeoutException("gRPC deadline expired"));
-        }
-        return Duration.ofNanos(remaining);
     }
 
     /**

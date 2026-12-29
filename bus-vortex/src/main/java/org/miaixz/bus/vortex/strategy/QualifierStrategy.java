@@ -82,17 +82,6 @@ public class QualifierStrategy extends AbstractStrategy {
     }
 
     /**
-     * Selects the declared protocol of a specialized strategy or the protocols that use the generic stage.
-     *
-     * @param family requested gateway family
-     * @return whether this stage participates in the chain
-     */
-    @Override
-    public boolean supports(Family family) {
-        return supports(family, protocol());
-    }
-
-    /**
      * Resolves a generic route asset, validates its HTTP verb, and performs policy authorization.
      *
      * @param exchange current exchange
@@ -126,7 +115,7 @@ public class QualifierStrategy extends AbstractStrategy {
             })).flatMap(match -> {
                 Assets assets = match.assets();
                 context.setAssets(assets);
-                context.confirmWith(registry.confirmation(requestRoute, match));
+                context.confirmWith(binding(context, requestRoute, match));
                 context.setRemainingPath(match.remainingPath());
                 Logger.info(
                         true,
@@ -159,6 +148,127 @@ public class QualifierStrategy extends AbstractStrategy {
     }
 
     /**
+     * Selects the declared protocol of a specialized strategy or the protocols that use the generic stage.
+     *
+     * @param family requested gateway family
+     * @return whether this stage participates in the chain
+     */
+    @Override
+    public boolean supports(Family family) {
+        return supports(family, protocol());
+    }
+
+    /**
+     * Verifies the user only after transport and signature checks complete.
+     *
+     * @param exchange exchange carrying the server decision
+     * @param context  matched operation
+     * @return completion after successful projection
+     */
+    protected final Mono<Void> authorize(ServerWebExchange exchange, Context context) {
+        return Mono.defer(() -> {
+            InboundDecision decision = exchange.getAttribute(InboundDecision.ATTRIBUTE);
+            if (decision == null) {
+                return Mono.error(RouteFailure.unavailable());
+            }
+            return identities.authorize(context, decision)
+                    .then(Mono.defer(() -> finalizeParameters(exchange, context)));
+        });
+    }
+
+    /**
+     * Adds final downstream parameters and removes gateway-only control parameters.
+     * <p>
+     * This method must run after route resolution, signature verification, and authorization so gateway parameters stay
+     * available for those checks but are not forwarded to the target service.
+     *
+     * @param exchange current exchange
+     * @param context  request context
+     * @return completion signal
+     */
+    protected Mono<Void> finalizeParameters(ServerWebExchange exchange, Context context) {
+        return Mono.fromRunnable(() -> {
+            enrich(exchange, context);
+            removeForwardingControlParameters(context);
+        });
+    }
+
+    /**
+     * Resolves a route from the runtime registry and binds its upstream for forwarding.
+     *
+     * @param exchange current gateway exchange
+     * @param route    structured route key
+     * @return route for forwarding, or {@code null} when no route matches
+     * @throws ResponseStatusException if the matched route has an instance pool with no eligible upstream
+     */
+    protected AssetsRegistry.RouteMatch findRoute(ServerWebExchange exchange, Keying.RegistrySpec route) {
+        Family family = Family.resolve(exchange.getRequest().getPath().pathWithinApplication().value());
+        // IdentityGuard must see both sides of an SDC mismatch to preserve its explicit 403 decision.
+        return registry.resolve(
+                route,
+                asset -> family == Family.SDC || Family.SDC.matches(asset.getProtocol()) || accepts(family, asset));
+    }
+
+    /**
+     * Validates whether the request's HTTP method matches the route asset definition.
+     *
+     * @param context request context used for logging
+     * @param assets  resolved route asset
+     * @return completion signal
+     */
+    protected Mono<Void> method(Context context, Assets assets) {
+        return Mono.fromRunnable(() -> {
+            final Http.Method actualMethod = context.getHttpMethod();
+            final Http.Method expectedMethod = this.methodOf(assets.getVerb());
+
+            if (!Objects.equals(actualMethod, expectedMethod)) {
+                Logger.warn(
+                        false,
+                        "Vortex",
+                        "HTTP method mismatch: strategy=qualifier, clientIp={}, expected={}, actual={}",
+                        context.getX_request_ip(),
+                        expectedMethod,
+                        actualMethod);
+
+                final Errors error = switch (expectedMethod) {
+                    case GET -> ErrorCode._100200;
+                    case POST -> ErrorCode._100201;
+                    case PUT -> ErrorCode._100202;
+                    case DELETE -> ErrorCode._100203;
+                    case OPTIONS -> ErrorCode._100204;
+                    case HEAD -> ErrorCode._100205;
+                    case PATCH -> ErrorCode._100206;
+                    case TRACE -> ErrorCode._100207;
+                    default -> ErrorCode._100802;
+                };
+                throw new ValidateException(error);
+            }
+        });
+    }
+
+    /**
+     * Provides the legacy error code for an unsuccessful route lookup.
+     *
+     * @return route lookup error for this protocol
+     */
+    protected Errors missingRoute() {
+        return ErrorCode._100800;
+    }
+
+    /**
+     * Removes gateway control parameters from the downstream-visible parameter map after qualification has finished.
+     * <p>
+     * Matching is case-insensitive so variants such as {@code Method}, {@code VERSION}, or {@code Sign} are removed as
+     * well. Anonymous routes also discard gateway-owned authorization fields.
+     *
+     * @param context request context
+     */
+    protected void removeForwardingControlParameters(Context context) {
+        context.getParameters().keySet().removeIf(Args::isForwardingControlParameter);
+        context.projectIdentity();
+    }
+
+    /**
      * Resolves one route for forwarding and evaluates service identity against the resulting asset.
      *
      * @param exchange sanitized request exchange
@@ -180,74 +290,6 @@ public class QualifierStrategy extends AbstractStrategy {
             validateIdentity(exchange, match == null ? null : match.assets());
             return Mono.justOrEmpty(match);
         });
-    }
-
-    /**
-     * Resolves a route from the runtime registry and binds its upstream for forwarding.
-     *
-     * @param exchange current gateway exchange
-     * @param route    structured route key
-     * @return route for forwarding, or {@code null} when no route matches
-     * @throws ResponseStatusException if the matched route has an instance pool with no eligible upstream
-     */
-    protected AssetsRegistry.RouteMatch findRoute(ServerWebExchange exchange, Keying.RegistrySpec route) {
-        Family family = Family.resolve(exchange.getRequest().getPath().pathWithinApplication().value());
-        // IdentityGuard must see both sides of an SDC mismatch to preserve its explicit 403 decision.
-        return registry.resolve(
-                route,
-                asset -> family == Family.SDC || Family.SDC.matches(asset.getProtocol()) || accepts(family, asset));
-    }
-
-    /**
-     * Applies the same protocol constraint to route lookup and alternate method discovery.
-     *
-     * @param family fixed entry point, or {@code null} for a dynamic request
-     * @param asset  registered resource being considered
-     * @return whether the resource belongs to the selected entry point
-     */
-    private boolean accepts(Family family, Assets asset) {
-        return family == null ? Objects.equals(protocol(), asset.getProtocol()) : family.accepts(asset.getProtocol());
-    }
-
-    /**
-     * Applies the shared service identity policy to the result of asset resolution.
-     *
-     * @param exchange sanitized request exchange
-     * @param assets   selected runtime asset, or null for a lookup miss
-     */
-    protected final void validateIdentity(ServerWebExchange exchange, Assets assets) {
-        identities.qualified(exchange, assets);
-    }
-
-    /**
-     * Validates the operation and its protocol signature before business authorization.
-     *
-     * @param context current request context
-     * @param assets  selected runtime asset
-     * @return completion of HTTP verb and protocol signature validation
-     */
-    protected final Mono<Void> validateOperation(Context context, Assets assets) {
-        return method(context, assets).then(Mono.defer(() -> signature(context, assets)));
-    }
-
-    /**
-     * Applies the signature convention specific to this protocol, when it uses one.
-     *
-     * @param context qualified request context
-     * @param assets  selected runtime asset
-     * @return signature validation completion
-     */
-    protected Mono<Void> signature(Context context, Assets assets) {
-        return context.requestMode(false) == RequestMode.SKIP ? Mono.empty() : Mono.error(RouteFailure.unavailable());
-    }
-
-    /**
-     * Provides the legacy error code for an unsuccessful route lookup.
-     *
-     * @return route lookup error for this protocol
-     */
-    protected Errors missingRoute() {
-        return ErrorCode._100800;
     }
 
     /**
@@ -301,14 +343,14 @@ public class QualifierStrategy extends AbstractStrategy {
     }
 
     /**
-     * Resolves the route version for asset lookup.
+     * Applies the signature convention specific to this protocol, when it uses one.
      *
-     * @param exchange current web exchange
-     * @param context  current request context
-     * @return resolved route version, or {@code null}
+     * @param context qualified request context
+     * @param assets  selected runtime asset
+     * @return signature validation completion
      */
-    protected String version(ServerWebExchange exchange, Context context) {
-        return this.value(context, Args.VERSION);
+    protected Mono<Void> signature(Context context, Assets assets) {
+        return context.requestMode(false) == RequestMode.SKIP ? Mono.empty() : Mono.error(RouteFailure.unavailable());
     }
 
     /**
@@ -329,88 +371,107 @@ public class QualifierStrategy extends AbstractStrategy {
     }
 
     /**
-     * Validates whether the request's HTTP method matches the route asset definition.
+     * Applies the shared service identity policy to the result of asset resolution.
      *
-     * @param context request context used for logging
-     * @param assets  resolved route asset
-     * @return completion signal
+     * @param exchange sanitized request exchange
+     * @param assets   selected runtime asset, or null for a lookup miss
      */
-    protected Mono<Void> method(Context context, Assets assets) {
-        return Mono.fromRunnable(() -> {
-            final Http.Method actualMethod = context.getHttpMethod();
-            final Http.Method expectedMethod = this.methodOf(assets.getVerb());
+    protected final void validateIdentity(ServerWebExchange exchange, Assets assets) {
+        identities.qualified(exchange, assets);
+    }
 
-            if (!Objects.equals(actualMethod, expectedMethod)) {
-                Logger.warn(
-                        false,
-                        "Vortex",
-                        "HTTP method mismatch: strategy=qualifier, clientIp={}, expected={}, actual={}",
-                        context.getX_request_ip(),
-                        expectedMethod,
-                        actualMethod);
+    /**
+     * Validates the operation and its protocol signature before business authorization.
+     *
+     * @param context current request context
+     * @param assets  selected runtime asset
+     * @return completion of HTTP verb and protocol signature validation
+     */
+    protected final Mono<Void> validateOperation(Context context, Assets assets) {
+        return method(context, assets).then(Mono.defer(() -> signature(context, assets)));
+    }
 
-                final Errors error = switch (expectedMethod) {
-                    case GET -> ErrorCode._100200;
-                    case POST -> ErrorCode._100201;
-                    case PUT -> ErrorCode._100202;
-                    case DELETE -> ErrorCode._100203;
-                    case OPTIONS -> ErrorCode._100204;
-                    case HEAD -> ErrorCode._100205;
-                    case PATCH -> ErrorCode._100206;
-                    case TRACE -> ErrorCode._100207;
-                    default -> ErrorCode._100802;
-                };
-                throw new ValidateException(error);
+    /**
+     * Resolves the route version for asset lookup.
+     *
+     * @param exchange current web exchange
+     * @param context  current request context
+     * @return resolved route version, or {@code null}
+     */
+    protected String version(ServerWebExchange exchange, Context context) {
+        return this.value(context, Args.VERSION);
+    }
+
+    /**
+     * Applies the same protocol constraint to route lookup and alternate method discovery.
+     *
+     * @param family fixed entry point, or {@code null} for a dynamic request
+     * @param asset  registered resource being considered
+     * @return whether the resource belongs to the selected entry point
+     */
+    private boolean accepts(Family family, Assets asset) {
+        return family == null ? Objects.equals(protocol(), asset.getProtocol()) : family.accepts(asset.getProtocol());
+    }
+
+    /**
+     * Binds failure reporting and listener selection to the same lookup used for admission. Neither the registry nor
+     * the lookup key is published to downstream Reactor subscribers.
+     *
+     * @param context current request
+     * @param spec    coordinates used to resolve the operation
+     * @param match   selected operation and remaining path
+     * @return request-local route checks and failure handling
+     */
+    private Context.Route binding(Context context, Keying.RegistrySpec spec, AssetsRegistry.RouteMatch match) {
+        Runnable original = registry.confirmation(spec, match);
+        return new Context.Route() {
+
+            /**
+             * Revalidates the original binding before selecting a different listener for the same operation.
+             *
+             * @return a replacement binding, or {@code null} if no other eligible listener is available
+             * @throws RouteFailure if the original binding or the current route is no longer valid
+             */
+            @Override
+            public Assets alternative() {
+                context.confirm(match.assets());
+                return registry.alternative(spec, match.assets());
             }
-        });
-    }
 
-    /**
-     * Verifies the user only after transport and signature checks complete.
-     *
-     * @param exchange exchange carrying the server decision
-     * @param context  matched operation
-     * @return completion after successful projection
-     */
-    protected final Mono<Void> authorize(ServerWebExchange exchange, Context context) {
-        return Mono.defer(() -> {
-            InboundDecision decision = exchange.getAttribute(InboundDecision.ATTRIBUTE);
-            if (decision == null) {
-                return Mono.error(RouteFailure.unavailable());
+            /**
+             * Validates the replacement listener against the route and policy used for admission.
+             *
+             * @param candidate proposed replacement for the original destination
+             * @throws RouteFailure if the original check cannot validate replacements or the binding is invalid
+             */
+            @Override
+            public void confirm(Assets candidate) {
+                if (!(original instanceof AssetsRegistry.Confirmation check)) {
+                    throw RouteFailure.unavailable();
+                }
+                check.confirm(candidate);
             }
-            return identities.authorize(context, decision)
-                    .then(Mono.defer(() -> finalizeParameters(exchange, context)));
-        });
-    }
 
-    /**
-     * Adds final downstream parameters and removes gateway-only control parameters.
-     * <p>
-     * This method must run after route resolution, signature verification, and authorization so gateway parameters stay
-     * available for those checks but are not forwarded to the target service.
-     *
-     * @param exchange current exchange
-     * @param context  request context
-     * @return completion signal
-     */
-    protected Mono<Void> finalizeParameters(ServerWebExchange exchange, Context context) {
-        return Mono.fromRunnable(() -> {
-            enrich(exchange, context);
-            removeForwardingControlParameters(context);
-        });
-    }
+            /**
+             * Reports a failed transport attempt to the registry for listener health tracking.
+             *
+             * @param bound   operation bound to the attempted listener
+             * @param failure transport error reported for this attempt
+             */
+            @Override
+            public void failed(Assets bound, Throwable failure) {
+                registry.failed(bound, failure);
+            }
 
-    /**
-     * Removes gateway control parameters from the downstream-visible parameter map after qualification has finished.
-     * <p>
-     * Matching is case-insensitive so variants such as {@code Method}, {@code VERSION}, or {@code Sign} are removed as
-     * well. Anonymous routes also discard gateway-owned authorization fields.
-     *
-     * @param context request context
-     */
-    protected void removeForwardingControlParameters(Context context) {
-        context.getParameters().keySet().removeIf(Args::isForwardingControlParameter);
-        context.projectIdentity();
+            /**
+             * Revalidates the original destination without selecting another listener.
+             */
+            @Override
+            public void run() {
+                original.run();
+            }
+
+        };
     }
 
 }

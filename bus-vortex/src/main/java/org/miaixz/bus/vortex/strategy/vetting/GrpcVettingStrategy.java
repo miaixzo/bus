@@ -44,17 +44,6 @@ import reactor.netty.http.server.HttpServerRequest;
 public final class GrpcVettingStrategy implements Strategy {
 
     /**
-     * Reports whether the gateway chain uses this stage.
-     *
-     * @param family requested gateway family
-     * @return whether this stage serves the requested family
-     */
-    @Override
-    public boolean supports(Family family) {
-        return family == Family.GRPC;
-    }
-
-    /**
      * Requires HTTP/2, POST and a supported native media type, and checks credential metadata without reading DATA.
      *
      * @param exchange current server exchange
@@ -75,6 +64,17 @@ public final class GrpcVettingStrategy implements Strategy {
             return Mono.error(new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.BAD_REQUEST)));
         }
         return chain.apply(exchange);
+    }
+
+    /**
+     * Reports whether the gateway chain uses this stage.
+     *
+     * @param family requested gateway family
+     * @return whether this stage serves the requested family
+     */
+    @Override
+    public boolean supports(Family family) {
+        return family == Family.GRPC;
     }
 
 }

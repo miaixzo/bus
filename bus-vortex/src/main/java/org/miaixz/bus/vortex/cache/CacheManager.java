@@ -91,13 +91,12 @@ public class CacheManager<K, V> {
     }
 
     /**
-     * Sets the performance monitor.
-     *
-     * @param monitor performance monitor
+     * Clears all cached data and resets statistics.
      */
-    public void setPerformanceMonitor(Monitor monitor) {
-        this.monitor = monitor;
-        Logger.debug(false, "Vortex", "Cache performance monitor configured");
+    public void clear() {
+        cache.clear();
+        this.hitCount.set(0);
+        this.missCount.set(0);
     }
 
     /**
@@ -119,44 +118,6 @@ public class CacheManager<K, V> {
             }
         }
         return value;
-    }
-
-    /**
-     * Stores a value with the configured lifetime.
-     *
-     * @param key   cache key
-     * @param value cache value
-     */
-    public void put(K key, V value) {
-        cache.write(key, value, cacheExpireMs);
-    }
-
-    /**
-     * Invalidates the entry for the supplied key.
-     *
-     * @param key cache key
-     */
-    public void remove(K key) {
-        cache.remove(key);
-    }
-
-    /**
-     * Reads the live entries whose keys match the supplied prefix.
-     *
-     * @param prefix key prefix, or an empty string for a complete string-keyed registry
-     * @return snapshot of the matching entries
-     */
-    public Map<K, V> scan(K prefix) {
-        return cache.scan(prefix);
-    }
-
-    /**
-     * Clears all cached data and resets statistics.
-     */
-    public void clear() {
-        cache.clear();
-        this.hitCount.set(0);
-        this.missCount.set(0);
     }
 
     /**
@@ -193,6 +154,45 @@ public class CacheManager<K, V> {
         long total = hits + misses;
 
         return total > 0 ? (double) hits / total : 0.0;
+    }
+
+    /**
+     * Stores a value with the configured lifetime.
+     *
+     * @param key   cache key
+     * @param value cache value
+     */
+    public void put(K key, V value) {
+        cache.write(key, value, cacheExpireMs);
+    }
+
+    /**
+     * Invalidates the entry for the supplied key.
+     *
+     * @param key cache key
+     */
+    public void remove(K key) {
+        cache.remove(key);
+    }
+
+    /**
+     * Reads the live entries whose keys match the supplied prefix.
+     *
+     * @param prefix key prefix, or an empty string for a complete string-keyed registry
+     * @return snapshot of the matching entries
+     */
+    public Map<K, V> scan(K prefix) {
+        return cache.scan(prefix);
+    }
+
+    /**
+     * Sets the performance monitor.
+     *
+     * @param monitor performance monitor
+     */
+    public void setPerformanceMonitor(Monitor monitor) {
+        this.monitor = monitor;
+        Logger.debug(false, "Vortex", "Cache performance monitor configured");
     }
 
 }

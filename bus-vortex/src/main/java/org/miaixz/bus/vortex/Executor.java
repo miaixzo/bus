@@ -71,28 +71,6 @@ public interface Executor<I, O> {
     Mono<String> build(Context context);
 
     /**
-     * Executes a request using the provided request context and input object.
-     * <p>
-     * This is the core method of the executor interface. It processes the incoming request according to the asset's
-     * configuration (protocol, endpoint, timeout, retry policy, etc.) and returns a response. The execution is
-     * asynchronous and returns a {@link Mono} for reactive composition.
-     * <p>
-     * Generic type parameters provide compile-time type safety:
-     * <ul>
-     * <li>REST/HTTP: {@code Executor<ServerRequest, ServerResponse>}</li>
-     * <li>WebSocket: {@code Executor<WebSocketSession, Void>}</li>
-     * <li>Native gRPC: {@code Executor<ServerRequest, ServerResponse>}</li>
-     * <li>Message Queue: {@code Executor<String, Void>}</li>
-     * <li>MCP: {@code Executor<Void, Object>}</li>
-     * </ul>
-     *
-     * @param context The request context containing parameters, metadata, assets configuration, and state information.
-     * @param input   An input object of type {@code I} (e.g., ServerRequest, String payload, WebSocketSession, etc.).
-     * @return A {@link Mono<O>} that emits the response object, or empty if there's no return value.
-     */
-    Mono<O> execute(Context context, I input);
-
-    /**
      * Destroys the executor and releases all held resources.
      * <p>
      * This method is called during application shutdown or when the executor is no longer needed. Implementations
@@ -121,5 +99,27 @@ public interface Executor<I, O> {
     default Mono<O> destroy() {
         return Mono.empty();
     }
+
+    /**
+     * Executes a request using the provided request context and input object.
+     * <p>
+     * This is the core method of the executor interface. It processes the incoming request according to the asset's
+     * configuration (protocol, endpoint, timeout, retry policy, etc.) and returns a response. The execution is
+     * asynchronous and returns a {@link Mono} for reactive composition.
+     * <p>
+     * Generic type parameters provide compile-time type safety:
+     * <ul>
+     * <li>REST/HTTP: {@code Executor<ServerRequest, ServerResponse>}</li>
+     * <li>WebSocket: {@code Executor<WebSocketSession, Void>}</li>
+     * <li>Native gRPC: {@code Executor<ServerRequest, ServerResponse>}</li>
+     * <li>Message Queue: {@code Executor<String, Void>}</li>
+     * <li>MCP: {@code Executor<Void, Object>}</li>
+     * </ul>
+     *
+     * @param context The request context containing parameters, metadata, assets configuration, and state information.
+     * @param input   An input object of type {@code I} (e.g., ServerRequest, String payload, WebSocketSession, etc.).
+     * @return A {@link Mono<O>} that emits the response object, or empty if there's no return value.
+     */
+    Mono<O> execute(Context context, I input);
 
 }

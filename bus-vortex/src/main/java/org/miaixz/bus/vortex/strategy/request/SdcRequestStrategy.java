@@ -47,16 +47,6 @@ public class SdcRequestStrategy extends RequestStrategy {
     }
 
     /**
-     * Identifies this stage as part of the SDC strategy chain.
-     *
-     * @return the SDC route identifier
-     */
-    @Override
-    public Integer protocol() {
-        return Family.SDC.code();
-    }
-
-    /**
      * Makes the first value for each query name available to the gateway, including valueless selectors. The downstream
      * relay reads all query occurrences and the body from the original request.
      *
@@ -80,6 +70,16 @@ public class SdcRequestStrategy extends RequestStrategy {
             }
             return chain.apply(prepared);
         });
+    }
+
+    /**
+     * Identifies this stage as part of the SDC strategy chain.
+     *
+     * @return the SDC route identifier
+     */
+    @Override
+    public Integer protocol() {
+        return Family.SDC.code();
     }
 
     /**

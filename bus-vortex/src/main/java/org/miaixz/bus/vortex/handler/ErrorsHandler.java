@@ -99,6 +99,17 @@ public class ErrorsHandler implements WebExceptionHandler {
     }
 
     /**
+     * Maps a failure after header commitment to a terminal gRPC status.
+     *
+     * @param failure error from the upstream response relay
+     * @return numeric gRPC wire status
+     */
+    public static String grpcStatus(Throwable failure) {
+        Throwable unwrapped = Exceptions.unwrap(failure);
+        return grpcStatus(unwrapped, HttpErrorFacts.statusOf(unwrapped));
+    }
+
+    /**
      * Reports an admission rejection using the protocol classification captured by the listener.
      *
      * @param exchange rejected server exchange
@@ -110,6 +121,43 @@ public class ErrorsHandler implements WebExceptionHandler {
             return handleGrpcFailure(exchange, new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS));
         }
         return ReactiveErrorHandler.rejectOverload(exchange, boundary);
+    }
+
+    /**
+     * Writes a trailers-only gRPC response using HTTP 200 and the terminal status in the initial header block.
+     *
+     * @param exchange current server exchange with an uncommitted response
+     * @param status   numeric gRPC wire status
+     * @return completion of the response without a DATA body
+     */
+    public static Mono<Void> writeGrpcStatus(ServerWebExchange exchange, String status) {
+        var response = exchange.getResponse();
+        response.getHeaders().clear();
+        response.getCookies().clear();
+        response.setStatusCode(HttpStatus.OK);
+        response.getHeaders().set(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_GRPC);
+        response.getHeaders().set(Http.Header.GRPC_STATUS, status);
+        return response.setComplete();
+    }
+
+    /**
+     * Maps deadline and gateway failure classifications to published gRPC statuses.
+     *
+     * @param failure unwrapped cause
+     * @param http    classified HTTP status or zero when unspecified
+     * @return numeric gRPC wire status
+     */
+    private static String grpcStatus(Throwable failure, int http) {
+        if (failure instanceof TimeoutException) {
+            return Symbol.FOUR;
+        }
+        return switch (http) {
+            case Http.Status.BAD_REQUEST -> Symbol.THREE;
+            case Http.Status.UNAUTHORIZED -> Integer.toString(Normal._16);
+            case Http.Status.FORBIDDEN -> Symbol.SEVEN;
+            case Http.Status.TOO_MANY_REQUESTS -> Symbol.EIGHT;
+            default -> Integer.toString(Normal._14);
+        };
     }
 
     /**
@@ -149,54 +197,6 @@ public class ErrorsHandler implements WebExceptionHandler {
                     signal -> operation
                             .observe(context, decision, true, failure, exchange.getRequest().getId(), signal.name()));
         });
-    }
-
-    /**
-     * Maps a failure after header commitment to a terminal gRPC status.
-     *
-     * @param failure error from the upstream response relay
-     * @return numeric gRPC wire status
-     */
-    public static String grpcStatus(Throwable failure) {
-        Throwable unwrapped = Exceptions.unwrap(failure);
-        return grpcStatus(unwrapped, HttpErrorFacts.statusOf(unwrapped));
-    }
-
-    /**
-     * Maps deadline and gateway failure classifications to published gRPC statuses.
-     *
-     * @param failure unwrapped cause
-     * @param http    classified HTTP status or zero when unspecified
-     * @return numeric gRPC wire status
-     */
-    private static String grpcStatus(Throwable failure, int http) {
-        if (failure instanceof TimeoutException) {
-            return Symbol.FOUR;
-        }
-        return switch (http) {
-            case Http.Status.BAD_REQUEST -> Symbol.THREE;
-            case Http.Status.UNAUTHORIZED -> Integer.toString(Normal._16);
-            case Http.Status.FORBIDDEN -> Symbol.SEVEN;
-            case Http.Status.TOO_MANY_REQUESTS -> Symbol.EIGHT;
-            default -> Integer.toString(Normal._14);
-        };
-    }
-
-    /**
-     * Writes a trailers-only gRPC response using HTTP 200 and the terminal status in the initial header block.
-     *
-     * @param exchange current server exchange with an uncommitted response
-     * @param status   numeric gRPC wire status
-     * @return completion of the response without a DATA body
-     */
-    public static Mono<Void> writeGrpcStatus(ServerWebExchange exchange, String status) {
-        var response = exchange.getResponse();
-        response.getHeaders().clear();
-        response.getCookies().clear();
-        response.setStatusCode(HttpStatus.OK);
-        response.getHeaders().set(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_GRPC);
-        response.getHeaders().set(Http.Header.GRPC_STATUS, status);
-        return response.setComplete();
     }
 
     /**

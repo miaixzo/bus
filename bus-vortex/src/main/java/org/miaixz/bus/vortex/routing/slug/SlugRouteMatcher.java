@@ -80,18 +80,23 @@ public class SlugRouteMatcher {
     }
 
     /**
-     * Renders one slug target template by replacing its single placeholder with the matched slug.
+     * Matches a WebFlux exchange to one stored public slug route definition.
      *
-     * @param template target template
-     * @param slug     matched slug value
-     * @return rendered target string
+     * @param exchange current server exchange
+     * @return route match, or {@code null} when no slug route matches
      */
-    public static String render(String template, String slug) {
-        String placeholder = placeholder(template);
-        if (placeholder == null) {
-            return template;
-        }
-        return template.replace(placeholder, StringKit.toStringOrEmpty(slug));
+    public Match match(ServerWebExchange exchange) {
+        return match(exchange, false);
+    }
+
+    /**
+     * Matches a functional server request to one stored public slug route definition.
+     *
+     * @param request current server request
+     * @return route match, or {@code null} when no slug route matches
+     */
+    public Match match(ServerRequest request) {
+        return match(request, false);
     }
 
     /**
@@ -110,88 +115,6 @@ public class SlugRouteMatcher {
             operation += Symbol.QUESTION_MARK + template.getRawQuery();
         }
         return URI.create(operation);
-    }
-
-    /**
-     * Returns the path suffix after the matched public prefix and slug value.
-     *
-     * @param path  original request path
-     * @param match resolved slug match
-     * @return remaining path suffix, or an empty string
-     */
-    private static String remaining(String path, SlugRouteMatcher.Match match) {
-        if (StringKit.isBlank(path) || match == null) {
-            return Normal.EMPTY;
-        }
-        String matched = match.prefix() + Symbol.SLASH + match.slug();
-        if (path.length() <= matched.length() || !path.startsWith(matched)) {
-            return Normal.EMPTY;
-        }
-        String remaining = path.substring(matched.length());
-        return remaining.startsWith(Symbol.SLASH) ? remaining : Normal.EMPTY;
-    }
-
-    /**
-     * Finds the single placeholder token in a slug target template.
-     *
-     * @param template target template
-     * @return placeholder token including braces, or {@code null} when the template is invalid
-     */
-    private static String placeholder(String template) {
-        if (StringKit.isBlank(template)) {
-            return null;
-        }
-        int left = template.indexOf(Symbol.C_BRACE_LEFT);
-        int right = template.indexOf(Symbol.C_BRACE_RIGHT, left + 1);
-        if (left < 0 || right < 0 || right == left + 1) {
-            return null;
-        }
-        if (template.indexOf(Symbol.C_BRACE_LEFT, right + 1) >= 0
-                || template.indexOf(Symbol.C_BRACE_RIGHT, right + 1) >= 0) {
-            return null;
-        }
-        return template.substring(left, right + 1);
-    }
-
-    /**
-     * Matches a WebFlux exchange to one stored public slug route definition.
-     *
-     * @param exchange current server exchange
-     * @return route match, or {@code null} when no slug route matches
-     */
-    public Match match(ServerWebExchange exchange) {
-        return match(exchange, false);
-    }
-
-    /**
-     * Matches a WebFlux exchange and binds its upstream using the same registry view.
-     *
-     * @param exchange current server exchange
-     * @return route for forwarding, or {@code null} on a miss
-     */
-    public Match resolve(ServerWebExchange exchange) {
-        return match(exchange, true);
-    }
-
-    /**
-     * Reads the request coordinates for path matching or forwarding.
-     *
-     * @param exchange current server exchange
-     * @param forward  whether a confirmed match needs an upstream
-     * @return matched slug route, or {@code null} on a miss
-     */
-    private Match match(ServerWebExchange exchange, boolean forward) {
-        if (slugMethod == null || exchange == null) {
-            return null;
-        }
-        String appId = exchange.getRequest().getQueryParams().getFirst(Args.APP_ID);
-        if (StringKit.isBlank(appId)) {
-            appId = exchange.getRequest().getHeaders().getFirst(Args.APP_ID);
-        }
-        return match(
-                exchange.getRequest().getPath().value(),
-                spec(appId, exchange.getRequest().getMethod().name()),
-                forward);
     }
 
     /**
@@ -215,13 +138,28 @@ public class SlugRouteMatcher {
     }
 
     /**
-     * Matches a functional server request to one stored public slug route definition.
+     * Renders one slug target template by replacing its single placeholder with the matched slug.
      *
-     * @param request current server request
-     * @return route match, or {@code null} when no slug route matches
+     * @param template target template
+     * @param slug     matched slug value
+     * @return rendered target string
      */
-    public Match match(ServerRequest request) {
-        return match(request, false);
+    public static String render(String template, String slug) {
+        String placeholder = placeholder(template);
+        if (placeholder == null) {
+            return template;
+        }
+        return template.replace(placeholder, StringKit.toStringOrEmpty(slug));
+    }
+
+    /**
+     * Matches a WebFlux exchange and binds its upstream using the same registry view.
+     *
+     * @param exchange current server exchange
+     * @return route for forwarding, or {@code null} on a miss
+     */
+    public Match resolve(ServerWebExchange exchange) {
+        return match(exchange, true);
     }
 
     /**
@@ -232,6 +170,27 @@ public class SlugRouteMatcher {
      */
     public Match resolve(ServerRequest request) {
         return match(request, true);
+    }
+
+    /**
+     * Reads the request coordinates for path matching or forwarding.
+     *
+     * @param exchange current server exchange
+     * @param forward  whether a confirmed match needs an upstream
+     * @return matched slug route, or {@code null} on a miss
+     */
+    private Match match(ServerWebExchange exchange, boolean forward) {
+        if (slugMethod == null || exchange == null) {
+            return null;
+        }
+        String appId = exchange.getRequest().getQueryParams().getFirst(Args.APP_ID);
+        if (StringKit.isBlank(appId)) {
+            appId = exchange.getRequest().getHeaders().getFirst(Args.APP_ID);
+        }
+        return match(
+                exchange.getRequest().getPath().value(),
+                spec(appId, exchange.getRequest().getMethod().name()),
+                forward);
     }
 
     /**
@@ -277,23 +236,6 @@ public class SlugRouteMatcher {
         }
         Match match = matchedPath.get();
         return new Match(route.assets(), match.prefix(), match.slug(), match.template());
-    }
-
-    /**
-     * Builds the registry lookup key for one slug request.
-     *
-     * @param appId  application id from query or header
-     * @param method HTTP method name
-     * @return registry lookup key
-     */
-    private Keying.RegistrySpec spec(String appId, String method) {
-        Integer verb = null;
-        try {
-            verb = Http.Method.of(method).verb();
-        } catch (IllegalArgumentException e) {
-            Logger.warn(false, "Vortex", e, "HTTP method mapping failed: method={}", method);
-        }
-        return Keying.RegistrySpec.route(null, Type.API, appId, this.slugMethod, Args.DEFAULT_VERSION, verb);
     }
 
     /**
@@ -356,6 +298,136 @@ public class SlugRouteMatcher {
     }
 
     /**
+     * Parses and normalizes slug metadata from an asset.
+     *
+     * @param assets resolved slug asset
+     * @return normalized metadata, or null for a missing or invalid declaration
+     */
+    private Metadata metadata(Assets assets) {
+        if (assets == null) {
+            return null;
+        }
+        try {
+            return Egress.configuration(assets.getMetadata(), Metadata.class);
+        } catch (RuntimeException e) {
+            Logger.warn(false, "Vortex", "Public slug metadata cannot be parsed: {}", e.getClass().getSimpleName());
+            return null;
+        }
+    }
+
+    /**
+     * Normalizes a public slug prefix to start with one slash and contain no trailing slash.
+     *
+     * @param prefix raw public prefix
+     * @return normalized prefix, or {@code null} when blank
+     */
+    private String normalizePrefix(String prefix) {
+        if (StringKit.isBlank(prefix)) {
+            return null;
+        }
+        String normalized = prefix.trim();
+        if (!normalized.startsWith(Symbol.SLASH)) {
+            normalized = Symbol.SLASH + normalized;
+        }
+        while (normalized.length() > 1 && normalized.endsWith(Symbol.SLASH)) {
+            normalized = normalized.substring(0, normalized.length() - 1);
+        }
+        return normalized;
+    }
+
+    /**
+     * Finds the single placeholder token in a slug target template.
+     *
+     * @param template target template
+     * @return placeholder token including braces, or {@code null} when the template is invalid
+     */
+    private static String placeholder(String template) {
+        if (StringKit.isBlank(template)) {
+            return null;
+        }
+        int left = template.indexOf(Symbol.C_BRACE_LEFT);
+        int right = template.indexOf(Symbol.C_BRACE_RIGHT, left + 1);
+        if (left < 0 || right < 0 || right == left + 1) {
+            return null;
+        }
+        if (template.indexOf(Symbol.C_BRACE_LEFT, right + 1) >= 0
+                || template.indexOf(Symbol.C_BRACE_RIGHT, right + 1) >= 0) {
+            return null;
+        }
+        return template.substring(left, right + 1);
+    }
+
+    /**
+     * Resolves route prefixes from either an iterable value or a comma-separated string.
+     *
+     * @param value raw prefix metadata value
+     * @return normalized prefix list
+     */
+    private List<String> prefixes(JsonValue value) {
+        if (value instanceof JsonValue.ArrayValue values) {
+            List<String> prefixes = new ArrayList<>();
+            for (JsonValue item : values.values()) {
+                String prefix = normalizePrefix(text(item));
+                if (StringKit.isNotBlank(prefix)) {
+                    prefixes.add(prefix);
+                }
+            }
+            return prefixes;
+        }
+        String text = text(value);
+        if (StringKit.isBlank(text)) {
+            return List.of();
+        }
+        List<String> prefixes = new ArrayList<>();
+        for (String item : text.split(Symbol.COMMA)) {
+            String prefix = normalizePrefix(item);
+            if (StringKit.isNotBlank(prefix)) {
+                prefixes.add(prefix);
+            }
+        }
+        return prefixes;
+    }
+
+    /**
+     * Returns the path suffix after the matched public prefix and slug value.
+     *
+     * @param path  original request path
+     * @param match resolved slug match
+     * @return remaining path suffix, or an empty string
+     */
+    private static String remaining(String path, SlugRouteMatcher.Match match) {
+        if (StringKit.isBlank(path) || match == null) {
+            return Normal.EMPTY;
+        }
+        String matched = match.prefix() + Symbol.SLASH + match.slug();
+        if (path.length() <= matched.length() || !path.startsWith(matched)) {
+            return Normal.EMPTY;
+        }
+        String remaining = path.substring(matched.length());
+        return remaining.startsWith(Symbol.SLASH) ? remaining : Normal.EMPTY;
+    }
+
+    /**
+     * Resolves one route definition from a metadata map.
+     *
+     * @param value           raw route definition
+     * @param defaultTemplate asset URL used when the route does not declare a template
+     * @return normalized route definition, or {@code null} when invalid
+     */
+    private Route route(JsonValue value, String defaultTemplate) {
+        if (!(value instanceof JsonValue.ObjectValue object)) {
+            return null;
+        }
+        Definition definition = Egress.configuration(object, Definition.class);
+        String prefix = normalizePrefix(text(definition.prefix()));
+        if (StringKit.isBlank(prefix)) {
+            return null;
+        }
+        String template = text(definition.template());
+        return new Route(prefix, StringKit.isBlank(template) ? defaultTemplate : template);
+    }
+
+    /**
      * Resolves all slug route definitions from one asset metadata object.
      *
      * @param assets resolved slug asset
@@ -392,92 +464,30 @@ public class SlugRouteMatcher {
     }
 
     /**
-     * Parses and normalizes slug metadata from an asset.
+     * Builds the registry lookup key for one slug request.
      *
-     * @param assets resolved slug asset
-     * @return normalized metadata, or null for a missing or invalid declaration
+     * @param appId  application id from query or header
+     * @param method HTTP method name
+     * @return registry lookup key
      */
-    private Metadata metadata(Assets assets) {
-        if (assets == null) {
-            return null;
-        }
+    private Keying.RegistrySpec spec(String appId, String method) {
+        Integer verb = null;
         try {
-            return Egress.configuration(assets.getMetadata(), Metadata.class);
-        } catch (RuntimeException e) {
-            Logger.warn(false, "Vortex", "Public slug metadata cannot be parsed: {}", e.getClass().getSimpleName());
-            return null;
+            verb = Http.Method.of(method).verb();
+        } catch (IllegalArgumentException e) {
+            Logger.warn(false, "Vortex", e, "HTTP method mapping failed: method={}", method);
         }
+        return Keying.RegistrySpec.route(null, Type.API, appId, this.slugMethod, Args.DEFAULT_VERSION, verb);
     }
 
     /**
-     * Resolves one route definition from a metadata map.
+     * Reads only string-valued short-link paths.
      *
-     * @param value           raw route definition
-     * @param defaultTemplate asset URL used when the route does not declare a template
-     * @return normalized route definition, or {@code null} when invalid
+     * @param value declared path
+     * @return path text, or null for an invalid representation
      */
-    private Route route(JsonValue value, String defaultTemplate) {
-        if (!(value instanceof JsonValue.ObjectValue object)) {
-            return null;
-        }
-        Definition definition = Egress.configuration(object, Definition.class);
-        String prefix = normalizePrefix(text(definition.prefix()));
-        if (StringKit.isBlank(prefix)) {
-            return null;
-        }
-        String template = text(definition.template());
-        return new Route(prefix, StringKit.isBlank(template) ? defaultTemplate : template);
-    }
-
-    /**
-     * Resolves route prefixes from either an iterable value or a comma-separated string.
-     *
-     * @param value raw prefix metadata value
-     * @return normalized prefix list
-     */
-    private List<String> prefixes(JsonValue value) {
-        if (value instanceof JsonValue.ArrayValue values) {
-            List<String> prefixes = new ArrayList<>();
-            for (JsonValue item : values.values()) {
-                String prefix = normalizePrefix(text(item));
-                if (StringKit.isNotBlank(prefix)) {
-                    prefixes.add(prefix);
-                }
-            }
-            return prefixes;
-        }
-        String text = text(value);
-        if (StringKit.isBlank(text)) {
-            return List.of();
-        }
-        List<String> prefixes = new ArrayList<>();
-        for (String item : text.split(Symbol.COMMA)) {
-            String prefix = normalizePrefix(item);
-            if (StringKit.isNotBlank(prefix)) {
-                prefixes.add(prefix);
-            }
-        }
-        return prefixes;
-    }
-
-    /**
-     * Normalizes a public slug prefix to start with one slash and contain no trailing slash.
-     *
-     * @param prefix raw public prefix
-     * @return normalized prefix, or {@code null} when blank
-     */
-    private String normalizePrefix(String prefix) {
-        if (StringKit.isBlank(prefix)) {
-            return null;
-        }
-        String normalized = prefix.trim();
-        if (!normalized.startsWith(Symbol.SLASH)) {
-            normalized = Symbol.SLASH + normalized;
-        }
-        while (normalized.length() > 1 && normalized.endsWith(Symbol.SLASH)) {
-            normalized = normalized.substring(0, normalized.length() - 1);
-        }
-        return normalized;
+    private static String text(JsonValue value) {
+        return value instanceof JsonValue.StringValue text ? text.value() : null;
     }
 
     /**
@@ -500,16 +510,6 @@ public class SlugRouteMatcher {
      */
     private record Route(String prefix, String template) {
 
-    }
-
-    /**
-     * Reads only string-valued short-link paths.
-     *
-     * @param value declared path
-     * @return path text, or null for an invalid representation
-     */
-    private static String text(JsonValue value) {
-        return value instanceof JsonValue.StringValue text ? text.value() : null;
     }
 
     /**

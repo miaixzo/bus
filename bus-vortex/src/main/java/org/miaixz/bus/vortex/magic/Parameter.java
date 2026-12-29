@@ -76,237 +76,11 @@ public class Parameter extends AbstractMap<String, Object> {
     }
 
     /**
-     * Accepts decoded query or form fields. Each repeated field retains its order and duplicate values. A field without
-     * an explicit value is represented by an empty string.
-     *
-     * @param fields decoded fields grouped by name
-     */
-    public void ingestFields(Map<?, ?> fields) {
-        if (fields == null) {
-            return;
-        }
-        fields.forEach((key, value) -> {
-            if (key == null) {
-                return;
-            }
-            String name = key.toString();
-            if (value instanceof Collection<?> items) {
-                List<String> values = items.stream().map(StringKit::toStringOrEmpty)
-                        .filter(item -> sanitizeValue(item) != null).toList();
-                if (!values.isEmpty()) {
-                    writeSanitized(name, values.size() == 1 ? values.getFirst() : values);
-                }
-            } else if (value instanceof String text) {
-                put(name, text);
-            }
-        });
-    }
-
-    /**
-     * Resolves a scalar control field for route selection and signing without flattening the business payload. An exact
-     * key takes precedence over an unambiguous case-insensitive match.
-     *
-     * @param fields   decoded request fields
-     * @param name     canonical control name
-     * @param repeated whether lists represent repeated HTTP fields
-     * @return first field value, or {@code null} if absent
-     * @throws ValidateException if case variants supply conflicting values
-     */
-    public static String value(Map<?, ?> fields, String name, boolean repeated) {
-        if (fields == null || fields.isEmpty() || StringKit.isBlank(name)) {
-            return null;
-        }
-        if (fields.containsKey(name)) {
-            return scalar(fields.get(name), repeated);
-        }
-        boolean matched = false;
-        String value = null;
-        for (var entry : fields.entrySet()) {
-            if (entry.getKey() != null && name.equalsIgnoreCase(entry.getKey().toString())) {
-                String candidate = scalar(entry.getValue(), repeated);
-                if (matched && !Objects.equals(value, candidate)) {
-                    throw new ValidateException(ErrorCode._100101);
-                }
-                matched = true;
-                value = candidate;
-            }
-        }
-        return value;
-    }
-
-    /**
-     * Reads the scalar representation expected by gateway controls.
-     *
-     * @param value    scalar or ordered field values
-     * @param repeated whether lists contain individual HTTP field occurrences
-     * @return first submitted value, or {@code null} if empty
-     */
-    private static String scalar(Object value, boolean repeated) {
-        if (repeated && value instanceof List<?> items) {
-            value = items.isEmpty() ? null : items.getFirst();
-        }
-        return Objects.toString(value, null);
-    }
-
-    /**
-     * Emits individual occurrences for HTTP query, form and multipart writers.
-     *
-     * @param consumer destination for each field occurrence
-     */
-    public void forEachValue(BiConsumerX<String, String> consumer) {
-        values.forEach((name, value) -> {
-            if (value instanceof List<?> list) {
-                list.forEach(item -> consumer.accept(name, StringKit.toStringOrEmpty(item)));
-            } else {
-                consumer.accept(name, StringKit.toStringOrEmpty(value));
-            }
-        });
-    }
-
-    /**
-     * Sanitizes a business parameter map.
-     *
-     * @param source The original parameter map.
-     * @return A sanitized copy of the input map.
-     */
-    public static Map<String, Object> sanitizeParameters(Map<?, ?> source) {
-        Parameter sanitized = new Parameter();
-        sanitized.ingest(source);
-        return new LinkedHashMap<>(sanitized.values);
-    }
-
-    /**
-     * Sanitizes a query-parameter map and keeps only string values that remain valid after normalization.
-     *
-     * @param source The original query-parameter map.
-     * @return A sanitized string-only copy.
-     */
-    public static Map<String, String> sanitizeQueryParameters(Map<?, ?> source) {
-        Parameter sanitized = new Parameter(true);
-        sanitized.ingest(source);
-        return new LinkedHashMap<>(sanitized.asStringMap());
-    }
-
-    /**
-     * Sanitizes a single value.
-     *
-     * @param value The original value.
-     * @return The sanitized value, or {@code null} when the value should be removed.
-     */
-    public static Object sanitizeValue(Object value) {
-        if (!Holder.isSanitizeNullLikeParameters()) {
-            return value;
-        }
-        if (value == null) {
-            return null;
-        }
-        if (value instanceof CharSequence sequence) {
-            String text = sequence.toString();
-            String normalized = text.trim();
-            if (Normal.NULL.equalsIgnoreCase(normalized) || Normal.UNDEFINED.equalsIgnoreCase(normalized)) {
-                return null;
-            }
-            return text;
-        }
-        if (value instanceof Map<?, ?> map) {
-            return sanitizeParameters(map);
-        }
-        if (value instanceof Iterable<?> iterable) {
-            List<Object> sanitized = new ArrayList<>();
-            for (Object item : iterable) {
-                Object candidate = sanitizeValue(item);
-                if (candidate != null) {
-                    sanitized.add(candidate);
-                }
-            }
-            return sanitized;
-        }
-        if (value.getClass().isArray()) {
-            List<Object> sanitized = new ArrayList<>();
-            int length = Array.getLength(value);
-            for (int i = 0; i < length; i++) {
-                Object candidate = sanitizeValue(Array.get(value, i));
-                if (candidate != null) {
-                    sanitized.add(candidate);
-                }
-            }
-            return sanitized;
-        }
-        return value;
-    }
-
-    /**
-     * Adds a single value after applying the shared sanitization rules.
-     *
-     * @param key   The parameter key.
-     * @param value The parameter value.
-     * @return the previously stored value associated with this key
+     * Clears all stored values from the container.
      */
     @Override
-    public Object put(String key, Object value) {
-        Object previous = this.values.get(key);
-        if (key == null) {
-            return previous;
-        }
-        Object sanitized = sanitizeValue(value);
-        if (sanitized == null) {
-            this.values.remove(key);
-            return previous;
-        }
-        writeSanitized(key, sanitized);
-        return previous;
-    }
-
-    /**
-     * Adds all values from the given source map after applying the shared sanitization rules.
-     *
-     * @param source The source parameter map.
-     */
-    @Override
-    public void putAll(Map<? extends String, ?> source) {
-        ingest(source);
-    }
-
-    /**
-     * Replaces the current contents with the sanitized values from the given source map.
-     *
-     * @param source The source parameter map.
-     */
-    public void replaceAll(Map<?, ?> source) {
-        clear();
-        ingest(source);
-    }
-
-    /**
-     * Returns a read-only live view of the stored parameters.
-     *
-     * @return An unmodifiable parameter map view.
-     */
-    public Map<String, Object> asMap() {
-        return this.objectView;
-    }
-
-    /**
-     * Returns a read-only live string view for string-only containers.
-     *
-     * @return An unmodifiable string map view.
-     */
-    public Map<String, String> asStringMap() {
-        if (!this.stringOnly) {
-            return sanitizeQueryParameters(this.values);
-        }
-        return this.stringView;
-    }
-
-    /**
-     * Returns a stored value without additional sanitization.
-     *
-     * @param key parameter key
-     * @return stored value or {@code null}
-     */
-    @Override
-    public Object get(Object key) {
-        return this.values.get(key);
+    public void clear() {
+        this.values.clear();
     }
 
     /**
@@ -318,48 +92,6 @@ public class Parameter extends AbstractMap<String, Object> {
     @Override
     public boolean containsKey(Object key) {
         return this.values.containsKey(key);
-    }
-
-    /**
-     * Removes a stored value by key.
-     *
-     * @param key parameter key
-     * @return removed value or {@code null}
-     */
-    @Override
-    public Object remove(Object key) {
-        return this.values.remove(key);
-    }
-
-    /**
-     * Clears all stored values from the container.
-     */
-    @Override
-    public void clear() {
-        this.values.clear();
-    }
-
-    /**
-     * Adds values from untyped sources without allocating an intermediate sanitized map.
-     *
-     * @param source The source parameter map.
-     */
-    public void ingest(Map<?, ?> source) {
-        if (source == null || source.isEmpty()) {
-            return;
-        }
-        source.forEach((key, value) -> {
-            if (key == null) {
-                return;
-            }
-            String stringKey = String.valueOf(key);
-            Object sanitized = sanitizeValue(value);
-            if (sanitized == null) {
-                this.values.remove(stringKey);
-                return;
-            }
-            writeSanitized(stringKey, sanitized);
-        });
     }
 
     /**
@@ -440,6 +172,274 @@ public class Parameter extends AbstractMap<String, Object> {
             }
 
         };
+    }
+
+    /**
+     * Returns a stored value without additional sanitization.
+     *
+     * @param key parameter key
+     * @return stored value or {@code null}
+     */
+    @Override
+    public Object get(Object key) {
+        return this.values.get(key);
+    }
+
+    /**
+     * Adds a single value after applying the shared sanitization rules.
+     *
+     * @param key   The parameter key.
+     * @param value The parameter value.
+     * @return the previously stored value associated with this key
+     */
+    @Override
+    public Object put(String key, Object value) {
+        Object previous = this.values.get(key);
+        if (key == null) {
+            return previous;
+        }
+        Object sanitized = sanitizeValue(value);
+        if (sanitized == null) {
+            this.values.remove(key);
+            return previous;
+        }
+        writeSanitized(key, sanitized);
+        return previous;
+    }
+
+    /**
+     * Adds all values from the given source map after applying the shared sanitization rules.
+     *
+     * @param source The source parameter map.
+     */
+    @Override
+    public void putAll(Map<? extends String, ?> source) {
+        ingest(source);
+    }
+
+    /**
+     * Removes a stored value by key.
+     *
+     * @param key parameter key
+     * @return removed value or {@code null}
+     */
+    @Override
+    public Object remove(Object key) {
+        return this.values.remove(key);
+    }
+
+    /**
+     * Returns a read-only live view of the stored parameters.
+     *
+     * @return An unmodifiable parameter map view.
+     */
+    public Map<String, Object> asMap() {
+        return this.objectView;
+    }
+
+    /**
+     * Returns a read-only live string view for string-only containers.
+     *
+     * @return An unmodifiable string map view.
+     */
+    public Map<String, String> asStringMap() {
+        if (!this.stringOnly) {
+            return sanitizeQueryParameters(this.values);
+        }
+        return this.stringView;
+    }
+
+    /**
+     * Emits individual occurrences for HTTP query, form and multipart writers.
+     *
+     * @param consumer destination for each field occurrence
+     */
+    public void forEachValue(BiConsumerX<String, String> consumer) {
+        values.forEach((name, value) -> {
+            if (value instanceof List<?> list) {
+                list.forEach(item -> consumer.accept(name, StringKit.toStringOrEmpty(item)));
+            } else {
+                consumer.accept(name, StringKit.toStringOrEmpty(value));
+            }
+        });
+    }
+
+    /**
+     * Adds values from untyped sources without allocating an intermediate sanitized map.
+     *
+     * @param source The source parameter map.
+     */
+    public void ingest(Map<?, ?> source) {
+        if (source == null || source.isEmpty()) {
+            return;
+        }
+        source.forEach((key, value) -> {
+            if (key == null) {
+                return;
+            }
+            String stringKey = String.valueOf(key);
+            Object sanitized = sanitizeValue(value);
+            if (sanitized == null) {
+                this.values.remove(stringKey);
+                return;
+            }
+            writeSanitized(stringKey, sanitized);
+        });
+    }
+
+    /**
+     * Accepts decoded query or form fields. Each repeated field retains its order and duplicate values. A field without
+     * an explicit value is represented by an empty string.
+     *
+     * @param fields decoded fields grouped by name
+     */
+    public void ingestFields(Map<?, ?> fields) {
+        if (fields == null) {
+            return;
+        }
+        fields.forEach((key, value) -> {
+            if (key == null) {
+                return;
+            }
+            String name = key.toString();
+            if (value instanceof Collection<?> items) {
+                List<String> values = items.stream().map(StringKit::toStringOrEmpty)
+                        .filter(item -> sanitizeValue(item) != null).toList();
+                if (!values.isEmpty()) {
+                    writeSanitized(name, values.size() == 1 ? values.getFirst() : values);
+                }
+            } else if (value instanceof String text) {
+                put(name, text);
+            }
+        });
+    }
+
+    /**
+     * Replaces the current contents with the sanitized values from the given source map.
+     *
+     * @param source The source parameter map.
+     */
+    public void replaceAll(Map<?, ?> source) {
+        clear();
+        ingest(source);
+    }
+
+    /**
+     * Sanitizes a business parameter map.
+     *
+     * @param source The original parameter map.
+     * @return A sanitized copy of the input map.
+     */
+    public static Map<String, Object> sanitizeParameters(Map<?, ?> source) {
+        Parameter sanitized = new Parameter();
+        sanitized.ingest(source);
+        return new LinkedHashMap<>(sanitized.values);
+    }
+
+    /**
+     * Sanitizes a query-parameter map and keeps only string values that remain valid after normalization.
+     *
+     * @param source The original query-parameter map.
+     * @return A sanitized string-only copy.
+     */
+    public static Map<String, String> sanitizeQueryParameters(Map<?, ?> source) {
+        Parameter sanitized = new Parameter(true);
+        sanitized.ingest(source);
+        return new LinkedHashMap<>(sanitized.asStringMap());
+    }
+
+    /**
+     * Sanitizes a single value.
+     *
+     * @param value The original value.
+     * @return The sanitized value, or {@code null} when the value should be removed.
+     */
+    public static Object sanitizeValue(Object value) {
+        if (!Holder.isSanitizeNullLikeParameters()) {
+            return value;
+        }
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof CharSequence sequence) {
+            String text = sequence.toString();
+            String normalized = text.trim();
+            if (Normal.NULL.equalsIgnoreCase(normalized) || Normal.UNDEFINED.equalsIgnoreCase(normalized)) {
+                return null;
+            }
+            return text;
+        }
+        if (value instanceof Map<?, ?> map) {
+            return sanitizeParameters(map);
+        }
+        if (value instanceof Iterable<?> iterable) {
+            List<Object> sanitized = new ArrayList<>();
+            for (Object item : iterable) {
+                Object candidate = sanitizeValue(item);
+                if (candidate != null) {
+                    sanitized.add(candidate);
+                }
+            }
+            return sanitized;
+        }
+        if (value.getClass().isArray()) {
+            List<Object> sanitized = new ArrayList<>();
+            int length = Array.getLength(value);
+            for (int i = 0; i < length; i++) {
+                Object candidate = sanitizeValue(Array.get(value, i));
+                if (candidate != null) {
+                    sanitized.add(candidate);
+                }
+            }
+            return sanitized;
+        }
+        return value;
+    }
+
+    /**
+     * Resolves a scalar control field for route selection and signing without flattening the business payload. An exact
+     * key takes precedence over an unambiguous case-insensitive match.
+     *
+     * @param fields   decoded request fields
+     * @param name     canonical control name
+     * @param repeated whether lists represent repeated HTTP fields
+     * @return first field value, or {@code null} if absent
+     * @throws ValidateException if case variants supply conflicting values
+     */
+    public static String value(Map<?, ?> fields, String name, boolean repeated) {
+        if (fields == null || fields.isEmpty() || StringKit.isBlank(name)) {
+            return null;
+        }
+        if (fields.containsKey(name)) {
+            return scalar(fields.get(name), repeated);
+        }
+        boolean matched = false;
+        String value = null;
+        for (var entry : fields.entrySet()) {
+            if (entry.getKey() != null && name.equalsIgnoreCase(entry.getKey().toString())) {
+                String candidate = scalar(entry.getValue(), repeated);
+                if (matched && !Objects.equals(value, candidate)) {
+                    throw new ValidateException(ErrorCode._100101);
+                }
+                matched = true;
+                value = candidate;
+            }
+        }
+        return value;
+    }
+
+    /**
+     * Reads the scalar representation expected by gateway controls.
+     *
+     * @param value    scalar or ordered field values
+     * @param repeated whether lists contain individual HTTP field occurrences
+     * @return first submitted value, or {@code null} if empty
+     */
+    private static String scalar(Object value, boolean repeated) {
+        if (repeated && value instanceof List<?> items) {
+            value = items.isEmpty() ? null : items.getFirst();
+        }
+        return Objects.toString(value, null);
     }
 
     /**

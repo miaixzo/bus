@@ -76,64 +76,6 @@ public final class GrpcRegistry {
     }
 
     /**
-     * Replaces a route and its lookup entry for the given asset key.
-     *
-     * @param primary canonical asset key
-     * @param route   new native gRPC route or {@code null} to remove the old entry
-     */
-    void put(String primary, Route route) {
-        remove(primary);
-        if (route != null) {
-            routes.put(primary, route);
-            keys.computeIfAbsent(route.key(), ignored -> new HashSet<>()).add(primary);
-        }
-    }
-
-    /**
-     * Removes an asset key and its entry in the inbound lookup index.
-     *
-     * @param primary canonical asset key to remove
-     */
-    void remove(String primary) {
-        Route previous = routes.remove(primary);
-        if (previous != null) {
-            Set<String> matching = keys.get(previous.key());
-            matching.remove(primary);
-            if (matching.isEmpty()) {
-                keys.remove(previous.key());
-            }
-        }
-    }
-
-    /**
-     * Removes all route entries and lookup keys.
-     */
-    void clear() {
-        keys.clear();
-        routes.clear();
-    }
-
-    /**
-     * Resolves a unique route for the supplied inbound coordinates.
-     *
-     * @param key normalized hostname and exact RPC path
-     * @return matched route with its owner key or {@code null} if absent
-     * @throws ResponseStatusException if multiple assets claim the coordinates
-     */
-    Match lookup(Key key) {
-        Set<String> matching = keys.get(key);
-        if (matching == null) {
-            return null;
-        }
-        if (matching.size() != Normal._1) {
-            throw new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.SERVICE_UNAVAILABLE),
-                    "Ambiguous gRPC route");
-        }
-        String primary = matching.iterator().next();
-        return new Match(primary, routes.get(primary));
-    }
-
-    /**
      * Reads {@code metadata.grpc} and validates the API path, visibility, authorization and origin settings. A private
      * route requires a restricted service caller. A protected route requires an action scope.
      *
@@ -190,32 +132,6 @@ public final class GrpcRegistry {
     }
 
     /**
-     * Builds a match key for a concrete wire RPC path.
-     *
-     * @param host request authority
-     * @param path unmodified RPC path
-     * @return key with a normalized hostname and the exact case-sensitive path
-     * @throws IllegalArgumentException if the authority or RPC path is invalid
-     */
-    public static Key requestKey(String host, String path) {
-        if (path == null || !RPC_PATH.matcher(path).matches()) {
-            throw new IllegalArgumentException("Invalid gRPC request path");
-        }
-        return new Key(authority(host), path);
-    }
-
-    /**
-     * Parses a configured HTTP or HTTPS origin for a gRPC upstream.
-     *
-     * @param target textual upstream origin
-     * @return validated and normalized origin
-     * @throws IllegalArgumentException if the input is malformed or is outside the supported origin format
-     */
-    public static URI parseOrigin(String target) {
-        return origin(URI.create(target));
-    }
-
-    /**
      * Validates and normalizes a target HTTP/2 origin.
      *
      * @param target requested upstream origin
@@ -235,6 +151,90 @@ public final class GrpcRegistry {
         return URI.create(
                 prefix + target.getHost().toLowerCase(Locale.ROOT)
                         + (target.getPort() == Normal.__1 ? Normal.EMPTY : Symbol.COLON + target.getPort()));
+    }
+
+    /**
+     * Parses a configured HTTP or HTTPS origin for a gRPC upstream.
+     *
+     * @param target textual upstream origin
+     * @return validated and normalized origin
+     * @throws IllegalArgumentException if the input is malformed or is outside the supported origin format
+     */
+    public static URI parseOrigin(String target) {
+        return origin(URI.create(target));
+    }
+
+    /**
+     * Builds a match key for a concrete wire RPC path.
+     *
+     * @param host request authority
+     * @param path unmodified RPC path
+     * @return key with a normalized hostname and the exact case-sensitive path
+     * @throws IllegalArgumentException if the authority or RPC path is invalid
+     */
+    public static Key requestKey(String host, String path) {
+        if (path == null || !RPC_PATH.matcher(path).matches()) {
+            throw new IllegalArgumentException("Invalid gRPC request path");
+        }
+        return new Key(authority(host), path);
+    }
+
+    /**
+     * Removes all route entries and lookup keys.
+     */
+    void clear() {
+        keys.clear();
+        routes.clear();
+    }
+
+    /**
+     * Resolves a unique route for the supplied inbound coordinates.
+     *
+     * @param key normalized hostname and exact RPC path
+     * @return matched route with its owner key or {@code null} if absent
+     * @throws ResponseStatusException if multiple assets claim the coordinates
+     */
+    Match lookup(Key key) {
+        Set<String> matching = keys.get(key);
+        if (matching == null) {
+            return null;
+        }
+        if (matching.size() != Normal._1) {
+            throw new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.SERVICE_UNAVAILABLE),
+                    "Ambiguous gRPC route");
+        }
+        String primary = matching.iterator().next();
+        return new Match(primary, routes.get(primary));
+    }
+
+    /**
+     * Replaces a route and its lookup entry for the given asset key.
+     *
+     * @param primary canonical asset key
+     * @param route   new native gRPC route or {@code null} to remove the old entry
+     */
+    void put(String primary, Route route) {
+        remove(primary);
+        if (route != null) {
+            routes.put(primary, route);
+            keys.computeIfAbsent(route.key(), ignored -> new HashSet<>()).add(primary);
+        }
+    }
+
+    /**
+     * Removes an asset key and its entry in the inbound lookup index.
+     *
+     * @param primary canonical asset key to remove
+     */
+    void remove(String primary) {
+        Route previous = routes.remove(primary);
+        if (previous != null) {
+            Set<String> matching = keys.get(previous.key());
+            matching.remove(primary);
+            if (matching.isEmpty()) {
+                keys.remove(previous.key());
+            }
+        }
     }
 
     /**

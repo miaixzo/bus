@@ -49,17 +49,6 @@ public class CstRequestStrategy extends RequestStrategy {
     }
 
     /**
-     * Reports whether the gateway chain uses this stage.
-     *
-     * @param family requested gateway family
-     * @return whether this stage serves the requested family
-     */
-    @Override
-    public boolean supports(Family family) {
-        return family == Family.CST;
-    }
-
-    /**
      * Streams non-GET JSON bodies without consuming them because CST resolves the route from the URL.
      *
      * @param exchange current exchange
@@ -79,6 +68,17 @@ public class CstRequestStrategy extends RequestStrategy {
             }
             return parse(prepared, chain, context);
         });
+    }
+
+    /**
+     * Reports whether the gateway chain uses this stage.
+     *
+     * @param family requested gateway family
+     * @return whether this stage serves the requested family
+     */
+    @Override
+    public boolean supports(Family family) {
+        return family == Family.CST;
     }
 
 }

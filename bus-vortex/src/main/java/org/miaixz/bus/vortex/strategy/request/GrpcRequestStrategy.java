@@ -70,17 +70,6 @@ public final class GrpcRequestStrategy implements Strategy {
     }
 
     /**
-     * Reports whether the gateway chain uses this stage.
-     *
-     * @param family requested gateway family
-     * @return whether this stage serves the requested family
-     */
-    @Override
-    public boolean supports(Family family) {
-        return family == Family.GRPC;
-    }
-
-    /**
      * Applies the call budget to the remaining strategy chain and response write. The permit is released on completion,
      * failure or cancellation.
      *
@@ -122,6 +111,17 @@ public final class GrpcRequestStrategy implements Strategy {
             }
             return AdmissionGate.withPermit(calls, () -> chain.apply(exchange)).timeout(call.remaining());
         });
+    }
+
+    /**
+     * Reports whether the gateway chain uses this stage.
+     *
+     * @param family requested gateway family
+     * @return whether this stage serves the requested family
+     */
+    @Override
+    public boolean supports(Family family) {
+        return family == Family.GRPC;
     }
 
 }

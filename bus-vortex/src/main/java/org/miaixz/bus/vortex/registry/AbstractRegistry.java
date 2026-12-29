@@ -63,26 +63,70 @@ public abstract class AbstractRegistry<T> implements Registry<T>, InitializingBe
     }
 
     /**
-     * Sets the key generation strategy for this registry. This method must be called by subclasses in their constructor
-     * to define how items are indexed.
-     *
-     * @param keyGenerator A {@link FunctionX} that takes an item of type {@code T} and returns its unique string key.
+     * Integrates with the Spring lifecycle. After all bean properties are set, this method is called, which in turn
+     * triggers the initial {@link #refresh()} of the registry.
+     * <p>
+     * This method will **block** the startup thread until the asynchronous {@code refresh()} completes. This is
+     * acceptable behavior during application startup to ensure the registry is populated before use.
      */
-    protected void setKeyGenerator(FunctionX<T, String> keyGenerator) {
-        this.keyGenerator = keyGenerator;
+    @Override
+    public void afterPropertiesSet() {
+        refresh().block();
     }
 
     /**
-     * Sets the performance monitor (optional).
-     * <p>
-     * Delegates to CacheManager.
-     * </p>
+     * Removes an item from the registry by its key.
      *
-     * @param monitor The performance monitor.
+     * @param key The key of the item to remove.
      */
-    public void setMonitor(Monitor monitor) {
-        this.cacheManager.setPerformanceMonitor(monitor);
-        Logger.debug(false, "Vortex", "Performance monitor set: {}", monitor.getClass().getSimpleName());
+    @Override
+    public void destroy(String key) {
+        this.cacheManager.remove(key);
+    }
+
+    /**
+     * Removes an item from the registry using the configured key generator.
+     *
+     * @param item The item to remove.
+     * @throws IllegalStateException If the key generator has not been set.
+     */
+    @Override
+    public void destroy(T item) {
+        if (keyGenerator == null) {
+            throw new IllegalStateException("Key generator has not been set.");
+        }
+        destroy(keyGenerator.apply(item));
+    }
+
+    /**
+     * Retrieves an item from the registry by its key.
+     *
+     * @param key The key of the item to retrieve.
+     * @return The item associated with the key, or {@code null} if not found.
+     */
+    @Override
+    public T get(String key) {
+        return cacheManager.get(key);
+    }
+
+    /**
+     * Retrieves all items currently stored in the registry.
+     *
+     * @return A collection of all registered items.
+     */
+    @Override
+    public Collection<T> getAll() {
+        return List.copyOf(cacheManager.scan(Normal.EMPTY).values());
+    }
+
+    /**
+     * Asynchronously clears the registry and then calls the asynchronous {@link #init()} method.
+     *
+     * @return A {@code Mono<Void>} that completes when the registry is cleared and re-initialized.
+     */
+    @Override
+    public Mono<Void> refresh() {
+        return Mono.fromRunnable(this::clear).then(Mono.defer(this::init));
     }
 
     /**
@@ -108,30 +152,6 @@ public abstract class AbstractRegistry<T> implements Registry<T>, InitializingBe
     @Override
     public void register(String key, T item) {
         this.cacheManager.put(key, item);
-    }
-
-    /**
-     * Removes an item from the registry by its key.
-     *
-     * @param key The key of the item to remove.
-     */
-    @Override
-    public void destroy(String key) {
-        this.cacheManager.remove(key);
-    }
-
-    /**
-     * Removes an item from the registry using the configured key generator.
-     *
-     * @param item The item to remove.
-     * @throws IllegalStateException If the key generator has not been set.
-     */
-    @Override
-    public void destroy(T item) {
-        if (keyGenerator == null) {
-            throw new IllegalStateException("Key generator has not been set.");
-        }
-        destroy(keyGenerator.apply(item));
     }
 
     /**
@@ -163,13 +183,28 @@ public abstract class AbstractRegistry<T> implements Registry<T>, InitializingBe
     }
 
     /**
-     * Asynchronously clears the registry and then calls the asynchronous {@link #init()} method.
+     * Retrieves cache statistics.
+     * <p>
+     * Delegates to CacheManager.
+     * </p>
      *
-     * @return A {@code Mono<Void>} that completes when the registry is cleared and re-initialized.
+     * @return Statistics information.
      */
-    @Override
-    public Mono<Void> refresh() {
-        return Mono.fromRunnable(this::clear).then(Mono.defer(this::init));
+    public Object getStats() {
+        return this.cacheManager.getStats();
+    }
+
+    /**
+     * Sets the performance monitor (optional).
+     * <p>
+     * Delegates to CacheManager.
+     * </p>
+     *
+     * @param monitor The performance monitor.
+     */
+    public void setMonitor(Monitor monitor) {
+        this.cacheManager.setPerformanceMonitor(monitor);
+        Logger.debug(false, "Vortex", "Performance monitor set: {}", monitor.getClass().getSimpleName());
     }
 
     /**
@@ -191,48 +226,13 @@ public abstract class AbstractRegistry<T> implements Registry<T>, InitializingBe
     }
 
     /**
-     * Retrieves an item from the registry by its key.
+     * Sets the key generation strategy for this registry. This method must be called by subclasses in their constructor
+     * to define how items are indexed.
      *
-     * @param key The key of the item to retrieve.
-     * @return The item associated with the key, or {@code null} if not found.
+     * @param keyGenerator A {@link FunctionX} that takes an item of type {@code T} and returns its unique string key.
      */
-    @Override
-    public T get(String key) {
-        return cacheManager.get(key);
-    }
-
-    /**
-     * Retrieves all items currently stored in the registry.
-     *
-     * @return A collection of all registered items.
-     */
-    @Override
-    public Collection<T> getAll() {
-        return List.copyOf(cacheManager.scan(Normal.EMPTY).values());
-    }
-
-    /**
-     * Integrates with the Spring lifecycle. After all bean properties are set, this method is called, which in turn
-     * triggers the initial {@link #refresh()} of the registry.
-     * <p>
-     * This method will **block** the startup thread until the asynchronous {@code refresh()} completes. This is
-     * acceptable behavior during application startup to ensure the registry is populated before use.
-     */
-    @Override
-    public void afterPropertiesSet() {
-        refresh().block();
-    }
-
-    /**
-     * Retrieves cache statistics.
-     * <p>
-     * Delegates to CacheManager.
-     * </p>
-     *
-     * @return Statistics information.
-     */
-    public Object getStats() {
-        return this.cacheManager.getStats();
+    protected void setKeyGenerator(FunctionX<T, String> keyGenerator) {
+        this.keyGenerator = keyGenerator;
     }
 
 }

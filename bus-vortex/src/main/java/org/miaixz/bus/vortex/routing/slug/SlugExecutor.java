@@ -146,6 +146,16 @@ public class SlugExecutor implements Executor<ServerRequest, ServerResponse> {
     }
 
     /**
+     * Builds the asset base URL.
+     *
+     * @param assets resolved asset
+     * @return base URL
+     */
+    private String base(Assets assets) {
+        return ServiceRoutes.resolve(assets).toASCIIString();
+    }
+
+    /**
      * Builds the full target URI from the qualified slug match. Direct executor calls match the path and bind the
      * upstream when the exchange has no qualified match.
      *
@@ -175,16 +185,6 @@ public class SlugExecutor implements Executor<ServerRequest, ServerResponse> {
             target += Symbol.QUESTION_MARK + renderedUri.getRawQuery();
         }
         return context.forwardUri(target, false);
-    }
-
-    /**
-     * Builds the asset base URL.
-     *
-     * @param assets resolved asset
-     * @return base URL
-     */
-    private String base(Assets assets) {
-        return ServiceRoutes.resolve(assets).toASCIIString();
     }
 
 }

@@ -128,27 +128,6 @@ public class StrategyFactory {
     }
 
     /**
-     * Combines explicit strategy declarations with shared response handling and the existing resource limiter policy.
-     *
-     * @param family   requested gateway family
-     * @param strategy candidate strategy
-     * @return whether the strategy belongs to this chain
-     */
-    private static boolean includes(Family family, Strategy strategy) {
-        return strategy.supports(family) || strategy instanceof ResponseStrategy || strategy instanceof LimiterStrategy;
-    }
-
-    /**
-     * Reports whether the candidate participates in the {@link Family#REST} chain.
-     *
-     * @param strategy candidate strategy
-     * @return whether the chain includes the strategy
-     */
-    public boolean isRestStrategy(Strategy strategy) {
-        return includes(Family.REST, strategy);
-    }
-
-    /**
      * Reports whether the candidate participates in the {@link Family#CST} chain.
      *
      * @param strategy candidate strategy
@@ -156,6 +135,26 @@ public class StrategyFactory {
      */
     public boolean isCstStrategy(Strategy strategy) {
         return includes(Family.CST, strategy);
+    }
+
+    /**
+     * Reports whether the candidate participates in the {@link Family#GRPC} chain.
+     *
+     * @param strategy candidate strategy
+     * @return whether the chain includes the strategy
+     */
+    public boolean isGrpcStrategy(Strategy strategy) {
+        return includes(Family.GRPC, strategy);
+    }
+
+    /**
+     * Reports whether the candidate participates in the {@link Family#LLM} chain.
+     *
+     * @param strategy candidate strategy
+     * @return whether the chain includes the strategy
+     */
+    public boolean isLlmStrategy(Strategy strategy) {
+        return includes(Family.LLM, strategy);
     }
 
     /**
@@ -179,13 +178,13 @@ public class StrategyFactory {
     }
 
     /**
-     * Reports whether the candidate participates in the {@link Family#GRPC} chain.
+     * Reports whether the candidate participates in the {@link Family#REST} chain.
      *
      * @param strategy candidate strategy
      * @return whether the chain includes the strategy
      */
-    public boolean isGrpcStrategy(Strategy strategy) {
-        return includes(Family.GRPC, strategy);
+    public boolean isRestStrategy(Strategy strategy) {
+        return includes(Family.REST, strategy);
     }
 
     /**
@@ -199,13 +198,33 @@ public class StrategyFactory {
     }
 
     /**
-     * Reports whether the candidate participates in the {@link Family#LLM} chain.
+     * Reuses validated built-in chains for dynamic requests and preserves the order of custom protocol declarations.
      *
-     * @param strategy candidate strategy
-     * @return whether the chain includes the strategy
+     * @param strategies all stages sorted by execution order
+     * @return immutable dynamic chains in matching order
      */
-    public boolean isLlmStrategy(Strategy strategy) {
-        return includes(Family.LLM, strategy);
+    private Map<Integer, List<Strategy>> buildDynamicChains(List<Strategy> strategies) {
+        Map<Integer, List<Strategy>> dynamic = new LinkedHashMap<>();
+        for (Strategy strategy : strategies) {
+            Integer protocol = strategy.protocol();
+            if (!(strategy instanceof RequestStrategy) || protocol == null || Family.SDC.matches(protocol)
+                    || dynamic.containsKey(protocol)) {
+                continue;
+            }
+            Family family = Family.of(protocol);
+            List<Strategy> selected = family == null
+                    ? strategies.stream()
+                            .filter(
+                                    stage -> protocol.equals(stage.protocol()) || stage instanceof LimiterStrategy
+                                            || stage instanceof ResponseStrategy)
+                            .toList()
+                    : chains.getOrDefault(family, List.of());
+            if (family == null && selected.stream().filter(QualifierStrategy.class::isInstance).count() != 1) {
+                throw new IllegalStateException("Dynamic route requires exactly one qualifier");
+            }
+            dynamic.put(protocol, selected);
+        }
+        return Collections.unmodifiableMap(dynamic);
     }
 
     /**
@@ -226,6 +245,17 @@ public class StrategyFactory {
                 && (family == Family.LLM || chain.stream().anyMatch(VettingStrategy.class::isInstance))
                 && (family != Family.SDC || chain.stream().anyMatch(LimiterStrategy.class::isInstance)
                         && chain.stream().anyMatch(ResponseStrategy.class::isInstance));
+    }
+
+    /**
+     * Combines explicit strategy declarations with shared response handling and the existing resource limiter policy.
+     *
+     * @param family   requested gateway family
+     * @param strategy candidate strategy
+     * @return whether the strategy belongs to this chain
+     */
+    private static boolean includes(Family family, Strategy strategy) {
+        return strategy.supports(family) || strategy instanceof ResponseStrategy || strategy instanceof LimiterStrategy;
     }
 
     /**
@@ -257,36 +287,6 @@ public class StrategyFactory {
         completed.add(defaultQualifier);
         completed.sort(AnnotationAwareOrderComparator.INSTANCE);
         return List.copyOf(completed);
-    }
-
-    /**
-     * Reuses validated built-in chains for dynamic requests and preserves the order of custom protocol declarations.
-     *
-     * @param strategies all stages sorted by execution order
-     * @return immutable dynamic chains in matching order
-     */
-    private Map<Integer, List<Strategy>> buildDynamicChains(List<Strategy> strategies) {
-        Map<Integer, List<Strategy>> dynamic = new LinkedHashMap<>();
-        for (Strategy strategy : strategies) {
-            Integer protocol = strategy.protocol();
-            if (!(strategy instanceof RequestStrategy) || protocol == null || Family.SDC.matches(protocol)
-                    || dynamic.containsKey(protocol)) {
-                continue;
-            }
-            Family family = Family.of(protocol);
-            List<Strategy> selected = family == null
-                    ? strategies.stream()
-                            .filter(
-                                    stage -> protocol.equals(stage.protocol()) || stage instanceof LimiterStrategy
-                                            || stage instanceof ResponseStrategy)
-                            .toList()
-                    : chains.getOrDefault(family, List.of());
-            if (family == null && selected.stream().filter(QualifierStrategy.class::isInstance).count() != 1) {
-                throw new IllegalStateException("Dynamic route requires exactly one qualifier");
-            }
-            dynamic.put(protocol, selected);
-        }
-        return Collections.unmodifiableMap(dynamic);
     }
 
 }

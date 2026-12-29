@@ -21,6 +21,8 @@ package org.miaixz.bus.vortex;
 
 import java.io.IOException;
 import java.lang.reflect.Type;
+import java.net.ConnectException;
+import java.net.NoRouteToHostException;
 import java.net.URI;
 import java.time.Duration;
 import java.util.LinkedHashMap;
@@ -28,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 
 import org.springframework.http.HttpMethod;
@@ -39,6 +42,7 @@ import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.client.ExchangeFilterFunction;
 import org.springframework.web.reactive.function.client.ExchangeStrategies;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientRequestException;
 import org.springframework.web.reactive.socket.WebSocketSession;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
@@ -110,29 +114,6 @@ public class Egress {
     }
 
     /**
-     * Creates the shared Reactor Netty HTTP client from the gateway runtime resources.
-     *
-     * @return client using the configured connection pool and event loops
-     */
-    private static HttpClient reactorClient() {
-        return HttpClient.create(Holder.connectionProvider()).runOn(Holder.loopResources(), false)
-                .option(ChannelOption.ALLOCATOR, Holder.allocator());
-    }
-
-    /**
-     * Resolves the effective timeout from one route asset.
-     *
-     * @param assets route asset
-     * @return timeout in seconds
-     */
-    public static long timeoutSeconds(Assets assets) {
-        if (assets == null || assets.getTimeout() == null || assets.getTimeout() <= 0) {
-            return Normal._60;
-        }
-        return assets.getTimeout();
-    }
-
-    /**
      * Binds route metadata to a typed protocol configuration. Property spelling follows the same camel-case conversion
      * for hyphenated, underscored and camel-case names.
      *
@@ -167,6 +148,17 @@ public class Egress {
         return type.cast(RecordKit.newInstance(type, new ValueProvider<>() {
 
             /**
+             * Checks whether the configuration supplied a member for the record component.
+             *
+             * @param key normalized name of the record component
+             * @return whether the member is present
+             */
+            @Override
+            public boolean containsKey(String key) {
+                return members.containsKey(key);
+            }
+
+            /**
              * Reads a record property and converts it to the component type when needed.
              *
              * @param key    normalized name of the record component
@@ -182,18 +174,20 @@ public class Egress {
                 return Convert.convert(target, properties(value));
             }
 
-            /**
-             * Checks whether the configuration supplied a member for the record component.
-             *
-             * @param key normalized name of the record component
-             * @return whether the member is present
-             */
-            @Override
-            public boolean containsKey(String key) {
-                return members.containsKey(key);
-            }
-
         }));
+    }
+
+    /**
+     * Resolves the effective timeout from one route asset.
+     *
+     * @param assets route asset
+     * @return timeout in seconds
+     */
+    public static long timeoutSeconds(Assets assets) {
+        if (assets == null || assets.getTimeout() == null || assets.getTimeout() <= 0) {
+            return Normal._60;
+        }
+        return assets.getTimeout();
     }
 
     /**
@@ -229,6 +223,16 @@ public class Egress {
             return array.values().stream().map(Egress::properties).toList();
         }
         return JsonKit.toJavaValue(value);
+    }
+
+    /**
+     * Creates the shared Reactor Netty HTTP client from the gateway runtime resources.
+     *
+     * @return client using the configured connection pool and event loops
+     */
+    private static HttpClient reactorClient() {
+        return HttpClient.create(Holder.connectionProvider()).runOn(Holder.loopResources(), false)
+                .option(ChannelOption.ALLOCATOR, Holder.allocator());
     }
 
     /**
@@ -280,40 +284,6 @@ public class Egress {
         private static final int MAX_QUEUE_TOKEN_LIFETIME = 300;
 
         /**
-         * Parses the explicitly supported authorization mode for a configured protocol.
-         *
-         * @param mode      configured authorization mode
-         * @param fallback  mode for existing routes with no explicit setting
-         * @param supported modes supported by this protocol
-         * @return outbound credential policy
-         */
-        public static Authorization read(String mode, Authorization fallback, Set<Authorization> supported) {
-            if (mode == null) {
-                return fallback;
-            }
-            for (Authorization candidate : supported) {
-                if (candidate.name().equalsIgnoreCase(mode)) {
-                    return candidate;
-                }
-            }
-            throw new IllegalArgumentException("Unsupported outbound authorization mode");
-        }
-
-        /**
-         * Reads the exact Bearer value from the qualified request. Multiple values are ambiguous and are rejected.
-         *
-         * @param headers qualified inbound headers
-         * @return standard Authorization value for the configured upstream
-         */
-        public static String relay(org.springframework.http.HttpHeaders headers) {
-            List<String> values = headers.getOrEmpty(Header.AUTHORIZATION);
-            if (values.size() != 1 || !BEARER.matcher(values.getFirst()).matches()) {
-                throw new ResponseStatusException(HttpStatusCode.valueOf(Status.UNAUTHORIZED));
-            }
-            return values.getFirst();
-        }
-
-        /**
          * Exchanges the qualified Bearer token for a short-lived token scoped to the configured consumer.
          *
          * @param headers        qualified inbound headers
@@ -359,6 +329,40 @@ public class Egress {
                             error -> new ResponseStatusException(
                                     error instanceof TimeoutException ? HttpStatusCode.valueOf(Status.GATEWAY_TIMEOUT)
                                             : HttpStatusCode.valueOf(Status.BAD_GATEWAY)));
+        }
+
+        /**
+         * Parses the explicitly supported authorization mode for a configured protocol.
+         *
+         * @param mode      configured authorization mode
+         * @param fallback  mode for existing routes with no explicit setting
+         * @param supported modes supported by this protocol
+         * @return outbound credential policy
+         */
+        public static Authorization read(String mode, Authorization fallback, Set<Authorization> supported) {
+            if (mode == null) {
+                return fallback;
+            }
+            for (Authorization candidate : supported) {
+                if (candidate.name().equalsIgnoreCase(mode)) {
+                    return candidate;
+                }
+            }
+            throw new IllegalArgumentException("Unsupported outbound authorization mode");
+        }
+
+        /**
+         * Reads the exact Bearer value from the qualified request. Multiple values are ambiguous and are rejected.
+         *
+         * @param headers qualified inbound headers
+         * @return standard Authorization value for the configured upstream
+         */
+        public static String relay(org.springframework.http.HttpHeaders headers) {
+            List<String> values = headers.getOrEmpty(Header.AUTHORIZATION);
+            if (values.size() != 1 || !BEARER.matcher(values.getFirst()).matches()) {
+                throw new ResponseStatusException(HttpStatusCode.valueOf(Status.UNAUTHORIZED));
+            }
+            return values.getFirst();
         }
 
         /**
@@ -485,33 +489,162 @@ public class Egress {
         }
 
         /**
-         * Releases initialized HTTP resources in the order coordinated by the gateway lifecycle.
+         * Opens the provider request with its configured API key or an explicitly permitted caller credential. Caller
+         * credentials use a single-send client that cannot follow redirects.
          *
-         * @param lifecycle error reporting context for gateway shutdown
+         * @param target        actual configured provider endpoint
+         * @param apiKey        configured provider key
+         * @param authorization selected caller credential, or null for provider-key authentication
+         * @return provider request with a single Authorization header
          */
-        static void close(ErrorContext lifecycle) {
-            synchronized (ClientHolder.class) {
-                ClientHolder.clients = null;
+        public static WebClient.RequestBodySpec authorizedRequest(URI target, String apiKey, String authorization) {
+            if (authorization != null) {
+                validateHttpTarget(target);
+                return requestOnce(HttpMethod.POST, target).header(Header.AUTHORIZATION, authorization);
             }
-            try {
-                ConnectionProvider provider = Holder.getConnectionProviderIfPresent();
-                if (provider != null) {
-                    provider.dispose();
-                    Logger.info(false, "Vortex", "Runtime HTTP connection pool closed");
-                }
-            } catch (Exception error) {
-                ErrorBoundary.diagnose(lifecycle, "connection-pool-close", error, null);
+            if (StringKit.isBlank(apiKey)) {
+                throw new ResponseStatusException(HttpStatusCode.valueOf(Status.UNAUTHORIZED));
             }
+            return request(HttpMethod.POST, target).header(Header.AUTHORIZATION, Auth.BEARER_PREFIX + apiKey);
+        }
 
-            try {
-                LoopResources loops = Holder.getLoopResourcesIfPresent();
-                if (loops != null) {
-                    loops.disposeLater().block(Duration.ofSeconds(5));
-                    Logger.info(false, "Vortex", "Runtime HTTP event loops closed");
-                }
-            } catch (Exception error) {
-                ErrorBoundary.diagnose(lifecycle, "event-loops-close", error, null);
+        /**
+         * Creates the signed gateway client's HTTP transport. Redirects are disabled to keep signed requests on the
+         * configured endpoint, and the response buffering limit is applied to the client's codecs.
+         *
+         * @param gateway          target base URI
+         * @param maxResponseBytes maximum buffered response size
+         * @param filter           request filter for signing and target validation
+         * @return gateway HTTP client
+         */
+        public static WebClient client(URI gateway, int maxResponseBytes, ExchangeFilterFunction filter) {
+            var transport = java.net.http.HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(Normal._5))
+                    .followRedirects(java.net.http.HttpClient.Redirect.NEVER).build();
+            return WebClient.builder().baseUrl(gateway.toASCIIString())
+                    .clientConnector(new JdkClientHttpConnector(transport))
+                    .codecs(codecs -> codecs.defaultCodecs().maxInMemorySize(maxResponseBytes)).filter(filter).build();
+        }
+
+        /**
+         * Executes a direct HTTP request using an already owned Fabric context.
+         *
+         * @param transport HTTP transport that is available during early startup
+         * @param configure function that completes the request builder before execution
+         * @return response that the caller must close after consumption
+         */
+        public static HttpResponse direct(Context transport, FunctionX<HttpX.Builder, HttpX.Builder> configure) {
+            return configure.apply(Fabric.http(transport)).execute();
+        }
+
+        /**
+         * Applies a response deadline without replaying a single-send request.
+         *
+         * @param mono           outbound publisher
+         * @param timeoutSeconds timeout in seconds, or nonpositive for no deadline
+         * @param <T>            response type
+         * @return timeout-guarded publisher
+         */
+        public static <T> Mono<T> guard(Mono<T> mono, long timeoutSeconds) {
+            return timeoutSeconds > 0 ? mono.timeout(Duration.ofSeconds(timeoutSeconds)) : mono;
+        }
+
+        /**
+         * Applies timeout and retry protection to one outbound request.
+         *
+         * @param mono           outbound publisher
+         * @param timeoutSeconds timeout in seconds; values below or equal to zero disable timeout
+         * @param retries        max retry attempts; values below or equal to zero disable retry
+         * @param scene          logical outbound scene
+         * @param method         outbound HTTP method
+         * @param uri            outbound URI
+         * @param <T>            response type
+         * @return guarded publisher
+         */
+        public static <T> Mono<T> guard(
+                Mono<T> mono,
+                long timeoutSeconds,
+                int retries,
+                String scene,
+                String method,
+                URI uri) {
+            int effectiveRetries = Math.max(retries, 0);
+            Mono<T> guarded = guard(mono, timeoutSeconds);
+            if (effectiveRetries <= 0) {
+                return guarded;
             }
+            return guarded.retryWhen(retrySpec(effectiveRetries, scene, method, uri));
+        }
+
+        /**
+         * Copies sanitized request headers and applies values deliberately changed by the gateway. Equal values retain
+         * the complete list from the original header.
+         *
+         * @param incoming  qualified inbound headers
+         * @param qualified request headers normalized and enriched by the gateway
+         * @param outgoing  outbound HTTP headers
+         */
+        public static void headers(
+                org.springframework.http.HttpHeaders incoming,
+                Map<String, String> qualified,
+                org.springframework.http.HttpHeaders outgoing) {
+            outgoing.addAll(incoming);
+            outgoing.remove(Auth.SERVICE_TOKEN_HEADER);
+            qualified.forEach((name, value) -> {
+                if (StringKit.isNotBlank(name) && value != null && !value.equals(outgoing.getFirst(name))) {
+                    outgoing.set(name, value);
+                }
+            });
+            outgoing.headerNames().stream().filter(Args::isPrivateHeader).toList().forEach(outgoing::remove);
+        }
+
+        /**
+         * Checks whether outbound HTTP resources have already been initialized.
+         * <p>
+         * This is primarily useful for diagnostics and lifecycle checks because resource creation is lazy and
+         * request-driven.
+         *
+         * @return {@code true} if resources are initialized.
+         */
+        public static boolean initialized() {
+            return ClientHolder.initialized();
+        }
+
+        /**
+         * Checks whether one outbound failure is safe to retry.
+         *
+         * @param error source error
+         * @return {@code true} when the cause chain represents a transient outbound failure
+         */
+        public static boolean isRetryable(Throwable error) {
+            return ExceptionKit.getThrowableList(error).stream().anyMatch(
+                    cause -> cause instanceof TimeoutException || cause instanceof PrematureCloseException
+                            || cause instanceof IOException);
+        }
+
+        /**
+         * Reports whether an outbound method is eligible for replay before response headers arrive.
+         *
+         * @param method HTTP method name
+         * @return whether an attempt can safely be replayed before response headers arrive
+         */
+        public static boolean isRetrySafe(String method) {
+            return HttpMethod.GET.matches(method) || HttpMethod.HEAD.matches(method)
+                    || HttpMethod.OPTIONS.matches(method);
+        }
+
+        /**
+         * Recognizes only failures to establish a direct connection. The caller must separately check that request
+         * preparation has not begun. Resets, early closes and timeouts are ambiguous.
+         *
+         * @param failure transport error for one attempt
+         * @return whether the connector failed before opening the socket
+         */
+        public static boolean refused(Throwable failure) {
+            if (!(failure instanceof WebClientRequestException))
+                return false;
+            Throwable cause = ExceptionKit.getRootCause(failure);
+            return (cause instanceof ConnectException && !(cause instanceof io.netty.channel.ConnectTimeoutException))
+                    || cause instanceof NoRouteToHostException;
         }
 
         /**
@@ -541,47 +674,46 @@ public class Egress {
         }
 
         /**
-         * Opens the provider request with its configured API key or an explicitly permitted caller credential. Caller
-         * credentials use a single-send client that cannot follow redirects.
+         * Marks the first request preparation on the actual connection. Both candidates share the same gate. Once
+         * claimed, even a failure in a header callback must not trigger a second send.
          *
-         * @param target        actual configured provider endpoint
-         * @param apiKey        configured provider key
-         * @param authorization selected caller credential, or null for provider-key authentication
-         * @return provider request with a single Authorization header
+         * @param method   downstream HTTP method
+         * @param uri      candidate destination
+         * @param prepared one gate per logical operation
+         * @return single-send request with the preparation guard installed
          */
-        public static WebClient.RequestBodySpec authorizedRequest(URI target, String apiKey, String authorization) {
-            if (authorization != null) {
-                validateHttpTarget(target);
-                return requestOnce(HttpMethod.POST, target).header(Header.AUTHORIZATION, authorization);
-            }
-            if (StringKit.isBlank(apiKey)) {
-                throw new ResponseStatusException(HttpStatusCode.valueOf(Status.UNAUTHORIZED));
-            }
-            return request(HttpMethod.POST, target).header(Header.AUTHORIZATION, Auth.BEARER_PREFIX + apiKey);
+        public static WebClient.RequestBodySpec requestOnce(HttpMethod method, URI uri, AtomicBoolean prepared) {
+            return requestOnce(method, uri).httpRequest(request -> {
+                if (!prepared.compareAndSet(false, true))
+                    throw new IllegalStateException("Request already prepared");
+            });
         }
 
         /**
-         * Checks whether outbound HTTP resources have already been initialized.
-         * <p>
-         * This is primarily useful for diagnostics and lifecycle checks because resource creation is lazy and
-         * request-driven.
+         * Resolves the effective retry attempts from one route asset.
          *
-         * @return {@code true} if resources are initialized.
+         * @param assets route asset
+         * @return retry attempts
          */
-        public static boolean initialized() {
-            return ClientHolder.initialized();
+        public static int retryAttempts(Assets assets) {
+            if (assets == null || assets.getRetries() == null || assets.getRetries() <= 0) {
+                return 0;
+            }
+            return assets.getRetries();
         }
 
         /**
-         * Checks whether one outbound failure is safe to retry.
+         * Resolves retries for methods that can be repeated without changing downstream state.
          *
-         * @param error source error
-         * @return {@code true} when the cause chain represents a transient outbound failure
+         * @param assets route asset
+         * @param method outbound method
+         * @return retries in range {@code 0..2}
          */
-        public static boolean isRetryable(Throwable error) {
-            return ExceptionKit.getThrowableList(error).stream().anyMatch(
-                    cause -> cause instanceof TimeoutException || cause instanceof PrematureCloseException
-                            || cause instanceof IOException);
+        public static int retryAttempts(Assets assets, HttpMethod method) {
+            if (method == null || !isRetrySafe(method.name())) {
+                return 0;
+            }
+            return Math.min(retryAttempts(assets), Holder.get().getMaxRetries());
         }
 
         /**
@@ -630,113 +762,33 @@ public class Egress {
         }
 
         /**
-         * Resolves the effective retry attempts from one route asset.
+         * Releases initialized HTTP resources in the order coordinated by the gateway lifecycle.
          *
-         * @param assets route asset
-         * @return retry attempts
+         * @param lifecycle error reporting context for gateway shutdown
          */
-        public static int retryAttempts(Assets assets) {
-            if (assets == null || assets.getRetries() == null || assets.getRetries() <= 0) {
-                return 0;
+        static void close(ErrorContext lifecycle) {
+            synchronized (ClientHolder.class) {
+                ClientHolder.clients = null;
             }
-            return assets.getRetries();
-        }
-
-        /**
-         * Resolves retries for methods that can be repeated without changing downstream state.
-         *
-         * @param assets route asset
-         * @param method outbound method
-         * @return retries in range {@code 0..2}
-         */
-        public static int retryAttempts(Assets assets, HttpMethod method) {
-            if (method == null || !isRetrySafe(method.name())) {
-                return 0;
-            }
-            return Math.min(retryAttempts(assets), Holder.get().getMaxRetries());
-        }
-
-        /**
-         * Reports whether an outbound method is eligible for replay before response headers arrive.
-         *
-         * @param method HTTP method name
-         * @return whether an attempt can safely be replayed before response headers arrive
-         */
-        public static boolean isRetrySafe(String method) {
-            return HttpMethod.GET.matches(method) || HttpMethod.HEAD.matches(method)
-                    || HttpMethod.OPTIONS.matches(method);
-        }
-
-        /**
-         * Copies sanitized request headers and applies values deliberately changed by the gateway. Equal values retain
-         * the complete list from the original header.
-         *
-         * @param incoming  qualified inbound headers
-         * @param qualified request headers normalized and enriched by the gateway
-         * @param outgoing  outbound HTTP headers
-         */
-        public static void headers(
-                org.springframework.http.HttpHeaders incoming,
-                Map<String, String> qualified,
-                org.springframework.http.HttpHeaders outgoing) {
-            outgoing.addAll(incoming);
-            outgoing.remove(Auth.SERVICE_TOKEN_HEADER);
-            qualified.forEach((name, value) -> {
-                if (StringKit.isNotBlank(name) && value != null && !value.equals(outgoing.getFirst(name))) {
-                    outgoing.set(name, value);
+            try {
+                ConnectionProvider provider = Holder.getConnectionProviderIfPresent();
+                if (provider != null) {
+                    provider.dispose();
+                    Logger.info(false, "Vortex", "Runtime HTTP connection pool closed");
                 }
-            });
-            outgoing.headerNames().stream().filter(Args::isPrivateHeader).toList().forEach(outgoing::remove);
-        }
-
-        /**
-         * Applies a response deadline without replaying a single-send request.
-         *
-         * @param mono           outbound publisher
-         * @param timeoutSeconds timeout in seconds, or nonpositive for no deadline
-         * @param <T>            response type
-         * @return timeout-guarded publisher
-         */
-        public static <T> Mono<T> guard(Mono<T> mono, long timeoutSeconds) {
-            return timeoutSeconds > 0 ? mono.timeout(Duration.ofSeconds(timeoutSeconds)) : mono;
-        }
-
-        /**
-         * Applies timeout and retry protection to one outbound request.
-         *
-         * @param mono           outbound publisher
-         * @param timeoutSeconds timeout in seconds; values below or equal to zero disable timeout
-         * @param retries        max retry attempts; values below or equal to zero disable retry
-         * @param scene          logical outbound scene
-         * @param method         outbound HTTP method
-         * @param uri            outbound URI
-         * @param <T>            response type
-         * @return guarded publisher
-         */
-        public static <T> Mono<T> guard(
-                Mono<T> mono,
-                long timeoutSeconds,
-                int retries,
-                String scene,
-                String method,
-                URI uri) {
-            int effectiveRetries = Math.max(retries, 0);
-            Mono<T> guarded = guard(mono, timeoutSeconds);
-            if (effectiveRetries <= 0) {
-                return guarded;
+            } catch (Exception error) {
+                ErrorBoundary.diagnose(lifecycle, "connection-pool-close", error, null);
             }
-            return guarded.retryWhen(retrySpec(effectiveRetries, scene, method, uri));
-        }
 
-        /**
-         * Executes a direct HTTP request using an already owned Fabric context.
-         *
-         * @param transport HTTP transport that is available during early startup
-         * @param configure function that completes the request builder before execution
-         * @return response that the caller must close after consumption
-         */
-        public static HttpResponse direct(Context transport, FunctionX<HttpX.Builder, HttpX.Builder> configure) {
-            return configure.apply(Fabric.http(transport)).execute();
+            try {
+                LoopResources loops = Holder.getLoopResourcesIfPresent();
+                if (loops != null) {
+                    loops.disposeLater().block(Duration.ofSeconds(5));
+                    Logger.info(false, "Vortex", "Runtime HTTP event loops closed");
+                }
+            } catch (Exception error) {
+                ErrorBoundary.diagnose(lifecycle, "event-loops-close", error, null);
+            }
         }
 
         /**
@@ -746,23 +798,6 @@ public class Egress {
          */
         private static WebClient client() {
             return ClientHolder.get().standard();
-        }
-
-        /**
-         * Creates the signed gateway client's HTTP transport. Redirects are disabled to keep signed requests on the
-         * configured endpoint, and the response buffering limit is applied to the client's codecs.
-         *
-         * @param gateway          target base URI
-         * @param maxResponseBytes maximum buffered response size
-         * @param filter           request filter for signing and target validation
-         * @return gateway HTTP client
-         */
-        public static WebClient client(URI gateway, int maxResponseBytes, ExchangeFilterFunction filter) {
-            var transport = java.net.http.HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(Normal._5))
-                    .followRedirects(java.net.http.HttpClient.Redirect.NEVER).build();
-            return WebClient.builder().baseUrl(gateway.toASCIIString())
-                    .clientConnector(new JdkClientHttpConnector(transport))
-                    .codecs(codecs -> codecs.defaultCodecs().maxInMemorySize(maxResponseBytes)).filter(filter).build();
         }
 
         /**

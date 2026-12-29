@@ -36,6 +36,24 @@ import reactor.core.publisher.Mono;
 public interface ProcessProvider {
 
     /**
+     * Retrieves the current status of the service.
+     *
+     * @param assets The configuration of the service to check.
+     * @return A {@code Mono} emitting the current {@link Lifecycle.State}.
+     */
+    Mono<Lifecycle.State> getStatus(Assets assets);
+
+    /**
+     * Restarts the service defined by the given assets.
+     * <p>
+     * This is typically equivalent to calling {@code stop()} followed by {@code start()}.
+     *
+     * @param assets The configuration of the service to restart.
+     * @return A {@code Mono} emitting the new {@link Process} handle upon successful restart.
+     */
+    Mono<Process> restart(Assets assets);
+
+    /**
      * Starts the service defined by the given assets and returns a handle to the running process.
      * <p>
      * This method should be idempotent; calling it on an already running service should not cause an error and should
@@ -55,23 +73,5 @@ public interface ProcessProvider {
      * @return A {@code Mono<Void>} that completes when the stop signal has been successfully sent.
      */
     Mono<Void> stop(Assets assets);
-
-    /**
-     * Restarts the service defined by the given assets.
-     * <p>
-     * This is typically equivalent to calling {@code stop()} followed by {@code start()}.
-     *
-     * @param assets The configuration of the service to restart.
-     * @return A {@code Mono} emitting the new {@link Process} handle upon successful restart.
-     */
-    Mono<Process> restart(Assets assets);
-
-    /**
-     * Retrieves the current status of the service.
-     *
-     * @param assets The configuration of the service to check.
-     * @return A {@code Mono} emitting the current {@link Lifecycle.State}.
-     */
-    Mono<Lifecycle.State> getStatus(Assets assets);
 
 }

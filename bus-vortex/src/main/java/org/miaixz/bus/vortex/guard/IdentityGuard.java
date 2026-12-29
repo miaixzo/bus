@@ -96,23 +96,6 @@ public final class IdentityGuard {
     }
 
     /**
-     * Resolves client credentials once, before reducing the request to single-value headers.
-     *
-     * @param exchange sanitized exchange
-     * @return request state bound to this evaluator
-     */
-    public Context context(ServerWebExchange exchange) {
-        try {
-            var headers = new LinkedHashMap<String, List<String>>();
-            exchange.getRequest().getHeaders().forEach(headers::put);
-            var candidate = identity.resolve(headers);
-            return new Context(identity, candidate, GrpcCall.isCandidate(exchange));
-        } catch (IllegalArgumentException failure) {
-            throw RouteFailure.badRequest(failure);
-        }
-    }
-
-    /**
      * Captures the selected operation and maps the shared authorization outcome to the transport.
      *
      * @param context  request state created at ingress
@@ -157,6 +140,43 @@ public final class IdentityGuard {
     }
 
     /**
+     * Resolves client credentials once, before reducing the request to single-value headers.
+     *
+     * @param exchange sanitized exchange
+     * @return request state bound to this evaluator
+     */
+    public Context context(ServerWebExchange exchange) {
+        try {
+            var headers = new LinkedHashMap<String, List<String>>();
+            exchange.getRequest().getHeaders().forEach(headers::put);
+            var candidate = identity.resolve(headers);
+            return new Context(identity, candidate, GrpcCall.isCandidate(exchange));
+        } catch (IllegalArgumentException failure) {
+            throw RouteFailure.badRequest(failure);
+        }
+    }
+
+    /**
+     * Removes pending credentials when a request terminates before qualification consumes them.
+     *
+     * @param exchange gateway exchange owning pending ingress credentials
+     */
+    public void discard(ServerWebExchange exchange) {
+        exchange.getAttributes().remove(TOKENS);
+        exchange.getAttributes().remove(InboundDecision.ATTRIBUTE);
+    }
+
+    /**
+     * Clears reserved service identity metadata and writes the newly issued next-hop token when present.
+     *
+     * @param headers outgoing gRPC metadata
+     * @param token   next-hop credential or null
+     */
+    public void grpcHeaders(HttpHeaders headers, String token) {
+        identity.forwardHeaders(null, token, headers.names(), headers::remove, headers::set);
+    }
+
+    /**
      * Removes the external credential from the request and retains it only when inbound verification is enabled.
      *
      * @param exchange actual ingress exchange
@@ -179,48 +199,6 @@ public final class IdentityGuard {
                 request -> request
                         .headers(mutable -> identity.clearHeaders(null, mutable.headerNames(), mutable::remove)))
                 .build();
-    }
-
-    /**
-     * Removes pending credentials when a request terminates before qualification consumes them.
-     *
-     * @param exchange gateway exchange owning pending ingress credentials
-     */
-    public void discard(ServerWebExchange exchange) {
-        exchange.getAttributes().remove(TOKENS);
-        exchange.getAttributes().remove(InboundDecision.ATTRIBUTE);
-    }
-
-    /**
-     * Takes ownership of the stored credential values so they cannot be consumed by a later stage.
-     *
-     * @param exchange sanitized request exchange
-     * @return supplied token values, or an empty list if none were kept
-     */
-    private static List<String> takeTokens(ServerWebExchange exchange) {
-        List<String> tokens = exchange.getAttributeOrDefault(TOKENS, List.of());
-        exchange.getAttributes().remove(TOKENS);
-        return tokens;
-    }
-
-    /**
-     * Passes the captured native gRPC service token headers to the shared rule evaluator.
-     *
-     * @param exchange exchange with the service token header removed
-     * @param path     full RPC path
-     * @param asset    matched asset
-     * @return accepted decision including any verified caller
-     */
-    public InboundDecision verifyGrpcInbound(ServerWebExchange exchange, String path, Assets asset) {
-        var decision = identity.acceptGateway(
-                path,
-                takeTokens(exchange),
-                null,
-                policy(asset, true, false),
-                asset.getVisible(),
-                false,
-                true);
-        return admit(exchange, asset, decision);
     }
 
     /**
@@ -247,13 +225,47 @@ public final class IdentityGuard {
     }
 
     /**
-     * Clears reserved service identity metadata and writes the newly issued next-hop token when present.
+     * Applies the Auth forwarding decision at the gateway's outbound stage.
      *
-     * @param headers outgoing gRPC metadata
-     * @param token   next-hop credential or null
+     * @param exchange qualified request
+     * @param context  gateway routing context
+     * @return exchange carrying the next-hop credential if required
+     * @throws ResponseStatusException if a required caller or next-hop credential is unavailable
      */
-    public void grpcHeaders(HttpHeaders headers, String token) {
-        identity.forwardHeaders(null, token, headers.names(), headers::remove, headers::set);
+    public ServerWebExchange outbound(ServerWebExchange exchange, Context context) {
+        String route = exchange.getRequest().getPath().pathWithinApplication().value();
+        Assets asset = context.getAssets();
+        var caller = verified(exchange);
+        GuardEvaluator.Asset policy = asset == null ? null : policy(asset, false, true);
+        String assetId = asset == null ? null : asset.getId();
+        if (asset != null
+                && (Family.REST.matchesPath(route) || Family.MCP.matchesPath(route) || Family.WS.matchesPath(route))) {
+            context.bindDestination(
+                    (candidate, uri) -> issued(
+                            identity.forward(
+                                    route,
+                                    null,
+                                    true,
+                                    () -> policy,
+                                    () -> target(candidate, uri),
+                                    caller,
+                                    assetId)));
+            return forward(exchange, context, null);
+        }
+        var decision = identity.forward(
+                route,
+                fixedInbound(route),
+                asset != null,
+                () -> policy,
+                () -> target(exchange, asset),
+                caller,
+                assetId);
+        String token = issued(decision);
+        if (token != null
+                && (Family.MQ.matchesPath(route) || exchange.getAttribute(SlugRouteMatcher.MATCH_ATTRIBUTE) != null)) {
+            throw new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.SERVICE_UNAVAILABLE));
+        }
+        return forward(exchange, context, token);
     }
 
     /**
@@ -278,6 +290,26 @@ public final class IdentityGuard {
     }
 
     /**
+     * Passes the captured native gRPC service token headers to the shared rule evaluator.
+     *
+     * @param exchange exchange with the service token header removed
+     * @param path     full RPC path
+     * @param asset    matched asset
+     * @return accepted decision including any verified caller
+     */
+    public InboundDecision verifyGrpcInbound(ServerWebExchange exchange, String path, Assets asset) {
+        var decision = identity.acceptGateway(
+                path,
+                takeTokens(exchange),
+                null,
+                policy(asset, true, false),
+                asset.getVisible(),
+                false,
+                true);
+        return admit(exchange, asset, decision);
+    }
+
+    /**
      * Associates the selected route with this exchange's service decision.
      *
      * @param exchange gateway exchange
@@ -296,6 +328,53 @@ public final class IdentityGuard {
         }
         exchange.getAttributes().put(InboundDecision.ATTRIBUTE, decision);
         return decision;
+    }
+
+    /**
+     * Resolves gateway route families that always require an inbound service identity.
+     *
+     * @param path actual gateway route path
+     * @return required for SDC, or null for a configurable route
+     */
+    private static Mode fixedInbound(String path) {
+        return Family.SDC.matchesPath(path) ? Mode.REQUIRED : null;
+    }
+
+    /**
+     * Applies the shared next-hop header handling to the gateway context and request.
+     *
+     * @param exchange qualified request
+     * @param context  gateway routing context
+     * @param token    freshly signed credential, or null to clear the reserved header
+     * @return exchange with the outgoing service identity header applied
+     */
+    private ServerWebExchange forward(ServerWebExchange exchange, Context context, String token) {
+        identity.forwardHeaders(null, token, context.getHeaders().keySet(), context::removeHeader, context::setHeader);
+        if (token != null)
+            context.removeHeader(Http.Header.HOST);
+        if (token == null && exchange.getRequest().getHeaders().headerNames().stream()
+                .noneMatch(name -> identity.reservesHeader(null, name)))
+            return exchange;
+        return exchange.mutate().request(request -> request.headers(headers -> {
+            identity.forwardHeaders(null, token, headers.headerNames(), headers::remove, headers::set);
+            if (token != null)
+                headers.remove(Http.Header.HOST);
+        })).build();
+    }
+
+    /**
+     * Maps the shared outbound decision to the gateway's transport status.
+     *
+     * @param decision shared identity decision
+     * @return prepared next-hop credential, or null for an allowed public request
+     */
+    private static String issued(GuardEvaluator.OutboundDecision decision) {
+        return switch (decision.status()) {
+            case READY -> decision.token();
+            case REJECTED -> throw new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.UNAUTHORIZED));
+            case UNAVAILABLE -> throw new ResponseStatusException(
+                    HttpStatusCode.valueOf(Http.Status.SERVICE_UNAVAILABLE));
+        };
     }
 
     /**
@@ -333,76 +412,15 @@ public final class IdentityGuard {
     }
 
     /**
-     * Reads the optional caller from the Auth decision for this request.
+     * Takes ownership of the stored credential values so they cannot be consumed by a later stage.
      *
-     * @param exchange current exchange
-     * @return verified caller, or null if the decision contains none
+     * @param exchange sanitized request exchange
+     * @return supplied token values, or an empty list if none were kept
      */
-    private static GuardEvaluator.Verified verified(ServerWebExchange exchange) {
-        InboundDecision decision = exchange.getAttribute(InboundDecision.ATTRIBUTE);
-        if (decision == null || decision.status() != InboundDecision.Status.ACCEPTED) {
-            throw RouteFailure.unavailable();
-        }
-        return decision.verified();
-    }
-
-    /**
-     * Applies the Auth forwarding decision at the gateway's outbound stage.
-     *
-     * @param exchange qualified request
-     * @param context  gateway routing context
-     * @return exchange carrying the next-hop credential if required
-     * @throws ResponseStatusException if a required caller or next-hop credential is unavailable
-     */
-    public ServerWebExchange outbound(ServerWebExchange exchange, Context context) {
-        String route = exchange.getRequest().getPath().pathWithinApplication().value();
-        Assets asset = context.getAssets();
-        var caller = verified(exchange);
-        GuardEvaluator.Asset policy = asset == null ? null : policy(asset, false, true);
-        String assetId = asset == null ? null : asset.getId();
-        if (asset != null
-                && (Family.REST.matchesPath(route) || Family.MCP.matchesPath(route) || Family.WS.matchesPath(route))) {
-            context.bindOutboundIdentity(
-                    uri -> issued(
-                            identity.forward(
-                                    route,
-                                    null,
-                                    true,
-                                    () -> policy,
-                                    () -> target(asset, uri),
-                                    caller,
-                                    assetId)));
-            return forward(exchange, context, null);
-        }
-        var decision = identity.forward(
-                route,
-                fixedInbound(route),
-                asset != null,
-                () -> policy,
-                () -> target(exchange, asset),
-                caller,
-                assetId);
-        String token = issued(decision);
-        if (token != null
-                && (Family.MQ.matchesPath(route) || exchange.getAttribute(SlugRouteMatcher.MATCH_ATTRIBUTE) != null)) {
-            throw new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.SERVICE_UNAVAILABLE));
-        }
-        return forward(exchange, context, token);
-    }
-
-    /**
-     * Maps the shared outbound decision to the gateway's transport status.
-     *
-     * @param decision shared identity decision
-     * @return prepared next-hop credential, or null for an allowed public request
-     */
-    private static String issued(GuardEvaluator.OutboundDecision decision) {
-        return switch (decision.status()) {
-            case READY -> decision.token();
-            case REJECTED -> throw new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.UNAUTHORIZED));
-            case UNAVAILABLE -> throw new ResponseStatusException(
-                    HttpStatusCode.valueOf(Http.Status.SERVICE_UNAVAILABLE));
-        };
+    private static List<String> takeTokens(ServerWebExchange exchange) {
+        List<String> tokens = exchange.getAttributeOrDefault(TOKENS, List.of());
+        exchange.getAttributes().remove(TOKENS);
+        return tokens;
     }
 
     /**
@@ -453,35 +471,17 @@ public final class IdentityGuard {
     }
 
     /**
-     * Applies the shared next-hop header handling to the gateway context and request.
+     * Reads the optional caller from the Auth decision for this request.
      *
-     * @param exchange qualified request
-     * @param context  gateway routing context
-     * @param token    freshly signed credential, or null to clear the reserved header
-     * @return exchange with the outgoing service identity header applied
+     * @param exchange current exchange
+     * @return verified caller, or null if the decision contains none
      */
-    private ServerWebExchange forward(ServerWebExchange exchange, Context context, String token) {
-        identity.forwardHeaders(null, token, context.getHeaders().keySet(), context::removeHeader, context::setHeader);
-        if (token != null)
-            context.removeHeader(Http.Header.HOST);
-        if (token == null && exchange.getRequest().getHeaders().headerNames().stream()
-                .noneMatch(name -> identity.reservesHeader(null, name)))
-            return exchange;
-        return exchange.mutate().request(request -> request.headers(headers -> {
-            identity.forwardHeaders(null, token, headers.headerNames(), headers::remove, headers::set);
-            if (token != null)
-                headers.remove(Http.Header.HOST);
-        })).build();
-    }
-
-    /**
-     * Resolves gateway route families that always require an inbound service identity.
-     *
-     * @param path actual gateway route path
-     * @return required for SDC, or null for a configurable route
-     */
-    private static Mode fixedInbound(String path) {
-        return Family.SDC.matchesPath(path) ? Mode.REQUIRED : null;
+    private static GuardEvaluator.Verified verified(ServerWebExchange exchange) {
+        InboundDecision decision = exchange.getAttribute(InboundDecision.ATTRIBUTE);
+        if (decision == null || decision.status() != InboundDecision.Status.ACCEPTED) {
+            throw RouteFailure.unavailable();
+        }
+        return decision.verified();
     }
 
 }

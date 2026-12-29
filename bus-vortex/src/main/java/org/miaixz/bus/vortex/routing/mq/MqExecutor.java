@@ -105,6 +105,16 @@ public class MqExecutor extends Coordinator<String, ServerResponse> {
     }
 
     /**
+     * Releases this executor's MQ resources when the executor is disposed directly.
+     *
+     * @return completion after the MQ resource owner begins shutdown
+     */
+    @Override
+    public Mono<ServerResponse> destroy() {
+        return Mono.fromRunnable(mq::close).subscribeOn(Schedulers.boundedElastic()).then(Mono.empty());
+    }
+
+    /**
      * Executes an MQ request using the provided context and String payload.
      * <p>
      * This method is required by the {@link Executor} interface. It sends the message to the MQ broker and selects the
@@ -146,6 +156,33 @@ public class MqExecutor extends Coordinator<String, ServerResponse> {
     }
 
     /**
+     * Asynchronously executes a message queue operation, defined by the provided {@link Assets}.
+     *
+     * @param assets  The configuration containing the MQ broker details (host, port) and topic.
+     * @param payload The string content of the message to be sent.
+     * @return A {@code Mono<String>} that emits the acknowledgment JSON when the message is sent successfully.
+     */
+    public Mono<String> send(Assets assets, String payload) {
+        return send(assets, payload, HttpHeaders.EMPTY);
+    }
+
+    /**
+     * Executes the MQ acknowledgment in buffering mode.
+     * <p>
+     * Returns the acknowledgment as a buffered JSON response.
+     *
+     * @param ackMono The mono containing the acknowledgment JSON
+     * @return A buffered ServerResponse
+     */
+    private Mono<ServerResponse> executeBuffering(Mono<String> ackMono) {
+        return ackMono.flatMap(ack -> {
+            Logger.info(false, "Vortex", "Message accepted for buffered delivery: protocol=mq");
+
+            return ServerResponse.ok().header(Http.Header.CONTENT_TYPE, MediaType.APPLICATION_JSON).bodyValue(ack);
+        });
+    }
+
+    /**
      * Executes the realtime acknowledgment branch.
      * <p>
      * The broker API produces one acknowledgment value, so this branch returns one bounded JSON document rather than a
@@ -168,33 +205,6 @@ public class MqExecutor extends Coordinator<String, ServerResponse> {
     }
 
     /**
-     * Executes the MQ acknowledgment in buffering mode.
-     * <p>
-     * Returns the acknowledgment as a buffered JSON response.
-     *
-     * @param ackMono The mono containing the acknowledgment JSON
-     * @return A buffered ServerResponse
-     */
-    private Mono<ServerResponse> executeBuffering(Mono<String> ackMono) {
-        return ackMono.flatMap(ack -> {
-            Logger.info(false, "Vortex", "Message accepted for buffered delivery: protocol=mq");
-
-            return ServerResponse.ok().header(Http.Header.CONTENT_TYPE, MediaType.APPLICATION_JSON).bodyValue(ack);
-        });
-    }
-
-    /**
-     * Asynchronously executes a message queue operation, defined by the provided {@link Assets}.
-     *
-     * @param assets  The configuration containing the MQ broker details (host, port) and topic.
-     * @param payload The string content of the message to be sent.
-     * @return A {@code Mono<String>} that emits the acknowledgment JSON when the message is sent successfully.
-     */
-    public Mono<String> send(Assets assets, String payload) {
-        return send(assets, payload, HttpHeaders.EMPTY);
-    }
-
-    /**
      * Sends a message and keeps acknowledgment rendering separate from credential selection.
      *
      * @param assets  qualified MQ route
@@ -205,16 +215,6 @@ public class MqExecutor extends Coordinator<String, ServerResponse> {
     private Mono<String> send(Assets assets, String payload, HttpHeaders headers) {
         return mq.send(assets, headers, payload.getBytes(Charset.UTF_8))
                 .then(Mono.fromSupplier(() -> JsonKit.toJsonString(Map.of("status", "Request forwarded to MQ"))));
-    }
-
-    /**
-     * Releases this executor's MQ resources when the executor is disposed directly.
-     *
-     * @return completion after the MQ resource owner begins shutdown
-     */
-    @Override
-    public Mono<ServerResponse> destroy() {
-        return Mono.fromRunnable(mq::close).subscribeOn(Schedulers.boundedElastic()).then(Mono.empty());
     }
 
     /**
@@ -289,6 +289,21 @@ public class MqExecutor extends Coordinator<String, ServerResponse> {
         }
 
         /**
+         * Stops accepting new sends and waits for the workers to finish the sends they already accepted.
+         */
+        @Override
+        public void close() {
+            workers.shutdown();
+            try {
+                if (!workers.awaitTermination(shutdownSeconds, TimeUnit.SECONDS)) {
+                    Logger.warn("MQ workers are still draining accepted sends");
+                }
+            } catch (InterruptedException error) {
+                Thread.currentThread().interrupt();
+            }
+        }
+
+        /**
          * Sends a qualified gateway request to its selected broker and topic. Enabled credentials travel solely in
          * native message metadata.
          *
@@ -341,19 +356,6 @@ public class MqExecutor extends Coordinator<String, ServerResponse> {
         }
 
         /**
-         * Builds the native broker message after selecting the standard credential for this send.
-         *
-         * @param asset         qualified MQ route
-         * @param payload       unchanged message payload
-         * @param authorization selected standard Authorization value
-         * @return message with a single credential header
-         */
-        private static RawMessage message(Assets asset, byte[] payload, String authorization) {
-            return new RawMessage(asset.getMethod(), payload,
-                    Map.of(org.springframework.http.HttpHeaders.AUTHORIZATION, authorization));
-        }
-
-        /**
          * Sends a message using a cached producer on the MQ worker pool.
          *
          * @param brokerUrl broker address and port
@@ -364,6 +366,44 @@ public class MqExecutor extends Coordinator<String, ServerResponse> {
             URI endpoint = URI.create(brokerUrl);
             Broker provider = Broker.of(endpoint, null);
             return send(provider.address(endpoint), provider, Map.of(), null, message);
+        }
+
+        /**
+         * Closes the producer and any connections owned by its provider.
+         *
+         * @param entry retired broker resources
+         */
+        private void closeEntry(CachedProducer entry) {
+            closeResource(entry.producer);
+            if (entry.provider instanceof AutoCloseable resource && resource != entry.producer) {
+                closeResource(resource);
+            }
+        }
+
+        /**
+         * Closes one MQ resource and reports cleanup failures.
+         *
+         * @param resource producer or provider
+         */
+        private void closeResource(AutoCloseable resource) {
+            try {
+                resource.close();
+            } catch (Exception error) {
+                FAILURES.failed(Errors.Type.IO_FAILURE, error);
+            }
+        }
+
+        /**
+         * Builds the native broker message after selecting the standard credential for this send.
+         *
+         * @param asset         qualified MQ route
+         * @param payload       unchanged message payload
+         * @param authorization selected standard Authorization value
+         * @return message with a single credential header
+         */
+        private static RawMessage message(Assets asset, byte[] payload, String authorization) {
+            return new RawMessage(asset.getMethod(), payload,
+                    Map.of(org.springframework.http.HttpHeaders.AUTHORIZATION, authorization));
         }
 
         /**
@@ -463,46 +503,6 @@ public class MqExecutor extends Coordinator<String, ServerResponse> {
         }
 
         /**
-         * Closes the producer and any connections owned by its provider.
-         *
-         * @param entry retired broker resources
-         */
-        private void closeEntry(CachedProducer entry) {
-            closeResource(entry.producer);
-            if (entry.provider instanceof AutoCloseable resource && resource != entry.producer) {
-                closeResource(resource);
-            }
-        }
-
-        /**
-         * Closes one MQ resource and reports cleanup failures.
-         *
-         * @param resource producer or provider
-         */
-        private void closeResource(AutoCloseable resource) {
-            try {
-                resource.close();
-            } catch (Exception error) {
-                FAILURES.failed(Errors.Type.IO_FAILURE, error);
-            }
-        }
-
-        /**
-         * Stops accepting new sends and waits for the workers to finish the sends they already accepted.
-         */
-        @Override
-        public void close() {
-            workers.shutdown();
-            try {
-                if (!workers.awaitTermination(shutdownSeconds, TimeUnit.SECONDS)) {
-                    Logger.warn("MQ workers are still draining accepted sends");
-                }
-            } catch (InterruptedException error) {
-                Thread.currentThread().interrupt();
-            }
-        }
-
-        /**
          * Configuration for a broker route.
          *
          * @param provider      broker engine name, inferred from an unambiguous URL when absent
@@ -513,6 +513,19 @@ public class MqExecutor extends Coordinator<String, ServerResponse> {
          */
         private record Options(String provider, Map<String, String> properties, String producerGroup,
                 String authorization, Authorization.TokenExchange tokenExchange) {
+        }
+
+        /**
+         * Identifies a broker producer and the topic to which it is bound when forwarding headers.
+         *
+         * @param address       broker address
+         * @param broker        selected provider
+         * @param properties    native broker settings
+         * @param producerGroup optional RocketMQ producer group
+         * @param topic         topic bound to an ActiveMQ producer for messages with headers, or {@code null}
+         */
+        private record Destination(String address, Broker broker, Map<String, String> properties, String producerGroup,
+                String topic) {
         }
 
         /**
@@ -570,25 +583,6 @@ public class MqExecutor extends Coordinator<String, ServerResponse> {
             }
 
             /**
-             * Resolves an explicit provider or identifies the provider from a broker URL.
-             *
-             * @param endpoint broker endpoint
-             * @param selected configured provider
-             * @return selected adapter
-             * @throws IllegalArgumentException if neither the selection nor the URL identifies a supported broker
-             */
-            private static Broker of(URI endpoint, String selected) {
-                String scheme = endpoint.getScheme();
-                for (Broker candidate : values()) {
-                    if (selected != null ? candidate.name().equalsIgnoreCase(selected)
-                            : scheme != null && candidate.schemes.contains(scheme.toLowerCase(Locale.ROOT))) {
-                        return candidate;
-                    }
-                }
-                throw new IllegalArgumentException("MQ route requires a supported broker provider");
-            }
-
-            /**
              * Renders an endpoint for the selected adapter and rejects conflicting protocols.
              *
              * @param endpoint configured broker URL
@@ -608,19 +602,25 @@ public class MqExecutor extends Coordinator<String, ServerResponse> {
                 throw new IllegalArgumentException("MQ broker URL does not match its provider");
             }
 
-        }
+            /**
+             * Resolves an explicit provider or identifies the provider from a broker URL.
+             *
+             * @param endpoint broker endpoint
+             * @param selected configured provider
+             * @return selected adapter
+             * @throws IllegalArgumentException if neither the selection nor the URL identifies a supported broker
+             */
+            private static Broker of(URI endpoint, String selected) {
+                String scheme = endpoint.getScheme();
+                for (Broker candidate : values()) {
+                    if (selected != null ? candidate.name().equalsIgnoreCase(selected)
+                            : scheme != null && candidate.schemes.contains(scheme.toLowerCase(Locale.ROOT))) {
+                        return candidate;
+                    }
+                }
+                throw new IllegalArgumentException("MQ route requires a supported broker provider");
+            }
 
-        /**
-         * Identifies a broker producer and the topic to which it is bound when forwarding headers.
-         *
-         * @param address       broker address
-         * @param broker        selected provider
-         * @param properties    native broker settings
-         * @param producerGroup optional RocketMQ producer group
-         * @param topic         topic bound to an ActiveMQ producer for messages with headers, or {@code null}
-         */
-        private record Destination(String address, Broker broker, Map<String, String> properties, String producerGroup,
-                String topic) {
         }
 
         /**

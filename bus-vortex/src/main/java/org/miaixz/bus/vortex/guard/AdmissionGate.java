@@ -104,12 +104,15 @@ public class AdmissionGate {
     }
 
     /**
-     * Attempts to admit one complete request lifecycle.
+     * Returns a point-in-time view of currently owned permits.
      *
-     * @return an ownership lease, or {@code null} when request capacity is exhausted
+     * @return current admission usage
      */
-    public Lease tryAcquireRequest() {
-        return this.requests.tryAcquire() ? new Lease(this.requests) : null;
+    public Snapshot snapshot() {
+        return new Snapshot(this.maxRequests - this.requests.availablePermits(),
+                this.maxStreams - this.streams.availablePermits(),
+                this.maxDownloads - this.downloads.availablePermits(),
+                this.maxRealtimeStreams - this.realtimeStreams.availablePermits());
     }
 
     /**
@@ -145,6 +148,15 @@ public class AdmissionGate {
     }
 
     /**
+     * Attempts to admit one complete request lifecycle.
+     *
+     * @return an ownership lease, or {@code null} when request capacity is exhausted
+     */
+    public Lease tryAcquireRequest() {
+        return this.requests.tryAcquire() ? new Lease(this.requests) : null;
+    }
+
+    /**
      * Acquires a permit on subscription and releases it on completion, failure or cancellation.
      *
      * @param permits caller-owned capacity limit
@@ -158,18 +170,6 @@ public class AdmissionGate {
             }
             return Mono.defer(action).doFinally(signal -> permits.release());
         });
-    }
-
-    /**
-     * Returns a point-in-time view of currently owned permits.
-     *
-     * @return current admission usage
-     */
-    public Snapshot snapshot() {
-        return new Snapshot(this.maxRequests - this.requests.availablePermits(),
-                this.maxStreams - this.streams.availablePermits(),
-                this.maxDownloads - this.downloads.availablePermits(),
-                this.maxRealtimeStreams - this.realtimeStreams.availablePermits());
     }
 
     /**

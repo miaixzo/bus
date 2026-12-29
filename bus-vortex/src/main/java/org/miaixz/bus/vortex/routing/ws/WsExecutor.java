@@ -94,6 +94,48 @@ public class WsExecutor extends Coordinator<ServerRequest, ServerResponse> {
     }
 
     /**
+     * Gracefully closes all active WebSocket sessions.
+     * <p>
+     * This method is automatically called during application shutdown to ensure all WebSocket connections are properly
+     * closed.
+     *
+     * @return A {@link Mono<ServerResponse>} that completes when all sessions are closed.
+     */
+    @PreDestroy
+    @Override
+    public Mono<ServerResponse> destroy() {
+        Logger.info(
+                false,
+                "Vortex",
+                "WS webSocket resources shutting down: protocol=ws, activeSessions={}",
+                activeSessions.size());
+
+        FunctionX<WebSocketSession, Mono<Void>> close = session -> {
+            try {
+                if (session.isOpen()) {
+                    return session.close().doOnError(error -> FAILURES.failed(Errors.Type.IO_FAILURE, error))
+                            .doOnSuccess(
+                                    v -> Logger.debug(
+                                            false,
+                                            "Vortex",
+                                            "WS webSocket session closed: protocol=ws, {}",
+                                            session.getId()));
+                } else {
+                    return Mono.empty();
+                }
+            } catch (Exception e) {
+                FAILURES.failed(Errors.Type.IO_FAILURE, e);
+                return Mono.error(e);
+            }
+        };
+        return Flux.fromIterable(activeSessions.values()).flatMap(close).doOnComplete(() -> {
+            activeSessions.clear();
+            sessionMetadata.clear();
+            Logger.info(false, "Vortex", "WS webSocket resources stopped: protocol=ws");
+        }).then(Mono.empty());
+    }
+
+    /**
      * Prepares the response that opens the upgraded connection after gateway qualification.
      *
      * @param context qualified route context
@@ -111,6 +153,34 @@ public class WsExecutor extends Coordinator<ServerRequest, ServerResponse> {
                         endpoint,
                         session -> registerSession(session, assets),
                         this::unregisterSession));
+    }
+
+    /**
+     * Gets the number of active WebSocket sessions.
+     *
+     * @return The count of currently active sessions.
+     */
+    public int getActiveSessionCount() {
+        return activeSessions.size();
+    }
+
+    /**
+     * Gets all active session IDs.
+     *
+     * @return A map of all active sessions.
+     */
+    public Map<String, WebSocketSession> getActiveSessions() {
+        return new ConcurrentHashMap<>(activeSessions);
+    }
+
+    /**
+     * Gets metadata for a specific session.
+     *
+     * @param sessionId The session ID.
+     * @return The session metadata, or null if not found.
+     */
+    public SessionMetadata getSessionMetadata(String sessionId) {
+        return sessionMetadata.get(sessionId);
     }
 
     /**
@@ -237,84 +307,6 @@ public class WsExecutor extends Coordinator<ServerRequest, ServerResponse> {
     }
 
     /**
-     * Validates the client upgrade before opening a connection to the upstream.
-     *
-     * @param exchange qualified inbound exchange
-     * @param headers  original handshake headers retained by the request strategy
-     * @return whether the request is an RFC 6455 upgrade
-     */
-    private static boolean handshake(ServerWebExchange exchange, org.springframework.http.HttpHeaders headers) {
-        String key = headers.getFirst(WebSocket.KEY);
-        if (!HttpMethod.GET.equals(exchange.getRequest().getMethod())
-                || !WebSocket.UPGRADE_TOKEN.equalsIgnoreCase(headers.getUpgrade())
-                || tokens(headers.getConnection()).stream().noneMatch("upgrade"::equalsIgnoreCase)
-                || !WebSocket.VERSION_13.equals(headers.getFirst(WebSocket.VERSION)) || key == null) {
-            return false;
-        }
-        try {
-            return Base64.getDecoder().decode(key).length == 16;
-        } catch (IllegalArgumentException invalidKey) {
-            return false;
-        }
-    }
-
-    /**
-     * Parses the comma-separated tokens across repeated handshake headers.
-     *
-     * @param values header values
-     * @return tokens in the order offered by the client
-     */
-    private static List<String> tokens(List<String> values) {
-        return values.stream().flatMap(value -> Arrays.stream(value.split(","))).map(String::trim)
-                .filter(value -> !value.isEmpty()).toList();
-    }
-
-    /**
-     * Converts the qualified HTTP listener address into its equivalent WebSocket transport.
-     *
-     * @param endpoint actual qualified upstream endpoint
-     * @return WebSocket URI with the same authority, operation and query
-     */
-    private static URI target(URI endpoint) {
-        String scheme = switch (endpoint.getScheme().toLowerCase(Locale.ROOT)) {
-            case "http", "ws" -> "ws";
-            case "https", "wss" -> "wss";
-            default -> throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
-        };
-        String address = endpoint.toASCIIString();
-        return URI.create(scheme + address.substring(address.indexOf(':')));
-    }
-
-    /**
-     * Relays in both directions until a peer closes or one transport fails.
-     *
-     * @param downstream client connection
-     * @param upstream   upstream connection
-     * @return completion of the bidirectional relay
-     */
-    private static Mono<Void> relay(WebSocketSession downstream, WebSocketSession upstream) {
-        return Mono.firstWithSignal(pipe(downstream, upstream), pipe(upstream, downstream)).onErrorResume(
-                error -> Mono.whenDelayError(
-                        List.of(downstream.close(CloseStatus.SERVER_ERROR), upstream.close(CloseStatus.SERVER_ERROR)))
-                        .onErrorComplete().then(Mono.error(error)));
-    }
-
-    /**
-     * Copies frames into the recipient's buffer factory and forwards the peer's close status.
-     *
-     * @param source    session to read
-     * @param recipient session to write
-     * @return completion of one direction of the relay
-     */
-    private static Mono<Void> pipe(WebSocketSession source, WebSocketSession recipient) {
-        return recipient.send(source.receive().map(message -> {
-            byte[] payload = new byte[message.getPayload().readableByteCount()];
-            message.getPayload().read(payload);
-            return new WebSocketMessage(message.getType(), recipient.bufferFactory().wrap(payload));
-        })).then(source.closeStatus().defaultIfEmpty(CloseStatus.GOING_AWAY).flatMap(recipient::close));
-    }
-
-    /**
      * Registers a new WebSocket session.
      * <p>
      * This method should be called when a new WebSocket connection is established through the gateway. It tracks the
@@ -367,73 +359,81 @@ public class WsExecutor extends Coordinator<ServerRequest, ServerResponse> {
     }
 
     /**
-     * Gets the number of active WebSocket sessions.
+     * Validates the client upgrade before opening a connection to the upstream.
      *
-     * @return The count of currently active sessions.
+     * @param exchange qualified inbound exchange
+     * @param headers  original handshake headers retained by the request strategy
+     * @return whether the request is an RFC 6455 upgrade
      */
-    public int getActiveSessionCount() {
-        return activeSessions.size();
+    private static boolean handshake(ServerWebExchange exchange, org.springframework.http.HttpHeaders headers) {
+        String key = headers.getFirst(WebSocket.KEY);
+        if (!HttpMethod.GET.equals(exchange.getRequest().getMethod())
+                || !WebSocket.UPGRADE_TOKEN.equalsIgnoreCase(headers.getUpgrade())
+                || tokens(headers.getConnection()).stream().noneMatch("upgrade"::equalsIgnoreCase)
+                || !WebSocket.VERSION_13.equals(headers.getFirst(WebSocket.VERSION)) || key == null) {
+            return false;
+        }
+        try {
+            return Base64.getDecoder().decode(key).length == 16;
+        } catch (IllegalArgumentException invalidKey) {
+            return false;
+        }
     }
 
     /**
-     * Gets metadata for a specific session.
+     * Copies frames into the recipient's buffer factory and forwards the peer's close status.
      *
-     * @param sessionId The session ID.
-     * @return The session metadata, or null if not found.
+     * @param source    session to read
+     * @param recipient session to write
+     * @return completion of one direction of the relay
      */
-    public SessionMetadata getSessionMetadata(String sessionId) {
-        return sessionMetadata.get(sessionId);
+    private static Mono<Void> pipe(WebSocketSession source, WebSocketSession recipient) {
+        return recipient.send(source.receive().map(message -> {
+            byte[] payload = new byte[message.getPayload().readableByteCount()];
+            message.getPayload().read(payload);
+            return new WebSocketMessage(message.getType(), recipient.bufferFactory().wrap(payload));
+        })).then(source.closeStatus().defaultIfEmpty(CloseStatus.GOING_AWAY).flatMap(recipient::close));
     }
 
     /**
-     * Gets all active session IDs.
+     * Relays in both directions until a peer closes or one transport fails.
      *
-     * @return A map of all active sessions.
+     * @param downstream client connection
+     * @param upstream   upstream connection
+     * @return completion of the bidirectional relay
      */
-    public Map<String, WebSocketSession> getActiveSessions() {
-        return new ConcurrentHashMap<>(activeSessions);
+    private static Mono<Void> relay(WebSocketSession downstream, WebSocketSession upstream) {
+        return Mono.firstWithSignal(pipe(downstream, upstream), pipe(upstream, downstream)).onErrorResume(
+                error -> Mono.whenDelayError(
+                        List.of(downstream.close(CloseStatus.SERVER_ERROR), upstream.close(CloseStatus.SERVER_ERROR)))
+                        .onErrorComplete().then(Mono.error(error)));
     }
 
     /**
-     * Gracefully closes all active WebSocket sessions.
-     * <p>
-     * This method is automatically called during application shutdown to ensure all WebSocket connections are properly
-     * closed.
+     * Converts the qualified HTTP listener address into its equivalent WebSocket transport.
      *
-     * @return A {@link Mono<ServerResponse>} that completes when all sessions are closed.
+     * @param endpoint actual qualified upstream endpoint
+     * @return WebSocket URI with the same authority, operation and query
      */
-    @PreDestroy
-    @Override
-    public Mono<ServerResponse> destroy() {
-        Logger.info(
-                false,
-                "Vortex",
-                "WS webSocket resources shutting down: protocol=ws, activeSessions={}",
-                activeSessions.size());
-
-        FunctionX<WebSocketSession, Mono<Void>> close = session -> {
-            try {
-                if (session.isOpen()) {
-                    return session.close().doOnError(error -> FAILURES.failed(Errors.Type.IO_FAILURE, error))
-                            .doOnSuccess(
-                                    v -> Logger.debug(
-                                            false,
-                                            "Vortex",
-                                            "WS webSocket session closed: protocol=ws, {}",
-                                            session.getId()));
-                } else {
-                    return Mono.empty();
-                }
-            } catch (Exception e) {
-                FAILURES.failed(Errors.Type.IO_FAILURE, e);
-                return Mono.error(e);
-            }
+    private static URI target(URI endpoint) {
+        String scheme = switch (endpoint.getScheme().toLowerCase(Locale.ROOT)) {
+            case "http", "ws" -> "ws";
+            case "https", "wss" -> "wss";
+            default -> throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
         };
-        return Flux.fromIterable(activeSessions.values()).flatMap(close).doOnComplete(() -> {
-            activeSessions.clear();
-            sessionMetadata.clear();
-            Logger.info(false, "Vortex", "WS webSocket resources stopped: protocol=ws");
-        }).then(Mono.empty());
+        String address = endpoint.toASCIIString();
+        return URI.create(scheme + address.substring(address.indexOf(':')));
+    }
+
+    /**
+     * Parses the comma-separated tokens across repeated handshake headers.
+     *
+     * @param values header values
+     * @return tokens in the order offered by the client
+     */
+    private static List<String> tokens(List<String> values) {
+        return values.stream().flatMap(value -> Arrays.stream(value.split(","))).map(String::trim)
+                .filter(value -> !value.isEmpty()).toList();
     }
 
     /**
@@ -477,15 +477,6 @@ public class WsExecutor extends Coordinator<ServerRequest, ServerResponse> {
         }
 
         /**
-         * Returns the session identifier.
-         *
-         * @return The session identifier.
-         */
-        public String getSessionId() {
-            return sessionId;
-        }
-
-        /**
          * Returns the connection timestamp.
          *
          * @return The connection timestamp in milliseconds since epoch.
@@ -495,21 +486,30 @@ public class WsExecutor extends Coordinator<ServerRequest, ServerResponse> {
         }
 
         /**
-         * Returns the upstream target URI.
-         *
-         * @return The upstream target URI.
-         */
-        public String getUpstreamTarget() {
-            return upstreamTarget;
-        }
-
-        /**
          * Returns the upstream method.
          *
          * @return The upstream method.
          */
         public String getMethod() {
             return method;
+        }
+
+        /**
+         * Returns the session identifier.
+         *
+         * @return The session identifier.
+         */
+        public String getSessionId() {
+            return sessionId;
+        }
+
+        /**
+         * Returns the upstream target URI.
+         *
+         * @return The upstream target URI.
+         */
+        public String getUpstreamTarget() {
+            return upstreamTarget;
         }
 
     }

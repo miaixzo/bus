@@ -64,16 +64,6 @@ public class SlugQualifierStrategy extends QualifierStrategy {
     }
 
     /**
-     * Returns this strategy's dynamic protocol.
-     *
-     * @return slug protocol number
-     */
-    @Override
-    public Integer protocol() {
-        return Family.SLUG.code();
-    }
-
-    /**
      * Matches the public slug path and binds its upstream before applying route qualification.
      *
      * @param exchange current exchange
@@ -112,6 +102,16 @@ public class SlugQualifierStrategy extends QualifierStrategy {
             return validateOperation(context, assets).then(authorize(exchange, context))
                     .then(Mono.defer(() -> chain.apply(exchange)));
         });
+    }
+
+    /**
+     * Returns this strategy's dynamic protocol.
+     *
+     * @return slug protocol number
+     */
+    @Override
+    public Integer protocol() {
+        return Family.SLUG.code();
     }
 
     /**
